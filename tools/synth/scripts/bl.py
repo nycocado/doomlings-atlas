@@ -6,21 +6,36 @@ python3 scripts/bl.py -P scripts/scene.py -- --scene B --start 0 --count 1
 Blender is the one at SYNTH_BLENDER if set, else a native install (PATH, then the usual install folders), else
 the Flatpak org.blender.Blender. Every argument goes to Blender after -b; the script after -P is made absolute.
 """
-import glob, os, shutil, subprocess, sys
+import glob, os, re, shutil, subprocess, sys
 from pathlib import Path
 
 T = Path(__file__).resolve().parent.parent
 ASSETS = (T / ".." / ".." / "assets").resolve()
 FLATPAK = "org.blender.Blender"
+VERSION = "5.3"
+
+
+def by_version(paths):
+    """Newest first, comparing the numbers in each path (5.10 after 5.9)."""
+    return sorted(set(paths), key=lambda p: [int(n) for n in re.findall(r"\d+", p)], reverse=True)
+
+
+def version(p):
+    try:
+        out = subprocess.run([p, "--version"], capture_output=True, text=True, timeout=60).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = re.search(r"Blender (\d+\.\d+)", out)
+    return m.group(1) if m else None
 
 
 def native_candidates():
     if sys.platform == "win32":
-        roots = [os.environ.get(v) for v in ("ProgramFiles", "ProgramW6432", "LOCALAPPDATA")]
-        return [p for r in roots if r for p in sorted(glob.glob(str(Path(r) / "Blender Foundation" / "Blender*" / "blender.exe")), reverse=True)]
+        roots = {os.environ[v] for v in ("ProgramFiles", "ProgramW6432", "LOCALAPPDATA") if v in os.environ}
+        return by_version(p for r in roots for p in glob.glob(str(Path(r) / "Blender Foundation" / "Blender*" / "blender.exe")))
     if sys.platform == "darwin":
         return [str(Path(a) / "Blender.app" / "Contents" / "MacOS" / "Blender") for a in ("/Applications", Path.home() / "Applications")]
-    return sorted(glob.glob("/opt/blender*/blender") + glob.glob(str(Path.home() / "blender*" / "blender")), reverse=True)
+    return by_version(glob.glob("/opt/blender*/blender") + glob.glob(str(Path.home() / "blender*" / "blender")))
 
 
 def find():
@@ -28,15 +43,20 @@ def find():
     if p := os.environ.get("SYNTH_BLENDER"):
         if not Path(p).is_file():
             sys.exit(f"bl.py: SYNTH_BLENDER is {p}, which is not a file")
+        if (v := version(p)) != VERSION:
+            print(f"bl.py: warning: SYNTH_BLENDER is Blender {v}, the generator expects {VERSION}", file=sys.stderr)
         return [p], f"native {p} (SYNTH_BLENDER)"
-    if p := shutil.which("blender"):
-        return [p], f"native {p}"
-    for p in native_candidates():
-        if Path(p).is_file():
+    for p in [shutil.which("blender")] + native_candidates():
+        if not p or not Path(p).is_file():
+            continue
+        if (v := version(p)) == VERSION:
             return [p], f"native {p}"
+        print(f"bl.py: skipping {p}: Blender {v}, not {VERSION}", file=sys.stderr)
     fp = shutil.which("flatpak")
     if fp and subprocess.run([fp, "info", FLATPAK], capture_output=True).returncode == 0:
-        env = [f"--env={k}={os.environ[k]}" for k in ("SYNTH_DEVICE",) if k in os.environ]
+        env = []
+        if "SYNTH_DEVICE" in os.environ:
+            env.append(f"--env=SYNTH_DEVICE={os.environ['SYNTH_DEVICE']}")
         return ([fp, "run", f"--filesystem={T}", f"--filesystem={ASSETS}:ro",
                  f"--env=BLENDER_USER_RESOURCES={T / 'blender_user'}", *env, FLATPAK], f"Flatpak {FLATPAK}")
     sys.exit("bl.py: no Blender found; install Blender 5.3 or set SYNTH_BLENDER to its executable")

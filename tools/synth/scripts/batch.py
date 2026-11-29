@@ -54,7 +54,10 @@ def main():
             cmd = [sys.executable, f"{T}/scripts/bl.py", "-P", f"{T}/scripts/scene.py", "--", "--scene", scene, "--start", str(start),
                    "--count", str(count), "--samples", str(a.samples)] + (["--views"] if views else [])
             t0 = time.time()
-            out = subprocess.run(cmd, capture_output=True, text=True).stdout
+            run = subprocess.run(cmd, capture_output=True, text=True)
+            out = run.stdout
+            if run.returncode != 0 and "DONE" not in out:
+                sys.exit("Blender failed, last lines of its output:\n" + "\n".join((run.stderr or out).splitlines()[-15:]))
             for line in out.splitlines():
                 if line.startswith(("BLENDER ", "DEVICE ")) and line not in seen:
                     seen.add(line)

@@ -59,7 +59,11 @@ jobs:
         run: |
           if [ ! -d "$DIR" ]; then
             mkdir -p "$DIR" && cd "$DIR"
-            curl -sSfLO "https://download.blender.org/release/Blender${BLENDER_VERSION%.*}/$ARCHIVE"
+            url="https://download.blender.org/release/Blender${BLENDER_VERSION%.*}"
+            curl -sSfLO "$url/$ARCHIVE"
+            curl -sSfL "$url/blender-$BLENDER_VERSION.sha256" | grep " $ARCHIVE\$" > want.sha256
+            python -c "import hashlib, sys; w, n = open(sys.argv[1]).read().split(); g = hashlib.file_digest(open(n, 'rb'), 'sha256').hexdigest(); sys.exit(None if g == w else f'{n}: sha256 {g}, expected {w}')" want.sha256
+            rm want.sha256
             case "$ARCHIVE" in
               *.tar.xz) tar xf "$ARCHIVE" ;;
               *.zip) python -m zipfile -e "$ARCHIVE" . ;;
@@ -67,7 +71,7 @@ jobs:
             esac
             rm "$ARCHIVE"
           fi
-          # Each OS finds Blender a different way, so CI covers every branch of the launcher's search.
+          # Each OS finds Blender a different way, so CI covers a different branch of the launcher's search on each.
           case "$RUNNER_OS" in
             Linux) echo "$DIR/blender-$BLENDER_VERSION-linux-x64" >> "$GITHUB_PATH" ;;
             Windows) echo "SYNTH_BLENDER=$DIR/blender-$BLENDER_VERSION-windows-x64/blender.exe" >> "$GITHUB_ENV" ;;
