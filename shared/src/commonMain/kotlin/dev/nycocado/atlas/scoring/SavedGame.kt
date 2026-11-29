@@ -5,6 +5,7 @@ import dev.nycocado.atlas.card.CardLookup
 import dev.nycocado.atlas.card.Catastrophe
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlin.time.Instant
 
 // The game in progress, as the players entered it, cards kept by id: what the app saves so the game survives the app
 // being killed. Its changes keep the game's rules: at most 6 players, one Gene Pool card per player, each catastrophe
@@ -14,6 +15,8 @@ data class SavedGame(
     val players: List<SavedPlayer> = emptyList(),
     // The 3 catastrophes in order, null where none is picked yet.
     val catastrophes: List<String?> = List(CATASTROPHES) { null },
+    // null for a game saved before the app kept it.
+    val startedAt: Instant? = null,
 ) {
     fun encode(): String = Json.encodeToString(this)
 
@@ -24,15 +27,25 @@ data class SavedGame(
         index: Int,
         player: SavedPlayer,
     ): SavedGame =
-        copy(players = players.toMutableList().also { it[index] = player }).takeIf { it.followsTheRules } ?: this
+        if (index !in players.indices) {
+            this
+        } else {
+            copy(players = players.toMutableList().also { it[index] = player }).takeIf { it.followsTheRules } ?: this
+        }
 
-    fun removePlayer(index: Int): SavedGame = copy(players = players.filterIndexed { i, _ -> i != index })
+    fun removePlayer(index: Int): SavedGame =
+        if (index !in players.indices) this else copy(players = players.filterIndexed { i, _ -> i != index })
 
     fun pickCatastrophe(
         slot: Int,
         id: String,
     ): SavedGame =
-        copy(catastrophes = catastrophes.toMutableList().also { it[slot] = id }).takeIf { it.followsTheRules } ?: this
+        if (slot !in catastrophes.indices) {
+            this
+        } else {
+            copy(catastrophes = catastrophes.toMutableList().also { it[slot] = id }).takeIf { it.followsTheRules }
+                ?: this
+        }
 
     private val followsTheRules: Boolean
         get() =

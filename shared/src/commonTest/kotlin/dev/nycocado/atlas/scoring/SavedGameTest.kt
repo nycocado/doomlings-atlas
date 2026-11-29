@@ -4,6 +4,7 @@ import dev.nycocado.atlas.card.CardLibrary
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.time.Instant
 
 // Card ids and texts from assets/doomlings/classic/cards.json; "Expansion" stands for a set not scored yet.
 class SavedGameTest {
@@ -90,6 +91,34 @@ class SavedGameTest {
         val game = SavedGame(listOf(ana, bruno), ended)
 
         assertEquals(game, SavedGame.decode(game.encode()))
+    }
+
+    @Test
+    fun aGameKeepsWhenItStarted() {
+        val started = Instant.parse("2026-11-29T14:32:00Z")
+        val game = SavedGame(listOf(ana, bruno), ended, started)
+
+        assertEquals(started, SavedGame.decode(game.encode())?.startedAt)
+    }
+
+    @Test
+    fun aFileFromBeforeTheStartTimeReadsBackWithoutOne() {
+        val game = SavedGame.decode("""{"players": [{"name": "Ana", "genePool": "classic/gene-pools/blue"}]}""")
+
+        assertEquals(listOf(ana), game?.players)
+        assertNull(game?.startedAt)
+    }
+
+    @Test
+    fun aChangeToAPlayerOrSlotThatIsNotThereLeavesTheGameAsItIs() {
+        val game = SavedGame(listOf(ana), ended.take(1) + null + null)
+
+        assertEquals(game, game.editPlayer(1, bruno))
+        assertEquals(game, game.editPlayer(-1, bruno))
+        assertEquals(game, game.removePlayer(1))
+        assertEquals(game, game.removePlayer(-1))
+        assertEquals(game, game.pickCatastrophe(3, ended[1]))
+        assertEquals(game, game.pickCatastrophe(-1, ended[1]))
     }
 
     @Test
