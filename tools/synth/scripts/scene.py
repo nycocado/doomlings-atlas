@@ -786,40 +786,6 @@ def scene_A(sc, rng, idx, traits, pools, mat_name, tbl):
     return cam, [(o, z_of, c)] + background, hands
 
 
-def arm_from_below(sc, cam, card_obj, hand_obj, rng):
-    """The person holding the card also holds the phone, so the forearm enters from the bottom of the frame.
-    Roll the camera about its view axis until the card-to-forearm direction points down, within +-35 degrees."""
-    bpy.context.view_layer.update()
-    centre = card_obj.matrix_world.translation
-    mw = hand_obj.matrix_world
-    far = max((mw @ v.co for v in hand_obj.data.vertices), key=lambda p: (p - centre).length)
-
-    def angle():
-        bpy.context.view_layer.update()
-        a, b = world_to_camera_view(sc, cam, centre), world_to_camera_view(sc, cam, far)
-        return math.atan2(-(b.y - a.y) * RES[1], (b.x - a.x) * RES[0])  # image angle, y down: 90 is straight down
-
-    def err(want):
-        return abs((want - angle() + math.pi) % (2 * math.pi) - math.pi)
-
-    # The model's forearm leaves the card's edge in the card's plane, so a forearm straight down would turn
-    # the card sideways. A wrist bends: aim the forearm down and out on the side of the gripping hand.
-    right = math.cos(angle()) > 0
-    want = math.radians(rng.uniform(25, 65) if right else rng.uniform(115, 155))
-    for _ in range(4):
-        d = (want - angle() + math.pi) % (2 * math.pi) - math.pi
-        if abs(d) < 0.02:
-            break
-        before = cam.rotation_euler.copy()
-        cam.rotation_euler.rotate_axis("Z", d)
-        e1 = err(want)
-        cam.rotation_euler = before
-        cam.rotation_euler.rotate_axis("Z", -d)
-        if err(want) > e1:
-            cam.rotation_euler = before
-            cam.rotation_euler.rotate_axis("Z", d)
-
-
 def main():
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     import argparse

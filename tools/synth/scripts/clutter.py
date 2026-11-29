@@ -1,11 +1,5 @@
-"""Table clutter: drinks, a phone, the game box, score paper and pens, snacks, and now and then the
-photographer's shadow. Inside Blender, table.py places ITEMS on the game table; add_clutter, which scatters
-them around a single play area, is no longer used by the scenes.
-
-    add_clutter(rng, keep_out, table_z=0.0, density=1.0) -> list of the objects it created
-
-The player is assumed to sit at -Y of the play area (scene.py's convention), so only flat things go on that side:
-anything taller would stand between the camera and the cards.
+"""Table clutter: drinks, a phone, the game box, score paper and pens, snacks, and the 2D geometry that keeps them
+apart. Inside Blender, table.py places ITEMS on the game table.
 """
 
 import glob
@@ -24,7 +18,6 @@ CARD_W, CARD_H, CARD_T, CARD_R = 0.063, 0.088, 0.0003, 0.003
 MAT_W, MAT_H, MAT_T = 0.56, 0.28, 0.002
 STRIP = 0.03145
 GAP = 0.006  # minimum gap between footprints, metres
-FLAT = 0.03  # objects lower than this may sit on the player's side
 
 
 # ---------------------------------------------------------------- 2D geometry
@@ -129,32 +122,6 @@ def mat(name, base=(0.8, 0.8, 0.8), rough=0.5, metal=0.0, coat=0.0, trans=0.0, i
     b.inputs["IOR"].default_value = ior
     b.inputs["Specular IOR Level"].default_value = spec
     return m
-
-
-def rounded_alpha(m, hw, hh, r):
-    """Alpha from a rounded rectangle in object XY, like scene.py's card and mat corners."""
-    nt = m.node_tree
-    n = nt.nodes
-    tc = n.new("ShaderNodeTexCoord")
-    ab = n.new("ShaderNodeVectorMath")
-    ab.operation = "ABSOLUTE"
-    sub = n.new("ShaderNodeVectorMath")
-    sub.operation = "SUBTRACT"
-    sub.inputs[1].default_value = (hw - r, hh - r, 10)
-    mx = n.new("ShaderNodeVectorMath")
-    mx.operation = "MAXIMUM"
-    mx.inputs[1].default_value = (0, 0, 0)
-    ln = n.new("ShaderNodeVectorMath")
-    ln.operation = "LENGTH"
-    lt = n.new("ShaderNodeMath")
-    lt.operation = "LESS_THAN"
-    lt.inputs[1].default_value = r + 1e-4
-    nt.links.new(tc.outputs["Object"], ab.inputs[0])
-    nt.links.new(ab.outputs[0], sub.inputs[0])
-    nt.links.new(sub.outputs[0], mx.inputs[0])
-    nt.links.new(mx.outputs[0], ln.inputs[0])
-    nt.links.new(ln.outputs["Value"], lt.inputs[0])
-    nt.links.new(lt.outputs[0], n["Principled BSDF"].inputs["Alpha"])
 
 
 def textured(name, path, rough, spec=0.5, coat=0.0):
@@ -537,7 +504,6 @@ def fruit(rng):
     return objs
 
 
-TALL = {"bottle", "thermos", "jug"}
 ITEMS = [  # name, builder, weight, at most per scene
     ("mug", lambda r: on_coaster(r, mug) if r.random() < 0.3 else mug(r), 3, 2),
     ("glass", lambda r: on_coaster(r, glass) if r.random() < 0.3 else glass(r), 3, 2),
@@ -558,84 +524,3 @@ ITEMS = [  # name, builder, weight, at most per scene
     ("spectacles", lambda r: model("round_spectacles"), 0.4, 1),
     ("watch", lambda r: model("digital_wrist_watch"), 0.3, 1),
 ]
-
-
-# ---------------------------------------------------------------- placement
-
-
-def add_clutter(rng, keep_out, table_z=0.0, density=1.0):
-    """Scatter table clutter around `keep_out` (world XY polygons, or (centre_xy, half_w, half_h, angle) rectangles;
-    each is replaced by its convex hull) and return the new objects. Nothing overlaps the keep-out areas or each other."""
-    blocked = [as_poly(k) for k in keep_out]
-    allp = [p for poly in blocked for p in poly] or [(0, 0)]
-    x0, x1 = min(p[0] for p in allp), max(p[0] for p in allp)
-    y0, y1 = min(p[1] for p in allp), max(p[1] for p in allp)
-    created = []
-
-    def try_place(objs, sides, d_mean, flat):
-        fp0 = footprint(objs)
-        rad = max(math.hypot(x, y) for x, y in fp0)
-        for _ in range(40):
-            side = rng.choices([s for s, _ in sides], [w for _, w in sides])[0]
-            d = GAP + rad + min(rng.expovariate(1 / d_mean), 0.45)
-            if side == "far":
-                x, y = rng.uniform(x0 - 0.25, x1 + 0.25), y1 + d
-            elif side == "near":
-                x, y = rng.uniform(x0 - 0.2, x1 + 0.2), y0 - d
-            elif side == "left":
-                x, y = x0 - d, rng.uniform(y0 - 0.15, y1 + 0.3)
-            else:
-                x, y = x1 + d, rng.uniform(y0 - 0.15, y1 + 0.3)
-            a = rng.uniform(0, 2 * math.pi)
-            ca, sa = math.cos(a), math.sin(a)
-            fp = [(x + px * ca - py * sa, y + px * sa + py * ca) for px, py in fp0]
-            if not flat and min(p[1] for p in fp) < y0 - 0.02 and x0 < x < x1:
-                continue
-            if any(overlap(fp, b) for b in blocked):
-                continue
-            move(objs, x, y, table_z, a)
-            blocked.append(fp)
-            return True
-        return False
-
-    def discard(objs):
-        for o in objs:
-            bpy.data.objects.remove(o, do_unlink=True)
-
-    n = int(round(rng.triangular(0, 6.5, 3) * density))
-    used = {}
-    for _ in range(n):
-        pool = [it for it in ITEMS if used.get(it[0], 0) < it[3]]
-        name, build, _, _ = rng.choices(pool, [it[2] for it in pool])[0]
-        objs = ground(build(rng))
-        h = bounds(objs)[1][2]
-        flat = h < FLAT
-        sides = [("far", 3), ("left", 2), ("right", 2)] + ([("near", 2)] if flat else [])
-        if try_place(objs, sides, 0.06 if name not in TALL else 0.15, flat):
-            used[name] = used.get(name, 0) + 1
-            created += objs
-        else:
-            discard(objs)
-
-    if rng.random() < 0.12 * min(density, 2):
-        # The photographer's body: unseen by the camera, it only throws a soft shadow over the near side.
-        bpy.ops.mesh.primitive_uv_sphere_add(
-            segments=24,
-            ring_count=12,
-            radius=1,
-            location=(
-                (x0 + x1) / 2 + rng.uniform(-0.25, 0.25),
-                y0 - rng.uniform(0.1, 0.3),
-                table_z + rng.uniform(0.45, 0.7),
-            ),
-        )
-        b = bpy.context.object
-        b.name = "clutter_shadow"
-        b.scale = (rng.uniform(0.18, 0.25), rng.uniform(0.1, 0.15), rng.uniform(0.3, 0.4))
-        b.data.materials.append(mat("shadow", (0.2, 0.2, 0.2), rough=1.0))
-        b.visible_camera = b.visible_glossy = b.visible_transmission = False
-        created.append(b)
-
-    for o in created:
-        o["clutter"] = True
-    return created
