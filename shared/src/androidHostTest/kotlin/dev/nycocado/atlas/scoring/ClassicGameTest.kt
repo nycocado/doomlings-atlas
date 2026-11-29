@@ -28,14 +28,13 @@ class ClassicGameTest {
         choices: Choices = Choices(),
     ) = Player(name, pile.map(::card), emptyList(), genePoolSize, 0, choices)
 
-    // The rules a game must follow: each card in one place only and at most 2 dominants per pile.
+    // 3 to 6 players, and every play condition met by the final piles, as no catastrophe here removes traits.
     private fun game(
         catastropheNames: List<String>,
         vararg players: Player,
     ): FinishedGame {
-        val ids = players.flatMap { it.pile }.map { it.id }
-        require(ids.size == ids.toSet().size) { "a card is in two places: $ids" }
-        require(players.all { player -> player.pile.count { it.dominant } <= 2 }) { "a pile has more than 2 dominants" }
+        require(players.size in 3..6) { "an invented game has 3 to 6 players" }
+        requireLegalGame(players.toList())
         return FinishedGame(players.toList(), catastropheNames.map(catastrophes::getValue))
     }
 
@@ -122,12 +121,12 @@ class ClassicGameTest {
                     "Mindful",
                     "Fear",
                     genePoolSize = 7,
-                    choices = Choices(denial = true),
+                    choices = Choices(deniedThirdCatastrophe = true),
                 ),
                 player("Ben", "Optimistic Nihilism", "Flatulence", "Just", "Antlers", genePoolSize = 5),
                 player("Cy", "Gratitude", "Bark", "Adorable", "Quick", genePoolSize = 2),
-                player("Di", "Random Fertilization", "kidney", "Delicious", genePoolSize = 8),
-                player("Ed", "Heroic", "Symbiosis", "Blubber", "Fangs", genePoolSize = 4),
+                player("Di", "Random Fertilization", "kidney", "Mitochondrion", genePoolSize = 8),
+                player("Ed", "Vampirism", "Symbiosis", "Blubber", "Fangs", genePoolSize = 4),
                 player("Fi", "Introspective", "Doting", "Self-Awareness", genePoolSize = 1),
             )
         val scores = game.score()
@@ -136,17 +135,17 @@ class ClassicGameTest {
         // Ana: Denial ignored it. Faces 4 + 1 = 5, Altruistic 7, Mindful 4 (Denial, Altruistic, itself, Fear). 16.
         // Ben: Flatulence and Just 2 each; Optimistic Nihilism, dominant, keeps its 4. 4 + 4 + 3 = 11.
         // Cy: Gratitude 2, no color count. 2 + 2 + 4 + 2 = 10.
-        // Di: Delicious 2. Random Fertilization 8, Kidney 1. 11.
-        // Ed: no colorless. Faces 7 + 3 + 4 + 1 = 15, Symbiosis 2 (lowest color: 1 trait). 17.
+        // Di: Mitochondrion 2. Random Fertilization 8, Kidney 1. 11.
+        // Ed: no colorless. Faces 3 + 3 + 4 + 1 = 11, Symbiosis 2 (each color has 1 trait). 13.
         // Fi: all 3 colorless, 6.
-        assertEquals(listOf(16, 11, 10, 11, 17, 6), scores.map { it.score })
+        assertEquals(listOf(16, 11, 10, 11, 13, 6), scores.map { it.score })
         assertEquals(
-            listOf(listOf("Ed"), listOf("Ana"), listOf("Ben", "Di"), listOf("Cy"), listOf("Fi")),
+            listOf(listOf("Ana"), listOf("Ed"), listOf("Ben", "Di"), listOf("Cy"), listOf("Fi")),
             ranking(scores).names(),
         )
         // The table breaks the tie its own way: Di before Ben.
         assertEquals(
-            listOf(listOf("Ed"), listOf("Ana"), listOf("Di"), listOf("Ben"), listOf("Cy"), listOf("Fi")),
+            listOf(listOf("Ana"), listOf("Ed"), listOf("Di"), listOf("Ben"), listOf("Cy"), listOf("Fi")),
             ranking(scores, tieOrder = listOf(3, 1)).names(),
         )
     }

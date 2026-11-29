@@ -414,14 +414,10 @@ sealed interface Counted {
 
     data object MissingColors : Counted
 
-    data class MostTraits(
+    // Grey Goo and Overpopulation: the player's traits against the most, or the fewest, of any player.
+    data class TraitsAgainst(
         val traits: Int,
-        val mostTraits: Int,
-    ) : Counted
-
-    data class FewestTraits(
-        val traits: Int,
-        val fewestTraits: Int,
+        val target: Int,
     ) : Counted
 
     // AI Takeover's non-dominant colorless traits, each worth `worth`.
@@ -434,7 +430,6 @@ sealed interface Counted {
         val trait: Trait,
     ) : Counted
 
-    // The player's Denial ignored the catastrophe.
     data object IgnoredByDenial : Counted
 
     // The rule needs a choice the player hasn't made, so the app asks for it.

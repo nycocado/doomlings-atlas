@@ -65,16 +65,7 @@ sealed interface WorldsEndRule {
             catastrophe: Catastrophe,
             player: Player,
             game: FinishedGame,
-        ): WorldsEndValue {
-            val most = game.players.maxOf { it.pile.size }
-            val hit = player.pile.size == most
-            return WorldsEndValue(
-                catastrophe,
-                if (hit) 1 else 0,
-                Counted.MostTraits(player.pile.size, most),
-                if (hit) points else 0,
-            )
-        }
+        ) = tiedFor(game.players.maxOf { it.pile.size }, points, catastrophe, player)
     }
 
     // The count is 1 for each player tied for the fewest traits.
@@ -87,16 +78,7 @@ sealed interface WorldsEndRule {
             catastrophe: Catastrophe,
             player: Player,
             game: FinishedGame,
-        ): WorldsEndValue {
-            val fewest = game.players.minOf { it.pile.size }
-            val hit = player.pile.size == fewest
-            return WorldsEndValue(
-                catastrophe,
-                if (hit) 1 else 0,
-                Counted.FewestTraits(player.pile.size, fewest),
-                if (hit) points else 0,
-            )
-        }
+        ) = tiedFor(game.players.minOf { it.pile.size }, points, catastrophe, player)
     }
 
     // AI Takeover: the "(Excluding dominants.)" of its text keeps Denial, Faith and Optimistic Nihilism as they are.
@@ -143,3 +125,18 @@ data class WorldsEndValue(
     val counted: Counted,
     val value: Int = count,
 )
+
+private fun tiedFor(
+    target: Int,
+    points: Int,
+    catastrophe: Catastrophe,
+    player: Player,
+): WorldsEndValue {
+    val hit = player.pile.size == target
+    return WorldsEndValue(
+        catastrophe,
+        if (hit) 1 else 0,
+        Counted.TraitsAgainst(player.pile.size, target),
+        if (hit) points else 0,
+    )
+}

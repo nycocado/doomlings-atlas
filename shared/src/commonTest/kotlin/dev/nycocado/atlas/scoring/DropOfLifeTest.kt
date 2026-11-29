@@ -1,80 +1,52 @@
 package dev.nycocado.atlas.scoring
 
-import dev.nycocado.atlas.card.CardColor
 import dev.nycocado.atlas.card.CardColor.Blue
 import dev.nycocado.atlas.card.CardColor.Green
 import dev.nycocado.atlas.card.CardColor.Purple
 import dev.nycocado.atlas.card.CardColor.Red
 import dev.nycocado.atlas.card.Catastrophe
-import dev.nycocado.atlas.card.Trait
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-
-private fun trait(
-    name: String,
-    points: Int?,
-    colors: List<CardColor> = emptyList(),
-    dominant: Boolean = false,
-    scoring: ScoringRule? = null,
-): Pair<String, Trait> {
-    val id = name.lowercase().replace(' ', '-')
-    return name to
-        Trait(
-            "classic/traits/$id",
-            "classic",
-            "classic/traits/$id.webp",
-            name,
-            null,
-            emptyList(),
-            null,
-            points,
-            colors,
-            dominant,
-            emptyList(),
-            emptyList(),
-            scoring,
-        )
-}
 
 // Classic cards with their printed points, colors, dominance and rules, which DropOfLifeDataTest pins to the card
 // data; expected scores are worked out by hand from the printed text.
 internal val dropOfLifeCards =
     mapOf(
-        trait("Adorable", 4, listOf(Purple)),
-        trait("Antlers", 3, listOf(Red)),
-        trait("Bark", 2, listOf(Green)),
-        trait("Big Ears", 1, listOf(Purple)),
-        trait("Deep Roots", 2, listOf(Green)),
-        trait("Delicious", 4),
-        trait("Fangs", 1, listOf(Red)),
-        trait("Bad", 1, listOf(Red)),
-        trait("Leaves", 1, listOf(Green)),
-        trait("Quick", 2, listOf(Red)),
-        trait("Trunk", 1, listOf(Green)),
-        trait("Woody Stems", 1, listOf(Green)),
-        trait("Confusion", -2),
-        trait("Kidney", null, listOf(Red), scoring = ScoringRule.CountByName(Zone.OwnPile)),
-        trait("Random Fertilization", null, listOf(Green), scoring = ScoringRule.GenePoolSize),
-        trait("Gratitude", null, scoring = ScoringRule.DifferentColors),
-        trait("Egg Clusters", -1, listOf(Blue), scoring = ScoringRule.TraitsOfColor(Blue)),
-        trait("Heat Vision", -1, listOf(Red), scoring = ScoringRule.TraitsOfColor(Red)),
-        trait("Overgrowth", -1, listOf(Green), scoring = ScoringRule.TraitsOfColor(Green)),
-        trait("Sticky Secretions", -1, listOf(Purple), scoring = ScoringRule.TraitsOfColor(Purple)),
-        trait("Mindful", 0, scoring = ScoringRule.TraitsOfColor(null)),
-        trait("Pollination", 1, listOf(Green), scoring = ScoringRule.TraitsWithFaceValue(1)),
-        trait("Immunity", 4, listOf(Blue), true, ScoringRule.NegativeFaceValues(2)),
-        trait("Tiny", 17, listOf(Blue), true, ScoringRule.TraitCount(-1)),
-        trait("Pack Behavior", 3, listOf(Green), true, ScoringRule.ColorPairs),
-        trait("Branches", 0, listOf(Green), scoring = ScoringRule.OpponentPairsOfColor(Green)),
-        trait("Apex Predator", 4, listOf(Red), true, ScoringRule.MoreTraitsThanOpponents(4)),
-        trait("Symbiosis", 3, listOf(Green), true, ScoringRule.LowestColorCount(2)),
-        trait("Brave", 1, listOf(Red), scoring = ScoringRule.DominantsInHand(2)),
-        trait("Camouflage", 1, listOf(Purple), true, ScoringRule.HandSize),
-        trait("Saudade", 1, scoring = ScoringRule.HandColors),
-        trait("Sentience", 2, listOf(Red), true, ScoringRule.ChosenColor),
-        trait("Viral", 2, listOf(Purple), true, ScoringRule.OpponentsChosenColor(-1)),
-        trait("Faith", 4, dominant = true, scoring = ScoringRule.ChangeColor),
+        classicTrait("Adorable", 4, listOf(Purple)),
+        classicTrait("Antlers", 3, listOf(Red)),
+        classicTrait("Bark", 2, listOf(Green)),
+        classicTrait("Big Ears", 1, listOf(Purple)),
+        classicTrait("Deep Roots", 2, listOf(Green)),
+        classicTrait("Delicious", 4),
+        classicTrait("Fangs", 1, listOf(Red)),
+        classicTrait("Bad", 1, listOf(Red)),
+        classicTrait("Leaves", 1, listOf(Green)),
+        classicTrait("Quick", 2, listOf(Red)),
+        classicTrait("Trunk", 1, listOf(Green)),
+        classicTrait("Woody Stems", 1, listOf(Green)),
+        classicTrait("Confusion", -2),
+        classicTrait("Kidney", null, listOf(Red), scoring = ScoringRule.CountByName(Zone.OwnPile)),
+        classicTrait("Random Fertilization", null, listOf(Green), scoring = ScoringRule.GenePoolSize),
+        classicTrait("Gratitude", null, scoring = ScoringRule.DifferentColors),
+        classicTrait("Egg Clusters", -1, listOf(Blue), scoring = ScoringRule.TraitsOfColor(Blue)),
+        classicTrait("Heat Vision", -1, listOf(Red), scoring = ScoringRule.TraitsOfColor(Red)),
+        classicTrait("Overgrowth", -1, listOf(Green), scoring = ScoringRule.TraitsOfColor(Green)),
+        classicTrait("Sticky Secretions", -1, listOf(Purple), scoring = ScoringRule.TraitsOfColor(Purple)),
+        classicTrait("Mindful", 0, scoring = ScoringRule.TraitsOfColor(null)),
+        classicTrait("Pollination", 1, listOf(Green), scoring = ScoringRule.TraitsWithFaceValue(1)),
+        classicTrait("Immunity", 4, listOf(Blue), true, ScoringRule.NegativeFaceValues(2)),
+        classicTrait("Tiny", 17, listOf(Blue), true, ScoringRule.TraitCount(-1)),
+        classicTrait("Pack Behavior", 3, listOf(Green), true, ScoringRule.ColorPairs),
+        classicTrait("Branches", 0, listOf(Green), scoring = ScoringRule.OpponentPairsOfColor(Green)),
+        classicTrait("Apex Predator", 4, listOf(Red), true, ScoringRule.MoreTraitsThanOpponents(4)),
+        classicTrait("Symbiosis", 3, listOf(Green), true, ScoringRule.LowestColorCount(2)),
+        classicTrait("Brave", 1, listOf(Red), scoring = ScoringRule.DominantsInHand(2)),
+        classicTrait("Camouflage", 1, listOf(Purple), true, ScoringRule.HandSize),
+        classicTrait("Saudade", 1, scoring = ScoringRule.HandColors),
+        classicTrait("Sentience", 2, listOf(Red), true, ScoringRule.ChosenColor),
+        classicTrait("Viral", 2, listOf(Purple), true, ScoringRule.OpponentsChosenColor(-1)),
+        classicTrait("Faith", 4, dominant = true, scoring = ScoringRule.ChangeColor),
     )
 
 private fun card(name: String) = dropOfLifeCards.getValue(name)
@@ -93,9 +65,7 @@ private fun player(
 
 // Every game is one the rules allow: each card in one place only and at most 2 dominants per pile.
 private fun scoresOf(vararg players: Player): List<PlayerScore> {
-    val cards = players.flatMap { it.pile + it.hand }.map { it.name }
-    require(cards.size == cards.toSet().size) { "a card is in two places: $cards" }
-    require(players.all { player -> player.pile.count { it.dominant } <= 2 }) { "a pile has more than 2 dominants" }
+    requireLegalGame(players.toList())
     return FinishedGame(players.toList(), catastrophes).score()
 }
 

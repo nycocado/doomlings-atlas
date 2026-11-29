@@ -29,18 +29,19 @@ data class FinishedGame(
     private fun worldsEndOf(player: Player): WorldsEndRule? =
         ending.scoring?.takeUnless { ending == catastrophes.last() && player.ignoredTheLastCatastrophe }
 
+    // The pile without the traits the World's End scores in their place (AI Takeover).
+    private fun keptPile(player: Player): List<Trait> =
+        worldsEndOf(player).let { rule -> player.pile.filterNot { rule?.replaces(it, player) == true } }
+
     private fun breakdown(player: Player): Breakdown {
-        val worldsEnd = worldsEndOf(player)
-        val kept = player.pile.filterNot { worldsEnd?.replaces(it, player) == true }
+        val kept = keptPile(player)
         return Breakdown(
-            worldsEnd?.count(ending, player, this)
+            worldsEndOf(player)?.count(ending, player, this)
                 ?: WorldsEndValue(ending, 0, Counted.IgnoredByDenial).takeIf { ending.scoring != null },
             FaceValues(kept.size, kept.sumOf { it.faceValue }),
             kept.mapNotNull { card -> card.scoring?.count(card, player, this) },
             (players - player).flatMap { owner ->
-                owner.pile
-                    .filterNot { worldsEndOf(owner)?.replaces(it, owner) == true }
-                    .mapNotNull { card -> card.scoring?.countOnOpponent(card, owner, player, this) }
+                keptPile(owner).mapNotNull { card -> card.scoring?.countOnOpponent(card, owner, player, this) }
             },
             player.manualAdjustment,
         )
@@ -63,7 +64,9 @@ data class Player(
 
     internal inline fun <reified R : ScoringRule> has() = pile.any { it.scoring is R }
 
-    internal val ignoredTheLastCatastrophe: Boolean get() = choices.denial && has<ScoringRule.IgnoreCatastrophe>()
+    internal val ignoredTheLastCatastrophe: Boolean get() =
+        choices.deniedThirdCatastrophe &&
+            has<ScoringRule.IgnoreCatastrophe>()
 
     // A null color counts the colorless traits, as Trait.colorsOrColorless does.
     fun traitsOf(color: CardColor?): Int = pile.count { color in colorsOf(it).ifEmpty { listOf(null) } }
@@ -81,9 +84,7 @@ data class Choices(
     val faith: FaithChange? = null,
     // One of the game's 3 catastrophes; another is ignored.
     val prepper: Catastrophe? = null,
-    // Whether Denial ignored the 3rd catastrophe.
-    val denial: Boolean = false,
-    // The trait drawn for Deus Ex Machina.
+    val deniedThirdCatastrophe: Boolean = false,
     val drawnTrait: Trait? = null,
 )
 

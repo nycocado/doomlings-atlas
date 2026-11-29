@@ -1,41 +1,13 @@
 package dev.nycocado.atlas.scoring
 
-import dev.nycocado.atlas.card.CardColor
 import dev.nycocado.atlas.card.CardColor.Blue
 import dev.nycocado.atlas.card.CardColor.Green
 import dev.nycocado.atlas.card.CardColor.Purple
 import dev.nycocado.atlas.card.CardColor.Red
 import dev.nycocado.atlas.card.Catastrophe
-import dev.nycocado.atlas.card.Trait
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-
-private fun trait(
-    name: String,
-    points: Int?,
-    colors: List<CardColor> = emptyList(),
-    dominant: Boolean = false,
-    scoring: ScoringRule? = null,
-): Pair<String, Trait> {
-    val id = name.lowercase().replace(' ', '-')
-    return name to
-        Trait(
-            "classic/traits/$id",
-            "classic",
-            "classic/traits/$id.webp",
-            name,
-            null,
-            emptyList(),
-            null,
-            points,
-            colors,
-            dominant,
-            emptyList(),
-            emptyList(),
-            scoring,
-        )
-}
 
 private fun catastropheCard(
     name: String,
@@ -57,13 +29,13 @@ private fun catastropheCard(
 // Classic cards as printed, beyond DropOfLifeTest's; WorldsEndDataTest pins them to the card data.
 internal val worldsEndTraits =
     mapOf(
-        trait("Altruistic", null, scoring = ScoringRule.GenePoolSize),
-        trait("Blubber", 4, listOf(Blue)),
-        trait("Denial", 4, dominant = true, scoring = ScoringRule.IgnoreCatastrophe),
-        trait("Fear", 1),
-        trait("Optimistic Nihilism", 4, dominant = true),
-        trait("Prepper", 2, scoring = ScoringRule.ChooseCatastrophe),
-        trait("Retractable Claws", 5, listOf(Red)),
+        classicTrait("Altruistic", null, scoring = ScoringRule.GenePoolSize),
+        classicTrait("Blubber", 4, listOf(Blue)),
+        classicTrait("Denial", 4, dominant = true, scoring = ScoringRule.IgnoreCatastrophe),
+        classicTrait("Fear", 1),
+        classicTrait("Optimistic Nihilism", 4, dominant = true),
+        classicTrait("Prepper", 2, scoring = ScoringRule.ChooseCatastrophe),
+        classicTrait("Retractable Claws", 5, listOf(Red)),
     )
 
 internal val classicCatastrophes =
@@ -96,17 +68,14 @@ private fun player(
     choices: Choices = Choices(),
 ) = Player(name, pile.map(::card), emptyList(), genePoolSize, 0, choices)
 
-// Each game is one the rules allow: each card in one place only (a drawn trait included) and at most 2 dominants per
-// pile. The 3rd catastrophe ends the game.
+// The 3rd catastrophe ends the game.
 private fun scoresOf(
     third: String,
     vararg players: Player,
     first: String = "Mega Tsunami",
     second: String = "Pulse Event",
 ): List<PlayerScore> {
-    val cards = players.flatMap { it.pile + listOfNotNull(it.choices.drawnTrait) }.map { it.name }
-    require(cards.size == cards.toSet().size) { "a card is in two places: $cards" }
-    require(players.all { player -> player.pile.count { it.dominant } <= 2 }) { "a pile has more than 2 dominants" }
+    requireLegalGame(players.toList())
     return FinishedGame(players.toList(), listOf(first, second, third).map(::catastrophe)).score()
 }
 
@@ -171,11 +140,11 @@ class WorldsEndTest {
             )
 
         assertEquals(
-            WorldsEndValue(catastrophe("Grey Goo"), 1, Counted.MostTraits(3, 3), -5),
+            WorldsEndValue(catastrophe("Grey Goo"), 1, Counted.TraitsAgainst(3, 3), -5),
             scores[0].breakdown.worldsEnd,
         )
         assertEquals(
-            WorldsEndValue(catastrophe("Grey Goo"), 0, Counted.MostTraits(1, 3), 0),
+            WorldsEndValue(catastrophe("Grey Goo"), 0, Counted.TraitsAgainst(1, 3), 0),
             scores[2].breakdown.worldsEnd,
         )
         // Ana 6 - 5, Ben 9 - 5, Cy 4.
@@ -193,11 +162,11 @@ class WorldsEndTest {
             )
 
         assertEquals(
-            WorldsEndValue(catastrophe("Overpopulation"), 0, Counted.FewestTraits(2, 1), 0),
+            WorldsEndValue(catastrophe("Overpopulation"), 0, Counted.TraitsAgainst(2, 1), 0),
             scores[0].breakdown.worldsEnd,
         )
         assertEquals(
-            WorldsEndValue(catastrophe("Overpopulation"), 1, Counted.FewestTraits(1, 1), 4),
+            WorldsEndValue(catastrophe("Overpopulation"), 1, Counted.TraitsAgainst(1, 1), 4),
             scores[1].breakdown.worldsEnd,
         )
         assertEquals(listOf(5, 8, 8), scores.map { it.score })
@@ -333,7 +302,7 @@ class WorldsEndTest {
 
     @Test
     fun denialExemptsItsPlayerFromTheThirdCatastrophe() {
-        val ana = player("Ana", "Denial", "Antlers", "Fangs", choices = Choices(denial = true))
+        val ana = player("Ana", "Denial", "Antlers", "Fangs", choices = Choices(deniedThirdCatastrophe = true))
         val scores = scoresOf("Ice Age", ana, player("Ben", "Quick"))
 
         assertEquals(
@@ -345,7 +314,15 @@ class WorldsEndTest {
 
     @Test
     fun denialUnderAiTakeoverKeepsTheColorlessTraits() {
-        val ana = player("Ana", "Denial", "Altruistic", "Mindful", genePoolSize = 6, choices = Choices(denial = true))
+        val ana =
+            player(
+                "Ana",
+                "Denial",
+                "Altruistic",
+                "Mindful",
+                genePoolSize = 6,
+                choices = Choices(deniedThirdCatastrophe = true),
+            )
         val score = scoresOf("AI Takeover", ana, filler).first()
 
         // Faces 4 + 0 + 0, Altruistic 6, Mindful 3 (Denial, Altruistic and itself).
@@ -354,7 +331,12 @@ class WorldsEndTest {
 
     @Test
     fun denialWithoutDenialInThePileIsIgnored() {
-        val score = scoresOf("Ice Age", player("Ana", "Antlers", choices = Choices(denial = true)), filler).first()
+        val score =
+            scoresOf(
+                "Ice Age",
+                player("Ana", "Antlers", choices = Choices(deniedThirdCatastrophe = true)),
+                filler,
+            ).first()
 
         assertEquals(2, score.score)
     }
@@ -365,7 +347,7 @@ class WorldsEndTest {
         val scores =
             scoresOf(
                 "Grey Goo",
-                player("Ana", "Denial", "Antlers", choices = Choices(denial = true)),
+                player("Ana", "Denial", "Antlers", choices = Choices(deniedThirdCatastrophe = true)),
                 player("Ben", "Prepper", choices = Choices(prepper = catastrophe("Ice Age"))),
                 first = "Ice Age",
             )
