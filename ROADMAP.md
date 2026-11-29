@@ -75,6 +75,17 @@ Then, right after the repository goes public, since the free plan offers these o
 - Compendium search by image: photograph a card to open it.
 - In a photo of the whole table, each player's Gene Pool card identifies which trait pile belongs to whom.
 
+Done so far: the training data, synthetic phone photos with exact labels rendered by [tools/synth](tools/synth/README.md) ([ADR 0014](docs/adr/0014-synthetic-training-data-from-blender.md)).
+
+Steps ahead, each settled before the next starts ([#300](https://github.com/nycocado/doomlings-atlas/issues/300)):
+
+1. Recognition test without training: how well off-the-shelf image models identify a straightened card.
+2. ADR on recognition: pipeline, models, on-device runtime and licenses.
+3. Corner detector trained on the synthetic photos.
+4. Evaluation on real photos.
+5. Compendium search by image.
+6. Table scoring from a photo, after Manual Scoring.
+
 ## 6. Game Tutorial (Planned)
 
 - Interactive tutorial in the app languages.
