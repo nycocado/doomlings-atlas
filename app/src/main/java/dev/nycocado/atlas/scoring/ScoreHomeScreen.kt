@@ -270,7 +270,6 @@ private fun ColumnScope.Invitation(
             ),
     )
     Spacer(Modifier.weight(1f))
-    ForwardButton(stringResource(R.string.new_game), onNewGame, Modifier.padding(top = Space.s6))
     if (scoredSetNames.isNotEmpty()) {
         InfoLine(
             LocalResources.current.getQuantityString(
@@ -278,9 +277,10 @@ private fun ColumnScope.Invitation(
                 scoredSetNames.size,
                 scoredSetNames.joinToString(),
             ),
-            Modifier.padding(top = 18.dp),
+            Modifier.padding(top = Space.s6),
         )
     }
+    ForwardButton(stringResource(R.string.new_game), onNewGame, Modifier.padding(top = Space.s4))
 }
 
 @Composable
