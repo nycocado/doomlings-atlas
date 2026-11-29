@@ -15,17 +15,36 @@ data class FinishedGame(
         require(catastrophes.size == 3) { "a game has 3 catastrophes, not ${catastrophes.size}" }
     }
 
+    // The 3rd catastrophe, unless Prepper chose another of the 3 to end on.
+    val ending: Catastrophe
+        get() =
+            players
+                .firstNotNullOfOrNull { player ->
+                    player.choices.prepper?.takeIf { player.has<ScoringRule.ChooseCatastrophe>() }
+                }?.takeIf { it in catastrophes } ?: catastrophes.last()
+
     fun score(): List<PlayerScore> = players.map { PlayerScore(it, breakdown(it)) }
 
-    private fun breakdown(player: Player) =
-        Breakdown(
-            FaceValues(player.pile.size, player.pile.sumOf { it.faceValue }),
-            player.pile.mapNotNull { card -> card.scoring?.count(card, player, this) },
+    // Denial ignores the 3rd catastrophe only, so a Prepper choice of another one still counts.
+    private fun worldsEndOf(player: Player): WorldsEndRule? =
+        ending.scoring?.takeUnless { ending == catastrophes.last() && player.ignoredTheLastCatastrophe }
+
+    private fun breakdown(player: Player): Breakdown {
+        val worldsEnd = worldsEndOf(player)
+        val kept = player.pile.filterNot { worldsEnd?.replaces(it, player) == true }
+        return Breakdown(
+            worldsEnd?.count(ending, player, this)
+                ?: WorldsEndValue(ending, 0, Counted.IgnoredByDenial).takeIf { ending.scoring != null },
+            FaceValues(kept.size, kept.sumOf { it.faceValue }),
+            kept.mapNotNull { card -> card.scoring?.count(card, player, this) },
             (players - player).flatMap { owner ->
-                owner.pile.mapNotNull { card -> card.scoring?.countOnOpponent(card, owner, player, this) }
+                owner.pile
+                    .filterNot { worldsEndOf(owner)?.replaces(it, owner) == true }
+                    .mapNotNull { card -> card.scoring?.countOnOpponent(card, owner, player, this) }
             },
             player.manualAdjustment,
         )
+    }
 }
 
 data class Player(
@@ -38,9 +57,13 @@ data class Player(
 ) {
     // Colors after Faith's change, which needs Faith in the pile; a dual-color trait keeps its other color.
     fun colorsOf(trait: Trait): List<CardColor> {
-        val change = choices.faith?.takeIf { pile.any { it.scoring is ScoringRule.ChangeColor } } ?: return trait.colors
+        val change = choices.faith?.takeIf { has<ScoringRule.ChangeColor>() } ?: return trait.colors
         return trait.colors.map { if (it == change.from) change.to else it }.distinct()
     }
+
+    internal inline fun <reified R : ScoringRule> has() = pile.any { it.scoring is R }
+
+    internal val ignoredTheLastCatastrophe: Boolean get() = choices.denial && has<ScoringRule.IgnoreCatastrophe>()
 
     // A null color counts the colorless traits, as Trait.colorsOrColorless does.
     fun traitsOf(color: CardColor?): Int = pile.count { color in colorsOf(it).ifEmpty { listOf(null) } }
@@ -56,6 +79,12 @@ data class Choices(
     val sentience: CardColor? = null,
     val viral: CardColor? = null,
     val faith: FaithChange? = null,
+    // One of the game's 3 catastrophes; another is ignored.
+    val prepper: Catastrophe? = null,
+    // Whether Denial ignored the 3rd catastrophe.
+    val denial: Boolean = false,
+    // The trait drawn for Deus Ex Machina.
+    val drawnTrait: Trait? = null,
 )
 
 // Faith: every trait of `from` in the player's pile becomes `to`.
@@ -73,11 +102,14 @@ data class PlayerScore(
     val breakdown: Breakdown,
 ) {
     val score: Int get() =
-        breakdown.faceValues.total + breakdown.rules.sumOf { it.value } +
+        (breakdown.worldsEnd?.value ?: 0) + breakdown.faceValues.total + breakdown.rules.sumOf { it.value } +
             breakdown.opponentRules.sumOf { it.value } + breakdown.manualAdjustment
 }
 
 data class Breakdown(
+    // The ending catastrophe's World's End; null when it only discards.
+    val worldsEnd: WorldsEndValue?,
+    // Without the traits the World's End scores in place of their face value (AI Takeover).
     val faceValues: FaceValues,
     // One per card with a rule, in pile order.
     val rules: List<RuleValue>,

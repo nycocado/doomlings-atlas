@@ -1,6 +1,7 @@
 package dev.nycocado.atlas.card
 
 import dev.nycocado.atlas.scoring.ScoringRule
+import dev.nycocado.atlas.scoring.WorldsEndRule
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.reflect.KClass
@@ -70,7 +71,7 @@ data class Catastrophe(
     override val name: String,
     override val effects: List<Effect>,
     override val genePool: Int?,
-    val scoring: ScoringRule? = null,
+    val scoring: WorldsEndRule? = null,
 ) : NamedCard
 
 @Serializable

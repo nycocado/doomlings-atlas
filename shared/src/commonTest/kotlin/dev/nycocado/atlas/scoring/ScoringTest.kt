@@ -226,8 +226,9 @@ class ScoringTest {
         assertEquals(8, score.score)
         assertEquals(
             Breakdown(
-                FaceValues(traits = 3, total = 4),
-                listOf(RuleValue(pile[0], 1, Counted.SameName), RuleValue(fortunate, 1, Counted.CardsInHand)),
+                worldsEnd = null,
+                faceValues = FaceValues(traits = 3, total = 4),
+                rules = listOf(RuleValue(pile[0], 1, Counted.SameName), RuleValue(fortunate, 1, Counted.CardsInHand)),
                 opponentRules = emptyList(),
                 manualAdjustment = 2,
             ),
