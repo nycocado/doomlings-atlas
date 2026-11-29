@@ -278,10 +278,10 @@ class DropOfLifeTest {
     }
 
     @Test
-    fun viralWithoutAChoiceTakesNothing() {
+    fun viralWithoutAChoiceMarksItMissingAndTakesNothing() {
         val scores = scoresOf(player("Ana", "Viral"), player("Ben", "Bark"))
 
-        assertEquals(emptyList(), scores[0].breakdown.rules)
+        assertEquals(listOf(RuleValue(card("Viral"), 0, Counted.ChoiceMissing)), scores[0].breakdown.rules)
         assertEquals(emptyList(), scores[1].breakdown.opponentRules)
     }
 
