@@ -7,7 +7,14 @@ Files already present are skipped, so it can be run again after a failure. Each 
 written to dl/SOURCES.json. The MPFB extension is installed into the isolated Blender profile with scripts/bl.py.
 """
 
-import argparse, hashlib, json, os, subprocess, sys, urllib.request, zipfile
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import urllib.request
+import zipfile
 
 T = os.path.dirname(os.path.abspath(__file__))
 DL = f"{T}/dl"

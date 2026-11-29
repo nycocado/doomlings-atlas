@@ -9,7 +9,13 @@ VIEWS_BASE (scene C --views tables), clear of the small sample batches below the
 highest existing number. Run with the host Python of .venv.
 """
 
-import argparse, glob, os, re, subprocess, sys, time
+import argparse
+import glob
+import os
+import re
+import subprocess
+import sys
+import time
 
 T = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE, VIEWS_BASE = 1000, 5000
@@ -19,7 +25,7 @@ ROUND = [("A", 8, False), ("B", 6, False), ("C", 4, False), ("C", 1, True)]
 
 def next_index(scene, views):
     if views:
-        pat, base = re.compile(rf"^c_(\d+)_v\d+\.json$"), VIEWS_BASE
+        pat, base = re.compile(r"^c_(\d+)_v\d+\.json$"), VIEWS_BASE
     else:
         pat, base = re.compile(rf"^{scene.lower()}_(\d+)\.json$"), BASE
     done = [int(m.group(1)) for f in os.listdir(f"{T}/out/labels") if (m := pat.match(f))]

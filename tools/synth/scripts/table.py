@@ -11,10 +11,13 @@ main() a second time. `placed` holds (object, z_of, card) like scene.py's own, e
 property (player index or "central"; strays have none).
 """
 
-import bpy, math, os
-from mathutils import Matrix, Vector
-from bpy_extras.object_utils import world_to_camera_view
+import math
+import os
+
+import bpy
 import clutter as cl
+from bpy_extras.object_utils import world_to_camera_view
+from mathutils import Matrix, Vector
 
 S = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAT_W, MAT_H, MAT_T = 0.56, 0.28, 0.002

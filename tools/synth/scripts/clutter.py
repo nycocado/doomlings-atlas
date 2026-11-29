@@ -8,7 +8,12 @@ The player is assumed to sit at -Y of the play area (scene.py's convention), so 
 anything taller would stand between the camera and the cards.
 """
 
-import bpy, bmesh, glob, math, os
+import glob
+import math
+import os
+
+import bmesh
+import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 

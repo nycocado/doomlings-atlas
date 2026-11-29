@@ -1,8 +1,13 @@
 #!/usr/bin/env python
 """Draw label overlays. Usage: overlay.py --all | overlay.py <name> [--root DIR]"""
 
-import argparse, json, glob, os
-import cv2, numpy as np
+import argparse
+import glob
+import json
+import os
+
+import cv2
+import numpy as np
 
 DEF = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAL = [

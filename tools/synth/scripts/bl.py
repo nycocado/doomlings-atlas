@@ -7,7 +7,12 @@ Blender is the one at SYNTH_BLENDER if set, else a native install (PATH, then th
 the Flatpak org.blender.Blender. Every argument goes to Blender after -b; the script after -P is made absolute.
 """
 
-import glob, os, re, shutil, subprocess, sys
+import glob
+import os
+import re
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 T = Path(__file__).resolve().parent.parent

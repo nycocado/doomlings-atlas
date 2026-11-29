@@ -9,8 +9,12 @@ shoulder to the card, picking the card's turn about its normal (within `roll`) t
 Needs Blender started through bl.py (the isolated profile where MPFB and its asset packs are installed).
 """
 
-import bpy, bmesh, math, os, random
-from mathutils import Vector, Matrix, Quaternion
+import math
+import os
+
+import bmesh
+import bpy
+from mathutils import Matrix, Quaternion, Vector
 
 CARD_W, CARD_H, CARD_T = 0.063, 0.088, 0.0003
 CONTACT_GAP = 0.0003  # air between skin and card, so skin never dips into it

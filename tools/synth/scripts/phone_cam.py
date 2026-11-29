@@ -1,10 +1,15 @@
 #!/usr/bin/env python
 """Make a clean render look like a mid-range phone photo. No geometric change."""
 
-import argparse, glob, os, sys
-import numpy as np, cv2
+import argparse
+import glob
+import io
+import os
+import zlib
+
+import cv2
+import numpy as np
 from PIL import Image
-import io, zlib
 
 S = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 

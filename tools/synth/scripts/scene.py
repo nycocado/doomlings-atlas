@@ -3,9 +3,16 @@
 python3 scripts/bl.py -P scripts/scene.py -- --scene C --start 0 --count 4 --seed 7
 """
 
-import bpy, bmesh, json, math, os, random, sys
-from mathutils import Vector, Matrix, Euler
+import json
+import math
+import os
+import random
+import sys
+
+import bmesh
+import bpy
 from bpy_extras.object_utils import world_to_camera_view
+from mathutils import Euler, Matrix, Vector
 
 S = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS = os.path.normpath(f"{S}/../../assets/doomlings")

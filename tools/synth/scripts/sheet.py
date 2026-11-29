@@ -3,7 +3,9 @@
 sheet.py --out f.jpg [--cols 4] [--width 2400] [--real a.jpg ...] -- <images or globs>
 """
 
-import argparse, glob
+import argparse
+import glob
+
 from PIL import Image, ImageDraw, ImageFont
 
 
