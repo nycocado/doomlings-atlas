@@ -25,7 +25,19 @@ ART_W, ART_H = 541, 757
 IN_W, IN_H = 224, 308
 MEAN, STD = np.array([0.485, 0.456, 0.406]), np.array([0.229, 0.224, 0.225])
 BUCKETS = [(0.5, 0.8), (0.8, 0.95), (0.95, 1.01)]
-DINOV2_REVISION = "ed25f3a31f01632728cabb09d1542f84ab7b0056"
+DINOV2 = {
+    "dinov2-small": ("facebook/dinov2-small", "ed25f3a31f01632728cabb09d1542f84ab7b0056"),
+    "dinov2-base": ("facebook/dinov2-base", "f9e44c814b77203eaa57a6bdbbd535f21ede1415"),
+}
+# DINOv2 image summaries: the class token (pooler_output), the mean of the patch tokens, or both concatenated.
+POOLS = ("cls", "mean", "cls+mean")
+# Art area measurement (art_boxes): card images at 4 px per mm of the 63 x 88 mm card, profiles in 4 px bins (1 mm),
+# a row is quiet at most 1.3 times the median row, a column is a vertical line over twice its neighbours, and a box
+# under a fifth of the card is a failed measure.
+MEASURE_W, MEASURE_H, MEASURE_BIN = 252, 352, 4
+QUIET = 1.3
+LINE = 2
+MIN_ART = 0.2
 CORRECT, SAME_NAME, WRONG = "correct", "same name, other id", "wrong"
 
 
@@ -77,28 +89,93 @@ def card_art(card):
     return np.asarray(Image.alpha_composite(bg, img).convert("RGB"))
 
 
-def to_tensor(rgb):
-    x = cv2.resize(rgb, (IN_W, IN_H), interpolation=cv2.INTER_AREA).astype(np.float32) / 255
+def longest_run(mask):
+    """Start and end (exclusive) of the longest run of True in a 1-D mask, or (0, 0) if there is none."""
+    edges = np.flatnonzero(np.diff(np.concatenate([[0], mask.astype(np.int8), [0]])))
+    starts, ends = edges[::2], edges[1::2]
+    if not len(starts):
+        return 0, 0
+    i = np.argmax(ends - starts)
+    return int(starts[i]), int(ends[i])
+
+
+def art_boxes(cards):
+    """The art area of each card type, as fractions (x0, y0, x1, y1) of the card, measured from the card images.
+
+    The measure is edge density: the mean absolute Laplacian over all card images of a type. Text (name, effects,
+    flavor, set line) and frame borders are dense in sharp edges and sit at the same place on every card of a type, so
+    they stay high in the mean; the edges of the art land somewhere else on each card and average out. A variance
+    across cards would not work: text changes from card to card as much as art does. The art rows are the longest run
+    of rows whose mean is at most QUIET times the median row. Across the art rows, the art itself fills most columns,
+    so a median says nothing about the frame there: the art columns are the longest run without a vertical line, a
+    column over LINE times the median of its 5 neighbours (a frame border, or the set line printed sideways). A type with one card (Birth of Life), or a box under MIN_ART of the card's height or
+    width, keeps the whole card with a warning."""
+    by_type = collections.defaultdict(list)
+    for c in cards.values():
+        by_type[c["type"]].append(c)
+    n_rows, n_cols = MEASURE_H // MEASURE_BIN, MEASURE_W // MEASURE_BIN
+    boxes = {}
+    for card_type, cs in by_type.items():
+        box = None
+        if len(cs) > 1:
+            gray = (cv2.resize(cv2.cvtColor(card_art(c), cv2.COLOR_RGB2GRAY), (MEASURE_W, MEASURE_H)) for c in cs)
+            lap = np.mean([np.abs(cv2.Laplacian(g, cv2.CV_32F)) for g in gray], axis=0)
+            rows = lap.reshape(n_rows, -1).mean(1)
+            y0, y1 = longest_run(rows <= QUIET * np.median(rows))
+            band = lap[y0 * MEASURE_BIN : y1 * MEASURE_BIN]
+            if len(band):
+                cols = band.reshape(len(band), n_cols, MEASURE_BIN).mean((0, 2))
+                local = np.median(np.lib.stride_tricks.sliding_window_view(np.pad(cols, 2, "edge"), 5), axis=1)
+                x0, x1 = longest_run(cols <= LINE * local)
+                box = (x0 / n_cols, y0 / n_rows, x1 / n_cols, y1 / n_rows)
+            if box is None or box[2] - box[0] < MIN_ART or box[3] - box[1] < MIN_ART:
+                print(f"warning: art box of {card_type} {box} is too thin, using the whole card")
+                box = None
+        boxes[card_type] = box or (0.0, 0.0, 1.0, 1.0)
+    return boxes
+
+
+def input_size(box):
+    # A crop keeps its shape: 224 px wide, the height rounded to DINOv2's 14 px patch.
+    if box is None:
+        return IN_W, IN_H
+    x0, y0, x1, y1 = box
+    return IN_W, max(14, round(IN_W * (y1 - y0) * ART_H / ((x1 - x0) * ART_W) / 14) * 14)
+
+
+def to_tensor(rgb, box=None):
+    if box is not None:
+        h, w = rgb.shape[:2]
+        rgb = rgb[round(box[1] * h) : round(box[3] * h), round(box[0] * w) : round(box[2] * w)]
+    x = cv2.resize(rgb, input_size(box), interpolation=cv2.INTER_AREA).astype(np.float32) / 255
     return torch.from_numpy(((x - MEAN) / STD).astype(np.float32)).permute(2, 0, 1)
 
 
-def gallery_images(cards):
-    for c in cards.values():
-        yield to_tensor(card_art(c))
+def gallery_images(cards, box=None):
+    for c in cards:
+        yield to_tensor(card_art(c), box)
 
 
-def query_images(data, queries):
+def query_images(data, queries, box=None):
     for q in queries:
         bgr = cv2.imread(f"{data}/final/{q['image']}")
-        yield to_tensor(cv2.cvtColor(straighten(bgr, q["corners"]), cv2.COLOR_BGR2RGB))
+        yield to_tensor(cv2.cvtColor(straighten(bgr, q["corners"]), cv2.COLOR_BGR2RGB), box)
 
 
 def load_model(name, device):
-    if name == "dinov2-small":
+    if name in DINOV2:
         from transformers import AutoModel
 
-        m = AutoModel.from_pretrained("facebook/dinov2-small", revision=DINOV2_REVISION).to(device).eval()
-        return lambda x: m(pixel_values=x).pooler_output
+        repo, revision = DINOV2[name]
+        m = AutoModel.from_pretrained(repo, revision=revision).to(device).eval()
+        norm = torch.nn.functional.normalize
+
+        def run(x):
+            # Both summaries from one pass, each normalized: the class token, then the patch mean (see summaries).
+            out = m(pixel_values=x)
+            return torch.cat([norm(out.pooler_output, dim=1), norm(out.last_hidden_state[:, 1:].mean(1), dim=1)], 1)
+
+        return run
     if name == "mobilenet-v3-large":
         m = torchvision.models.mobilenet_v3_large(weights="IMAGENET1K_V2")
         # Penultimate features: the 1280-wide layer before the ImageNet classifier.
@@ -127,6 +204,61 @@ def embed(model, images, device, batch):
             for b in batched(images, batch)
         ]
     )
+
+
+def summaries(e, pools):
+    """Each DINOv2 image summary is a slice of the embedding load_model returns: class token, then patch mean."""
+    d = e.shape[1] // 2
+    parts = {"cls": e[:, :d], "mean": e[:, d:], "cls+mean": e}
+    return {p: torch.nn.functional.normalize(parts[p], dim=1) for p in pools}
+
+
+def similarities(model, data, queries, cards, device, batch, boxes, pools):
+    """Cosine similarity of every query to every card image, per pool (None: the model's only embedding). With art
+    boxes the query's card type is unknown, so the query is cropped with each type's box and compared to that type's
+    card images, cropped the same way; without them, one group holds every card, uncropped."""
+    ids = list(cards)
+    sims = {p: torch.empty(len(queries), len(ids)) for p in pools}
+    for card_type, box in (boxes or {None: None}).items():
+        cols = [i for i, k in enumerate(ids) if card_type in (None, cards[k]["type"])]
+        g = embed(model, gallery_images([cards[ids[i]] for i in cols], box), device, batch)
+        q = embed(model, query_images(data, queries, box), device, batch)
+        gs, qs = ({None: e} if pools == [None] else summaries(e, pools) for e in (g, q))
+        for p in pools:
+            sims[p][:, cols] = qs[p] @ gs[p].T
+    return sims
+
+
+def gallery_sizes(queries, ids, cards, sims):
+    """Accuracy with the gallery limited to some sets, always including the query's own set.
+
+    Each set alone; Classic plus one expansion, for the queries of either; and growing set counts: the query's set
+    plus the next sets in the alphabetical order of their folders, wrapping around, up to all of them."""
+    sets = list(dict.fromkeys(cards[i]["set"] for i in ids))
+    col_set = np.array([cards[i]["set"] for i in ids])
+
+    def accuracy(label, picks):
+        rows, size = [], []
+        for qi, allowed in picks:
+            mask = torch.from_numpy(~np.isin(col_set, list(allowed)))
+            s = sims[qi].clone()
+            s[mask] = -float("inf")
+            rows += score([queries[qi]], ids, cards, s[None])
+            size.append(int((~mask).sum()))
+        return {"gallery": label, "mean cards": round(float(np.mean(size)), 1), **rates(rows)}
+
+    query_set = [cards[q["id"]]["set"] for q in queries]
+    table = [
+        accuracy(f"{s} alone", [(i, {s}) for i, o in enumerate(query_set) if o == s]) for s in sets if s in query_set
+    ]
+    for s in sets:
+        if s != "classic":
+            picks = [(i, {"classic", s}) for i, o in enumerate(query_set) if o in ("classic", s)]
+            table.append(accuracy(f"classic + {s}", picks))
+    for k in range(1, len(sets) + 1):
+        picks = [(i, {sets[(sets.index(o) + d) % len(sets)] for d in range(k)}) for i, o in enumerate(query_set)]
+        table.append(accuracy(f"{k} sets", picks))
+    return table
 
 
 def score(queries, ids, cards, sims):
@@ -202,6 +334,13 @@ def markdown(result):
         lines += ["", "Most common confusions (true -> predicted):", ""]
         lines += [f"- {c['true']} -> {c['pred']}: {c['count']}" for c in r["confusions"]]
         lines.append("")
+        if "gallery_sizes" in r:
+            lines += ["| Gallery | mean cards | n | top-1 | top-5 |", "| --- | --- | --- | --- | --- |"]
+            lines += [
+                f"| {g['gallery']} | {g['mean cards']} | {g['n']} | {g['top1']} | {g['top5']} |"
+                for g in r["gallery_sizes"]
+            ]
+            lines.append("")
     return "\n".join(lines)
 
 
@@ -221,7 +360,10 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--data", default=os.path.join(ROOT, "tools", "synth", "out"), help="tools/synth's output folder")
     ap.add_argument("--out", default=os.path.join(ROOT, "tools", "recognition", "out"))
-    ap.add_argument("--models", nargs="+", default=["dinov2-small", "mobilenet-v3-large"])
+    ap.add_argument("--models", nargs="+", default=["dinov2-small", "mobilenet-v3-large"], help="also dinov2-base")
+    ap.add_argument("--pool", nargs="+", choices=POOLS, default=["cls"], help="DINOv2 image summaries to compare")
+    ap.add_argument("--art", action="store_true", help="match only the art area of the card, per card type")
+    ap.add_argument("--gallery-sizes", action="store_true", help="also report accuracy with fewer sets in the gallery")
     ap.add_argument("--min-visible", type=float, default=0.5, help="skip main cards less visible than this")
     ap.add_argument("--batch", type=int, default=64)
     ap.add_argument("--sheet", action="store_true", help="also write a contact sheet of failures (card art, local)")
@@ -233,17 +375,24 @@ def main():
     queries, skipped = load_queries(a.data, a.min_visible)
     result = {"device": device, "gallery": len(ids), "queries": len(queries), "skipped": dict(skipped), "models": {}}
     print(f"{len(ids)} card images, {len(queries)} queries, skipped {dict(skipped)}, on {device}")
-    for name in a.models:
+    boxes = art_boxes(cards) if a.art else None
+    if boxes:
+        result["art_boxes"] = boxes
+        print("art boxes:", {k: [round(x, 3) for x in b] for k, b in boxes.items()})
+    for m in a.models:
         t0 = time.time()
-        model = load_model(name, device)
-        g = embed(model, gallery_images(cards), device, a.batch)
-        q = embed(model, query_images(a.data, queries), device, a.batch)
-        r = report(score(queries, ids, cards, q @ g.T), cards)
-        r["seconds"] = round(time.time() - t0, 1)
-        result["models"][name] = r
-        if a.sheet:
-            sheet = f"{a.out}/failures-{name}.jpg"
-            contact_sheet(a.data, {x["image"]: x for x in queries}, cards, r["failures"], sheet)
+        model = load_model(m, device)
+        pools = a.pool if m in DINOV2 else [None]
+        for pool, sims in similarities(model, a.data, queries, cards, device, a.batch, boxes, pools).items():
+            name = "-".join([m] + ([pool] if pool not in (None, "cls") else []) + (["art"] if boxes else []))
+            r = report(score(queries, ids, cards, sims), cards)
+            if a.gallery_sizes:
+                r["gallery_sizes"] = gallery_sizes(queries, ids, cards, sims)
+            r["seconds"] = round(time.time() - t0, 1)
+            result["models"][name] = r
+            if a.sheet:
+                sheet = f"{a.out}/failures-{name}.jpg"
+                contact_sheet(a.data, {x["image"]: x for x in queries}, cards, r["failures"], sheet)
         del model
         torch.cuda.empty_cache()
     md = markdown(result)

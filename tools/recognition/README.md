@@ -30,6 +30,17 @@ systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
 
 Options: `--data` (default `tools/synth/out`), `--out` (default `tools/recognition/out`), `--models`, `--min-visible`, `--batch`, and `--sheet` for a contact sheet of failures (straightened photo, prediction, true card). Everything in `out/` stays local: it holds card art.
 
+## Variations
+
+Step 2 (#305) adds options for cheap variations, still without training, on the same queries:
+
+- `--models dinov2-base`: DINOv2 base (`facebook/dinov2-base` at a pinned revision, Apache-2.0).
+- `--pool cls mean cls+mean`: DINOv2's image summary: the class token (step 1), the mean of the patch tokens, or both, each normalized, concatenated.
+- `--art`: match only the art area. The area of each card type is measured from the card images at startup (`art_boxes`): the rows are the longest run without text, found by mean edge density (Laplacian) across the type's cards, and the columns the longest run without a vertical frame line within those rows. The query's card type is unknown, so it is cropped with every type's box and compared to the card images of that type.
+  - Known bias: scores of different card types come from crops of different shapes (Birth of Life is the whole card), so they are not strictly comparable when ranked together.
+  - Known limits of the measure: the 6 Gene Pools share one drawing, so its edges count as fixed and their box is the top of the card; Treasure text varies in length, so its box keeps part of the text.
+- `--gallery-sizes`: accuracy with the gallery limited to some sets, always including the query's own set: each set alone, Classic plus one expansion, and the query's set plus the next sets in a fixed order up to all of them.
+
 ## Lint
 
 CI checks the script with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. From `tools/recognition`:
