@@ -6,7 +6,13 @@ python3 scripts/bl.py -P scripts/scene.py -- --scene B --start 0 --count 1
 Blender is the one at SYNTH_BLENDER if set, else a native install (PATH, then the usual install folders), else
 the Flatpak org.blender.Blender. Every argument goes to Blender after -b; the script after -P is made absolute.
 """
-import glob, os, re, shutil, subprocess, sys
+
+import glob
+import os
+import re
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 T = Path(__file__).resolve().parent.parent
@@ -32,9 +38,14 @@ def version(p):
 def native_candidates():
     if sys.platform == "win32":
         roots = {os.environ[v] for v in ("ProgramFiles", "ProgramW6432", "LOCALAPPDATA") if v in os.environ}
-        return by_version(p for r in roots for p in glob.glob(str(Path(r) / "Blender Foundation" / "Blender*" / "blender.exe")))
+        return by_version(
+            p for r in roots for p in glob.glob(str(Path(r) / "Blender Foundation" / "Blender*" / "blender.exe"))
+        )
     if sys.platform == "darwin":
-        return [str(Path(a) / "Blender.app" / "Contents" / "MacOS" / "Blender") for a in ("/Applications", Path.home() / "Applications")]
+        return [
+            str(Path(a) / "Blender.app" / "Contents" / "MacOS" / "Blender")
+            for a in ("/Applications", Path.home() / "Applications")
+        ]
     return by_version(glob.glob("/opt/blender*/blender") + glob.glob(str(Path.home() / "blender*" / "blender")))
 
 
@@ -57,8 +68,18 @@ def find():
         env = []
         if "SYNTH_DEVICE" in os.environ:
             env.append(f"--env=SYNTH_DEVICE={os.environ['SYNTH_DEVICE']}")
-        return ([fp, "run", f"--filesystem={T}", f"--filesystem={ASSETS}:ro",
-                 f"--env=BLENDER_USER_RESOURCES={T / 'blender_user'}", *env, FLATPAK], f"Flatpak {FLATPAK}")
+        return (
+            [
+                fp,
+                "run",
+                f"--filesystem={T}",
+                f"--filesystem={ASSETS}:ro",
+                f"--env=BLENDER_USER_RESOURCES={T / 'blender_user'}",
+                *env,
+                FLATPAK,
+            ],
+            f"Flatpak {FLATPAK}",
+        )
     sys.exit("bl.py: no Blender found; install Blender 5.3 or set SYNTH_BLENDER to its executable")
 
 

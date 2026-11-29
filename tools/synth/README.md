@@ -10,24 +10,26 @@ The images it renders contain card art, © Doomlings LLC and used with permissio
 
 ## Layout
 
-| Path                   | What it is                                                                                                                                         |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/scene.py`     | The Blender scene: card, mat, table, light, camera, the three scenes and the labels.                                                               |
-| `scripts/table.py`     | The game around the player, shared by the three scenes: table, chairs, the other players' mats, the central mat, stray cards, objects and arms.     |
-| `scripts/clutter.py`   | Everyday objects (drinks, phone, game box, score paper, snacks) and the 2D geometry that places them.                                              |
-| `scripts/mh_hand.py`   | The hand holding the card (MakeHuman/MPFB), with the whole arm solved.                                                                             |
-| `scripts/phone_cam.py` | The phone-camera pass (host Python).                                                                                                               |
-| `scripts/batch.py`     | A training batch for a fixed time, resumable.                                                                                                      |
-| `scripts/overlay.py`   | Draws the labels on the photo, for checking.                                                                                                       |
-| `scripts/sheet.py`     | A contact sheet of many images, with optional real photos in the first row.                                                                        |
-| `scripts/bl.py`        | Finds Blender and runs it headless with an isolated profile.                                                                                       |
-| `download.py`          | Fetches every downloaded asset.                                                                                                                    |
-| `LABELS.md`            | Card geometry, the points circle position and the label format.                                                                                    |
-| `dl/`                  | Downloaded assets, ignored by git; `dl/SOURCES.json` lists each one's URL and license.                                                             |
-| `blender_user/`        | The isolated Blender profile with MPFB and its asset packs, ignored by git.                                                                        |
-| `.venv/`               | Host Python with numpy, OpenCV and Pillow, ignored by git.                                                                                         |
-| `out/`                 | `raw`, `final`, `labels` and `overlay`: clean render, phone photo, JSON labels and the check overlay, ignored by git.                              |
-| `real/`                | Real photos of games, for evaluation and comparison only, ignored by git.                                                                          |
+| Path                      | What it is                                                                                                                                      |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/scene.py`        | The Blender scene: card, mat, table, light, camera, the three scenes and the labels.                                                            |
+| `scripts/table.py`        | The game around the player, shared by the three scenes: table, chairs, the other players' mats, the central mat, stray cards, objects and arms. |
+| `scripts/clutter.py`      | Everyday objects (drinks, phone, game box, score paper, snacks) and the 2D geometry that places them.                                           |
+| `scripts/mh_hand.py`      | The hand holding the card (MakeHuman/MPFB), with the whole arm solved.                                                                          |
+| `scripts/phone_cam.py`    | The phone-camera pass (host Python).                                                                                                            |
+| `scripts/batch.py`        | A training batch for a fixed time, resumable.                                                                                                   |
+| `scripts/overlay.py`      | Draws the labels on the photo, for checking.                                                                                                    |
+| `scripts/check_labels.py` | Checks every label against the format and the photos (standard library only).                                                                   |
+| `scripts/sheet.py`        | A contact sheet of many images, with optional real photos in the first row.                                                                     |
+| `scripts/bl.py`           | Finds Blender and runs it headless with an isolated profile.                                                                                    |
+| `download.py`             | Fetches every downloaded asset.                                                                                                                 |
+| `ruff.toml`               | The lint and format rules; `requirements-lint.txt` pins ruff.                                                                                   |
+| `LABELS.md`               | Card geometry, the points circle position and the label format.                                                                                 |
+| `dl/`                     | Downloaded assets, ignored by git; `dl/SOURCES.json` lists each one's URL and license.                                                          |
+| `blender_user/`           | The isolated Blender profile with MPFB and its asset packs, ignored by git.                                                                     |
+| `.venv/`                  | Host Python with numpy, OpenCV and Pillow, ignored by git.                                                                                      |
+| `out/`                    | `raw`, `final`, `labels` and `overlay`: clean render, phone photo, JSON labels and the check overlay, ignored by git.                           |
+| `real/`                   | Real photos of games, for evaluation and comparison only, ignored by git.                                                                       |
 
 ## Setup
 
@@ -82,7 +84,24 @@ python3 scripts/bl.py -P scripts/scene.py -- --scene A --start 0 --count 12 --sa
 .venv/bin/python scripts/batch.py --hours 2
 ```
 
-Each round renders a few images of every scene (8 of A, 6 of B, 4 of C and 1 table of C with `--views`), turns the raw renders into phone photos and deletes the raws, so a run stopped at any point leaves only finished images. To resume, run it again: each scene continues from its highest existing number, from 1000 (5000 for `--views` tables), clear of the small sample batches below them, and leftover raws from a cut-off run are finished first.
+Each round renders a few images of every scene (8 of A, 6 of B, 4 of C and 1 table of C with `--views`), turns the raw renders into phone photos and deletes the raws, so a run stopped at any point leaves only finished images. To resume, run it again: each scene continues from its highest existing number, from 1000 (5000 for `--views` tables), clear of the small sample batches below them, and leftover raws from a cut-off run are finished first. At the end it runs the label check and exits non-zero if it finds a problem.
+
+### Checking the Labels
+
+```sh
+python3 scripts/check_labels.py
+```
+
+It reads every label in `out/labels` and prints one line per problem, then a summary, and exits non-zero on any problem: a card without exactly 4 corners, a visible points circle whose center is outside the image (a circle of a card partly out of frame is not visible, so it may be outside), an image size other than 1500 × 2000 or 2000 × 1500, a label without its photo in `out/final`, and a photo without a label. `--root` points it at another folder holding an `out/`. CI runs it after the scene B render.
+
+## Lint
+
+CI checks the scripts with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. From `tools/synth`:
+
+```sh
+.venv/bin/pip install -r requirements-lint.txt
+.venv/bin/ruff check . && .venv/bin/ruff format --check .   # ruff format . applies the format
+```
 
 ## The Scenes
 
