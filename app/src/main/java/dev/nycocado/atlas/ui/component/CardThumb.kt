@@ -18,6 +18,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.toArgb
@@ -86,16 +87,26 @@ fun CardThumb(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onClickLabel: String? = null,
+    enabled: Boolean = true,
+    // Below 1 for a card that can't be picked: its art and name fade, its sticker outline and shadow stay whole, as on
+    // every other card.
+    fade: Float = 1f,
     behind: @Composable BoxScope.(sink: Dp) -> Unit = {},
 ) {
     val theme = AtlasTheme.colors
     val interactions = remember { MutableInteractionSource() }
     val sink = pressSink(interactions, Shadow.sticker)
-    Column(modifier.rotate(tilt).describedButton(description, interactions, onClickLabel, onClick = onClick)) {
+    Column(
+        modifier
+            .rotate(
+                tilt,
+            ).describedButton(description, interactions, onClickLabel, enabled = enabled, onClick = onClick),
+    ) {
         Box(Modifier.fillMaxWidth().aspectRatio(CARD_RATIO)) {
             behind(sink)
             AsyncImage(
                 model = cardImage(image),
+                alpha = fade,
                 contentDescription = null,
                 modifier =
                     Modifier
@@ -105,7 +116,7 @@ fun CardThumb(
             )
         }
         Row(
-            Modifier.padding(top = Space.s3),
+            Modifier.padding(top = Space.s3).alpha(fade),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

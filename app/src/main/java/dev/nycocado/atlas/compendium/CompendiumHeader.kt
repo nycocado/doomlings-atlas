@@ -34,10 +34,10 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
@@ -63,6 +63,7 @@ import dev.nycocado.atlas.R
 import dev.nycocado.atlas.ui.component.RoundButton
 import dev.nycocado.atlas.ui.component.RoundButtonStyle
 import dev.nycocado.atlas.ui.component.SunsetBand
+import dev.nycocado.atlas.ui.component.collapsing
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
@@ -71,9 +72,17 @@ import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.sticker
-import kotlin.math.roundToInt
 
 internal val CollapseDistance = 96.dp
+
+// A header collapse for a screen with nothing beside its list, kept across recreation. It collapses only while the
+// content can scroll on, so a page that fits keeps its header whole and a short overflow collapses it only that far.
+@Composable
+internal fun rememberHeaderCollapse(canScrollForward: () -> Boolean): HeaderCollapse {
+    val distance = with(LocalDensity.current) { CollapseDistance.toPx() }
+    return rememberSaveable(distance, saver = HeaderCollapse.saver(distance)) { HeaderCollapse(distance) }
+        .also { it.canScrollForward = canScrollForward }
+}
 
 // Collapses the header as the list scrolls down and expands it once the list is back at the top. Handwritten:
 // Material 3's collapsing app bars come with their own TopAppBar, and the design system is our own (ADR 0006).
@@ -111,6 +120,10 @@ internal class HeaderCollapse(
 
     fun fraction() = if (rail) 0f else collapsed / distance
 
+    // Whether the content can still scroll on: the header collapses only as far as it does. The compendium's grid
+    // always can once it holds cards, so it keeps the default.
+    var canScrollForward: () -> Boolean = { true }
+
     // Scrolling the list from code bypasses nested scrolling, so the header is expanded explicitly.
     suspend fun expand() = animate(collapsed, 0f) { value, _ -> collapsed = value }
 
@@ -125,7 +138,7 @@ internal class HeaderCollapse(
         available: Offset,
         source: NestedScrollSource,
     ): Offset {
-        if (rail || available.y >= 0) return Offset.Zero
+        if (rail || available.y >= 0 || !canScrollForward()) return Offset.Zero
         val used = minOf(-available.y, distance - collapsed)
         collapsed += used
         return Offset(0f, -used)
@@ -147,22 +160,21 @@ internal class HeaderCollapse(
         available: Velocity,
     ): Velocity {
         if (!rail && collapsed > 0f && collapsed < distance) {
-            animate(collapsed, if (collapsed < distance / 2) 0f else distance) { value, _ -> collapsed = value }
+            // Settles open, or shut only where the content can take the room.
+            val target =
+                if (collapsed <
+                    distance / 2
+                ) {
+                    0f
+                } else if (canScrollForward()) {
+                    distance
+                } else {
+                    return Velocity.Zero
+                }
+            animate(collapsed, target) { value, _ -> collapsed = value }
         }
         return Velocity.Zero
     }
-}
-
-// Cuts off the top of the content as the header collapses, sliding the rest up. Read at layout, so scrolling skips
-// recomposition.
-private fun Modifier.collapsing(
-    fraction: () -> Float,
-    // The part of the content's height that collapses.
-    height: (Int) -> Int = { it },
-) = clipToBounds().layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints)
-    val hidden = (height(placeable.height) * fraction()).roundToInt()
-    layout(placeable.width, placeable.height - hidden) { placeable.place(0, -hidden) }
 }
 
 @Composable
@@ -290,12 +302,13 @@ private fun InfoButton(
 }
 
 @Composable
-private fun SearchField(
+internal fun SearchField(
     search: TextFieldState,
     modifier: Modifier = Modifier,
+    label: String = stringResource(R.string.search_label),
+    placeholder: String = stringResource(R.string.search_placeholder),
 ) {
     val theme = AtlasTheme.colors
-    val label = stringResource(R.string.search_label)
     val focusManager = LocalFocusManager.current
     Row(
         modifier
@@ -324,7 +337,7 @@ private fun SearchField(
             decorator = { field ->
                 if (search.text.isEmpty()) {
                     BasicText(
-                        stringResource(R.string.search_placeholder),
+                        placeholder,
                         style = AtlasTypography.bodyMd.copy(color = theme.onSurfaceVariant),
                         overflow = TextOverflow.Ellipsis,
                         maxLines = 1,

@@ -2,12 +2,12 @@ package dev.nycocado.atlas.ui.component
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,24 +18,42 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.util.lerp
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.roundToInt
+
+// The dock's destinations that have a screen, in the dock's order.
+enum class DockTab { Cards, Score }
 
 private enum class Destination(
     @param:StringRes val label: Int,
@@ -47,9 +65,23 @@ private enum class Destination(
     Tutorial(R.string.dock_tutorial, R.drawable.ic_dock_tutorial),
 }
 
-// The rail (vertical) shows icons only; labels go to semantics.
+// Set by the app around its screens: the dock of the screen leaving and the dock of the screen arriving are one shared
+// element, so it stays put while the screens crossfade under it.
+val LocalDockTransition = compositionLocalOf<SharedTransitionScope?> { null }
+
+@Composable
+private fun Modifier.sharedDock(): Modifier {
+    val scope = LocalDockTransition.current ?: return this
+    return with(scope) {
+        sharedElement(rememberSharedContentState("dock"), LocalNavAnimatedContentScope.current)
+    }
+}
+
+// The rail (vertical) shows icons only; labels go to semantics. highlight is where the highlight sits, as the position
+// of a tab (0 on Cards, 1 on Score), between them while it slides.
 @Composable
 fun Dock(
+    highlight: Float,
     onCardsClick: () -> Unit,
     onScoreClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -58,6 +90,7 @@ fun Dock(
     val theme = AtlasTheme.colors
     Box(
         modifier
+            .sharedDock()
             .then(
                 if (vertical) {
                     Modifier.width(Sizes.dock)
@@ -67,88 +100,183 @@ fun Dock(
             ).background(theme.inverseSurface, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        if (vertical) {
-            Column(
-                Modifier.padding(vertical = Space.s2),
-                verticalArrangement = Arrangement.spacedBy(Space.s3),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) { Destination.entries.forEach { DockItem(it, vertical, onCardsClick, onScoreClick) } }
-        } else {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = Space.s2),
-                horizontalArrangement = Arrangement.SpaceAround,
-                verticalAlignment = Alignment.CenterVertically,
-            ) { Destination.entries.forEach { DockItem(it, vertical, onCardsClick, onScoreClick) } }
+        DockItems(
+            highlight,
+            vertical,
+            if (vertical) {
+                Modifier.padding(
+                    vertical = Space.s2,
+                )
+            } else {
+                Modifier.fillMaxWidth().padding(horizontal = Space.s2)
+            },
+        ) {
+            Destination.entries.forEach { destination ->
+                val onClick =
+                    when (destination) {
+                        Destination.Cards -> onCardsClick
+                        Destination.Score -> onScoreClick
+                        else -> null
+                    }
+                DockItem(destination, (1 - abs(highlight - destination.ordinal)).coerceIn(0f, 1f), vertical, onClick)
+            }
         }
     }
 }
 
+// Lays the items out, spread across the bar or stacked on the rail, and slides the highlight between the two items
+// around its position, taking their bounds as they are now: an item's label grows as the highlight arrives.
+@Composable
+private fun DockItems(
+    highlight: Float,
+    vertical: Boolean,
+    modifier: Modifier,
+    items: @Composable () -> Unit,
+) {
+    val color = AtlasTheme.colors.highlight
+    Layout(
+        content = {
+            Box(Modifier.background(color, CircleShape))
+            items()
+        },
+        modifier = modifier,
+    ) { measurables, constraints ->
+        val placeables = measurables.drop(1).map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        val gap = Space.s3.roundToPx()
+        val width =
+            if (vertical) {
+                placeables.maxOf { it.width }
+            } else {
+                constraints.maxWidth.takeIf { it != Constraints.Infinity }
+                    ?: placeables.sumOf { it.width }
+            }
+        val height =
+            if (vertical) {
+                placeables.sumOf {
+                    it.height
+                } + gap * (placeables.size - 1)
+            } else {
+                placeables.maxOf { it.height }
+            }
+        // SpaceAround across the bar.
+        val positions =
+            if (vertical) {
+                placeables.runningFold(0) { y, it -> y + it.height + gap }.dropLast(1).map {
+                    (
+                        width -
+                            placeables[0].width
+                    ) /
+                        2 to
+                        it
+                }
+            } else {
+                val space = (width - placeables.sumOf { it.width }).toFloat() / placeables.size
+                var x = space / 2
+                placeables.map { p -> (x.roundToInt() to (height - p.height) / 2).also { x += p.width + space } }
+            }
+        val from = floor(highlight).toInt().coerceIn(placeables.indices)
+        val to = ceil(highlight).toInt().coerceIn(placeables.indices)
+        val fraction = highlight - floor(highlight)
+
+        fun bound(
+            i: Int,
+            start: Boolean,
+            vertical: Boolean,
+        ) = if (vertical) {
+            positions[i].second + if (start) 0 else placeables[i].height
+        } else {
+            positions[i].first + if (start) 0 else placeables[i].width
+        }
+        val start =
+            lerp(
+                bound(from, true, vertical).toFloat(),
+                bound(to, true, vertical).toFloat(),
+                fraction,
+            ).roundToInt()
+        val end =
+            lerp(
+                bound(from, false, vertical).toFloat(),
+                bound(to, false, vertical).toFloat(),
+                fraction,
+            ).roundToInt()
+        val pill =
+            measurables[0].measure(
+                if (vertical) {
+                    Constraints.fixed(placeables[from].width, end - start)
+                } else {
+                    Constraints.fixed(end - start, placeables[from].height)
+                },
+            )
+        layout(width, height) {
+            if (vertical) pill.place(positions[from].first, start) else pill.place(start, positions[from].second)
+            placeables.forEachIndexed { i, it -> it.place(positions[i].first, positions[i].second) }
+        }
+    }
+}
+
+// selected runs from 0 to 1 as the highlight arrives: the icon takes the highlight's ink and, on the bar, the label
+// opens beside it. A destination without a screen yet has no onClick.
 @Composable
 private fun DockItem(
     destination: Destination,
+    selected: Float,
     vertical: Boolean,
-    onCardsClick: () -> Unit,
-    onScoreClick: () -> Unit,
+    onClick: (() -> Unit)?,
 ) {
     val theme = AtlasTheme.colors
     val label = stringResource(destination.label)
-    if (destination == Destination.Cards) {
-        Row(
-            Modifier
-                .height(Sizes.touchTarget)
-                .background(theme.highlight, CircleShape)
-                .clickable(onClick = onCardsClick)
-                .padding(horizontal = if (vertical) Space.s3 else Space.s4)
-                .clearAndSetSemantics {
+    val comingSoon = stringResource(R.string.coming_soon, label)
+    val content = lerp(theme.onInverseSurface, theme.onHighlight, selected)
+    Row(
+        Modifier
+            .height(Sizes.touchTarget)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .clearAndSetSemantics {
+                if (onClick != null) {
                     contentDescription = label
-                    selected = true
-                    onClick { onCardsClick().let { true } }
-                },
-            horizontalArrangement = Arrangement.spacedBy(Space.s2),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Image(
-                painterResource(destination.icon),
-                null,
-                Modifier.size(Sizes.icon),
-                colorFilter = ColorFilter.tint(theme.onHighlight),
-            )
-            if (!vertical) {
-                BasicText(label, style = AtlasTypography.labelLg.copy(color = theme.onHighlight), maxLines = 1)
-            }
-        }
-    } else if (destination == Destination.Score) {
-        Box(
-            Modifier
-                .size(Sizes.touchTarget)
-                .clickable(onClick = onScoreClick)
-                .clearAndSetSemantics {
-                    contentDescription = label
-                    onClick { onScoreClick().let { true } }
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                painterResource(destination.icon),
-                null,
-                Modifier.size(24.dp),
-                colorFilter = ColorFilter.tint(theme.onInverseSurface),
-            )
-        }
-    } else {
-        val comingSoon = stringResource(R.string.coming_soon, label)
-        Box(
-            Modifier.size(Sizes.touchTarget).clearAndSetSemantics {
-                contentDescription = comingSoon
-                disabled()
-            },
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                painterResource(destination.icon),
-                null,
-                Modifier.size(24.dp),
-                colorFilter = ColorFilter.tint(theme.onInverseSurface.copy(alpha = 0.38f)),
+                    this.selected = selected > 0.5f
+                    role = Role.Tab
+                    onClick { onClick().let { true } }
+                } else {
+                    contentDescription = comingSoon
+                    disabled()
+                }
+            }.padding(
+                horizontal = if (vertical) (Sizes.touchTarget - Sizes.icon) / 2 else lerp(13.dp, Space.s4, selected),
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            painterResource(destination.icon),
+            null,
+            Modifier.size(Sizes.icon),
+            colorFilter =
+                ColorFilter.tint(
+                    if (onClick ==
+                        null
+                    ) {
+                        theme.onInverseSurface.copy(alpha = 0.38f)
+                    } else {
+                        content
+                    },
+                ),
+        )
+        if (!vertical && selected > 0f) {
+            BasicText(
+                label,
+                Modifier
+                    .padding(start = Space.s2 * selected)
+                    .alpha(selected)
+                    .layout { measurable, constraints ->
+                        val placeable =
+                            measurable.measure(
+                                constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity),
+                            )
+                        layout((placeable.width * selected).roundToInt(), placeable.height) { placeable.place(0, 0) }
+                    },
+                style = AtlasTypography.labelLg.copy(color = content),
+                maxLines = 1,
+                softWrap = false,
             )
         }
     }
@@ -158,8 +286,19 @@ private fun DockItem(
 @Composable
 internal fun DockPreview() =
     AtlasTheme {
-        Row(Modifier.background(AtlasTheme.colors.surface).padding(Space.s4)) {
-            Dock({}, {}, Modifier.weight(1f))
-            Dock({}, {}, Modifier.padding(start = Space.s4), vertical = true)
+        Row(
+            Modifier.background(AtlasTheme.colors.surface).padding(Space.s4),
+            horizontalArrangement = Arrangement.spacedBy(Space.s4),
+        ) {
+            androidx.compose.foundation.layout.Column(
+                Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(Space.s4),
+            ) {
+                Dock(0f, {}, {})
+                Dock(0.5f, {}, {})
+                Dock(1f, {}, {})
+            }
+            Dock(0f, {}, {}, vertical = true)
+            Dock(1f, {}, {}, vertical = true)
         }
     }
