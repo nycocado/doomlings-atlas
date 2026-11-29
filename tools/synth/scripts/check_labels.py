@@ -14,15 +14,16 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# scene.py's portrait and landscape RES, repeated: scene.py needs bpy, so it can't be imported outside Blender.
 SIZES = {(1500, 2000), (2000, 1500)}
 
 
+def is_number(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
 def is_point(p):
-    return (
-        isinstance(p, list)
-        and len(p) == 2
-        and all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in p)
-    )
+    return isinstance(p, list) and len(p) == 2 and all(map(is_number, p))
 
 
 def check_label(name, label, images):
@@ -54,8 +55,11 @@ def check_label(name, label, images):
         pc = card.get("points_circle")
         if pc is None:
             continue
-        c, r = pc.get("center") if isinstance(pc, dict) else None, pc.get("radius_px") if isinstance(pc, dict) else None
-        if not is_point(c) or not is_point([r, 0]) or r <= 0:
+        if not isinstance(pc, dict):
+            problems.append(f"{where}: points circle is not a JSON object")
+            continue
+        c, r = pc.get("center"), pc.get("radius_px")
+        if not is_point(c) or not is_number(r) or r <= 0:
             problems.append(f"{where}: points circle is not a center and a positive radius")
         elif not isinstance(pc.get("visible"), bool):
             problems.append(f"{where}: points circle visible is not true or false")
@@ -72,7 +76,9 @@ def main():
     a = ap.parse_args()
     labels_dir, final_dir = os.path.join(a.root, "out", "labels"), os.path.join(a.root, "out", "final")
     labels = sorted(f for f in os.listdir(labels_dir) if f.endswith(".json")) if os.path.isdir(labels_dir) else []
-    images = set(f for f in os.listdir(final_dir) if f.endswith(".jpg")) if os.path.isdir(final_dir) else set()
+    images = {f for f in os.listdir(final_dir) if f.endswith(".jpg")} if os.path.isdir(final_dir) else set()
+    if not labels:
+        sys.exit(f"no labels in {labels_dir}")
     problems = 0
 
     def report(file, problem):

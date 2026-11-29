@@ -124,15 +124,6 @@ def mat(name, base=(0.8, 0.8, 0.8), rough=0.5, metal=0.0, coat=0.0, trans=0.0, i
     return m
 
 
-def textured(name, path, rough, spec=0.5, coat=0.0):
-    m = mat(name, rough=rough, spec=spec, coat=coat)
-    t = m.node_tree.nodes.new("ShaderNodeTexImage")
-    t.image = bpy.data.images.load(path, check_existing=True)
-    t.interpolation = "Cubic"
-    m.node_tree.links.new(t.outputs["Color"], m.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
-    return m
-
-
 def prism(name, pts, h, mats, smooth=False):
     """Extrude a 2D outline from z=0 to z=h. Top face gets material 0 with planar UVs over the outline's box,
     sides and bottom material 1."""

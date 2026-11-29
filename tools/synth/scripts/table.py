@@ -15,9 +15,10 @@ import math
 import os
 
 import bpy
-import clutter as cl
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Matrix, Vector
+
+import clutter as cl
 
 S = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAT_W, MAT_H, MAT_T = 0.56, 0.28, 0.002

@@ -2,6 +2,8 @@
 line-length = 120
 # Blender 5.3 bundles Python 3.13; the host scripts need 3.11 for hashlib.file_digest.
 target-version = "py311"
+# The local modules (clutter, table, mh_hand, scene) sort as first-party.
+src = ["scripts"]
 
 [lint]
 # pycodestyle errors, Pyflakes, import order and pyupgrade.
