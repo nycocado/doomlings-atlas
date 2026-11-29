@@ -684,7 +684,11 @@
     "icons": [
       "drop-of-life"
     ],
-    "image": "classic/traits/apex-predator.webp"
+    "image": "classic/traits/apex-predator.webp",
+    "scoring": {
+      "fn": "moreTraitsThanOpponents",
+      "bonus": 4
+    }
   },
   {
     "id": "classic/traits/appealing",
@@ -847,7 +851,11 @@
     "icons": [
       "drop-of-life"
     ],
-    "image": "classic/traits/branches.webp"
+    "image": "classic/traits/branches.webp",
+    "scoring": {
+      "fn": "opponentPairsOfColor",
+      "color": "green"
+    }
   },
   {
     "id": "classic/traits/brave",
@@ -870,7 +878,11 @@
     "icons": [
       "drop-of-life"
     ],
-    "image": "classic/traits/brave.webp"
+    "image": "classic/traits/brave.webp",
+    "scoring": {
+      "fn": "dominantsInHand",
+      "each": 2
+    }
   },
   {
     "id": "classic/traits/brute-strength",
@@ -910,7 +922,10 @@
     "icons": [
       "drop-of-life"
     ],
-    "image": "classic/traits/camouflage.webp"
+    "image": "classic/traits/camouflage.webp",
+    "scoring": {
+      "fn": "handSize"
+    }
   },
   {
     "id": "classic/traits/chromatophores",
@@ -1183,7 +1198,11 @@
     "icons": [
       "drop-of-life"
     ],
-    "image": "classic/traits/egg-clusters.webp"
+    "image": "classic/traits/egg-clusters.webp",
+    "scoring": {
+      "fn": "traitsOfColor",
+      "color": "blue"
+    }
   },
   {
     "id": "classic/traits/eloquence",
@@ -1248,7 +1267,10 @@
     "icons": [
       "worlds-end"
     ],
-    "image": "classic/traits/faith.webp"
+    "image": "classic/traits/faith.webp",
+    "scoring": {
+      "fn": "changeColor"
+    }
   },
   {
     "id": "classic/traits/fangs",
@@ -1460,7 +1482,11 @@
     "icons": [
       "drop-of-life"
     ],
-    "image": "classic/traits/heat-vision.webp"
+    "image": "classic/traits/heat-vision.webp",
+    "scoring": {
+      "fn": "traitsOfColor",
+      "color": "red"
+    }
   },
   {
     "id": "classic/traits/heroic",
@@ -1552,7 +1578,11 @@
     "icons": [
       "drop-of-life"
     ],
-    "image": "classic/traits/immunity.webp"
+    "image": "classic/traits/immunity.webp",
+    "scoring": {
+      "fn": "negativeFaceValues",
+      "each": 2
+    }
   },
   {
     "id": "classic/traits/impatience",
@@ -1924,7 +1954,11 @@
     "icons": [
       "drop-of-life"
     ],
-    "image": "classic/traits/mindful.webp"
+    "image": "classic/traits/mindful.webp",
+    "scoring": {
+      "fn": "traitsOfColor",
+      "color": null
+    }
   },
   {
     "id": "classic/traits/mitochondrion",
@@ -2041,7 +2075,11 @@
     "icons": [
       "drop-of-life"
     ],
-    "image": "classic/traits/overgrowth.webp"
+    "image": "classic/traits/overgrowth.webp",
+    "scoring": {
+      "fn": "traitsOfColor",
+      "color": "green"
+    }
   },
   {
     "id": "classic/traits/pack-behavior",
@@ -2064,7 +2102,10 @@
     "icons": [
       "drop-of-life"
     ],
-    "image": "classic/traits/pack-behavior.webp"
+    "image": "classic/traits/pack-behavior.webp",
+    "scoring": {
+      "fn": "colorPairs"
+    }
   },
   {
     "id": "classic/traits/painted-shell",
@@ -2207,7 +2248,11 @@
     "icons": [
       "drop-of-life"
     ],
-    "image": "classic/traits/pollination.webp"
+    "image": "classic/traits/pollination.webp",
+    "scoring": {
+      "fn": "traitsWithFaceValue",
+      "faceValue": 1
+    }
   },
   {
     "id": "classic/traits/prepper",
@@ -2400,7 +2445,10 @@
     "icons": [
       "drop-of-life"
     ],
-    "image": "classic/traits/saudade.webp"
+    "image": "classic/traits/saudade.webp",
+    "scoring": {
+      "fn": "handColors"
+    }
   },
   {
     "id": "classic/traits/scutes",
@@ -2546,7 +2594,10 @@
       "drop-of-life",
       "worlds-end"
     ],
-    "image": "classic/traits/sentience.webp"
+    "image": "classic/traits/sentience.webp",
+    "scoring": {
+      "fn": "chosenColor"
+    }
   },
   {
     "id": "classic/traits/sneaky",
@@ -2611,7 +2662,11 @@
     "icons": [
       "drop-of-life"
     ],
-    "image": "classic/traits/sticky-secretions.webp"
+    "image": "classic/traits/sticky-secretions.webp",
+    "scoring": {
+      "fn": "traitsOfColor",
+      "color": "purple"
+    }
   },
   {
     "id": "classic/traits/stone-skin",
@@ -2831,7 +2886,11 @@
     "icons": [
       "drop-of-life"
     ],
-    "image": "classic/traits/symbiosis.webp"
+    "image": "classic/traits/symbiosis.webp",
+    "scoring": {
+      "fn": "lowestColorCount",
+      "each": 2
+    }
   },
   {
     "id": "classic/traits/teeth",
@@ -2965,7 +3024,11 @@
     "icons": [
       "drop-of-life"
     ],
-    "image": "classic/traits/tiny.webp"
+    "image": "classic/traits/tiny.webp",
+    "scoring": {
+      "fn": "traitCount",
+      "each": -1
+    }
   },
   {
     "id": "classic/traits/tiny-little-melons",
@@ -3083,7 +3146,11 @@
       "drop-of-life",
       "worlds-end"
     ],
-    "image": "classic/traits/viral.webp"
+    "image": "classic/traits/viral.webp",
+    "scoring": {
+      "fn": "opponentsChosenColor",
+      "each": -1
+    }
   },
   {
     "id": "classic/traits/voracious",
