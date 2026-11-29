@@ -48,3 +48,4 @@ Not an ADR:
 | [0011](0011-yellow-ink-and-effect-ink.md)          | Yellow Ink and an Effect's Ink               | accepted   |
 | [0012](0012-update-check-from-github-releases.md)  | Update Check from GitHub Releases            | accepted   |
 | [0013](0013-small-type-in-effect-text.md)          | Small Type in Effect Text                    | accepted   |
+| [0014](0014-synthetic-training-data-from-blender.md) | Synthetic Training Data from Blender | proposed |
