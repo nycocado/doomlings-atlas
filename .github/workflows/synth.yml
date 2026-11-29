@@ -1,0 +1,88 @@
+# Renders one scene B photo on the CPU on every OS, so the synthetic photo generator keeps running outside the
+# maintainer's machine. Scene B needs no hand, so MPFB is skipped (the other players' arms just don't appear).
+name: Synth
+
+on:
+  pull_request:
+    paths:
+      - tools/synth/**
+      - .github/workflows/synth.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: synth-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BLENDER_VERSION: 5.3.0
+
+jobs:
+  render:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            archive: linux-x64.tar.xz
+          - os: windows-latest
+            archive: windows-x64.zip
+          - os: macos-latest
+            archive: macos-arm64.dmg
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      SYNTH_DEVICE: CPU
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/blender
+          key: blender-${{ env.BLENDER_VERSION }}-${{ matrix.archive }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tools/synth/dl
+          key: synth-dl-${{ hashFiles('tools/synth/download.py') }}
+      - name: Install Blender
+        env:
+          ARCHIVE: blender-${{ env.BLENDER_VERSION }}-${{ matrix.archive }}
+          DIR: ${{ runner.temp }}/blender
+        run: |
+          if [ ! -d "$DIR" ]; then
+            mkdir -p "$DIR" && cd "$DIR"
+            url="https://download.blender.org/release/Blender${BLENDER_VERSION%.*}"
+            curl -sSfLO "$url/$ARCHIVE"
+            curl -sSfL "$url/blender-$BLENDER_VERSION.sha256" | grep " $ARCHIVE\$" > want.sha256
+            python -c "import hashlib, sys; w, n = open(sys.argv[1]).read().split(); g = hashlib.file_digest(open(n, 'rb'), 'sha256').hexdigest(); sys.exit(None if g == w else f'{n}: sha256 {g}, expected {w}')" want.sha256
+            rm want.sha256
+            case "$ARCHIVE" in
+              *.tar.xz) tar xf "$ARCHIVE" ;;
+              *.zip) python -m zipfile -e "$ARCHIVE" . ;;
+              *.dmg) hdiutil attach -quiet -nobrowse -mountpoint mnt "$ARCHIVE" && cp -R mnt/Blender.app . && hdiutil detach -quiet mnt ;;
+            esac
+            rm "$ARCHIVE"
+          fi
+          # Each OS finds Blender a different way, so CI covers a different branch of the launcher's search on each.
+          case "$RUNNER_OS" in
+            Linux) echo "$DIR/blender-$BLENDER_VERSION-linux-x64" >> "$GITHUB_PATH" ;;
+            Windows) echo "SYNTH_BLENDER=$DIR/blender-$BLENDER_VERSION-windows-x64/blender.exe" >> "$GITHUB_ENV" ;;
+            macOS) mkdir -p ~/Applications && ln -s "$DIR/Blender.app" ~/Applications/Blender.app ;;
+          esac
+      - run: pip install -r tools/synth/requirements.txt
+      - run: python tools/synth/download.py --skip-mpfb
+      - name: Render one scene B photo
+        run: |
+          python tools/synth/scripts/bl.py -P tools/synth/scripts/scene.py -- --scene B --start 0 --count 1 --samples 8 | tee render.log
+          grep -qx "DEVICE CPU" render.log
+          python tools/synth/scripts/phone_cam.py --all
+          test -s tools/synth/out/final/b_000.jpg
+          python -c "import json, sys; l = json.load(open(sys.argv[1])); assert l['scene'] == 'B' and l['cards'], l" tools/synth/out/labels/b_000.json

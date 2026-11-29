@@ -45,16 +45,23 @@ def main():
     os.makedirs(f"{T}/out/labels", exist_ok=True)
     deadline = time.time() + a.hours * 3600
     finish_raws()  # leftovers from a run that was cut off
-    made = 0
+    made, seen = 0, set()
     while time.time() < deadline:
         for scene, count, views in ROUND:
             if time.time() >= deadline:
                 break
             start = next_index(scene, views)
-            cmd = [f"{T}/scripts/bl.sh", "-P", f"{T}/scripts/scene.py", "--", "--scene", scene, "--start", str(start),
+            cmd = [sys.executable, f"{T}/scripts/bl.py", "-P", f"{T}/scripts/scene.py", "--", "--scene", scene, "--start", str(start),
                    "--count", str(count), "--samples", str(a.samples)] + (["--views"] if views else [])
             t0 = time.time()
-            out = subprocess.run(cmd, capture_output=True, text=True).stdout
+            run = subprocess.run(cmd, capture_output=True, text=True)
+            out = run.stdout
+            if run.returncode != 0 and "DONE" not in out:
+                sys.exit("Blender failed, last lines of its output:\n" + "\n".join((run.stderr or out).splitlines()[-15:]))
+            for line in out.splitlines():
+                if line.startswith(("BLENDER ", "DEVICE ")) and line not in seen:
+                    seen.add(line)
+                    print(line, flush=True)
             done = out.count("DONE")
             made += done
             finish_raws()

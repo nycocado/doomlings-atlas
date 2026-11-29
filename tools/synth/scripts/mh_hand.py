@@ -6,7 +6,7 @@ add_hand(card_obj, variant, rng, skin_tone, left=False, side=None, eye=None, sho
 The grip is solved in the rig's rest space (fingers flexed about anatomical axes onto a plane, the thumb fitted
 onto the other side of it), then the wrist, elbow and shoulder are solved so the arm runs from the given
 shoulder to the card, picking the card's turn about its normal (within `roll`) that is easiest on the wrist.
-Needs Blender started through bl.sh (the isolated profile where MPFB and its asset packs are installed).
+Needs Blender started through bl.py (the isolated profile where MPFB and its asset packs are installed).
 """
 import bpy, bmesh, math, os, random
 from mathutils import Vector, Matrix, Quaternion
