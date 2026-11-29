@@ -3,7 +3,9 @@ package dev.nycocado.atlas.scoring
 import dev.nycocado.atlas.card.CardLibrary
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 // Card ids and texts from assets/doomlings/classic/cards.json; "Expansion" stands for a set not scored yet.
@@ -119,6 +121,13 @@ class SavedGameTest {
         assertEquals(game, game.removePlayer(-1))
         assertEquals(game, game.pickCatastrophe(3, ended[1]))
         assertEquals(game, game.pickCatastrophe(-1, ended[1]))
+    }
+
+    @Test
+    fun aGameIsUntouchedUntilItHasAPlayerOrACatastrophe() {
+        assertTrue(SavedGame(startedAt = Instant.parse("2026-11-29T14:32:00Z")).untouched)
+        assertFalse(SavedGame().withPlayer(ana).untouched)
+        assertFalse(SavedGame().pickCatastrophe(2, ended[2]).untouched)
     }
 
     @Test

@@ -20,6 +20,9 @@ data class SavedGame(
 ) {
     fun encode(): String = Json.encodeToString(this)
 
+    // Started and left without a player or a catastrophe: nothing worth keeping, so it counts as no game.
+    val untouched: Boolean get() = players.isEmpty() && catastrophes.all { it == null }
+
     fun withPlayer(player: SavedPlayer): SavedGame =
         copy(players = players + player).takeIf { players.size < MAX_PLAYERS && it.followsTheRules } ?: this
 
