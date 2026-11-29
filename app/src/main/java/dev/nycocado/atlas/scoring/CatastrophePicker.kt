@@ -25,6 +25,9 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -33,13 +36,17 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nycocado.atlas.R
+import dev.nycocado.atlas.card.CardKind
 import dev.nycocado.atlas.card.CardLanguage
 import dev.nycocado.atlas.card.CardTranslations
+import dev.nycocado.atlas.card.Catastrophe
 import dev.nycocado.atlas.compendium.CardMargin
 import dev.nycocado.atlas.compendium.CellGapAcross
 import dev.nycocado.atlas.compendium.CellGapDown
+import dev.nycocado.atlas.compendium.CompendiumFilter
 import dev.nycocado.atlas.compendium.GridSidePadding
 import dev.nycocado.atlas.compendium.SearchField
+import dev.nycocado.atlas.compendium.filterCompendium
 import dev.nycocado.atlas.compendium.rememberHeaderCollapse
 import dev.nycocado.atlas.compendium.tiltAt
 import dev.nycocado.atlas.ui.component.BlankCardImages
@@ -62,16 +69,32 @@ fun CatastrophePickerScreen(
 ) {
     val game by viewModel.game.collectAsStateWithLifecycle()
     val library by viewModel.library.collectAsStateWithLifecycle()
-    val picked = game?.catastrophes.orEmpty()
+    val search = rememberTextFieldState()
+    // Searched as the compendium searches: printed name or card language, accents aside, typos forgiven.
+    val shown =
+        library.cards
+            .orEmpty()
+            .filterCompendium(
+                CompendiumFilter(CardKind.Catastrophe, search.text.toString(), sets = scoredSets),
+                translations,
+                language,
+            ).filterIsInstance<Catastrophe>()
+            .map { it.named(translations, language) }
+    // The screen leaves after a pick; a second tap while it fades out must not replace the first.
+    var picked by remember { mutableStateOf(false) }
     CatastrophePicker(
         slot,
-        library.scoredCatastrophes.map { it.named(translations, language) }.sortedBy { it.name },
-        picked,
+        shown,
+        game?.catastrophes.orEmpty(),
         onPick = {
-            viewModel.pickCatastrophe(slot, it)
-            onBack()
+            if (!picked) {
+                picked = true
+                viewModel.pickCatastrophe(slot, it)
+                onBack()
+            }
         },
         onBack = onBack,
+        search = search,
     )
 }
 
@@ -90,6 +113,7 @@ internal fun ordinal(slot: Int) =
 @Composable
 internal fun CatastrophePicker(
     slot: Int,
+    // The ones the search leaves, in its order.
     catastrophes: List<NamedCatastrophe>,
     // The game's catastrophe ids by slot, null where none is picked.
     picked: List<String?>,
@@ -98,8 +122,6 @@ internal fun CatastrophePicker(
     search: TextFieldState = rememberTextFieldState(),
 ) {
     val theme = AtlasTheme.colors
-    val query = search.text.toString().trim()
-    val shown = catastrophes.filter { query.isEmpty() || it.name.contains(query, ignoreCase = true) }
     val navigation = WindowInsets.navigationBars.asPaddingValues()
     val grid = rememberLazyGridState()
     val collapse = rememberHeaderCollapse { grid.canScrollForward }
@@ -146,7 +168,7 @@ internal fun CatastrophePicker(
                     androidx.compose.foundation.layout.Arrangement
                         .spacedBy(CellGapDown),
             ) {
-                itemsIndexed(shown, key = { _, it -> it.id }) { index, catastrophe ->
+                itemsIndexed(catastrophes, key = { _, it -> it.id }) { index, catastrophe ->
                     val usedAt = picked.indexOf(catastrophe.id).takeIf { it >= 0 && it != slot }
                     PickerCard(catastrophe, usedAt, tiltAt(index), Modifier.animateItem()) { onPick(catastrophe.id) }
                 }
@@ -186,7 +208,7 @@ private fun PickerCard(
                     .offset(Space.s2, Space.s2)
                     .background(theme.inverseSurface, CircleShape)
                     .border(Stroke.thin, theme.outline, CircleShape)
-                    .padding(horizontal = 10.dp, vertical = 3.dp),
+                    .padding(horizontal = Space.s2, vertical = 2.dp),
                 style = AtlasTypography.labelSm.copy(color = theme.onInverseSurface),
             )
         }
