@@ -31,6 +31,8 @@ The images it renders contain card art, © Doomlings LLC and used with permissio
 
 ## Setup
 
+For now the generator runs **only on Linux, with an NVIDIA GPU**: Blender comes as a Flatpak, launched by a bash script, and Cycles is set to OptiX. Other GPUs, CPU-only rendering, a native Blender install and Windows or macOS come with #293.
+
 - **Blender 5.3 as a Flatpak** (`org.blender.Blender`), rendering with Cycles on an NVIDIA GPU with OptiX. `scripts/bl.sh` grants the Flatpak this folder and the repo's `assets/` (read only), and points `BLENDER_USER_RESOURCES` at `blender_user/`, so it never touches your own Blender.
 - **Denoiser:** OpenImageDenoise. The OptiX denoiser fails inside the Flatpak ("Failed to create OptiX denoiser").
 - **Install Blender first**, before `download.py`, which installs MPFB through it: `flatpak install flathub org.blender.Blender` (version 5.3).
@@ -241,6 +243,7 @@ On a mid-range laptop GPU (RTX 4060 Laptop), 2000 × 1500, 128 samples:
   - the thumb sometimes climbs a third of the card, more than "near the edge";
   - in `support`, a tucked finger can stay too straight below the card.
 - **Backs:** only Classic's back images exist (traits and Ages); the draw pile always uses the trait back.
+- **Linux and NVIDIA only** for now (see [Setup](#setup)).
 - **Domain gap:** however plausible, these are not photos, so the scanner must be evaluated on real ones.
 
 ## Sources (Fetched by `download.py`)
