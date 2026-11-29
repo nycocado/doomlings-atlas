@@ -228,6 +228,7 @@ class ScoringTest {
             Breakdown(
                 FaceValues(traits = 3, total = 4),
                 listOf(RuleValue(pile[0], 1, Counted.SameName), RuleValue(fortunate, 1, Counted.CardsInHand)),
+                opponentRules = emptyList(),
                 manualAdjustment = 2,
             ),
             score.breakdown,
