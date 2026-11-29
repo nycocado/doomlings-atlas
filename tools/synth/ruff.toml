@@ -1,0 +1,12 @@
+# Lint and format of the synthetic photo generator, run in CI by synth.yml (see README.md).
+line-length = 120
+# Blender 5.3 bundles Python 3.13; the host scripts need 3.11 for hashlib.file_digest.
+target-version = "py311"
+# The local modules (clutter, table, mh_hand, scene) sort as first-party.
+src = ["scripts"]
+
+[lint]
+# pycodestyle errors, Pyflakes, import order and pyupgrade.
+select = ["E4", "E7", "E9", "F", "I", "UP"]
+# Kept as written: short lambdas, %-formatted messages and the short names l and I.
+ignore = ["E731", "E741", "UP031"]

@@ -1,0 +1,7 @@
+# Downloaded assets, the isolated Blender profile, the venv and everything rendered: see README.md.
+/dl/
+/blender_user/
+/.venv/
+/out/
+/real/
+__pycache__/
