@@ -25,11 +25,14 @@ private fun equalShares(n: Int) = List(n) { 1f / n }
 // The Classic Gene Pool cards a player can have, by the color in the card's id (classic/gene-pools/<color>), with
 // their name and colors. A card missing here has no player colors yet.
 enum class PlayerCard(
+    // The card's name for a player picking it ("Blue Gene Pool"), and the color alone, under its token.
     @param:StringRes val label: Int,
+    @param:StringRes val shortName: Int,
     val colors: PlayerColors,
 ) {
     Blue(
         R.string.gene_pool_blue,
+        R.string.gene_pool_name_blue,
         PlayerColors(
             listOf(Color(0xFF5065A2), Color(0xFF0AA6D1), Color(0xFF415685)),
             equalShares(3),
@@ -42,6 +45,7 @@ enum class PlayerCard(
     ),
     Black(
         R.string.gene_pool_black,
+        R.string.gene_pool_name_black,
         PlayerColors(
             listOf(Color(0xFF2E2B29), Color(0xFFB06F2C), Color(0xFF57514B)),
             listOf(0.5f, 0.2f, 0.3f),
@@ -55,6 +59,7 @@ enum class PlayerCard(
     ),
     Rainbow(
         R.string.gene_pool_rainbow,
+        R.string.gene_pool_name_rainbow,
         PlayerColors(
             listOf(Color(0xFF3A9929), Color(0xFFE3C93C), Color(0xFFD8344A), Color(0xFFB42A80), Color(0xFF5B5AA8)),
             equalShares(5),
@@ -67,6 +72,7 @@ enum class PlayerCard(
     ),
     Pink(
         R.string.gene_pool_pink,
+        R.string.gene_pool_name_pink,
         PlayerColors(
             listOf(Color(0xFF5F4290), Color(0xFFB22075), Color(0xFF80B5BD)),
             equalShares(3),
@@ -79,6 +85,7 @@ enum class PlayerCard(
     ),
     Green(
         R.string.gene_pool_green,
+        R.string.gene_pool_name_green,
         PlayerColors(
             listOf(Color(0xFF526C4F), Color(0xFFC7B32C), Color(0xFF86AC3C)),
             equalShares(3),
@@ -91,6 +98,7 @@ enum class PlayerCard(
     ),
     Orange(
         R.string.gene_pool_orange,
+        R.string.gene_pool_name_orange,
         PlayerColors(
             listOf(Color(0xFFC9361A), Color(0xFFE0A92A), Color(0xFFF07A3A)),
             equalShares(3),

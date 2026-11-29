@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import javax.inject.Inject
+import kotlin.time.Clock
 
 @Serializable
 enum class GameStep { Match, Piles, Result }
@@ -49,7 +50,15 @@ class GameViewModel
         // Replaces any game in progress.
         fun startGame() {
             openStep(GameStep.Match)
-            save(SavedGame())
+            save(SavedGame(startedAt = Clock.System.now()))
+        }
+
+        // A game left without a player or a catastrophe is no game: it goes, file and all.
+        fun dropUntouchedGame() {
+            if (mutableGame.value?.untouched == true) {
+                mutableGame.value = null
+                store.clear()
+            }
         }
 
         fun addPlayer(

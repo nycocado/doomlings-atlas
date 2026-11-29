@@ -26,6 +26,10 @@ class GameStore(
             null
         }
 
+    fun clear() {
+        file.delete()
+    }
+
     fun save(game: SavedGame) {
         val out = file.startWrite()
         try {
