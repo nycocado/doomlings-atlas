@@ -318,6 +318,32 @@ sealed interface ScoringRule {
             game: FinishedGame,
         ): RuleValue? = null
     }
+
+    // Prepper: it scores nothing itself, but its choice picks the catastrophe the game ends on (FinishedGame.ending).
+    @Serializable
+    @SerialName("chooseCatastrophe")
+    data object ChooseCatastrophe : ScoringRule {
+        override val needs = setOf(PlayerInput.PrepperCatastrophe)
+
+        override fun count(
+            card: Trait,
+            player: Player,
+            game: FinishedGame,
+        ): RuleValue? = null
+    }
+
+    // Denial: it scores nothing itself, but its choice exempts its player from the 3rd catastrophe's World's End.
+    @Serializable
+    @SerialName("ignoreCatastrophe")
+    data object IgnoreCatastrophe : ScoringRule {
+        override val needs = setOf(PlayerInput.DenialIgnored)
+
+        override fun count(
+            card: Trait,
+            player: Player,
+            game: FinishedGame,
+        ): RuleValue? = null
+    }
 }
 
 @Serializable
@@ -329,7 +355,16 @@ enum class Zone {
     AllPiles,
 }
 
-enum class PlayerInput { Hand, GenePoolSize, SentienceColor, ViralColor, FaithColors }
+enum class PlayerInput {
+    Hand,
+    GenePoolSize,
+    SentienceColor,
+    ViralColor,
+    FaithColors,
+    PrepperCatastrophe,
+    DenialIgnored,
+    DrawnTrait,
+}
 
 // What a rule counted, as data: the app writes it in the interface language ("4 Kidneys").
 sealed interface Counted {
@@ -376,6 +411,26 @@ sealed interface Counted {
     data object DominantsInHand : Counted
 
     data object ColorsInHand : Counted
+
+    data object MissingColors : Counted
+
+    // Grey Goo and Overpopulation: the player's traits against the most, or the fewest, of any player.
+    data class TraitsAgainst(
+        val traits: Int,
+        val target: Int,
+    ) : Counted
+
+    // AI Takeover's non-dominant colorless traits, each worth `worth`.
+    data class ColorlessTraitsWorth(
+        val worth: Int,
+    ) : Counted
+
+    // Deus Ex Machina's drawn trait, which the app writes in the card language.
+    data class DrawnTrait(
+        val trait: Trait,
+    ) : Counted
+
+    data object IgnoredByDenial : Counted
 
     // The rule needs a choice the player hasn't made, so the app asks for it.
     data object ChoiceMissing : Counted

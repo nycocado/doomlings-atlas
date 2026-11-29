@@ -4,6 +4,7 @@ import dev.nycocado.atlas.compendium.CompendiumFilter
 import dev.nycocado.atlas.compendium.filterCompendium
 import dev.nycocado.atlas.compendium.inSetsOf
 import dev.nycocado.atlas.scoring.ScoringRule
+import dev.nycocado.atlas.scoring.WorldsEndRule
 import dev.nycocado.atlas.scoring.scoredSets
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -411,8 +412,12 @@ class CardDataIntegrityTest {
             emptyList(),
             CardAssets.cardsByFolder.values.flatten().mapNotNull { card ->
                 val rule = card["scoring"] ?: return@mapNotNull null
-                runCatching { Json.decodeFromJsonElement<ScoringRule>(rule) }
-                    .exceptionOrNull()
+                runCatching {
+                    when (card.getValue("type").jsonPrimitive.content) {
+                        "catastrophe" -> Json.decodeFromJsonElement<WorldsEndRule>(rule)
+                        else -> Json.decodeFromJsonElement<ScoringRule>(rule)
+                    }
+                }.exceptionOrNull()
                     ?.let { "${card.getValue("id").jsonPrimitive.content}: ${it.message}" }
             },
         )

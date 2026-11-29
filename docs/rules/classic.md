@@ -58,6 +58,12 @@ Flipping the 3rd catastrophe ends the game. No more turns are taken and the 1st 
 2. Face value of every trait in your trait pile. Compass-star ("value is equal to") traits count as 0 here.
 3. Bonuses and modifiers from traits with the Drop of Life icon.
 
+Readings of the card text, decided with the maintainer:
+
+- **Denial** exempts its player only from the 3rd catastrophe's World's End; if Prepper chose another catastrophe, it counts for them too. A player exempted by Denial still counts when Grey Goo or Overpopulation looks for the most or fewest traits.
+- **AI Takeover** leaves dominant colorless traits untouched. Each other colorless trait is worth 2 in place of its face value, and its own scoring effect is ignored.
+- **Deus Ex Machina** adds at most +5. A negative face value counts as it is, a compass star as 0.
+
 Tie: each tied player draws a trait from the deck and adds only its face value.
 
 ## Detailed Rules

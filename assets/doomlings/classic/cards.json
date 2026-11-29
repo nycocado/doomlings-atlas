@@ -329,7 +329,11 @@
       }
     ],
     "genePool": -1,
-    "image": "classic/catastrophes/ai-takeover.webp"
+    "image": "classic/catastrophes/ai-takeover.webp",
+    "scoring": {
+      "fn": "colorlessWorth",
+      "worth": 2
+    }
   },
   {
     "id": "classic/catastrophes/deus-ex-machina",
@@ -346,7 +350,11 @@
       }
     ],
     "genePool": 0,
-    "image": "classic/catastrophes/deus-ex-machina.webp"
+    "image": "classic/catastrophes/deus-ex-machina.webp",
+    "scoring": {
+      "fn": "drawnTrait",
+      "max": 5
+    }
   },
   {
     "id": "classic/catastrophes/glacial-meltdown",
@@ -380,7 +388,11 @@
       }
     ],
     "genePool": 0,
-    "image": "classic/catastrophes/grey-goo.webp"
+    "image": "classic/catastrophes/grey-goo.webp",
+    "scoring": {
+      "fn": "mostTraits",
+      "points": -5
+    }
   },
   {
     "id": "classic/catastrophes/ice-age",
@@ -397,7 +409,12 @@
       }
     ],
     "genePool": -1,
-    "image": "classic/catastrophes/ice-age.webp"
+    "image": "classic/catastrophes/ice-age.webp",
+    "scoring": {
+      "fn": "traitsOfColor",
+      "color": "red",
+      "each": -1
+    }
   },
   {
     "id": "classic/catastrophes/mass-extinction",
@@ -465,7 +482,11 @@
       }
     ],
     "genePool": 1,
-    "image": "classic/catastrophes/overpopulation.webp"
+    "image": "classic/catastrophes/overpopulation.webp",
+    "scoring": {
+      "fn": "fewestTraits",
+      "points": 4
+    }
   },
   {
     "id": "classic/catastrophes/pulse-event",
@@ -499,7 +520,12 @@
       }
     ],
     "genePool": -1,
-    "image": "classic/catastrophes/retrovirus.webp"
+    "image": "classic/catastrophes/retrovirus.webp",
+    "scoring": {
+      "fn": "traitsOfColor",
+      "color": "green",
+      "each": -1
+    }
   },
   {
     "id": "classic/catastrophes/solar-flare",
@@ -516,7 +542,12 @@
       }
     ],
     "genePool": -1,
-    "image": "classic/catastrophes/solar-flare.webp"
+    "image": "classic/catastrophes/solar-flare.webp",
+    "scoring": {
+      "fn": "traitsOfColor",
+      "color": "purple",
+      "each": -1
+    }
   },
   {
     "id": "classic/catastrophes/super-volcano",
@@ -533,7 +564,12 @@
       }
     ],
     "genePool": -1,
-    "image": "classic/catastrophes/super-volcano.webp"
+    "image": "classic/catastrophes/super-volcano.webp",
+    "scoring": {
+      "fn": "traitsOfColor",
+      "color": "blue",
+      "each": -1
+    }
   },
   {
     "id": "classic/catastrophes/the-big-one",
@@ -550,7 +586,11 @@
       }
     ],
     "genePool": -1,
-    "image": "classic/catastrophes/the-big-one.webp"
+    "image": "classic/catastrophes/the-big-one.webp",
+    "scoring": {
+      "fn": "missingColors",
+      "each": -2
+    }
   },
   {
     "id": "classic/catastrophes/the-four-horsemen",
@@ -1091,7 +1131,10 @@
     "dominant": true,
     "subspecies": [],
     "icons": [],
-    "image": "classic/traits/denial.webp"
+    "image": "classic/traits/denial.webp",
+    "scoring": {
+      "fn": "ignoreCatastrophe"
+    }
   },
   {
     "id": "classic/traits/directly-register",
@@ -2274,7 +2317,10 @@
     "icons": [
       "worlds-end"
     ],
-    "image": "classic/traits/prepper.webp"
+    "image": "classic/traits/prepper.webp",
+    "scoring": {
+      "fn": "chooseCatastrophe"
+    }
   },
   {
     "id": "classic/traits/propagation",
