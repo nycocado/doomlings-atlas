@@ -60,8 +60,12 @@ import dev.nycocado.atlas.compendium.SearchFieldPreview
 import dev.nycocado.atlas.compendium.SearchFieldTypedPreview
 import dev.nycocado.atlas.compendium.SetsChipPreview
 import dev.nycocado.atlas.compendium.SetsListPreview
+import dev.nycocado.atlas.scoring.CatastropheListPreview
+import dev.nycocado.atlas.scoring.ConfirmQuestionPreview
 import dev.nycocado.atlas.scoring.GameMatchPreview
 import dev.nycocado.atlas.scoring.GameNonePreview
+import dev.nycocado.atlas.scoring.PillButtonsPreview
+import dev.nycocado.atlas.scoring.PlayerEditorPreview
 import dev.nycocado.atlas.ui.component.CardStackPreview
 import dev.nycocado.atlas.ui.component.CardThumbPreview
 import dev.nycocado.atlas.ui.component.DockPreview
@@ -122,6 +126,26 @@ fun GameMatchFontScale200Screenshot() = GameMatchPreview()
 @PreviewLightDark
 @Composable
 fun GameNoneScreenshot() = GameNonePreview()
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun PlayerEditorScreenshot() = PlayerEditorPreview()
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun CatastropheListScreenshot() = CatastropheListPreview()
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun ConfirmQuestionScreenshot() = ConfirmQuestionPreview()
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun PillButtonsScreenshot() = PillButtonsPreview()
 
 @PreviewTest
 @PreviewLightDark

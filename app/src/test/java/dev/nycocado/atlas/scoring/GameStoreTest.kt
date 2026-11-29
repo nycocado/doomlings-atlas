@@ -32,6 +32,14 @@ class GameStoreTest {
     }
 
     @Test
+    fun aFileThatCantBeReadIsNoGame() {
+        // A folder where the file should be: reading it fails.
+        file.mkdirs()
+
+        assertNull(GameStore(file).load())
+    }
+
+    @Test
     fun aFileThatNoLongerReadsIsNoGame() {
         file.writeText("{\"players\": 3}")
 

@@ -111,7 +111,7 @@
 
     <string name="game_title">Recuento final</string>
     <string name="step_match">Partida</string>
-    <string name="step_piles">Piles</string>
+    <string name="step_piles">Pilas</string>
     <string name="step_result">Resultado</string>
     <string name="no_game">No hay ninguna partida en curso. Termina una en la mesa y cuéntala aquí.</string>
     <string name="start_game">Empezar una partida</string>
@@ -127,11 +127,11 @@
     <string name="player_name">Nombre</string>
     <string name="player_score">%1$s, %2$s</string>
     <string name="at_least_two_players">Una partida tiene de 2 a 6 jugadores: añade al menos 2.</string>
-    <string name="catastrophes_in_order">Catástrofes, en orden</string>
+    <string name="catastrophes_in_order">Catastrophes, en orden</string>
     <string name="third_ends">la 3.ª la termina</string>
-    <string name="catastrophe_slot">Catástrofe %1$d</string>
-    <string name="pick_catastrophe">Elige una catástrofe</string>
-    <string name="scored_sets_notice">La puntuación cubre solo los sets cuyo recuento está listo: %1$s.</string>
+    <string name="catastrophe_slot">Catastrophe %1$d</string>
+    <string name="pick_catastrophe">Elige una catastrophe</string>
+    <string name="scored_sets_notice">La puntuación cubre solo las colecciones cuyo recuento está listo: %1$s.</string>
     <string name="gene_pool_blue">Gene Pool azul</string>
     <string name="gene_pool_black">Gene Pool negro</string>
     <string name="gene_pool_rainbow">Gene Pool arcoíris</string>

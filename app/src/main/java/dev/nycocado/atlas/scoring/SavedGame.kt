@@ -18,7 +18,13 @@ class GameStore(
 ) {
     private val file = AtomicFile(file)
 
-    fun load(): SavedGame? = file.baseFile.takeIf { it.exists() }?.let { SavedGame.decode(String(file.readFully())) }
+    // A file that can't be read counts as no game, like one that no longer decodes.
+    fun load(): SavedGame? =
+        try {
+            file.baseFile.takeIf { it.exists() }?.let { SavedGame.decode(String(file.readFully())) }
+        } catch (_: IOException) {
+            null
+        }
 
     fun save(game: SavedGame) {
         val out = file.startWrite()

@@ -148,7 +148,11 @@ fun AtlasApp() {
                 }
                 entry<GameKey> {
                     StatusBarIcons(dark = false)
-                    GameScreen(hiltViewModel()) { backStack.leave(GameKey) }
+                    GameScreen(
+                        hiltViewModel(),
+                        viewModel.translations.collectAsStateWithLifecycle().value,
+                        viewModel.cardLanguage.collectAsStateWithLifecycle().value,
+                    ) { backStack.leave(GameKey) }
                 }
                 entry<AboutKey> {
                     StatusBarIcons(dark = false)

@@ -1,9 +1,11 @@
 package dev.nycocado.atlas
 
+import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -14,9 +16,12 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import dagger.hilt.android.testing.HiltAndroidTest
+import dev.nycocado.atlas.scoring.SavedGame
+import dev.nycocado.atlas.scoring.SavedPlayer
 import dev.nycocado.atlas.scoring.scoredSets
 import dev.nycocado.atlas.ui.component.pointsText
 import org.junit.Test
+import java.io.File
 
 // Catastrophe names from assets/doomlings/classic/cards.json; the Classic set is "Test Base" in the test data.
 @HiltAndroidTest
@@ -232,6 +237,67 @@ class GameMatchTest : AtlasBehaviorTest() {
         val notice = compose.onNode(hasText(TEST_BASE_SET, substring = true))
         notice.performScrollTo().assertIsDisplayed()
         compose.onNode(hasText(TEST_EXPANSION_SET, substring = true)).assertDoesNotExist()
+    }
+
+    @Test
+    fun aNewGameClosesTheOldGamesEditor() {
+        openScore()
+        startGame()
+        addPlayer("Ana", R.string.gene_pool_blue)
+        token("Ana").performClick()
+
+        text(R.string.new_game).performScrollTo().performClick()
+        assertAccessible()
+        text(R.string.replace_game).performClick()
+
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+        button(R.string.add_player).performClick()
+        compose.onNode(hasSetTextAction()).assert(hasText("Ana", substring = true).not())
+        genePool(R.string.gene_pool_blue).assertIsDisplayed()
+    }
+
+    @Test
+    fun theEditorTakesTheFocusOnTheName() {
+        openScore()
+        startGame()
+        button(R.string.add_player).performClick()
+
+        compose.onNode(hasSetTextAction()).assertIsFocused()
+        assertAccessible()
+    }
+
+    @Test
+    fun aPlayerWhoseCardLeftTheDataCanStillBeRemoved() {
+        val game =
+            SavedGame(
+                listOf(
+                    SavedPlayer("Ana", "classic/gene-pools/retired"),
+                    SavedPlayer("Bruno", "classic/gene-pools/blue"),
+                ),
+            )
+        File(context.filesDir, "game.json").writeText(game.encode())
+        openScore()
+
+        token("Ana").performClick()
+        text(R.string.remove_player).performClick()
+
+        token("Ana").assertDoesNotExist()
+        token("Bruno").assertIsDisplayed()
+    }
+
+    @Test
+    fun catastrophesGoByTheirNameInTheCardLanguage() {
+        context
+            .getSharedPreferences(APP_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(CARD_LANGUAGE, "pt")
+            .commit()
+        openScore()
+        startGame()
+
+        pickCatastrophe(1, "Era Glacial")
+
+        slot(1).assertContentDescriptionContains("Era Glacial")
     }
 
     private fun SemanticsNodeInteraction.assertContentDescriptionContains(text: String) =

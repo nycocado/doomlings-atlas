@@ -2,7 +2,6 @@ package dev.nycocado.atlas.ui.component
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -45,10 +44,10 @@ import coil3.compose.LocalAsyncImagePreviewHandler
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.FocusRing
+import dev.nycocado.atlas.ui.theme.PlayerCard
 import dev.nycocado.atlas.ui.theme.PlayerColors
-import dev.nycocado.atlas.ui.theme.PlayerPalette
 import dev.nycocado.atlas.ui.theme.Space
-import dev.nycocado.atlas.ui.theme.Stroke
+import dev.nycocado.atlas.ui.theme.sticker
 import androidx.compose.ui.graphics.drawscope.Stroke as StrokeStyle
 
 // The creature cut out of a Gene Pool card (classic/gene-pools/<color>.webp → classic/gene-pools/creatures/<color>.webp),
@@ -56,43 +55,44 @@ import androidx.compose.ui.graphics.drawscope.Stroke as StrokeStyle
 fun creatureImage(genePoolImage: String) =
     "file:///android_asset/cards/${genePoolImage.replace("gene-pools/", "gene-pools/creatures/")}"
 
-// The color part of a Gene Pool card's id, which keys its player colors.
-fun genePoolColor(genePoolId: String) = genePoolId.substringAfterLast('/')
-
-// The disc of docs/design.md's player token: the frame's blocks, the mid step, the center, then the creature.
+// The disc of docs/design.md's player token: the frame's blocks, the mid step, the center, then the creature. A card
+// with no player colors, as one that left the data, gets a plain sticker disc, so its player can still be edited.
 @Composable
 fun PlayerDisc(
     genePoolId: String,
-    genePoolImage: String,
+    // null when the card isn't in the data.
+    genePoolImage: String?,
     size: Dp,
     modifier: Modifier = Modifier,
-    // The editing state, or a picker's choice: a ring of surface, then one of outline.
+    // The editing state, or a picker's choice: a ring of surface, then one of outline, 3dp each, drawn around the disc
+    // as the color disc filter does, so the disc keeps its size.
     ringed: Boolean = false,
 ) {
     val theme = AtlasTheme.colors
-    val colors = PlayerPalette[genePoolColor(genePoolId)] ?: return
+    val card = PlayerCard.of(genePoolId)
     Box(
         modifier
             .size(size)
-            .then(
+            .drawBehind {
                 if (ringed) {
-                    Modifier
-                        .border(Stroke.strong, theme.outline, CircleShape)
-                        .padding(3.dp)
-                        .border(3.dp, theme.surface, CircleShape)
-                        .padding(3.dp)
-                } else {
-                    Modifier
-                },
-            ),
+                    val ring = 3.dp.toPx()
+                    val radius = this.size.minDimension / 2
+                    drawCircle(theme.surface, radius + ring / 2, style = StrokeStyle(ring))
+                    drawCircle(theme.outline, radius + ring * 1.5f, style = StrokeStyle(ring))
+                }
+            },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.fillMaxSize()) { drawDisc(colors) }
-        AsyncImage(
-            model = creatureImage(genePoolImage),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(0.78f),
-        )
+        if (card == null || genePoolImage == null) {
+            Box(Modifier.fillMaxSize().sticker(CircleShape, theme.surfaceSticker, theme.outline))
+        } else {
+            Canvas(Modifier.fillMaxSize()) { drawDisc(card.colors) }
+            AsyncImage(
+                model = creatureImage(genePoolImage),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(0.78f),
+            )
+        }
     }
 }
 
@@ -112,7 +112,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDisc(colors: Pl
 fun PlayerToken(
     name: String,
     genePoolId: String,
-    genePoolImage: String,
+    genePoolImage: String?,
     description: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -213,7 +213,7 @@ fun GenePoolChoice(
                 role = Role.RadioButton
                 onClick { onClick().let { true } }
             },
-    ) { PlayerDisc(genePoolId, genePoolImage, 52.dp, ringed = chosen) }
+    ) { PlayerDisc(genePoolId, genePoolImage, 52.dp, Modifier.padding(6.dp), ringed = chosen) }
 }
 
 private val TokenSize = 64.dp
@@ -247,6 +247,7 @@ internal fun PlayerTokenPreview() =
                     editing = true,
                 )
                 PlayerToken("Carla", "classic/gene-pools/rainbow", "classic/gene-pools/rainbow.webp", "Carla", {})
+                PlayerToken("Davi", "retired/gene-pools/gone", null, "Davi", {})
                 AddPlayerToken("Add player", {})
             }
         }
@@ -261,8 +262,14 @@ internal fun GenePoolChoicesPreview() =
                 Modifier.background(AtlasTheme.colors.surface).padding(Space.s4),
                 horizontalArrangement = Arrangement.spacedBy(Space.s2),
             ) {
-                PlayerPalette.keys.forEachIndexed { i, color ->
-                    GenePoolChoice("classic/gene-pools/$color", "classic/gene-pools/$color.webp", color, i == 1, {})
+                PlayerCard.entries.forEachIndexed { i, card ->
+                    GenePoolChoice(
+                        "classic/gene-pools/${card.key}",
+                        "classic/gene-pools/${card.key}.webp",
+                        card.key,
+                        i == 1,
+                        {},
+                    )
                 }
             }
         }

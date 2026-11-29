@@ -7,8 +7,6 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.nycocado.atlas.card.CardLibrary
 import dev.nycocado.atlas.card.CardRepository
-import dev.nycocado.atlas.card.Catastrophe
-import dev.nycocado.atlas.card.GenePool
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -57,27 +55,20 @@ class GameViewModel
         fun addPlayer(
             name: String,
             genePool: String,
-        ) = update { game ->
-            val full = game.players.size >= MAX_PLAYERS
-            if (full) game else game.copy(players = game.players + SavedPlayer(name, genePool))
-        }
+        ) = update { it.withPlayer(SavedPlayer(name, genePool)) }
 
         fun editPlayer(
             index: Int,
             name: String,
             genePool: String,
-        ) = update { game ->
-            game.copy(players = game.players.mapIndexed { i, p -> if (i == index) SavedPlayer(name, genePool) else p })
-        }
+        ) = update { it.editPlayer(index, SavedPlayer(name, genePool)) }
 
-        fun removePlayer(index: Int) = update { it.copy(players = it.players.filterIndexed { i, _ -> i != index }) }
+        fun removePlayer(index: Int) = update { it.removePlayer(index) }
 
         fun pickCatastrophe(
             slot: Int,
             id: String,
-        ) = update { game ->
-            game.copy(catastrophes = game.catastrophes.toMutableList().also { it[slot] = id })
-        }
+        ) = update { it.pickCatastrophe(slot, id) }
 
         private fun update(transform: (SavedGame) -> SavedGame) {
             mutableGame.value?.let { save(transform(it)) }
@@ -88,14 +79,3 @@ class GameViewModel
             store.save(game)
         }
     }
-
-// The cards a game is played with: those of the sets whose scoring is done.
-val CardLibrary.scoredGenePools: List<GenePool>
-    get() = cards.orEmpty().filterIsInstance<GenePool>().filter { it.set in scoredSets }
-
-val CardLibrary.scoredCatastrophes: List<Catastrophe>
-    get() = cards.orEmpty().filterIsInstance<Catastrophe>().filter { it.set in scoredSets }
-
-// The names of the sets whose scoring is done, for the Match step's notice.
-val CardLibrary.scoredSetNames: List<String>
-    get() = setsToChoose.filter { it.id in scoredSets }.map { it.name }

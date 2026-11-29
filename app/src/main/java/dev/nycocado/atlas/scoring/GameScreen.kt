@@ -27,14 +27,18 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -51,6 +55,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nycocado.atlas.R
+import dev.nycocado.atlas.card.CardLanguage
+import dev.nycocado.atlas.card.CardTranslations
 import dev.nycocado.atlas.card.Catastrophe
 import dev.nycocado.atlas.card.GenePool
 import dev.nycocado.atlas.ui.component.AddPlayerToken
@@ -60,11 +66,11 @@ import dev.nycocado.atlas.ui.component.PlayerToken
 import dev.nycocado.atlas.ui.component.RoundButton
 import dev.nycocado.atlas.ui.component.RoundButtonStyle
 import dev.nycocado.atlas.ui.component.SunsetBand
-import dev.nycocado.atlas.ui.component.genePoolColor
 import dev.nycocado.atlas.ui.component.pointsText
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
+import dev.nycocado.atlas.ui.theme.PlayerCard
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Space
@@ -73,12 +79,16 @@ import dev.nycocado.atlas.ui.theme.sticker
 @Composable
 fun GameScreen(
     viewModel: GameViewModel,
+    translations: CardTranslations,
+    language: CardLanguage,
     onBack: () -> Unit,
 ) {
     val game by viewModel.game.collectAsStateWithLifecycle()
     val step by viewModel.step.collectAsStateWithLifecycle()
     val library by viewModel.library.collectAsStateWithLifecycle()
     val current = game
+    // Catastrophes go by their name in the card language, as in the compendium.
+    val named = { card: Catastrophe -> NamedCatastrophe(card.id, translations.face(card, language).name ?: card.name) }
     GameContent(
         step,
         viewModel::openStep,
@@ -89,28 +99,34 @@ fun GameScreen(
                 it.players.zip(it.scores(library)).map { (player, score) ->
                     PlayerEntry(player, library.scoredGenePools.find { pool -> pool.id == player.genePool }, score)
                 },
-                it.catastrophes.map { id -> library.scoredCatastrophes.find { c -> c.id == id } },
-                library.scoredGenePools,
-                library.scoredCatastrophes,
+                it.catastrophes.map { id -> library.scoredCatastrophes.find { c -> c.id == id }?.let(named) },
+                library.scoredGenePools.filter { pool -> PlayerCard.of(pool.id) != null },
+                library.scoredCatastrophes.map(named),
                 library.scoredSetNames,
             )
         },
         MatchActions(viewModel::addPlayer, viewModel::editPlayer, viewModel::removePlayer, viewModel::pickCatastrophe),
+        loading = library.cards == null,
     )
 }
 
+data class NamedCatastrophe(
+    val id: String,
+    val name: String,
+)
+
 data class PlayerEntry(
     val player: SavedPlayer,
-    // null while the cards load.
+    // null when the card isn't in the data: the player keeps a plain token, to be edited or removed.
     val genePool: GenePool?,
     val score: Int = 0,
 )
 
 data class MatchState(
     val players: List<PlayerEntry>,
-    val catastrophes: List<Catastrophe?>,
+    val catastrophes: List<NamedCatastrophe?>,
     val genePools: List<GenePool>,
-    val catastrophesToPick: List<Catastrophe>,
+    val catastrophesToPick: List<NamedCatastrophe>,
     val scoredSetNames: List<String>,
 )
 
@@ -130,11 +146,17 @@ fun GameContent(
     // null with no game in progress.
     match: MatchState?,
     actions: MatchActions,
+    // The cards are loading: nothing shows until they can name the game's cards.
+    loading: Boolean = false,
+    // The player being edited, -1 for a new one; null with the editor closed.
+    initialEditing: Int? = null,
 ) {
     val theme = AtlasTheme.colors
     var confirmingNewGame by rememberSaveable { mutableStateOf(false) }
+    // Here rather than in Match, so a new game doesn't open the old game's editor.
+    var editing by rememberSaveable { mutableStateOf(initialEditing) }
     Column(Modifier.fillMaxSize().background(theme.surface)) {
-        Header(if (match != null) step else null, onStep, onBack)
+        Header(if (match != null && !loading) step else null, onStep, onBack)
         Column(
             Modifier
                 .weight(1f)
@@ -148,13 +170,15 @@ fun GameContent(
                 verticalArrangement = Arrangement.spacedBy(Space.s5),
             ) {
                 when {
+                    loading -> {}
+
                     match == null -> {
                         Body(stringResource(R.string.no_game))
                         PillButton(R.string.start_game, onStartGame)
                     }
 
                     step == GameStep.Match -> {
-                        Match(match, actions)
+                        Match(match, actions, editing) { editing = it }
                         PillButton(R.string.new_game, { confirmingNewGame = true }, quiet = true)
                     }
 
@@ -179,6 +203,7 @@ fun GameContent(
         ConfirmDialog(
             onConfirm = {
                 confirmingNewGame = false
+                editing = null
                 onStartGame()
             },
             onDismiss = { confirmingNewGame = false },
@@ -290,11 +315,10 @@ private fun StepItem(
 private fun Match(
     match: MatchState,
     actions: MatchActions,
+    editing: Int?,
+    onEditing: (Int?) -> Unit,
 ) {
-    val theme = AtlasTheme.colors
     val resources = LocalResources.current
-    // The player being edited, -1 for a new one; null with the dialog closed.
-    var editing by rememberSaveable { mutableStateOf<Int?>(null) }
     var pickingSlot by rememberSaveable { mutableStateOf<Int?>(null) }
 
     Title(stringResource(R.string.who_played))
@@ -303,19 +327,18 @@ private fun Match(
         verticalArrangement = Arrangement.spacedBy(Space.s3),
     ) {
         match.players.forEachIndexed { i, entry ->
-            val pool = entry.genePool ?: return@forEachIndexed
             PlayerToken(
                 entry.player.name,
-                pool.id,
-                pool.image,
+                entry.player.genePool,
+                entry.genePool?.image,
                 stringResource(R.string.player_score, entry.player.name, resources.pointsText(entry.score)),
-                onClick = { editing = i },
+                onClick = { onEditing(i) },
                 editing = editing == i,
                 score = entry.score,
             )
         }
         if (match.players.size < MAX_PLAYERS) {
-            AddPlayerToken(stringResource(R.string.add_player), { editing = -1 })
+            AddPlayerToken(stringResource(R.string.add_player), { onEditing(-1) })
         }
     }
     // Under the tokens rather than in a dialog, so the token being edited shows its ring beside it.
@@ -332,13 +355,13 @@ private fun Match(
                 match.genePools.filter { it.id !in taken },
                 onSave = { name, pool ->
                     if (player == null) actions.add(name, pool) else actions.edit(index, name, pool)
-                    editing = null
+                    onEditing(null)
                 },
                 onRemove = {
                     actions.remove(index)
-                    editing = null
+                    onEditing(null)
                 },
-                onDismiss = { editing = null },
+                onDismiss = { onEditing(null) },
             )
         }
     }
@@ -374,7 +397,7 @@ private fun Match(
 @Composable
 private fun CatastropheSlot(
     slot: Int,
-    catastrophe: Catastrophe?,
+    catastrophe: NamedCatastrophe?,
     onClick: () -> Unit,
 ) {
     val theme = AtlasTheme.colors
@@ -440,6 +463,8 @@ private fun PlayerEditor(
     var name by rememberSaveable { mutableStateOf(player?.name.orEmpty()) }
     var pool by rememberSaveable { mutableStateOf(player?.genePool) }
     BackHandler(onBack = onDismiss)
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
     Column(
         Modifier
             .fillMaxWidth()
@@ -456,6 +481,7 @@ private fun PlayerEditor(
                 .fillMaxWidth()
                 .sticker(CircleShape, theme.surfaceSticker, theme.outline)
                 .padding(horizontal = Space.s4, vertical = 14.dp)
+                .focusRequester(focus)
                 .semantics { contentDescription = label },
             textStyle = AtlasTypography.bodyLg.copy(color = theme.onSurface),
             singleLine = true,
@@ -469,8 +495,9 @@ private fun PlayerEditor(
             horizontalArrangement = Arrangement.spacedBy(Space.s2),
             verticalArrangement = Arrangement.spacedBy(Space.s2),
         ) {
-            genePools.forEach {
-                GenePoolChoice(it.id, it.image, stringResource(genePoolName(it.id)), pool == it.id, { pool = it.id })
+            genePools.forEach { card ->
+                val label = PlayerCard.of(card.id)?.label ?: return@forEach
+                GenePoolChoice(card.id, card.image, stringResource(label), pool == card.id, { pool = card.id })
             }
         }
         val ready = name.isNotBlank() && pool != null
@@ -482,25 +509,20 @@ private fun PlayerEditor(
     }
 }
 
-@StringRes
-private fun genePoolName(id: String) =
-    when (genePoolColor(id)) {
-        "blue" -> R.string.gene_pool_blue
-        "black" -> R.string.gene_pool_black
-        "rainbow" -> R.string.gene_pool_rainbow
-        "pink" -> R.string.gene_pool_pink
-        "green" -> R.string.gene_pool_green
-        else -> R.string.gene_pool_orange
-    }
-
 @Composable
 private fun CatastropheDialog(
-    catastrophes: List<Catastrophe>,
+    catastrophes: List<NamedCatastrophe>,
     onPick: (String) -> Unit,
     onDismiss: () -> Unit,
+) = Dialog(onDismiss) { CatastropheList(catastrophes, onPick) }
+
+@Composable
+private fun CatastropheList(
+    catastrophes: List<NamedCatastrophe>,
+    onPick: (String) -> Unit,
 ) {
     val theme = AtlasTheme.colors
-    DialogSticker(onDismiss, scrolls = true) {
+    DialogSticker(scrolls = true) {
         Title(stringResource(R.string.pick_catastrophe))
         catastrophes.forEach {
             BasicText(
@@ -520,7 +542,13 @@ private fun CatastropheDialog(
 private fun ConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-) = DialogSticker(onDismiss) {
+) = Dialog(onDismiss) { ConfirmQuestion(onConfirm, onDismiss) }
+
+@Composable
+private fun ConfirmQuestion(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) = DialogSticker {
     Body(stringResource(R.string.replace_game_question))
     Row(horizontalArrangement = Arrangement.spacedBy(Space.s3)) {
         PillButton(R.string.replace_game, onConfirm)
@@ -530,21 +558,18 @@ private fun ConfirmDialog(
 
 @Composable
 private fun DialogSticker(
-    onDismiss: () -> Unit,
     scrolls: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val theme = AtlasTheme.colors
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier
-                .widthIn(max = MaxWidth.compact)
-                .sticker(Radius.md, theme.surface, theme.outline, shadow = Shadow.stickerLg)
-                .then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                .padding(Space.s5),
-            verticalArrangement = Arrangement.spacedBy(Space.s4),
-        ) { content() }
-    }
+    Column(
+        Modifier
+            .widthIn(max = MaxWidth.compact)
+            .sticker(Radius.md, theme.surface, theme.outline, shadow = Shadow.stickerLg)
+            .then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+            .padding(Space.s5),
+        verticalArrangement = Arrangement.spacedBy(Space.s4),
+    ) { content() }
 }
 
 @Composable
@@ -607,8 +632,8 @@ internal fun GameMatchPreview() =
                         PlayerEntry(SavedPlayer("Bruno", "classic/gene-pools/orange"), sampleGenePool("orange"), 3),
                     ),
                     listOf(
-                        Catastrophe("a", "classic", "a.webp", "Ice Age", emptyList(), null),
-                        Catastrophe("b", "classic", "b.webp", "Grey Goo", emptyList(), null),
+                        NamedCatastrophe("a", "Ice Age"),
+                        NamedCatastrophe("b", "Grey Goo"),
                         null,
                     ),
                     emptyList(),
@@ -623,3 +648,47 @@ internal fun GameMatchPreview() =
 @PreviewLightDark
 @Composable
 internal fun GameNonePreview() = AtlasTheme { GameContent(GameStep.Match, {}, {}, {}, null, NoActions) }
+
+private val SampleMatch =
+    MatchState(
+        listOf(
+            PlayerEntry(SavedPlayer("Ana", "classic/gene-pools/blue"), sampleGenePool("blue"), -8),
+            PlayerEntry(SavedPlayer("Bruno", "classic/gene-pools/orange"), sampleGenePool("orange"), 3),
+        ),
+        listOf(null, null, null),
+        listOf(sampleGenePool("pink"), sampleGenePool("orange"), sampleGenePool("green")),
+        emptyList(),
+        listOf("Classic"),
+    )
+
+@PreviewLightDark
+@Composable
+internal fun PlayerEditorPreview() =
+    NoCreatures {
+        AtlasTheme { GameContent(GameStep.Match, {}, {}, {}, SampleMatch, NoActions, initialEditing = 1) }
+    }
+
+@PreviewLightDark
+@Composable
+internal fun CatastropheListPreview() =
+    AtlasTheme {
+        CatastropheList(listOf(NamedCatastrophe("a", "Ice Age"), NamedCatastrophe("b", "Grey Goo")), {})
+    }
+
+@PreviewLightDark
+@Composable
+internal fun ConfirmQuestionPreview() = AtlasTheme { ConfirmQuestion({}, {}) }
+
+@PreviewLightDark
+@Composable
+internal fun PillButtonsPreview() =
+    AtlasTheme {
+        Row(
+            Modifier.background(AtlasTheme.colors.surface).padding(Space.s4),
+            horizontalArrangement = Arrangement.spacedBy(Space.s3),
+        ) {
+            PillButton(R.string.save, {})
+            PillButton(R.string.save, {}, enabled = false)
+            PillButton(R.string.cancel, {}, quiet = true)
+        }
+    }
