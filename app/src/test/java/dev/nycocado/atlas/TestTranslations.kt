@@ -51,8 +51,12 @@ private fun classicWithAdorableInTheExpansion(cards: String): String {
     val all = JSONArray(cards)
     val classic = (0 until all.length()).map(all::getJSONObject).filter { it.getString("set") == "classic" }
     classic.first { it.getString("id") == "classic/traits/adorable" }.put("set", "test-expansion")
-    return JSONArray(classic).toString()
+    return JSONArray(classic.filterNot { it.getString("id") in cardsLeftOutOfTheData }).toString()
 }
+
+// Card ids a test drops from the data, as an update that removes a card would. Read on each library() call, so a new
+// activity sees the change; the test that fills it empties it.
+val cardsLeftOutOfTheData = mutableSetOf<String>()
 
 @Module
 @TestInstallIn(components = [SingletonComponent::class], replaces = [CardRepositoryModule::class])

@@ -24,7 +24,7 @@ android {
                 libs.versions.compileSdk
                     .get()
                     .toInt(),
-            )
+            ) { minorApiLevel = 1 }
     }
 
     defaultConfig {
