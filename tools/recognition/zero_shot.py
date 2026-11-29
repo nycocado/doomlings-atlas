@@ -25,10 +25,17 @@ ART_W, ART_H = 541, 757
 IN_W, IN_H = 224, 308
 MEAN, STD = np.array([0.485, 0.456, 0.406]), np.array([0.229, 0.224, 0.225])
 BUCKETS = [(0.5, 0.8), (0.8, 0.95), (0.95, 1.01)]
+DINOV2_REVISION = "ed25f3a31f01632728cabb09d1542f84ab7b0056"
+CORRECT, SAME_NAME, WRONG = "correct", "same name, other id", "wrong"
+
+
+def read_json(path):
+    with open(path) as f:
+        return json.load(f)
 
 
 def load_cards():
-    cards = [c for f in sorted(glob.glob(f"{ASSETS}/*/cards.json")) for c in json.load(open(f))]
+    cards = [c for f in sorted(glob.glob(f"{ASSETS}/*/cards.json")) for c in read_json(f)]
     return {c["id"]: c for c in cards}
 
 
@@ -41,7 +48,7 @@ def load_queries(data, min_visible):
     """The main card of each A and B photo: scene.py labels it first (the held card, or the one placed on the table)."""
     queries, skipped = [], collections.Counter()
     for path in sorted(glob.glob(f"{data}/labels/[ab]_*.json")):
-        lab = json.load(open(path))
+        lab = read_json(path)
         if not lab["cards"]:
             skipped["no card"] += 1
             continue
@@ -59,7 +66,15 @@ def straighten(img, corners):
     # Corners are top-left, top-right, bottom-right, bottom-left of the printed face (LABELS.md).
     dst = np.float32([[0, 0], [ART_W, 0], [ART_W, ART_H], [0, ART_H]])
     m = cv2.getPerspectiveTransform(np.float32(corners), dst)
-    return cv2.warpPerspective(img, m, (ART_W, ART_H), flags=cv2.INTER_AREA)
+    return cv2.warpPerspective(img, m, (ART_W, ART_H), flags=cv2.INTER_LINEAR)
+
+
+def card_art(card):
+    """The card image as RGB. Its rounded corners are transparent: they go mid-gray, the colour nearest to the
+    unknown table or hand that shows there in a photo, and close to zero after the ImageNet normalization."""
+    img = Image.open(f"{ASSETS}/{card['image']}").convert("RGBA")
+    bg = Image.new("RGBA", img.size, (128, 128, 128, 255))
+    return np.asarray(Image.alpha_composite(bg, img).convert("RGB"))
 
 
 def to_tensor(rgb):
@@ -69,7 +84,7 @@ def to_tensor(rgb):
 
 def gallery_images(cards):
     for c in cards.values():
-        yield to_tensor(np.asarray(Image.open(f"{ASSETS}/{c['image']}").convert("RGB")))
+        yield to_tensor(card_art(c))
 
 
 def query_images(data, queries):
@@ -82,7 +97,7 @@ def load_model(name, device):
     if name == "dinov2-small":
         from transformers import AutoModel
 
-        m = AutoModel.from_pretrained("facebook/dinov2-small").to(device).eval()
+        m = AutoModel.from_pretrained("facebook/dinov2-small", revision=DINOV2_REVISION).to(device).eval()
         return lambda x: m(pixel_values=x).pooler_output
     if name == "mobilenet-v3-large":
         m = torchvision.models.mobilenet_v3_large(weights="IMAGENET1K_V2")
@@ -92,29 +107,39 @@ def load_model(name, device):
     raise ValueError(name)
 
 
-@torch.inference_mode()
-def embed(model, images, device, batch):
-    out, buf = [], []
-    for x in images:
+def batched(items, n):
+    # itertools.batched needs Python 3.12; the venv may be 3.11.
+    buf = []
+    for x in items:
         buf.append(x)
-        if len(buf) == batch:
-            out.append(torch.nn.functional.normalize(model(torch.stack(buf).to(device)).float(), dim=1).cpu())
+        if len(buf) == n:
+            yield buf
             buf = []
     if buf:
-        out.append(torch.nn.functional.normalize(model(torch.stack(buf).to(device)).float(), dim=1).cpu())
-    return torch.cat(out)
+        yield buf
+
+
+@torch.inference_mode()
+def embed(model, images, device, batch):
+    return torch.cat(
+        [
+            torch.nn.functional.normalize(model(torch.stack(b).to(device)).float(), dim=1).cpu()
+            for b in batched(images, batch)
+        ]
+    )
 
 
 def score(queries, ids, cards, sims):
-    """Per query: correct, same card in another set (same name, other id), or wrong, at top-1 and within top-5."""
-    top = sims.topk(5, dim=1).indices.tolist()
+    """Per query: correct, same name under another id, or wrong, at top-1 and within top-5; and the true card's rank."""
+    order = sims.argsort(dim=1, descending=True).tolist()
     rows = []
-    for q, t in zip(queries, top):
-        pred = [ids[i] for i in t]
+    for q, o in zip(queries, order):
+        pred = [ids[i] for i in o[:5]]
         same = [p != q["id"] and name_of(cards[p]) == name_of(cards[q["id"]]) for p in pred]
-        top1 = "correct" if pred[0] == q["id"] else "same name, other id" if same[0] else "wrong"
-        top5 = "correct" if q["id"] in pred else "same name, other id" if any(same) else "wrong"
-        rows.append({"query": q, "pred": pred[0], "top1": top1, "top5": top5})
+        top1 = CORRECT if pred[0] == q["id"] else SAME_NAME if same[0] else WRONG
+        top5 = CORRECT if q["id"] in pred else SAME_NAME if any(same) else WRONG
+        rank = 1 + [ids[i] for i in o].index(q["id"])
+        rows.append({"query": q, "pred": pred[0], "top1": top1, "top5": top5, "rank": rank})
     return rows
 
 
@@ -123,8 +148,8 @@ def rates(rows):
     r = {"n": n}
     for k in ("top1", "top5"):
         c = collections.Counter(x[k] for x in rows)
-        r[k] = round(c["correct"] / n, 4) if n else None
-        r[k + "_same_name_other_id"] = c["same name, other id"]
+        r[k] = round(c[CORRECT] / n, 4) if n else None
+        r[k + "_same_name_other_id"] = c[SAME_NAME]
     return r
 
 
@@ -141,7 +166,7 @@ def report(rows, cards):
     conf = collections.Counter(
         (name_of(cards[x["query"]["id"]]), x["query"]["id"], name_of(cards[x["pred"]]), x["pred"])
         for x in rows
-        if x["top1"] == "wrong"
+        if x["top1"] == WRONG
     )
     return {
         "splits": {k: rates(v) for k, v in splits.items()},
@@ -151,9 +176,13 @@ def report(rows, cards):
         "same_name_other_id": [
             {"true": x["query"]["id"], "pred": x["pred"], "image": x["query"]["image"]}
             for x in rows
-            if x["top1"] == "same name, other id"
+            if x["top1"] == SAME_NAME
         ],
-        "failures": [x["query"]["image"] for x in rows if x["top1"] == "wrong"],
+        "failures": [
+            {"image": x["query"]["image"], "true": x["query"]["id"], "pred": x["pred"], "rank": x["rank"]}
+            for x in rows
+            if x["top1"] == WRONG
+        ],
     }
 
 
@@ -162,11 +191,14 @@ def markdown(result):
     for name, r in result["models"].items():
         lines += [
             f"## {name}\n",
-            "| Split | n | top-1 | top-5 | same name, other id (top-1) |",
-            "| --- | --- | --- | --- | --- |",
+            "| Split | n | top-1 | top-5 | same name, other id (top-1) | same name, other id (top-5) |",
+            "| --- | --- | --- | --- | --- | --- |",
         ]
         for k, s in r["splits"].items():
-            lines.append(f"| {k} | {s['n']} | {s['top1']} | {s['top5']} | {s['top1_same_name_other_id']} |")
+            lines.append(
+                f"| {k} | {s['n']} | {s['top1']} | {s['top5']} | {s['top1_same_name_other_id']} "
+                f"| {s['top5_same_name_other_id']} |"
+            )
         lines += ["", "Most common confusions (true -> predicted):", ""]
         lines += [f"- {c['true']} -> {c['pred']}: {c['count']}" for c in r["confusions"]]
         lines.append("")
@@ -176,13 +208,10 @@ def markdown(result):
 def contact_sheet(data, queries_by_image, cards, failures, path, n=12):
     """Straightened failures next to the card they were taken for, the true card on the right."""
     tiles = []
-    for image, pred in failures[:n]:
-        q = queries_by_image[image]
-        crop = straighten(cv2.imread(f"{data}/final/{image}"), q["corners"])
-        p = cv2.cvtColor(np.asarray(Image.open(f"{ASSETS}/{cards[pred]['image']}").convert("RGB")), cv2.COLOR_RGB2BGR)
-        t = cv2.cvtColor(
-            np.asarray(Image.open(f"{ASSETS}/{cards[q['id']]['image']}").convert("RGB")), cv2.COLOR_RGB2BGR
-        )
+    for f in failures[:n]:
+        q = queries_by_image[f["image"]]
+        crop = straighten(cv2.imread(f"{data}/final/{f['image']}"), q["corners"])
+        p, t = (cv2.cvtColor(card_art(cards[i]), cv2.COLOR_RGB2BGR) for i in (f["pred"], f["true"]))
         tiles.append(np.hstack([cv2.resize(x, (ART_W // 2, ART_H // 2)) for x in (crop, p, t)]))
     if tiles:
         cv2.imwrite(path, np.vstack(tiles), [cv2.IMWRITE_JPEG_QUALITY, 80])
@@ -209,19 +238,20 @@ def main():
         model = load_model(name, device)
         g = embed(model, gallery_images(cards), device, a.batch)
         q = embed(model, query_images(a.data, queries), device, a.batch)
-        rows = score(queries, ids, cards, q @ g.T)
-        r = report(rows, cards)
+        r = report(score(queries, ids, cards, q @ g.T), cards)
         r["seconds"] = round(time.time() - t0, 1)
         result["models"][name] = r
         if a.sheet:
-            fails = [(x["query"]["image"], x["pred"]) for x in rows if x["top1"] == "wrong"]
-            contact_sheet(a.data, {x["image"]: x for x in queries}, cards, fails, f"{a.out}/failures-{name}.jpg")
+            sheet = f"{a.out}/failures-{name}.jpg"
+            contact_sheet(a.data, {x["image"]: x for x in queries}, cards, r["failures"], sheet)
         del model
         torch.cuda.empty_cache()
     md = markdown(result)
     print(md)
-    json.dump(result, open(f"{a.out}/report.json", "w"), indent=1)
-    open(f"{a.out}/report.md", "w").write(md)
+    with open(f"{a.out}/report.json", "w") as f:
+        json.dump(result, f, indent=1)
+    with open(f"{a.out}/report.md", "w") as f:
+        f.write(md)
 
 
 if __name__ == "__main__":

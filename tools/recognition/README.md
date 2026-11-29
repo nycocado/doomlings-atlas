@@ -2,14 +2,18 @@
 
 Step 1 of the card scanner plan (#300, #302): how well do off-the-shelf image models identify a card once it is straightened? It measures identification alone, without a corner detector, on the synthetic photos of [tools/synth](../synth/README.md).
 
+## The Assets
+
+The straightened crops and the failure contact sheets show card art, © Doomlings LLC and used with permission by Doomlings Atlas only ([Doomlings Assets](../../CONTRIBUTING.md#doomlings-assets)). The output (`out/`) never goes into git or anywhere public. The card art is read in place from `assets/doomlings/`, never copied, and the model weights are downloaded into `~/.cache`, never committed.
+
 ## What It Measures
 
 - **Queries:** the main card of each scene A and B photo, the one held or the one placed on the table. `scene.py` labels it first, so it is `cards[0]` of each label. Face-down cards and cards with `visible_fraction` under 0.5 (`--min-visible`) are skipped; in the current data set none are, since scene A redraws a held card under 0.55.
 - **Straightening:** a homography from the 4 labelled corners (top-left, top-right, bottom-right, bottom-left of the printed face, [LABELS.md](../synth/LABELS.md)) to a 541 × 757 crop, the size of the card art.
 - **Gallery:** every card image of `assets/doomlings/*/cards.json` (902, card backs not included). A label `id` is a `cards.json` id, whose `image` names the file.
-- **Matching:** query and gallery are resized to 224 × 308 (63:88, a multiple of DINOv2's 14 px patch), normalized for ImageNet, embedded, and ranked by cosine similarity.
-- **Models:** DINOv2 small (`facebook/dinov2-small`, Apache-2.0, CLS token) and MobileNetV3-Large (torchvision ImageNet weights, BSD-3-Clause, the 1280-wide penultimate layer).
-- **Same name, other id:** a prediction with the same `name` in `cards.json` as the true card but another id (the same card in another set, or another copy of a card printed several times, like Kidney or Swarm) is counted apart, neither right nor wrong.
+- **Matching:** query and gallery are resized to 224 × 308 (63:88, a multiple of DINOv2's 14 px patch), normalized for ImageNet (the transparent rounded corners of the card art go mid-gray), embedded, and ranked by cosine similarity.
+- **Models:** DINOv2 small (`facebook/dinov2-small` at a pinned revision, Apache-2.0, CLS token) and MobileNetV3-Large (torchvision ImageNet weights, BSD-3-Clause, the 1280-wide penultimate layer).
+- **Same name, other id:** a prediction with the same `name` in `cards.json` as the true card but another id (the same card in another set, or another copy of a card printed several times, like Kidney or Swarm) is counted apart, neither right nor wrong. Sameness is by name only: the same art under another name, or a translated card, is not detected.
 
 ## How to Run
 
@@ -26,20 +30,30 @@ systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
 
 Options: `--data` (default `tools/synth/out`), `--out` (default `tools/recognition/out`), `--models`, `--min-visible`, `--batch`, and `--sheet` for a contact sheet of failures (straightened photo, prediction, true card). Everything in `out/` stays local: it holds card art.
 
+## Lint
+
+CI checks the script with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. From `tools/recognition`:
+
+```sh
+pip install -r requirements-lint.txt
+ruff check . && ruff format --check .   # ruff format . applies the format
+```
+
 ## Results
+
+These are identification numbers on synthetic photos with perfect labelled corners, not a claim about how well the scanner works: that is measured on real photos only ([ADR 0014](../../docs/adr/0014-synthetic-training-data-from-blender.md)). What they mean for the pipeline is for the recognition ADR of step 2 (#300) to conclude.
 
 1,745 queries (1,001 A, 744 B), RTX 4060 Laptop, about 40 s per model, peak RSS 1.7 GB.
 
 | Split | n | DINOv2 small top-1 | top-5 | MobileNetV3-L top-1 | top-5 |
 | --- | --- | --- | --- | --- | --- |
-| overall | 1745 | 58.7% | 75.3% | 49.0% | 68.8% |
-| scene A (held, hand covers it) | 1001 | 52.9% | 70.8% | 52.3% | 73.1% |
-| scene B (on the table) | 744 | 66.5% | 81.3% | 44.6% | 63.0% |
-| flash | 348 | 56.9% | 73.6% | 46.8% | 69.0% |
-| no flash | 1397 | 59.1% | 75.7% | 49.5% | 68.8% |
-| visible 0.8–0.95 | 1067 | 52.7% | 70.7% | 52.0% | 72.7% |
-| visible ≥ 0.95 | 675 | 68.2% | 82.7% | 44.2% | 62.7% |
+| overall | 1745 | 61.5% | 77.5% | 50.0% | 72.0% |
+| scene A (held, hand covers it) | 1001 | 57.4% | 74.2% | 53.3% | 76.2% |
+| scene B (on the table) | 744 | 66.9% | 82.0% | 45.7% | 66.3% |
+| flash | 348 | 58.1% | 71.8% | 49.4% | 71.3% |
+| no flash | 1397 | 62.4% | 79.0% | 50.2% | 72.2% |
+| visible 0.5–0.8 | 3 | 66.7% | 66.7% | 66.7% | 66.7% |
+| visible 0.8–0.95 | 1067 | 57.5% | 74.0% | 53.3% | 75.6% |
+| visible ≥ 0.95 | 675 | 67.9% | 83.3% | 44.7% | 66.2% |
 
-Same name, other id at top-1: 22 for DINOv2 (mostly Kidney and Swarm copies), 9 for MobileNet. Every scene A card is touched by the hand and no scene B card is, so the hand split equals the scene split. Most confusions are cards of the same set and frame, such as Conchomancy taken for Fragmentation, or Random Fertilization for Pollination.
-
-Neither model is good enough without training: identification needs fine-tuning, not only the corner detector.
+Same name, other id: 18 at top-1 and 7 more within the top 5 for DINOv2 (mostly Kidney and Swarm copies), 10 and 11 for MobileNet. Every scene A card is touched by the hand and no scene B card is, so the hand split equals the scene split. Scene A's held cards are only 0.85 to 0.96 visible, so the visibility split mostly re-cuts the scene split. Most confusions are cards of the same set and frame, such as Acrobatic taken for Bloom, or Random Fertilization for Pollination.
