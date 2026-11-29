@@ -7,6 +7,7 @@ them around a single play area, is no longer used by the scenes.
 The player is assumed to sit at -Y of the play area (scene.py's convention), so only flat things go on that side:
 anything taller would stand between the camera and the cards.
 """
+
 import bpy, bmesh, glob, math, os
 import numpy as np
 from mathutils import Matrix, Vector
@@ -17,11 +18,12 @@ MODELS = f"{S}/dl/models"
 CARD_W, CARD_H, CARD_T, CARD_R = 0.063, 0.088, 0.0003, 0.003
 MAT_W, MAT_H, MAT_T = 0.56, 0.28, 0.002
 STRIP = 0.03145
-GAP = 0.006            # minimum gap between footprints, metres
-FLAT = 0.03            # objects lower than this may sit on the player's side
+GAP = 0.006  # minimum gap between footprints, metres
+FLAT = 0.03  # objects lower than this may sit on the player's side
 
 
 # ---------------------------------------------------------------- 2D geometry
+
 
 def hull(pts):
     """Convex hull, counter-clockwise (Andrew's monotone chain): Blender's Python has no shapely or scipy."""
@@ -32,10 +34,14 @@ def hull(pts):
     def half(seq):
         h = []
         for q in seq:
-            while len(h) >= 2 and (h[-1][0] - h[-2][0]) * (q[1] - h[-2][1]) - (h[-1][1] - h[-2][1]) * (q[0] - h[-2][0]) <= 0:
+            while (
+                len(h) >= 2
+                and (h[-1][0] - h[-2][0]) * (q[1] - h[-2][1]) - (h[-1][1] - h[-2][1]) * (q[0] - h[-2][0]) <= 0
+            ):
                 h.pop()
             h.append(q)
         return h
+
     lo, up = half(p), half(reversed(p))
     return lo[:-1] + up[:-1]
 
@@ -45,7 +51,8 @@ def overlap(a, b, gap=GAP):
     for poly in (a, b):
         for i in range(len(poly)):
             (x1, y1), (x2, y2) = poly[i], poly[(i + 1) % len(poly)]
-            n = (y1 - y2, x2 - x1); ln = math.hypot(*n) or 1
+            n = (y1 - y2, x2 - x1)
+            ln = math.hypot(*n) or 1
             pa = [(x * n[0] + y * n[1]) / ln for x, y in a]
             pb = [(x * n[0] + y * n[1]) / ln for x, y in b]
             if max(pa) + gap <= min(pb) or max(pb) + gap <= min(pa):
@@ -65,13 +72,14 @@ def as_poly(k):
 
 
 def footprint(objs):
-    bpy.context.view_layer.update()   # a `location` set since the last update is not in matrix_world yet
+    bpy.context.view_layer.update()  # a `location` set since the last update is not in matrix_world yet
     pts = []
     for o in objs:
         if o.type != "MESH":
             continue
         n = len(o.data.vertices)
-        co = np.empty(n * 3); o.data.vertices.foreach_get("co", co)
+        co = np.empty(n * 3)
+        o.data.vertices.foreach_get("co", co)
         co = co.reshape(-1, 3)
         if n > 4000:
             co = co[:: n // 4000]
@@ -88,7 +96,8 @@ def bounds(objs):
         if o.type != "MESH":
             continue
         n = len(o.data.vertices)
-        co = np.empty(n * 3); o.data.vertices.foreach_get("co", co)
+        co = np.empty(n * 3)
+        o.data.vertices.foreach_get("co", co)
         m = np.array(o.matrix_world)
         w = co.reshape(-1, 3) @ m[:3, :3].T + m[:3, 3]
         lo, hi = np.minimum(lo, w.min(0)), np.maximum(hi, w.max(0))
@@ -97,13 +106,15 @@ def bounds(objs):
 
 # ---------------------------------------------------------------- materials and meshes
 
+
 def link(o):
     bpy.context.scene.collection.objects.link(o)
     return o
 
 
 def mat(name, base=(0.8, 0.8, 0.8), rough=0.5, metal=0.0, coat=0.0, trans=0.0, ior=1.45, spec=0.5):
-    m = bpy.data.materials.new(name); m.use_nodes = True
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
     b = m.node_tree.nodes["Principled BSDF"]
     b.inputs["Base Color"].default_value = (*base, 1)
     b.inputs["Roughness"].default_value = rough
@@ -117,15 +128,26 @@ def mat(name, base=(0.8, 0.8, 0.8), rough=0.5, metal=0.0, coat=0.0, trans=0.0, i
 
 def rounded_alpha(m, hw, hh, r):
     """Alpha from a rounded rectangle in object XY, like scene.py's card and mat corners."""
-    nt = m.node_tree; n = nt.nodes
+    nt = m.node_tree
+    n = nt.nodes
     tc = n.new("ShaderNodeTexCoord")
-    ab = n.new("ShaderNodeVectorMath"); ab.operation = "ABSOLUTE"
-    sub = n.new("ShaderNodeVectorMath"); sub.operation = "SUBTRACT"; sub.inputs[1].default_value = (hw - r, hh - r, 10)
-    mx = n.new("ShaderNodeVectorMath"); mx.operation = "MAXIMUM"; mx.inputs[1].default_value = (0, 0, 0)
-    ln = n.new("ShaderNodeVectorMath"); ln.operation = "LENGTH"
-    lt = n.new("ShaderNodeMath"); lt.operation = "LESS_THAN"; lt.inputs[1].default_value = r + 1e-4
-    nt.links.new(tc.outputs["Object"], ab.inputs[0]); nt.links.new(ab.outputs[0], sub.inputs[0])
-    nt.links.new(sub.outputs[0], mx.inputs[0]); nt.links.new(mx.outputs[0], ln.inputs[0])
+    ab = n.new("ShaderNodeVectorMath")
+    ab.operation = "ABSOLUTE"
+    sub = n.new("ShaderNodeVectorMath")
+    sub.operation = "SUBTRACT"
+    sub.inputs[1].default_value = (hw - r, hh - r, 10)
+    mx = n.new("ShaderNodeVectorMath")
+    mx.operation = "MAXIMUM"
+    mx.inputs[1].default_value = (0, 0, 0)
+    ln = n.new("ShaderNodeVectorMath")
+    ln.operation = "LENGTH"
+    lt = n.new("ShaderNodeMath")
+    lt.operation = "LESS_THAN"
+    lt.inputs[1].default_value = r + 1e-4
+    nt.links.new(tc.outputs["Object"], ab.inputs[0])
+    nt.links.new(ab.outputs[0], sub.inputs[0])
+    nt.links.new(sub.outputs[0], mx.inputs[0])
+    nt.links.new(mx.outputs[0], ln.inputs[0])
     nt.links.new(ln.outputs["Value"], lt.inputs[0])
     nt.links.new(lt.outputs[0], n["Principled BSDF"].inputs["Alpha"])
 
@@ -133,7 +155,8 @@ def rounded_alpha(m, hw, hh, r):
 def textured(name, path, rough, spec=0.5, coat=0.0):
     m = mat(name, rough=rough, spec=spec, coat=coat)
     t = m.node_tree.nodes.new("ShaderNodeTexImage")
-    t.image = bpy.data.images.load(path, check_existing=True); t.interpolation = "Cubic"
+    t.image = bpy.data.images.load(path, check_existing=True)
+    t.interpolation = "Cubic"
     m.node_tree.links.new(t.outputs["Color"], m.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
     return m
 
@@ -141,20 +164,28 @@ def textured(name, path, rough, spec=0.5, coat=0.0):
 def prism(name, pts, h, mats, smooth=False):
     """Extrude a 2D outline from z=0 to z=h. Top face gets material 0 with planar UVs over the outline's box,
     sides and bottom material 1."""
-    me = bpy.data.meshes.new(name); bm = bmesh.new(); uv = bm.loops.layers.uv.new()
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new()
     xs, ys = [p[0] for p in pts], [p[1] for p in pts]
     x0, y0, sx, sy = min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)
     bot = [bm.verts.new((x, y, 0)) for x, y in pts]
     top = [bm.verts.new((x, y, h)) for x, y in pts]
-    ft = bm.faces.new(top); ft.material_index = 0
-    fb = bm.faces.new(list(reversed(bot))); fb.material_index = 1
+    ft = bm.faces.new(top)
+    ft.material_index = 0
+    fb = bm.faces.new(list(reversed(bot)))
+    fb.material_index = 1
     for i in range(len(pts)):
         j = (i + 1) % len(pts)
-        f = bm.faces.new([bot[i], bot[j], top[j], top[i]]); f.material_index = 1; f.smooth = smooth
+        f = bm.faces.new([bot[i], bot[j], top[j], top[i]])
+        f.material_index = 1
+        f.smooth = smooth
     for f in (ft, fb):
         for l in f.loops:
             l[uv].uv = ((l.vert.co.x - x0) / sx, (l.vert.co.y - y0) / sy)
-    bm.normal_update(); bm.to_mesh(me); bm.free()
+    bm.normal_update()
+    bm.to_mesh(me)
+    bm.free()
     o = link(bpy.data.objects.new(name, me))
     for m in mats:
         o.data.materials.append(m)
@@ -177,14 +208,19 @@ def circle(r, n=48):
 def lathe(name, prof, mats, seg=48, mat_of=None):
     """Revolve a (radius, z) profile about Z; a point with radius 0 closes the surface. `mat_of(i)` gives the
     material index of the band between profile points i and i+1."""
-    me = bpy.data.meshes.new(name); bm = bmesh.new()
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
     rings = []
     for r, z in prof:
         if r == 0:
             rings.append([bm.verts.new((0, 0, z))])
         else:
-            rings.append([bm.verts.new((r * math.cos(2 * math.pi * k / seg), r * math.sin(2 * math.pi * k / seg), z))
-                          for k in range(seg)])
+            rings.append(
+                [
+                    bm.verts.new((r * math.cos(2 * math.pi * k / seg), r * math.sin(2 * math.pi * k / seg), z))
+                    for k in range(seg)
+                ]
+            )
     for i in range(len(rings) - 1):
         a, b = rings[i], rings[i + 1]
         for k in range(seg):
@@ -195,11 +231,13 @@ def lathe(name, prof, mats, seg=48, mat_of=None):
                 vs = [a[k], b[0], a[k2]]
             else:
                 vs = [a[k], b[k], b[k2], a[k2]]
-            f = bm.faces.new(vs); f.smooth = True
+            f = bm.faces.new(vs)
+            f.smooth = True
             f.material_index = mat_of(i) if mat_of else 0
     bm.normal_update()
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm.to_mesh(me); bm.free()
+    bm.to_mesh(me)
+    bm.free()
     o = link(bpy.data.objects.new(name, me))
     for m in mats:
         o.data.materials.append(m)
@@ -207,7 +245,10 @@ def lathe(name, prof, mats, seg=48, mat_of=None):
 
 
 def bevel(o, w):
-    md = o.modifiers.new("bevel", "BEVEL"); md.width = w; md.segments = 2; md.limit_method = "ANGLE"
+    md = o.modifiers.new("bevel", "BEVEL")
+    md.width = w
+    md.segments = 2
+    md.limit_method = "ANGLE"
     md.harden_normals = False
     return o
 
@@ -230,14 +271,18 @@ def top_at(o, x, y):
     """Height of `o`'s upper surface at world (x, y), for stacking a cup on a saucer or a pen on paper."""
     dg = bpy.context.evaluated_depsgraph_get()
     inv = o.matrix_world.inverted()
-    org = inv @ Vector((x, y, 5)); d = (inv.to_3x3() @ Vector((0, 0, -1))).normalized()
+    org = inv @ Vector((x, y, 5))
+    d = (inv.to_3x3() @ Vector((0, 0, -1))).normalized()
     hit, loc, _, _ = o.evaluated_get(dg).ray_cast(org, d)
     return (o.matrix_world @ loc).z if hit else None
 
 
 def rest_on(lower, upper, radius):
     lo, _ = bounds(upper)
-    hs = [top_at(lower, radius * math.cos(a), radius * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 8, endpoint=False)]
+    hs = [
+        top_at(lower, radius * math.cos(a), radius * math.sin(a))
+        for a in np.linspace(0, 2 * math.pi, 8, endpoint=False)
+    ]
     hs = [h for h in hs if h is not None]
     move(upper, tz=(max(hs) if hs else bounds([lower])[1][2]) - lo[2] + 2e-4)
 
@@ -269,7 +314,9 @@ def model(asset, part=None, scale=1.0):
     for o in objs:
         if part and not o.name.startswith(f"{asset}_{part}") and not o.name == part:
             continue
-        c = o.copy(); c.parent = None; c.matrix_world = o.matrix_world.copy()
+        c = o.copy()
+        c.parent = None
+        c.matrix_world = o.matrix_world.copy()
         out.append(link(c))
     if scale != 1.0:
         for o in out:
@@ -279,21 +326,41 @@ def model(asset, part=None, scale=1.0):
 
 # ---------------------------------------------------------------- the things on the table
 
+
 def mug(rng):
     r, h, w = rng.uniform(0.038, 0.044), rng.uniform(0.085, 0.10), 0.004
-    col = rng.choice([(0.85, 0.84, 0.8), (0.9, 0.88, 0.82), (0.03, 0.03, 0.035), (0.05, 0.12, 0.35), (0.5, 0.06, 0.05),
-                      (0.12, 0.3, 0.18), (0.75, 0.55, 0.2)])
+    col = rng.choice(
+        [
+            (0.85, 0.84, 0.8),
+            (0.9, 0.88, 0.82),
+            (0.03, 0.03, 0.035),
+            (0.05, 0.12, 0.35),
+            (0.5, 0.06, 0.05),
+            (0.12, 0.3, 0.18),
+            (0.75, 0.55, 0.2),
+        ]
+    )
     m = mat("mug", col, rough=0.12, coat=0.6)
     body = lathe("mug", [(0, 0), (r - 0.003, 0), (r, 0.003), (r, h), (r - w, h), (r - w, 0.008), (0, 0.008)], [m])
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.026, minor_radius=0.0055, location=(r + 0.008, 0, h * 0.52),
-                                     rotation=(math.pi / 2, 0, 0))
-    hd = bpy.context.object; hd.name = "mug_handle"; hd.scale.x = 0.75; hd.data.materials.append(m)
-    for p in hd.data.polygons: p.use_smooth = True
+    bpy.ops.mesh.primitive_torus_add(
+        major_radius=0.026, minor_radius=0.0055, location=(r + 0.008, 0, h * 0.52), rotation=(math.pi / 2, 0, 0)
+    )
+    hd = bpy.context.object
+    hd.name = "mug_handle"
+    hd.scale.x = 0.75
+    hd.data.materials.append(m)
+    for p in hd.data.polygons:
+        p.use_smooth = True
     objs = [body, hd]
     if rng.random() < 0.6:
-        liquid = mat("coffee", (0.06, 0.025, 0.01), rough=0.05) if rng.random() < 0.7 else mat("tea", (0.35, 0.12, 0.03), rough=0.05)
+        liquid = (
+            mat("coffee", (0.06, 0.025, 0.01), rough=0.05)
+            if rng.random() < 0.7
+            else mat("tea", (0.35, 0.12, 0.03), rough=0.05)
+        )
         d = prism("coffee", circle(r - w - 1e-4), 0.0005, [liquid, liquid])
-        d.location.z = h * rng.uniform(0.6, 0.85); objs.append(d)
+        d.location.z = h * rng.uniform(0.6, 0.85)
+        objs.append(d)
     return objs
 
 
@@ -314,38 +381,68 @@ def glass(rng):
 
 def can(rng):
     r, h = 0.033, 0.115
-    col = rng.choice([(0.6, 0.02, 0.02), (0.02, 0.1, 0.45), (0.85, 0.85, 0.85), (0.05, 0.05, 0.05), (0.1, 0.45, 0.15),
-                      (0.9, 0.6, 0.05)])
+    col = rng.choice(
+        [
+            (0.6, 0.02, 0.02),
+            (0.02, 0.1, 0.45),
+            (0.85, 0.85, 0.85),
+            (0.05, 0.05, 0.05),
+            (0.1, 0.45, 0.15),
+            (0.9, 0.6, 0.05),
+        ]
+    )
     paint = mat("can_paint", col, rough=0.25, metal=0.5, coat=0.5)
     alu = mat("can_alu", (0.8, 0.8, 0.82), rough=0.25, metal=1.0)
-    prof = [(0, 0.004), (0.025, 0.0), (r - 0.002, 0.0), (r, 0.01), (r, h - 0.012), (0.027, h - 0.002), (0.0265, h),
-            (0.025, h - 0.003), (0, h - 0.003)]
+    prof = [
+        (0, 0.004),
+        (0.025, 0.0),
+        (r - 0.002, 0.0),
+        (r, 0.01),
+        (r, h - 0.012),
+        (0.027, h - 0.002),
+        (0.0265, h),
+        (0.025, h - 0.003),
+        (0, h - 0.003),
+    ]
     return [lathe("can", prof, [paint, alu], mat_of=lambda i: 0 if i in (3,) else 1)]
 
 
 def coaster(rng):
-    m = mat("cork", (0.45, 0.28, 0.14), rough=0.9, spec=0.2) if rng.random() < 0.6 else mat("coaster", (0.08, 0.08, 0.09), rough=0.6)
+    m = (
+        mat("cork", (0.45, 0.28, 0.14), rough=0.9, spec=0.2)
+        if rng.random() < 0.6
+        else mat("coaster", (0.08, 0.08, 0.09), rough=0.6)
+    )
     sq = rng.random() < 0.4
     return prism("coaster", round_rect(0.047, 0.047, 0.006) if sq else circle(0.05), 0.004, [m, m])
 
 
 def on_coaster(rng, drink):
-    c = coaster(rng); d = drink(rng)
-    ground([c]); ground(d); rest_on(c, d, 0.0)
+    c = coaster(rng)
+    d = drink(rng)
+    ground([c])
+    ground(d)
+    rest_on(c, d, 0.0)
     return [c] + d
 
 
 def cup_saucer(rng):
-    s = model("tea_set_01", "saucer_circular_03"); c = model("tea_set_01", "cup_small_01")
-    move(c, rz=rng.uniform(0, 2 * math.pi)); rest_on(s[0], c, 0.025)
+    s = model("tea_set_01", "saucer_circular_03")
+    c = model("tea_set_01", "cup_small_01")
+    move(c, rz=rng.uniform(0, 2 * math.pi))
+    rest_on(s[0], c, 0.025)
     return s + c
 
 
 def phone(rng):
     hw, hh, t = rng.uniform(0.034, 0.038), rng.uniform(0.073, 0.08), 0.008
     screen = mat("screen", (0.004, 0.004, 0.005), rough=0.03, coat=1.0)
-    back = mat("phone_back", rng.choice([(0.02, 0.02, 0.02), (0.6, 0.6, 0.62), (0.08, 0.1, 0.2), (0.7, 0.55, 0.5),
-                                          (0.15, 0.25, 0.2)]), rough=rng.uniform(0.2, 0.5), coat=0.5)
+    back = mat(
+        "phone_back",
+        rng.choice([(0.02, 0.02, 0.02), (0.6, 0.6, 0.62), (0.08, 0.1, 0.2), (0.7, 0.55, 0.5), (0.15, 0.25, 0.2)]),
+        rough=rng.uniform(0.2, 0.5),
+        coat=0.5,
+    )
     frame = mat("phone_frame", (0.4, 0.4, 0.42), rough=0.3, metal=1.0)
     face_down = rng.random() < 0.3
     o = prism("phone", round_rect(hw, hh, 0.009), t, [back if face_down else screen, frame])
@@ -364,33 +461,44 @@ def game_box(rng):
     col = rng.choice([(0.1, 0.05, 0.22), (0.06, 0.06, 0.2), (0.14, 0.05, 0.2), (0.05, 0.04, 0.12)])
     lid_m = mat("box_lid", col, rough=0.45, coat=0.15)
     base_m = mat("box_base", tuple(c * 0.7 for c in col), rough=0.6)
-    base = bevel(prism("box_base", round_rect(w / 2 - 0.0015, d / 2 - 0.0015, 0.002), h - 0.001, [base_m, base_m]), 0.0006)
+    base = bevel(
+        prism("box_base", round_rect(w / 2 - 0.0015, d / 2 - 0.0015, 0.002), h - 0.001, [base_m, base_m]), 0.0006
+    )
     lid = bevel(prism("box_lid", round_rect(w / 2, d / 2, 0.002), h * 0.42, [lid_m, lid_m]), 0.0008)
     lid.location.z = h * 0.58 + 0.0005
     objs = [base, lid]
-    if rng.random() < 0.25:     # lid off, lying next to the box
-        lid.location = (0, d + 0.02, 0); lid.rotation_euler.y = 0
+    if rng.random() < 0.25:  # lid off, lying next to the box
+        lid.location = (0, d + 0.02, 0)
+        lid.rotation_euler.y = 0
     return objs
 
 
 def score_paper(rng):
     w, h = rng.choice([(0.148, 0.21), (0.105, 0.148), (0.21, 0.297)])
     m = mat("paper", (0.85, 0.85, 0.83), rough=0.85, spec=0.3)
-    if rng.random() < 0.6:   # ruled lines
-        nt = m.node_tree; n = nt.nodes
-        tc = n.new("ShaderNodeTexCoord"); wv = n.new("ShaderNodeTexWave")
-        wv.wave_profile = "SAW"; wv.bands_direction = "Y"; wv.inputs["Scale"].default_value = 1 / 0.007 / 2
+    if rng.random() < 0.6:  # ruled lines
+        nt = m.node_tree
+        n = nt.nodes
+        tc = n.new("ShaderNodeTexCoord")
+        wv = n.new("ShaderNodeTexWave")
+        wv.wave_profile = "SAW"
+        wv.bands_direction = "Y"
+        wv.inputs["Scale"].default_value = 1 / 0.007 / 2
         wv.inputs["Distortion"].default_value = 0
-        ramp = n.new("ShaderNodeValToRGB"); ramp.color_ramp.elements[0].position = 0.92
-        ramp.color_ramp.elements[0].color = (0.85, 0.85, 0.83, 1); ramp.color_ramp.elements[1].color = (0.45, 0.6, 0.8, 1)
-        nt.links.new(tc.outputs["Object"], wv.inputs["Vector"]); nt.links.new(wv.outputs["Fac"], ramp.inputs[0])
+        ramp = n.new("ShaderNodeValToRGB")
+        ramp.color_ramp.elements[0].position = 0.92
+        ramp.color_ramp.elements[0].color = (0.85, 0.85, 0.83, 1)
+        ramp.color_ramp.elements[1].color = (0.45, 0.6, 0.8, 1)
+        nt.links.new(tc.outputs["Object"], wv.inputs["Vector"])
+        nt.links.new(wv.outputs["Fac"], ramp.inputs[0])
         nt.links.new(ramp.outputs[0], n["Principled BSDF"].inputs["Base Color"])
     p = prism("paper", [(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)], 0.0002, [m, m])
     objs = [p]
     if rng.random() < 0.7:
         pen = pen_any(rng)
         move(pen, rng.uniform(-w / 4, w / 4), rng.uniform(-h / 4, h / 4), 0, rng.uniform(0, math.pi))
-        move(pen, tz=0.0002); objs += pen
+        move(pen, tz=0.0002)
+        objs += pen
     return objs
 
 
@@ -407,15 +515,17 @@ def bowl(rng):
 
 
 def plate_croissant(rng):
-    p = model("carved_wooden_plate", scale=0.8); c = model("croissant", scale=0.75)
-    move(c, rz=rng.uniform(0, math.pi)); rest_on(p[0], c, 0.0)
+    p = model("carved_wooden_plate", scale=0.8)
+    c = model("croissant", scale=0.75)
+    move(c, rz=rng.uniform(0, math.pi))
+    rest_on(p[0], c, 0.0)
     return p + c
 
 
 def fruit(rng):
     a = rng.choice(["food_apple_01", "lemon", "food_lime_01"])
     objs = model(a)
-    if a != "food_apple_01":   # citrus lies on its side
+    if a != "food_apple_01":  # citrus lies on its side
         for o in objs:
             o.matrix_world = Matrix.Rotation(math.pi / 2, 4, "X") @ o.matrix_world
         ground(objs)
@@ -447,6 +557,7 @@ ITEMS = [  # name, builder, weight, at most per scene
 
 # ---------------------------------------------------------------- placement
 
+
 def add_clutter(rng, keep_out, table_z=0.0, density=1.0):
     """Scatter table clutter around `keep_out` (world XY polygons, or (centre_xy, half_w, half_h, angle) rectangles;
     each is replaced by its convex hull) and return the new objects. Nothing overlaps the keep-out areas or each other."""
@@ -457,7 +568,8 @@ def add_clutter(rng, keep_out, table_z=0.0, density=1.0):
     created = []
 
     def try_place(objs, sides, d_mean, flat):
-        fp0 = footprint(objs); rad = max(math.hypot(x, y) for x, y in fp0)
+        fp0 = footprint(objs)
+        rad = max(math.hypot(x, y) for x, y in fp0)
         for _ in range(40):
             side = rng.choices([s for s, _ in sides], [w for _, w in sides])[0]
             d = GAP + rad + min(rng.expovariate(1 / d_mean), 0.45)
@@ -502,10 +614,18 @@ def add_clutter(rng, keep_out, table_z=0.0, density=1.0):
 
     if rng.random() < 0.12 * min(density, 2):
         # The photographer's body: unseen by the camera, it only throws a soft shadow over the near side.
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=1,
-                                             location=((x0 + x1) / 2 + rng.uniform(-0.25, 0.25), y0 - rng.uniform(0.1, 0.3),
-                                                       table_z + rng.uniform(0.45, 0.7)))
-        b = bpy.context.object; b.name = "clutter_shadow"
+        bpy.ops.mesh.primitive_uv_sphere_add(
+            segments=24,
+            ring_count=12,
+            radius=1,
+            location=(
+                (x0 + x1) / 2 + rng.uniform(-0.25, 0.25),
+                y0 - rng.uniform(0.1, 0.3),
+                table_z + rng.uniform(0.45, 0.7),
+            ),
+        )
+        b = bpy.context.object
+        b.name = "clutter_shadow"
         b.scale = (rng.uniform(0.18, 0.25), rng.uniform(0.1, 0.15), rng.uniform(0.3, 0.4))
         b.data.materials.append(mat("shadow", (0.2, 0.2, 0.2), rough=1.0))
         b.visible_camera = b.visible_glossy = b.visible_transmission = False

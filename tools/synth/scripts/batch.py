@@ -8,6 +8,7 @@ so a run stopped at any point leaves only finished images. Image numbers start a
 VIEWS_BASE (scene C --views tables), clear of the small sample batches below them; each scene continues from its
 highest existing number. Run with the host Python of .venv.
 """
+
 import argparse, glob, os, re, subprocess, sys, time
 
 T = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -51,13 +52,28 @@ def main():
             if time.time() >= deadline:
                 break
             start = next_index(scene, views)
-            cmd = [sys.executable, f"{T}/scripts/bl.py", "-P", f"{T}/scripts/scene.py", "--", "--scene", scene, "--start", str(start),
-                   "--count", str(count), "--samples", str(a.samples)] + (["--views"] if views else [])
+            cmd = [
+                sys.executable,
+                f"{T}/scripts/bl.py",
+                "-P",
+                f"{T}/scripts/scene.py",
+                "--",
+                "--scene",
+                scene,
+                "--start",
+                str(start),
+                "--count",
+                str(count),
+                "--samples",
+                str(a.samples),
+            ] + (["--views"] if views else [])
             t0 = time.time()
             run = subprocess.run(cmd, capture_output=True, text=True)
             out = run.stdout
             if run.returncode != 0 and "DONE" not in out:
-                sys.exit("Blender failed, last lines of its output:\n" + "\n".join((run.stderr or out).splitlines()[-15:]))
+                sys.exit(
+                    "Blender failed, last lines of its output:\n" + "\n".join((run.stderr or out).splitlines()[-15:])
+                )
             for line in out.splitlines():
                 if line.startswith(("BLENDER ", "DEVICE ")) and line not in seen:
                     seen.add(line)
@@ -66,8 +82,11 @@ def main():
             made += done
             finish_raws()
             left = (deadline - time.time()) / 60
-            print(f"{time.strftime('%H:%M')} {scene}{' views' if views else ''} {start}+{count}: {done} images "
-                  f"in {time.time() - t0:.0f}s, {made} so far, {left:.0f} min left", flush=True)
+            print(
+                f"{time.strftime('%H:%M')} {scene}{' views' if views else ''} {start}+{count}: {done} images "
+                f"in {time.time() - t0:.0f}s, {made} so far, {left:.0f} min left",
+                flush=True,
+            )
     print(f"finished: {made} images", flush=True)
 
 

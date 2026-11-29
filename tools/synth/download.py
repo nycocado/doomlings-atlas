@@ -6,6 +6,7 @@ python3 download.py [--skip-mpfb]
 Files already present are skipped, so it can be run again after a failure. Each source URL and license is
 written to dl/SOURCES.json. The MPFB extension is installed into the isolated Blender profile with scripts/bl.py.
 """
+
 import argparse, hashlib, json, os, subprocess, sys, urllib.request, zipfile
 
 T = os.path.dirname(os.path.abspath(__file__))
@@ -17,18 +18,40 @@ CC0 = "CC0-1.0"
 
 HDRIS = ["comfy_cafe", "combination_room", "cloudy_vondelpark", "aft_lounge"]
 # Poly Haven map name of each texture's diffuse map: fabric_pattern_07 has two colorways, the generator uses col_1.
-TEXTURES = {"wood_table_worn": "Diffuse", "wood_table_001": "Diffuse", "laminate_floor_02": "Diffuse",
-            "fabric_pattern_07": "col_1"}
-MODELS = ["tea_set_01", "wine_bottles_01", "wooden_bowl_01", "stationery_supplies", "office_notepads",
-          "binder_notebook", "food_apple_01", "lemon", "food_lime_01", "croissant", "carved_wooden_plate", "jug_01",
-          "plastic_thermos", "round_spectacles", "digital_wrist_watch"]
+TEXTURES = {
+    "wood_table_worn": "Diffuse",
+    "wood_table_001": "Diffuse",
+    "laminate_floor_02": "Diffuse",
+    "fabric_pattern_07": "col_1",
+}
+MODELS = [
+    "tea_set_01",
+    "wine_bottles_01",
+    "wooden_bowl_01",
+    "stationery_supplies",
+    "office_notepads",
+    "binder_notebook",
+    "food_apple_01",
+    "lemon",
+    "food_lime_01",
+    "croissant",
+    "carved_wooden_plate",
+    "jug_01",
+    "plastic_thermos",
+    "round_spectacles",
+    "digital_wrist_watch",
+]
 
-MPFB_URL = ("https://extensions.blender.org/download/"
-            "sha256:c075b3e9b94b8e5556a5f03f4653602d02ea306de08126e8f55ed6dee28a2dad/add-on-mpfb-v2.0.18.zip")
+MPFB_URL = (
+    "https://extensions.blender.org/download/"
+    "sha256:c075b3e9b94b8e5556a5f03f4653602d02ea306de08126e8f55ed6dee28a2dad/add-on-mpfb-v2.0.18.zip"
+)
 MPFB_SHA256 = "c075b3e9b94b8e5556a5f03f4653602d02ea306de08126e8f55ed6dee28a2dad"
-PACKS = {"makehuman_system_assets": "b542127a8e25547c7c29c19f2d1d2adb9a664c80396ecd694095dbc8028a0107",
-         "skins01": "7495ab99287053bd19ff1636114e64b608994d9f7437fea6cc75ea387f96dba9",
-         "skins02": "1613f1ef3afca53094511d26620ed7cf1d2dedc29ed3d384d60bdebe250698ae"}
+PACKS = {
+    "makehuman_system_assets": "b542127a8e25547c7c29c19f2d1d2adb9a664c80396ecd694095dbc8028a0107",
+    "skins01": "7495ab99287053bd19ff1636114e64b608994d9f7437fea6cc75ea387f96dba9",
+    "skins02": "1613f1ef3afca53094511d26620ed7cf1d2dedc29ed3d384d60bdebe250698ae",
+}
 PACKS_PAGE = "https://static.makehumancommunity.org/assets/assetpacks.html"
 
 sources = {}
@@ -111,8 +134,20 @@ def mpfb():
     z = f"{DL}/mpfb/mpfb.zip"
     fetch(MPFB_URL, z, sha256=MPFB_SHA256)
     if not os.path.isdir(MPFB_EXT):
-        subprocess.run([sys.executable, f"{T}/scripts/bl.py", "--command", "extension", "install-file", "-r", "user_default", "-e", z],
-                       check=True)
+        subprocess.run(
+            [
+                sys.executable,
+                f"{T}/scripts/bl.py",
+                "--command",
+                "extension",
+                "install-file",
+                "-r",
+                "user_default",
+                "-e",
+                z,
+            ],
+            check=True,
+        )
 
 
 def pack(p):
@@ -141,8 +176,12 @@ def main():
     ap.add_argument("--skip-mpfb", action="store_true", help="only the Poly Haven assets (no Blender needed)")
     a = ap.parse_args()
     # The MPFB entries are constants, so SOURCES.json lists them even with --skip-mpfb.
-    record(f"{DL}/mpfb/mpfb.zip", MPFB_URL, "GPL-3.0 (code); its output is CC0",
-           "https://extensions.blender.org/add-ons/mpfb/")
+    record(
+        f"{DL}/mpfb/mpfb.zip",
+        MPFB_URL,
+        "GPL-3.0 (code); its output is CC0",
+        "https://extensions.blender.org/add-ons/mpfb/",
+    )
     for p in PACKS:
         record(f"{DL}/mpfb/{p}.zip", pack_url(p), CC0, PACKS_PAGE)
     print("Poly Haven HDRIs (2k)")

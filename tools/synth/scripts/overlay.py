@@ -1,16 +1,28 @@
 #!/usr/bin/env python
 """Draw label overlays. Usage: overlay.py --all | overlay.py <name> [--root DIR]"""
+
 import argparse, json, glob, os
 import cv2, numpy as np
 
 DEF = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAL = [(255, 64, 64), (64, 160, 255), (255, 200, 0), (200, 64, 255), (0, 220, 220), (255, 128, 0), (160, 255, 64), (255, 64, 200)]  # RGB
+PAL = [
+    (255, 64, 64),
+    (64, 160, 255),
+    (255, 200, 0),
+    (200, 64, 255),
+    (0, 220, 220),
+    (255, 128, 0),
+    (160, 255, 64),
+    (255, 64, 200),
+]  # RGB
+
 
 def text(img, s, org, scale, col):
     f = cv2.FONT_HERSHEY_SIMPLEX
     th = max(1, int(scale * 2))
     cv2.putText(img, s, org, f, scale, (0, 0, 0), th + 3, cv2.LINE_AA)
     cv2.putText(img, s, org, f, scale, col, th, cv2.LINE_AA)
+
 
 def run(root, name):
     lab = json.load(open(f"{root}/out/labels/{name}.json"))
@@ -42,6 +54,7 @@ def run(root, name):
             text(img, "H", (tl[0] + int(14 * s), tl[1] + int(40 * s)), 1.4 * s, (0, 255, 255))
     os.makedirs(f"{root}/out/overlay", exist_ok=True)
     cv2.imwrite(f"{root}/out/overlay/{name}.jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 90])
+
 
 if __name__ == "__main__":
     a = argparse.ArgumentParser()

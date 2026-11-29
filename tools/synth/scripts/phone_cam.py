@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 """Make a clean render look like a mid-range phone photo. No geometric change."""
+
 import argparse, glob, os, sys
 import numpy as np, cv2
 from PIL import Image
@@ -42,7 +43,8 @@ def degrade(img, rng):
     # white balance + exposure
     if rng.random() < 0.8:
         t = rng.uniform(-0.08, 0.08)  # +warm / -cool
-        x[..., 0] *= 1 + t; x[..., 2] *= 1 - t
+        x[..., 0] *= 1 + t
+        x[..., 2] *= 1 - t
         x[..., 1] *= 1 + rng.uniform(-0.02, 0.02)
     x *= 2 ** rng.uniform(-0.4, 0.4)
     x = np.clip(x, 0, 1)
@@ -50,7 +52,9 @@ def degrade(img, rng):
     # defocus / motion blur (centred kernels)
     r = rng.random()
     if r < 0.35:
-        x = cv2.filter2D(x, -1, _kernel_line(int(rng.integers(3, 10)), rng.uniform(0, 180)), borderType=cv2.BORDER_REFLECT)
+        x = cv2.filter2D(
+            x, -1, _kernel_line(int(rng.integers(3, 10)), rng.uniform(0, 180)), borderType=cv2.BORDER_REFLECT
+        )
     elif r < 0.65:
         x = cv2.GaussianBlur(x, (0, 0), rng.uniform(0.5, 1.4))
     # signal-dependent noise (luma + chroma), then ISP denoise
@@ -74,7 +78,7 @@ def degrade(img, rng):
     if rng.random() < 0.8:
         yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
         rr = np.sqrt(((xx - w / 2) / (w / 2)) ** 2 + ((yy - h / 2) / (h / 2)) ** 2) / 1.414
-        x *= (1 - rng.uniform(0.05, 0.3) * rr ** 2)[..., None]
+        x *= (1 - rng.uniform(0.05, 0.3) * rr**2)[..., None]
     # lateral chromatic aberration <= 1 px at the edges (R/B radial scale about centre)
     if rng.random() < 0.4:
         eps = rng.uniform(0.3, 1.0) / (0.5 * np.hypot(w, h))
@@ -82,9 +86,13 @@ def degrade(img, rng):
         cx, cy = (w - 1) / 2, (h - 1) / 2
         for ch, sgn in ((0, 1), (2, -1)):
             f = 1 + sgn * eps
-            x[..., ch] = cv2.remap(np.ascontiguousarray(x[..., ch]), ((cx + (xx - cx) * f)).astype(np.float32),
-                                   ((cy + (yy - cy) * f)).astype(np.float32),
-                                   cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+            x[..., ch] = cv2.remap(
+                np.ascontiguousarray(x[..., ch]),
+                (cx + (xx - cx) * f).astype(np.float32),
+                (cy + (yy - cy) * f).astype(np.float32),
+                cv2.INTER_LINEAR,
+                borderMode=cv2.BORDER_REFLECT,
+            )
     out = (np.clip(x, 0, 1) * 255 + 0.5).astype(np.uint8)
     # JPEG (once or twice)
     for i in range(2 if rng.random() < 0.3 else 1):
@@ -104,13 +112,17 @@ def process(src, dst, seed):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("inp", nargs="?"); p.add_argument("out", nargs="?")
-    p.add_argument("--seed", type=int, default=0); p.add_argument("--all", action="store_true")
+    p.add_argument("inp", nargs="?")
+    p.add_argument("out", nargs="?")
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--all", action="store_true")
     a = p.parse_args()
     if a.all:
         os.makedirs(f"{S}/out/final", exist_ok=True)
         for f in sorted(glob.glob(f"{S}/out/raw/*.png")):
             n = os.path.splitext(os.path.basename(f))[0]
-            process(f, f"{S}/out/final/{n}.jpg", zlib.crc32(n.encode()) if a.seed == 0 else a.seed)  # hash() changes per run
+            process(
+                f, f"{S}/out/final/{n}.jpg", zlib.crc32(n.encode()) if a.seed == 0 else a.seed
+            )  # hash() changes per run
     else:
         process(a.inp, a.out, a.seed)
