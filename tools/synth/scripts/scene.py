@@ -1,6 +1,6 @@
 """Synthetic phone photos of Doomlings cards. Run inside Blender:
 
-scripts/bl.sh -P "$PWD/scripts/scene.py" -- --scene C --start 0 --count 4 --seed 7
+python3 scripts/bl.py -P scripts/scene.py -- --scene C --start 0 --count 4 --seed 7
 """
 import bpy, bmesh, json, math, os, random, sys
 from mathutils import Vector, Matrix, Euler
@@ -51,16 +51,37 @@ def color_of(card):
 
 # ---------------------------------------------------------------- scene setup
 
+DEVICES = ["OPTIX", "CUDA", "HIP", "ONEAPI", "METAL"]
+_device = []
+
+
+def pick_device():
+    """The first of DEVICES this machine has, or the one SYNTH_DEVICE names (CPU included); "GPU" or "CPU"."""
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    if not _device:
+        want = os.environ.get("SYNTH_DEVICE", "").upper()
+        if want and want not in DEVICES + ["CPU"]:
+            sys.exit(f"SYNTH_DEVICE={want}: expected one of {', '.join(DEVICES + ['CPU'])}")
+        found = next((t for t in ([want] if want else DEVICES) if t != "CPU" and prefs.get_devices_for_type(t)), "CPU")
+        if want and found != want:
+            sys.exit(f"SYNTH_DEVICE={want}: Blender finds no such device here")
+        _device.append(found)
+        print("DEVICE", found, flush=True)
+    t = _device[0]
+    if t == "CPU":
+        return "CPU"
+    prefs.compute_device_type = t
+    prefs.get_devices()
+    for d in prefs.devices:
+        d.use = d.type == t
+    return "GPU"
+
+
 def reset(samples):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
-    prefs = bpy.context.preferences.addons["cycles"].preferences
-    prefs.compute_device_type = "OPTIX"
-    prefs.get_devices()
-    for d in prefs.devices:
-        d.use = d.type == "OPTIX"
-    sc.cycles.device = "GPU"
+    sc.cycles.device = pick_device()
     sc.cycles.samples = samples
     sc.cycles.use_denoising = True
     sc.cycles.denoiser = "OPENIMAGEDENOISE"

@@ -20,7 +20,7 @@ The images it renders contain card art, © Doomlings LLC and used with permissio
 | `scripts/batch.py`     | A training batch for a fixed time, resumable.                                                                                                      |
 | `scripts/overlay.py`   | Draws the labels on the photo, for checking.                                                                                                       |
 | `scripts/sheet.py`     | A contact sheet of many images, with optional real photos in the first row.                                                                        |
-| `scripts/bl.sh`        | Headless Blender with an isolated profile.                                                                                                         |
+| `scripts/bl.py`        | Finds Blender and runs it headless with an isolated profile.                                                                                       |
 | `download.py`          | Fetches every downloaded asset.                                                                                                                    |
 | `LABELS.md`            | Card geometry, the points circle position and the label format.                                                                                    |
 | `dl/`                  | Downloaded assets, ignored by git; `dl/SOURCES.json` lists each one's URL and license.                                                             |
@@ -31,11 +31,12 @@ The images it renders contain card art, © Doomlings LLC and used with permissio
 
 ## Setup
 
-For now the generator runs **only on Linux, with an NVIDIA GPU**: Blender comes as a Flatpak, launched by a bash script, and Cycles is set to OptiX. Other GPUs, CPU-only rendering, a native Blender install and Windows or macOS come with #293.
+The generator runs on Linux, Windows and macOS. CI renders a scene B photo on the CPU on all three (`.github/workflows/synth.yml`); the maintainer renders on Linux with an NVIDIA GPU. GPUs on Windows and macOS, and AMD, Intel and Apple GPUs, are supported through Blender's own APIs but untested.
 
-- **Blender 5.3 as a Flatpak** (`org.blender.Blender`), rendering with Cycles on an NVIDIA GPU with OptiX. `scripts/bl.sh` grants the Flatpak this folder and the repo's `assets/` (read only), and points `BLENDER_USER_RESOURCES` at `blender_user/`, so it never touches your own Blender.
-- **Denoiser:** OpenImageDenoise. The OptiX denoiser fails inside the Flatpak ("Failed to create OptiX denoiser").
-- **Install Blender first**, before `download.py`, which installs MPFB through it: `flatpak install flathub org.blender.Blender` (version 5.3).
+- **Blender 5.3**, installed natively ([blender.org](https://www.blender.org/download/)) or as a Flatpak (`flatpak install flathub org.blender.Blender`). Install it first, before `download.py`, which installs MPFB through it.
+- **Finding Blender:** `scripts/bl.py` runs the executable at `SYNTH_BLENDER` if it is set, else `blender` on the `PATH`, else a native install in the usual place (`Program Files\Blender Foundation\Blender *` on Windows, `/Applications` or `~/Applications` on macOS, `/opt/blender*` or `~/blender*` on Linux), else the Flatpak. It points `BLENDER_USER_RESOURCES` at `blender_user/`, so it never touches your own Blender; for the Flatpak it also grants this folder and the repo's `assets/` (read only).
+- **Device:** Cycles takes the first device the machine has, in this order: OptiX, CUDA, HIP, oneAPI, Metal, then the CPU. `SYNTH_DEVICE` forces one (`OPTIX`, `CUDA`, `HIP`, `ONEAPI`, `METAL` or `CPU`); a device Blender can't find stops the render. The CPU renders the same images, only slower.
+- **Denoiser:** OpenImageDenoise on every device. The OptiX denoiser fails inside the Flatpak ("Failed to create OptiX denoiser").
 - **Host Python 3.11 or newer** for `download.py` (standard library only) and, in a venv, numpy, OpenCV and Pillow for the phone-camera pass. Blender's own Python has only numpy.
 
 From `tools/synth`:
@@ -46,23 +47,23 @@ python3 -m venv .venv                    # or: uv venv -p /usr/bin/python3
 .venv/bin/pip install -r requirements.txt
 ```
 
-`download.py` fetches the Poly Haven HDRIs, textures and models, the MPFB 2.0.18 extension (installed into `blender_user/` with `bl.sh`) and the MakeHuman asset packs, which it unpacks into `blender_user/extensions/.user/user_default/mpfb/data`. MPFB looks for its packs there, not in `blender_user/mpfb/data`. Files already present are skipped, so it can be run again after a failure; `--skip-mpfb` fetches only the Poly Haven assets.
+`download.py` fetches the Poly Haven HDRIs, textures and models, the MPFB 2.0.18 extension (installed into `blender_user/` with `bl.py`) and the MakeHuman asset packs, which it unpacks into `blender_user/extensions/.user/user_default/mpfb/data`. MPFB looks for its packs there, not in `blender_user/mpfb/data`. Files already present are skipped, so it can be run again after a failure; `--skip-mpfb` fetches only the Poly Haven assets.
 
 ## How to Run
 
-From `tools/synth` (Blender runs in a Flatpak with its own `/tmp`, so the scripts get absolute paths).
+From `tools/synth`. On Windows, run the commands with `python` and `.venv\Scripts\python`. Each render prints the Blender (`BLENDER ...`) and the device (`DEVICE ...`) it uses, and `batch.py` logs both.
 
 First check, one image of each scene:
 
 ```sh
-for s in A B C; do scripts/bl.sh -P "$PWD/scripts/scene.py" -- --scene $s --start 0 --count 1 --samples 16; done
+for s in A B C; do python3 scripts/bl.py -P scripts/scene.py -- --scene $s --start 0 --count 1 --samples 16; done
 .venv/bin/python scripts/phone_cam.py --all
 ```
 
 Each scene writes `out/final/<s>_000.jpg` and `out/labels/<s>_000.json` (`a_000`, `b_000`, `c_000`). A full run:
 
 ```sh
-scripts/bl.sh -P "$PWD/scripts/scene.py" -- --scene A --start 0 --count 12 --samples 128
+python3 scripts/bl.py -P scripts/scene.py -- --scene A --start 0 --count 12 --samples 128
 .venv/bin/python scripts/phone_cam.py --all
 .venv/bin/python scripts/overlay.py --all
 .venv/bin/python scripts/sheet.py --out out/sheet.jpg --cols 4 --width 2400 -- "out/final/a_*.jpg"
@@ -125,7 +126,7 @@ To compare the score read from a photo of the whole table with the one read mat 
 - one photo **per mat**, of each player and of the central mat, from the owner's seat (`seat`) or just above it (`above`), with the owner's edge at the bottom and the mat filling most of the frame.
 
 ```sh
-scripts/bl.sh -P "$PWD/scripts/scene.py" -- --scene C --views --start 0 --count 3 --samples 128
+python3 scripts/bl.py -P scripts/scene.py -- --scene C --views --start 0 --count 3 --samples 128
 ```
 
 - **Output:** `c_<index>_v<k>`, with `v0` (and sometimes `v1`) the whole table, then the mats.
@@ -243,7 +244,7 @@ On a mid-range laptop GPU (RTX 4060 Laptop), 2000 × 1500, 128 samples:
   - the thumb sometimes climbs a third of the card, more than "near the edge";
   - in `support`, a tucked finger can stay too straight below the card.
 - **Backs:** only Classic's back images exist (traits and Ages); the draw pile always uses the trait back.
-- **Linux and NVIDIA only** for now (see [Setup](#setup)).
+- **GPUs other than NVIDIA on Linux** are untested (see [Setup](#setup)).
 - **Domain gap:** however plausible, these are not photos, so the scanner must be evaluated on real ones.
 
 ## Sources (Fetched by `download.py`)

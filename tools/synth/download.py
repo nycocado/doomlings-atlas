@@ -4,7 +4,7 @@
 python3 download.py [--skip-mpfb]
 
 Files already present are skipped, so it can be run again after a failure. Each source URL and license is
-written to dl/SOURCES.json. The MPFB extension is installed into the isolated Blender profile with scripts/bl.sh.
+written to dl/SOURCES.json. The MPFB extension is installed into the isolated Blender profile with scripts/bl.py.
 """
 import argparse, hashlib, json, os, subprocess, sys, urllib.request, zipfile
 
@@ -111,7 +111,7 @@ def mpfb():
     z = f"{DL}/mpfb/mpfb.zip"
     fetch(MPFB_URL, z, sha256=MPFB_SHA256)
     if not os.path.isdir(MPFB_EXT):
-        subprocess.run([f"{T}/scripts/bl.sh", "--command", "extension", "install-file", "-r", "user_default", "-e", z],
+        subprocess.run([sys.executable, f"{T}/scripts/bl.py", "--command", "extension", "install-file", "-r", "user_default", "-e", z],
                        check=True)
 
 
