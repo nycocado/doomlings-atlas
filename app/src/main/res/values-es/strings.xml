@@ -70,7 +70,7 @@
     <string name="card_language">Idioma de la carta</string>
 
     <string name="dock_cards">Cartas</string>
-    <string name="dock_score">Conteo</string>
+    <string name="dock_score">Puntuación</string>
     <string name="dock_scanner">Escáner</string>
     <string name="dock_tutorial">Tutorial</string>
     <string name="coming_soon">%1$s, próximamente</string>
@@ -127,7 +127,7 @@
     <string name="gene_pool_pink">Gene Pool rosa</string>
     <string name="gene_pool_green">Gene Pool verde</string>
     <string name="gene_pool_orange">Gene Pool naranja</string>
-    <string name="score_title">Conteo</string>
+    <string name="score_title">Puntuación</string>
     <string name="game_title">Nuevo conteo</string>
     <string name="game_today">Partida de hoy · %1$s</string>
     <string name="game_on_day">Partida del %1$s · %2$s</string>
@@ -168,13 +168,13 @@
     <string name="gene_pool_name_green">Verde</string>
     <string name="gene_pool_name_orange">Naranja</string>
     <plurals name="scored_sets_for_now">
-        <item quantity="one">Por ahora, el conteo cubre la colección %1$s.</item>
-        <item quantity="many">Por ahora, el conteo cubre las colecciones %1$s.</item>
-        <item quantity="other">Por ahora, el conteo cubre las colecciones %1$s.</item>
+        <item quantity="one">Por ahora, la puntuación cubre la colección %1$s.</item>
+        <item quantity="many">Por ahora, la puntuación cubre las colecciones %1$s.</item>
+        <item quantity="other">Por ahora, la puntuación cubre las colecciones %1$s.</item>
     </plurals>
     <plurals name="scored_sets_notice">
-        <item quantity="one">El conteo cubre la colección %1$s.</item>
-        <item quantity="many">El conteo cubre las colecciones %1$s.</item>
-        <item quantity="other">El conteo cubre las colecciones %1$s.</item>
+        <item quantity="one">La puntuación cubre la colección %1$s.</item>
+        <item quantity="many">La puntuación cubre las colecciones %1$s.</item>
+        <item quantity="other">La puntuación cubre las colecciones %1$s.</item>
     </plurals>
 </resources>

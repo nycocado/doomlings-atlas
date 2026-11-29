@@ -70,7 +70,7 @@
     <string name="card_language">Idioma da carta</string>
 
     <string name="dock_cards">Cartas</string>
-    <string name="dock_score">Contagem</string>
+    <string name="dock_score">Pontuação</string>
     <string name="dock_scanner">Scanner</string>
     <string name="dock_tutorial">Tutorial</string>
     <string name="coming_soon">%1$s, em breve</string>
@@ -127,7 +127,7 @@
     <string name="gene_pool_pink">Gene Pool rosa</string>
     <string name="gene_pool_green">Gene Pool verde</string>
     <string name="gene_pool_orange">Gene Pool laranja</string>
-    <string name="score_title">Contagem</string>
+    <string name="score_title">Pontuação</string>
     <string name="game_title">Nova contagem</string>
     <string name="game_today">Partida de hoje · %1$s</string>
     <string name="game_on_day">Partida de %1$s · %2$s</string>
@@ -168,13 +168,13 @@
     <string name="gene_pool_name_green">Verde</string>
     <string name="gene_pool_name_orange">Laranja</string>
     <plurals name="scored_sets_for_now">
-        <item quantity="one">Por enquanto, a contagem cobre a coleção %1$s.</item>
-        <item quantity="many">Por enquanto, a contagem cobre as coleções %1$s.</item>
-        <item quantity="other">Por enquanto, a contagem cobre as coleções %1$s.</item>
+        <item quantity="one">Por enquanto, a pontuação cobre a coleção %1$s.</item>
+        <item quantity="many">Por enquanto, a pontuação cobre as coleções %1$s.</item>
+        <item quantity="other">Por enquanto, a pontuação cobre as coleções %1$s.</item>
     </plurals>
     <plurals name="scored_sets_notice">
-        <item quantity="one">A contagem cobre a coleção %1$s.</item>
-        <item quantity="many">A contagem cobre as coleções %1$s.</item>
-        <item quantity="other">A contagem cobre as coleções %1$s.</item>
+        <item quantity="one">A pontuação cobre a coleção %1$s.</item>
+        <item quantity="many">A pontuação cobre as coleções %1$s.</item>
+        <item quantity="other">A pontuação cobre as coleções %1$s.</item>
     </plurals>
 </resources>
