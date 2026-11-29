@@ -2,8 +2,6 @@ package dev.nycocado.atlas.scoring
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -62,7 +60,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import dev.nycocado.atlas.R
@@ -80,6 +77,7 @@ import dev.nycocado.atlas.ui.component.describedButton
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
+import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.PlayerCard
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
@@ -147,8 +145,6 @@ class MatchActions(
     val pickCatastrophe: (slot: Int) -> Unit,
 )
 
-private val Motion = 350
-
 // The World's End label's line height, in labelSm.
 private val BadgeLine = AtlasTypography.labelSm.lineHeight
 
@@ -188,9 +184,9 @@ fun GameContent(
                 Modifier.weight(1f),
                 transitionSpec = {
                     val forward = if (targetState.ordinal > initialState.ordinal) 1 else -1
-                    val spec = tween<IntOffset>(Motion, easing = FastOutSlowInEasing)
-                    (slideInHorizontally(spec) { it / 5 * forward } + fadeIn(tween(Motion))) togetherWith
-                        (slideOutHorizontally(spec) { -it / 5 * forward } + fadeOut(tween(Motion)))
+                    val spec = Motion.spec<IntOffset>()
+                    (slideInHorizontally(spec) { it / 5 * forward } + fadeIn(Motion.spec())) togetherWith
+                        (slideOutHorizontally(spec) { -it / 5 * forward } + fadeOut(Motion.spec()))
                 },
                 label = "step",
             ) { shown ->
@@ -263,7 +259,7 @@ private fun Match(
                 PaddingValues(
                     start = Space.s5,
                     end = Space.s5,
-                    top = 18.dp,
+                    top = Space.s4,
                     bottom = footer + Space.s4,
                 ),
         ) {
@@ -274,13 +270,13 @@ private fun Match(
                 val key = keys[i]
                 item(key = key) {
                     val scale = remember { Animatable(if (key >= firstNew) 0.6f else 1f) }
-                    LaunchedEffect(Unit) { scale.animateTo(1f, tween(Motion, easing = FastOutSlowInEasing)) }
+                    LaunchedEffect(Unit) { scale.animateTo(1f, Motion.spec()) }
                     Box(
                         Modifier
                             .animateItem(
-                                fadeInSpec = tween(Motion),
-                                placementSpec = tween(Motion, easing = FastOutSlowInEasing),
-                                fadeOutSpec = tween(Motion),
+                                fadeInSpec = Motion.spec(),
+                                placementSpec = Motion.spec(),
+                                fadeOutSpec = Motion.spec(),
                             ).padding(bottom = Space.s3)
                             .graphicsLayer {
                                 scaleX = scale.value
@@ -303,7 +299,7 @@ private fun Match(
                 item(key = "add") {
                     Box(
                         Modifier
-                            .animateItem(placementSpec = tween(Motion, easing = FastOutSlowInEasing))
+                            .animateItem(placementSpec = Motion.spec())
                             .padding(bottom = Space.s3),
                         Alignment.Center,
                     ) {
@@ -322,13 +318,13 @@ private fun Match(
             fullWidth("catastrophes") {
                 SectionTitle(
                     stringResource(R.string.catastrophes_in_order),
-                    Modifier.padding(top = 10.dp, bottom = Space.s3),
+                    Modifier.padding(top = Space.s2, bottom = Space.s3),
                     hint = stringResource(R.string.third_ends),
                 )
             }
             match.catastrophes.forEachIndexed { slot, catastrophe ->
                 fullWidth("slot $slot") {
-                    CatastropheSlot(slot, catastrophe, Modifier.padding(bottom = 14.dp)) {
+                    CatastropheSlot(slot, catastrophe, Modifier.padding(bottom = Space.s4)) {
                         actions.pickCatastrophe(slot)
                     }
                 }
@@ -354,7 +350,7 @@ private fun Match(
                 .onSizeChanged { footer = with(density) { it.height.toDp() } }
                 .background(Brush.verticalGradient(0f to Color.Transparent, 0.3f to theme.surface))
                 .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(start = Space.s5, end = Space.s5, top = 14.dp, bottom = Space.s4),
+                .padding(start = Space.s5, end = Space.s5, top = Space.s3, bottom = Space.s4),
             Alignment.Center,
         ) {
             ForwardButton(stringResource(R.string.build_piles), onBuildPiles, Modifier.widthIn(max = MaxWidth.content))
@@ -366,7 +362,7 @@ private fun LazyGridScope.fullWidth(
     key: String,
     content: @Composable () -> Unit,
 ) = item(key = key, span = { GridItemSpan(maxLineSpan) }) {
-    Box(Modifier.animateItem(placementSpec = tween(Motion, easing = FastOutSlowInEasing))) { content() }
+    Box(Modifier.animateItem(placementSpec = Motion.spec())) { content() }
 }
 
 // Keys that follow each player through what the Match step does to the list (a player added at the end, one edited,
@@ -444,7 +440,7 @@ private fun CatastropheSlot(
                 .heightIn(min = 96.dp)
                 .describedButton(description, interactions, shape = Radius.md, onClick = onClick)
                 .sinkingSticker(sink, Radius.md, theme.surfaceSticker, theme.outline, Shadow.stickerLg)
-                .padding(start = Space.s3, end = Space.s3, top = 10.dp + clearance, bottom = 10.dp),
+                .padding(start = Space.s3, end = Space.s3, top = Space.s3 + clearance, bottom = Space.s3),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Space.s3),
         ) {
@@ -454,7 +450,7 @@ private fun CatastropheSlot(
             AnimatedContent(
                 catastrophe,
                 Modifier.weight(1f),
-                transitionSpec = { fadeIn(tween(Motion)) togetherWith fadeOut(tween(Motion)) },
+                transitionSpec = { fadeIn(Motion.spec()) togetherWith fadeOut(Motion.spec()) },
                 contentKey = { it?.id },
                 label = "slot",
             ) { shown ->
@@ -462,7 +458,7 @@ private fun CatastropheSlot(
             }
         }
         if (ends) {
-            WorldsEndBadge(worldsEnd, Modifier.align(Alignment.TopEnd).offset(x = -18.dp, y = -13.dp))
+            WorldsEndBadge(worldsEnd, Modifier.align(Alignment.TopEnd).offset(x = -Space.s4, y = -Space.s3))
         }
     }
 }
@@ -489,15 +485,13 @@ private fun SlotFace(catastrophe: NamedCatastrophe?) {
                 style =
                     AtlasTypography.titleMd.copy(
                         color = if (catastrophe == null) theme.onSurfaceVariant else theme.onSurface,
-                        fontSize = 18.sp,
-                        lineHeight = 22.sp,
                     ),
             )
             val text = if (catastrophe == null) stringResource(R.string.pick_catastrophe_hint) else catastrophe.effect
             if (text != null) {
                 BasicText(
                     text,
-                    style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant, lineHeight = 17.sp),
+                    style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )

@@ -15,12 +15,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,9 +32,10 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.CardSet
+import dev.nycocado.atlas.ui.component.AtlasSheet
+import dev.nycocado.atlas.ui.component.SheetHandle
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
-import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
@@ -73,33 +71,7 @@ internal fun SetsSheet(
     chosen: Set<String>,
     onToggle: (String) -> Unit,
     onDismiss: () -> Unit,
-) {
-    val theme = AtlasTheme.colors
-    // AtlasTheme provides no MaterialTheme (ADR 0006), so everything the sheet would take from it is passed here.
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        shape = Radius.lg.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize),
-        containerColor = theme.surface,
-        contentColor = theme.onSurface,
-        scrimColor = theme.inverseSurface.copy(alpha = 0.5f),
-        dragHandle = { SheetHandle() },
-    ) {
-        SetsList(sets, chosen, onToggle)
-    }
-}
-
-@Composable
-private fun SheetHandle() {
-    val label = stringResource(R.string.close_sets)
-    // The sheet makes its handle slot a clickable that dismisses, and takes its label from what the slot holds.
-    Box(
-        Modifier.fillMaxWidth().padding(vertical = Space.s3).semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(Modifier.size(width = 36.dp, height = 4.dp).background(AtlasTheme.colors.outline, CircleShape))
-    }
-}
+) = AtlasSheet(onDismiss, stringResource(R.string.close_sets)) { SetsList(sets, chosen, onToggle) }
 
 @Composable
 private fun SetsList(
@@ -178,7 +150,7 @@ internal val SampleSets =
 internal fun SetsListPreview() =
     AtlasTheme {
         Column(Modifier.background(AtlasTheme.colors.surface)) {
-            SheetHandle()
+            SheetHandle(stringResource(R.string.close_sets))
             SetsList(SampleSets, setOf("castle-glass")) {}
         }
     }

@@ -13,13 +13,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,11 +44,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.GenePool
+import dev.nycocado.atlas.ui.component.AtlasSheet
 import dev.nycocado.atlas.ui.component.GenePoolChoice
+import dev.nycocado.atlas.ui.component.SheetHandle
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.PlayerCard
-import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.sticker
@@ -76,15 +75,7 @@ internal fun PlayerSheet(
     val close: (() -> Unit) -> Unit = { then ->
         scope.launch { state.hide() }.invokeOnCompletion { then() }
     }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = state,
-        shape = Radius.lg.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize),
-        containerColor = theme.surface,
-        contentColor = theme.onSurface,
-        scrimColor = theme.inverseSurface.copy(alpha = 0.5f),
-        dragHandle = { SheetHandle() },
-    ) {
+    AtlasSheet(onDismiss, stringResource(R.string.cancel), state) {
         PlayerForm(
             player,
             genePools,
@@ -92,18 +83,6 @@ internal fun PlayerSheet(
             onSave = { name, pool -> close { onSave(name, pool) } },
             onRemove = { close(onRemove) },
         )
-    }
-}
-
-@Composable
-private fun SheetHandle() {
-    val label = stringResource(R.string.cancel)
-    // The sheet makes its handle slot a clickable that dismisses, and takes its label from what the slot holds.
-    Box(
-        Modifier.fillMaxWidth().padding(vertical = Space.s3).semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(Modifier.size(width = 36.dp, height = 4.dp).background(AtlasTheme.colors.outline, CircleShape))
     }
 }
 
@@ -137,7 +116,7 @@ internal fun PlayerForm(
             small = true,
         )
         genePools.chunked(3).forEach { row ->
-            Row(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
+            Row(Modifier.fillMaxWidth().padding(bottom = Space.s3)) {
                 row.forEach { card ->
                     val playerCard = PlayerCard.of(card.id) ?: return@forEach
                     val owner = taken[card.id]
@@ -173,7 +152,7 @@ internal fun PlayerForm(
                     .padding(top = Space.s2)
                     .heightIn(min = Sizes.touchTarget)
                     .clickable(role = Role.Button, onClick = onRemove)
-                    .padding(horizontal = Space.s3, vertical = 14.dp),
+                    .padding(horizontal = Space.s3, vertical = Space.s3),
                 style = AtlasTypography.labelLg.copy(color = theme.error, textDecoration = TextDecoration.Underline),
             )
         }
@@ -197,7 +176,7 @@ private fun NameField(
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .sticker(CircleShape, theme.surfaceSticker, theme.outline)
-            .padding(horizontal = 22.dp),
+            .padding(horizontal = Space.s5),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.s3),
     ) {
@@ -228,7 +207,7 @@ private val SheetPools = PlayerCard.entries.map(::sampleGenePool)
 internal fun PlayerFormEditPreview() =
     AtlasTheme {
         Column(Modifier.background(AtlasTheme.colors.surface)) {
-            SheetHandle()
+            SheetHandle(stringResource(R.string.cancel))
             PlayerForm(
                 SavedPlayer("Bruno", "classic/gene-pools/orange"),
                 SheetPools,
@@ -244,7 +223,7 @@ internal fun PlayerFormEditPreview() =
 internal fun PlayerFormNewPreview() =
     AtlasTheme {
         Column(Modifier.background(AtlasTheme.colors.surface)) {
-            SheetHandle()
+            SheetHandle(stringResource(R.string.cancel))
             PlayerForm(null, SheetPools, mapOf("classic/gene-pools/blue" to "Ana"), { _, _ -> }, {})
         }
     }

@@ -2,8 +2,6 @@ package dev.nycocado.atlas.scoring
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,6 +39,8 @@ import dev.nycocado.atlas.R
 import dev.nycocado.atlas.ui.component.TitleHeader
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.Motion
+import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.Stroke
 
@@ -51,8 +51,6 @@ internal fun GameStep.label() =
         GameStep.Piles -> R.string.step_piles
         GameStep.Result -> R.string.step_result
     }
-
-private val StepMotion = tween<androidx.compose.ui.graphics.Color>(350, easing = FastOutSlowInEasing)
 
 // The game's three steps, centered and joined by short lines; each one can be opened at any time. They stay when the
 // header collapses: they are the way between the steps, and the flow's back stays one gesture away. A step before the
@@ -73,7 +71,7 @@ internal fun StepsRow(
                     Box(
                         Modifier
                             .padding(horizontal = Space.s2)
-                            .size(width = 22.dp, height = Stroke.sticker)
+                            .size(width = Space.s5, height = Stroke.sticker)
                             .background(AtlasTheme.colors.onInverseSurfaceVariant.copy(alpha = 0.7f), CircleShape),
                     )
                 }
@@ -99,23 +97,23 @@ private fun StepItem(
             done -> theme.onInverseSurface
             else -> theme.inverseSurface
         },
-        StepMotion,
+        Motion.spec(),
         label = "step fill",
     )
     val edge by animateColorAsState(
         if (isCurrent) theme.highlight else theme.onInverseSurface,
-        StepMotion,
+        Motion.spec(),
         label = "edge",
     )
-    val ink by animateColorAsState(if (isCurrent || done) theme.onHighlight else theme.onInverseSurface, StepMotion)
+    val ink by animateColorAsState(if (isCurrent || done) theme.onHighlight else theme.onInverseSurface, Motion.spec())
     val text by animateColorAsState(
         if (isCurrent) theme.onInverseSurface else theme.onInverseSurfaceVariant,
-        StepMotion,
+        Motion.spec(),
         label = "label",
     )
     Row(
         Modifier
-            .heightIn(min = 48.dp)
+            .heightIn(min = Sizes.touchTarget)
             .clip(CircleShape)
             .clickable(onClick = onClick)
             .clearAndSetSemantics {
@@ -125,7 +123,7 @@ private fun StepItem(
                 onClick { onClick().let { true } }
             }.padding(horizontal = Space.s1),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.s2),
     ) {
         Box(
             Modifier

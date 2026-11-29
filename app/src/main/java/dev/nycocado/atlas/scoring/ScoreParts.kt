@@ -30,8 +30,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.GenePool
 import dev.nycocado.atlas.ui.component.describedButton
@@ -86,13 +84,13 @@ internal fun ForwardButton(
                     theme.outline,
                     if (enabled) Shadow.stickerLg else 0.dp,
                 ).padding(horizontal = Space.s5),
-            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(Space.s2, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val ink = if (enabled) theme.onSunset else theme.onSurfaceVariant
             BasicText(
                 label,
-                style = AtlasTypography.titleLg.copy(color = ink, fontSize = 21.sp, textAlign = TextAlign.Center),
+                style = AtlasTypography.titleLg.copy(color = ink, textAlign = TextAlign.Center),
             )
             Image(
                 painterResource(icon),
@@ -153,7 +151,7 @@ internal fun SectionTitle(
                 .semantics { heading() },
             style =
                 if (small) {
-                    AtlasTypography.titleMd.copy(color = theme.onSurface, fontSize = 17.sp)
+                    AtlasTypography.titleMd.copy(color = theme.onSurface)
                 } else {
                     AtlasTypography.titleLg.copy(color = theme.onSurface)
                 },
@@ -162,7 +160,7 @@ internal fun SectionTitle(
             BasicText(
                 hint,
                 Modifier.alignByBaseline(),
-                style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant, fontSize = 14.sp),
+                style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant),
             )
         }
     }
@@ -175,14 +173,14 @@ internal fun InfoLine(
     modifier: Modifier = Modifier,
 ) {
     val theme = AtlasTheme.colors
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
         Image(
             painterResource(R.drawable.ic_info_circle),
             null,
-            Modifier.padding(top = 1.dp).size(16.dp),
+            Modifier.size(16.dp),
             colorFilter = ColorFilter.tint(theme.onSurfaceVariant),
         )
-        BasicText(text, style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant, fontSize = 14.sp))
+        BasicText(text, style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant))
     }
 }
 
@@ -217,14 +215,8 @@ internal fun WorldsEndBadge(
         modifier
             .rotate(tilt)
             .sinkingSticker(0.dp, CircleShape, theme.highlight, theme.outline, if (small) 0.dp else 2.dp)
-            .padding(horizontal = if (small) 6.dp else Space.s3, vertical = if (small) 1.dp else 3.dp),
-        style =
-            AtlasTypography.labelSm.copy(
-                color = theme.onHighlight,
-                fontSize = if (small) 9.sp else 12.sp,
-                lineHeight = if (small) 12.sp else 16.sp,
-                letterSpacing = 0.06.em,
-            ),
+            .padding(horizontal = if (small) Space.s2 else Space.s3, vertical = if (small) 1.dp else 3.dp),
+        style = AtlasTypography.labelSm.copy(color = theme.onHighlight),
         maxLines = 1,
         softWrap = false,
     )

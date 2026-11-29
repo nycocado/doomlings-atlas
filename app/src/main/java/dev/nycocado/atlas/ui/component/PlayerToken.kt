@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -41,12 +40,12 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.ColorImage
 import coil3.annotation.ExperimentalCoilApi
 import coil3.compose.AsyncImagePreviewHandler
@@ -210,7 +209,7 @@ fun PlayerToken(
                 }
             },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.s2),
     ) {
         PlayerDisc(genePoolId, genePoolImage, size, ringed = editing)
         TokenName(name, theme.onSurface)
@@ -228,11 +227,7 @@ private fun TokenName(
     style = AtlasTypography.labelLg.copy(color = color, textAlign = TextAlign.Center),
     maxLines = 1,
     overflow = TextOverflow.Ellipsis,
-    autoSize = NameSize,
 )
-
-// A name shrinks to fit its token before it is cut, as large text would break a word across lines.
-private val NameSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = AtlasTypography.labelLg.fontSize)
 
 // The dashed disc that adds a player.
 @Composable
@@ -253,7 +248,7 @@ fun AddPlayerToken(
                 onClick { onClick().let { true } }
             },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.s2),
     ) {
         Box(
             Modifier.size(size).drawBehind {
@@ -272,9 +267,14 @@ fun AddPlayerToken(
         BasicText(
             label,
             Modifier.fillMaxWidth(),
-            style = AtlasTypography.labelLg.copy(color = theme.onSurfaceVariant, textAlign = TextAlign.Center),
-            maxLines = 1,
-            autoSize = NameSize,
+            // Large text breaks the word with a hyphen, never bare.
+            style =
+                AtlasTypography.labelLg.copy(
+                    color = theme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    hyphens = Hyphens.Auto,
+                ),
+            maxLines = 2,
         )
     }
 }
@@ -308,7 +308,7 @@ fun GenePoolChoice(
         Column(
             Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(Space.s2),
         ) {
             PlayerDisc(genePoolId, genePoolImage, TokenSize.match, ringed = chosen, dimmed = owner != null)
             TokenName(name, theme.onSurface, Modifier.alpha(if (owner != null) 0.5f else 1f))

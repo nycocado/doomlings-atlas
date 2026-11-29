@@ -37,7 +37,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.lerp
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
@@ -242,7 +241,12 @@ private fun DockItem(
                     disabled()
                 }
             }.padding(
-                horizontal = if (vertical) (Sizes.touchTarget - Sizes.icon) / 2 else lerp(13.dp, Space.s4, selected),
+                horizontal =
+                    if (vertical) {
+                        (Sizes.touchTarget - Sizes.icon) / 2
+                    } else {
+                        lerp((Sizes.touchTarget - Sizes.icon) / 2, Space.s4, selected)
+                    },
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
