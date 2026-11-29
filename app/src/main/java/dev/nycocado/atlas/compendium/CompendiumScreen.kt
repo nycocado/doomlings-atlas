@@ -83,7 +83,7 @@ import kotlinx.coroutines.launch
 // Starts at the header's side margin, so the rail lines up with the logo above it.
 private val RailWidth = Space.s5 + Sizes.dock + Space.s4
 
-private val RailMinWidth = 600.dp
+internal val RailMinWidth = 600.dp
 
 private val MoveSpec = tween<IntOffset>(350, easing = FastOutSlowInEasing)
 

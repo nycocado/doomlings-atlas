@@ -1,6 +1,7 @@
 package dev.nycocado.atlas
 
 import android.content.Context
+import androidx.activity.BackEventCompat
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -343,17 +345,145 @@ class ScoreTest : AtlasBehaviorTest() {
 
     @Test
     fun catastrophesGoByTheirNameInTheCardLanguage() {
-        context
-            .getSharedPreferences(APP_PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(CARD_LANGUAGE, "pt")
-            .commit()
+        usePortugueseCards()
         openScore()
         startGame()
 
         pickCatastrophe(1, "Era Glacial")
 
         slot(1).assertContentDescriptionContains("Era Glacial")
+    }
+
+    private fun usePortugueseCards() =
+        context
+            .getSharedPreferences(APP_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(CARD_LANGUAGE, "pt")
+            .commit()
+
+    @Test
+    fun aCancelledBackGestureOnANewGameKeepsIt() {
+        val scenario = openScore()
+        startGame()
+        compose.waitForIdle()
+
+        scenario.onActivity {
+            val back = it.onBackPressedDispatcher
+            back.dispatchOnBackStarted(BackEventCompat(0.1f, 0.5f, 0.2f, BackEventCompat.EDGE_LEFT))
+            back.dispatchOnBackProgressed(BackEventCompat(0.3f, 0.5f, 0.5f, BackEventCompat.EDGE_LEFT))
+        }
+        compose.waitForIdle()
+        scenario.onActivity { it.onBackPressedDispatcher.dispatchOnBackCancelled() }
+        compose.waitForIdle()
+
+        addPlayer("Ana", R.string.gene_pool_blue)
+        token("Ana").assertIsDisplayed()
+    }
+
+    @Test
+    fun thePickerFindsACardByItsPrintedNameAndWithoutAccents() {
+        usePortugueseCards()
+        openScore()
+        startGame()
+        slot(1).performClick()
+
+        compose.onNode(hasSetTextAction()).performTextInput("Ice Age")
+        compose.onNodeWithContentDescription("Era Glacial").assertIsDisplayed()
+
+        compose.onNode(hasSetTextAction()).performTextClearance()
+        compose.onNode(hasSetTextAction()).performTextInput("extincao")
+        compose.onNodeWithContentDescription("Extinção em Massa").assertIsDisplayed()
+    }
+
+    @Test
+    fun aQuickSecondTapInThePickerKeepsTheFirstPick() {
+        openScore()
+        startGame()
+        slot(1).performClick()
+        compose.waitForIdle()
+
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithContentDescription("AI Takeover").performClick()
+        compose.mainClock.advanceTimeBy(50)
+        compose.onNodeWithContentDescription("Deus Ex Machina").performClick()
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        slot(1).assertContentDescriptionContains("AI Takeover")
+    }
+
+    @Test
+    fun thePickerSurvivesRecreation() {
+        val scenario = openScore()
+        startGame()
+        slot(2).performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("Grey")
+        compose.waitForIdle()
+
+        scenario.recreate()
+
+        text(R.string.search_catastrophe).assertDoesNotExist()
+        compose.onNode(hasSetTextAction()).assertTextEquals("Grey")
+        compose.onNodeWithContentDescription("Grey Goo").assertIsDisplayed()
+    }
+
+    @Test
+    fun theOpenSheetSurvivesRecreation() {
+        val scenario = openScore()
+        startGame()
+        addPlayer("Ana", R.string.gene_pool_blue)
+        token("Ana").performClick()
+        nameField.performTextClearance()
+        nameField.performTextInput("Anabel")
+        button(R.string.gene_pool_green).performClick()
+        compose.waitForIdle()
+
+        scenario.recreate()
+
+        text(R.string.edit_player).assertIsDisplayed()
+        nameField.assertTextEquals("Anabel")
+        button(R.string.gene_pool_green).assertIsSelected()
+        assertAccessible()
+    }
+
+    @Test
+    fun theConfirmationSurvivesRecreation() {
+        val scenario = openScore()
+        startGame()
+        addPlayer("Ana", R.string.gene_pool_blue)
+        button(R.string.back).performClick()
+        button(R.string.end_game).performClick()
+
+        scenario.recreate()
+
+        text(R.string.replace_game_question).assertIsDisplayed()
+    }
+
+    @Test
+    fun theStepSurvivesRecreation() {
+        val scenario = openScore()
+        startGame()
+        button(R.string.step_result).performClick()
+
+        scenario.recreate()
+
+        button(R.string.step_result).assertIsSelected()
+    }
+
+    @Test
+    fun aFilledMatchIsAccessible() {
+        openScore()
+        startGame()
+        addPlayer("Ana", R.string.gene_pool_blue)
+        addPlayer("Bruno", R.string.gene_pool_pink)
+        pickCatastrophe(1, "Ice Age")
+        pickCatastrophe(2, "Grey Goo")
+        pickCatastrophe(3, "The Big One")
+
+        assertAccessible()
+        token("Bruno").performClick()
+        text(R.string.edit_player).assertIsDisplayed()
+        assertAccessible()
     }
 
     private fun SemanticsNodeInteraction.assertContentDescriptionContains(text: String) =

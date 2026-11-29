@@ -4,9 +4,7 @@ import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -25,6 +23,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.core.content.edit
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,12 +40,14 @@ import dev.nycocado.atlas.cardpane.rememberCardPane
 import dev.nycocado.atlas.cardpane.rememberListDetailLayout
 import dev.nycocado.atlas.compendium.CompendiumScreen
 import dev.nycocado.atlas.compendium.CompendiumViewModel
+import dev.nycocado.atlas.compendium.RailMinWidth
 import dev.nycocado.atlas.scoring.CatastrophePickerScreen
 import dev.nycocado.atlas.scoring.GameScreen
 import dev.nycocado.atlas.scoring.ScoreHomeScreen
 import dev.nycocado.atlas.ui.component.DockTab
 import dev.nycocado.atlas.ui.component.LocalDockTransition
 import dev.nycocado.atlas.ui.theme.AtlasTheme
+import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.StatusBarIcons
 import dev.nycocado.atlas.update.InstallUpdate
 import dev.nycocado.atlas.update.UpdateViewModel
@@ -71,30 +73,31 @@ data class CatastropheKey(
     val slot: Int,
 ) : NavKey
 
-private val Motion = 350
+// The list's share of the window when a card opens beside it.
+private const val LIST_PANE_SHARE = 0.5f
 
 // Between the dock's tabs the screens crossfade, as the dock and its highlight stay.
 private val TabSwitch =
-    NavDisplay.transitionSpec { fadeIn(tween(Motion)) togetherWith fadeOut(tween(Motion)) } +
-        NavDisplay.popTransitionSpec { fadeIn(tween(Motion)) togetherWith fadeOut(tween(Motion)) } +
-        NavDisplay.predictivePopTransitionSpec { fadeIn(tween(Motion)) togetherWith fadeOut(tween(Motion)) }
+    NavDisplay.transitionSpec { fadeIn(Motion.spec()) togetherWith fadeOut(Motion.spec()) } +
+        NavDisplay.popTransitionSpec { fadeIn(Motion.spec()) togetherWith fadeOut(Motion.spec()) } +
+        NavDisplay.predictivePopTransitionSpec { fadeIn(Motion.spec()) togetherWith fadeOut(Motion.spec()) }
 
 // A flow slides in over the screen it starts from, which drifts a little the other way, and slides back out.
 private val Push =
     NavDisplay.transitionSpec {
-        slideInHorizontally(tween(Motion, easing = FastOutSlowInEasing)) { it } togetherWith
-            slideOutHorizontally(tween(Motion, easing = FastOutSlowInEasing)) { -it / 4 } +
-            fadeOut(tween(Motion), targetAlpha = 0.6f)
+        slideInHorizontally(Motion.spec()) { it } togetherWith
+            slideOutHorizontally(Motion.spec()) { -it / 4 } +
+            fadeOut(Motion.spec(), targetAlpha = 0.6f)
     } +
         NavDisplay.popTransitionSpec {
-            slideInHorizontally(tween(Motion, easing = FastOutSlowInEasing)) { -it / 4 } +
-                fadeIn(tween(Motion), initialAlpha = 0.6f) togetherWith
-                slideOutHorizontally(tween(Motion, easing = FastOutSlowInEasing)) { it }
+            slideInHorizontally(Motion.spec()) { -it / 4 } +
+                fadeIn(Motion.spec(), initialAlpha = 0.6f) togetherWith
+                slideOutHorizontally(Motion.spec()) { it }
         } +
         NavDisplay.predictivePopTransitionSpec {
-            slideInHorizontally(tween(Motion, easing = FastOutSlowInEasing)) { -it / 4 } +
-                fadeIn(tween(Motion), initialAlpha = 0.6f) togetherWith
-                slideOutHorizontally(tween(Motion, easing = FastOutSlowInEasing)) { it }
+            slideInHorizontally(Motion.spec()) { -it / 4 } +
+                fadeIn(Motion.spec(), initialAlpha = 0.6f) togetherWith
+                slideOutHorizontally(Motion.spec()) { it }
         }
 
 // A screen fading out keeps its back button, which can fire again after the screen left: it must not take the screen
@@ -147,7 +150,15 @@ fun AtlasApp() {
     // or by back.
     val tab = if (ScoreKey in backStack) DockTab.Score else DockTab.Cards
     val dockHighlight = remember { Animatable(tab.ordinal.toFloat()) }
-    LaunchedEffect(tab) { dockHighlight.animateTo(tab.ordinal.toFloat(), tween(Motion, easing = FastOutSlowInEasing)) }
+    LaunchedEffect(tab) { dockHighlight.animateTo(tab.ordinal.toFloat(), Motion.spec()) }
+    // The Score tab's dock is a rail exactly when the compendium's is (its pane is 600dp or more, beside a card or
+    // not), so the dock both screens share never changes shape between them.
+    val windowWidth =
+        with(LocalDensity.current) {
+            LocalWindowInfo.current.containerSize.width
+                .toDp()
+        }
+    val dockRail = windowWidth * (if (layout.besideCard) LIST_PANE_SHARE else 1f) >= RailMinWidth
     val translations by viewModel.translations.collectAsStateWithLifecycle()
     val cardLanguage by viewModel.cardLanguage.collectAsStateWithLifecycle()
     val listDetail =
@@ -176,7 +187,7 @@ fun AtlasApp() {
                                 ListDetailSceneStrategy.listPane(
                                     detailPlaceholder = { cardPane.DetailPlaceholder(layout) },
                                 ) +
-                                    ListDetailSceneStrategy.preferredPaneSize(width = 0.5f) +
+                                    ListDetailSceneStrategy.preferredPaneSize(width = LIST_PANE_SHARE) +
                                     ListDetailSceneStrategy.paneAnimation(boundsAnimationSpec = snap()),
                         ) {
                             StatusBarIcons(dark = false)
@@ -214,6 +225,7 @@ fun AtlasApp() {
                                 translations,
                                 cardLanguage,
                                 dockHighlight.value,
+                                dockRail,
                                 onCardsClick = { backStack.leave(ScoreKey) },
                                 onOpenGame = { backStack.open(GameKey) },
                             )

@@ -22,12 +22,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -47,15 +47,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.CardLanguage
 import dev.nycocado.atlas.card.CardTranslations
 import dev.nycocado.atlas.card.cardImage
+import dev.nycocado.atlas.compendium.RailMinWidth
 import dev.nycocado.atlas.compendium.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.Dock
@@ -87,6 +88,8 @@ fun ScoreHomeScreen(
     translations: CardTranslations,
     language: CardLanguage,
     dockHighlight: Float,
+    // The dock as the compendium's: a rail exactly when the compendium has one.
+    dockRail: Boolean,
     onCardsClick: () -> Unit,
     // Opens the game's flow, after starting a new game when asked to.
     onOpenGame: () -> Unit,
@@ -95,8 +98,12 @@ fun ScoreHomeScreen(
     val step by viewModel.step.collectAsStateWithLifecycle()
     val library by viewModel.library.collectAsStateWithLifecycle()
     val resources = LocalResources.current
-    // Back from the flow, a game started and left untouched goes.
-    LaunchedEffect(Unit) { viewModel.dropUntouchedGame() }
+    // Back from the flow, a game started and left untouched goes, once the home has settled: a back gesture shows the
+    // home while it runs, and the player can still cancel it.
+    LifecycleResumeEffect(Unit) {
+        viewModel.dropUntouchedGame()
+        onPauseOrDispose {}
+    }
     ScoreHomeContent(
         game?.takeUnless { it.untouched }?.let {
             GameSummary(
@@ -119,11 +126,9 @@ fun ScoreHomeScreen(
         },
         onContinue = onOpenGame,
         loading = library.cards == null,
+        rail = dockRail,
     )
 }
-
-// Same breakpoint as the compendium's rail layout, by the screen's own width.
-private val RailMinWidth = 600.dp
 
 // The Score tab: an invitation to count a game, or the game in progress with the way back into it.
 @Composable
@@ -138,13 +143,15 @@ fun ScoreHomeContent(
     // The cards are loading: nothing shows until they can name the game's cards.
     loading: Boolean = false,
     confirmingAtStart: Boolean = false,
+    // null decides by the screen's own width, as the compendium does alone.
+    rail: Boolean? = null,
 ) {
     val theme = AtlasTheme.colors
     var confirming by rememberSaveable { mutableStateOf(confirmingAtStart) }
     val scroll = rememberScrollState()
     val collapse = rememberHeaderCollapse { scroll.canScrollForward }
     BoxWithConstraints(Modifier.fillMaxSize().background(theme.surface)) {
-        val rail = maxWidth >= RailMinWidth
+        val rail = rail ?: (maxWidth >= RailMinWidth)
         val dock: @Composable (Modifier) -> Unit = {
             Dock(dockHighlight, onCardsClick, onScoreClick = {}, it, vertical = rail)
         }
@@ -173,7 +180,7 @@ fun ScoreHomeContent(
                                 .widthIn(max = MaxWidth.compact)
                                 .fillMaxWidth()
                                 .heightIn(min = page)
-                                .padding(start = Space.s5, end = Space.s5, top = 18.dp, bottom = Space.s3),
+                                .padding(start = Space.s5, end = Space.s5, top = Space.s4, bottom = Space.s3),
                         ) {
                             when {
                                 loading -> {}
@@ -236,7 +243,7 @@ private fun ColumnScope.Invitation(
     Box(
         Modifier
             .align(Alignment.CenterHorizontally)
-            .padding(top = 6.dp, bottom = Space.s1)
+            .padding(top = Space.s2, bottom = Space.s1)
             .size(350.dp, 210.dp)
             .clearAndSetSemantics {},
     ) {
@@ -248,26 +255,16 @@ private fun ColumnScope.Invitation(
         stringResource(R.string.score_empty_title),
         Modifier
             .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 10.dp)
+            .padding(top = Space.s2, bottom = Space.s3)
             .semantics { heading() },
         style =
-            AtlasTypography.headline.copy(
-                color = theme.onSurface,
-                fontSize = 28.sp,
-                lineHeight = 32.sp,
-                textAlign = TextAlign.Center,
-            ),
+            AtlasTypography.headline.copy(color = theme.onSurface, textAlign = TextAlign.Center),
     )
     BasicText(
         stringResource(R.string.score_empty_body),
-        Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+        Modifier.fillMaxWidth().padding(horizontal = Space.s2),
         style =
-            AtlasTypography.bodyMd.copy(
-                color = theme.onSurfaceVariant,
-                fontSize = 16.sp,
-                lineHeight = 23.sp,
-                textAlign = TextAlign.Center,
-            ),
+            AtlasTypography.bodyMd.copy(color = theme.onSurfaceVariant, textAlign = TextAlign.Center),
     )
     Spacer(Modifier.weight(1f))
     if (scoredSetNames.isNotEmpty()) {
@@ -336,9 +333,9 @@ private fun Summary(
                 }
             }
         }
-        DashedRule(Modifier.padding(vertical = 14.dp))
+        DashedRule(Modifier.padding(vertical = Space.s3))
         Minis(summary.catastrophes)
-        DashedRule(Modifier.padding(vertical = 14.dp))
+        DashedRule(Modifier.padding(vertical = Space.s3))
         Progress(summary.step)
     }
     ForwardButton(stringResource(R.string.continue_game), onContinue, Modifier.padding(top = Space.s5))
@@ -354,7 +351,7 @@ private fun Minis(catastrophes: List<NamedCatastrophe?>) {
     val worldsEnd = stringResource(R.string.worlds_end)
     Row(
         Modifier.fillMaxWidth().padding(bottom = Space.s2),
-        horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(Space.s4, Alignment.CenterHorizontally),
     ) {
         catastrophes.forEachIndexed { slot, catastrophe ->
             Box(
@@ -379,7 +376,10 @@ private fun Minis(catastrophes: List<NamedCatastrophe?>) {
                 if (slot == CATASTROPHES - 1) {
                     WorldsEndBadge(
                         worldsEnd,
-                        Modifier.align(Alignment.BottomCenter).offset(y = 9.dp),
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .offset(y = Space.s2)
+                            .wrapContentWidth(unbounded = true),
                         small = true,
                         tilt = -4f,
                     )
@@ -411,7 +411,7 @@ private fun Progress(step: GameStep) {
     BasicText(
         stringResource(R.string.game_progress, step.ordinal + 1, steps, stringResource(step.label())),
         Modifier.padding(top = Space.s2),
-        style = AtlasTypography.labelLg.copy(color = theme.onSurface, fontSize = 14.sp),
+        style = AtlasTypography.labelLg.copy(color = theme.onSurface),
     )
 }
 
