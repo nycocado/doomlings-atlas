@@ -35,6 +35,8 @@ val testPortuguese =
             CardText("Autocópia", listOf("Jogue 1 carta. Ignore a ação dela ({action}).", "Volte para a mão.")),
         "classic/catastrophes/ice-age" to
             CardText("Era Glacial", listOf("Descarte cartas da mão.", "Menos pontos vermelhos.")),
+        "classic/catastrophes/mass-extinction" to
+            CardText("Extinção em Massa", listOf("Descarte cartas incolores.", "Descarte 1 trait verde.")),
     )
 
 // Made-up Spanish, for the card language a Spanish device starts in.

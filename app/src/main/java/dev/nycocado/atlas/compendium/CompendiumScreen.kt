@@ -83,7 +83,7 @@ import kotlinx.coroutines.launch
 // Starts at the header's side margin, so the rail lines up with the logo above it.
 private val RailWidth = Space.s5 + Sizes.dock + Space.s4
 
-private val RailMinWidth = 600.dp
+internal val RailMinWidth = 600.dp
 
 private val MoveSpec = tween<IntOffset>(350, easing = FastOutSlowInEasing)
 
@@ -96,6 +96,8 @@ fun CompendiumScreen(
     update: AppUpdate?,
     onInstallUpdate: () -> Unit,
     onDismissUpdate: () -> Unit,
+    onScoreClick: () -> Unit,
+    dockHighlight: Float = 0f,
 ) {
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val cells by viewModel.cells.collectAsStateWithLifecycle()
@@ -114,6 +116,8 @@ fun CompendiumScreen(
         onDismissUpdate = onDismissUpdate,
         kinds = kinds,
         sets = library.setsToChoose,
+        onScoreClick = onScoreClick,
+        dockHighlight = dockHighlight,
     )
 }
 
@@ -132,6 +136,8 @@ fun CompendiumContent(
     onDismissUpdate: () -> Unit = {},
     kinds: List<CardKind> = CardKind.entries,
     sets: List<CardSet> = emptyList(),
+    onScoreClick: () -> Unit = {},
+    dockHighlight: Float = 0f,
 ) {
     val theme = AtlasTheme.colors
     val distance = with(LocalDensity.current) { CollapseDistance.toPx() }
@@ -279,7 +285,9 @@ fun CompendiumContent(
                 },
                 dock = {
                     Dock(
+                        dockHighlight,
                         onCardsClick,
+                        onScoreClick,
                         if (rail) {
                             Modifier
                         } else {

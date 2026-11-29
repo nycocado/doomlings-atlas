@@ -60,11 +60,26 @@ import dev.nycocado.atlas.compendium.SearchFieldPreview
 import dev.nycocado.atlas.compendium.SearchFieldTypedPreview
 import dev.nycocado.atlas.compendium.SetsChipPreview
 import dev.nycocado.atlas.compendium.SetsListPreview
+import dev.nycocado.atlas.scoring.CatastrophePickerPreview
+import dev.nycocado.atlas.scoring.ConfirmQuestionPreview
+import dev.nycocado.atlas.scoring.GameMatchPreview
+import dev.nycocado.atlas.scoring.GamePilesPreview
+import dev.nycocado.atlas.scoring.PlayerFormEditPreview
+import dev.nycocado.atlas.scoring.PlayerFormNewPreview
+import dev.nycocado.atlas.scoring.ScoreHomeEmptyPreview
+import dev.nycocado.atlas.scoring.ScoreHomeSummaryPreview
+import dev.nycocado.atlas.scoring.ScorePartsPreview
+import dev.nycocado.atlas.scoring.StepsHeaderPreview
 import dev.nycocado.atlas.ui.component.CardStackPreview
 import dev.nycocado.atlas.ui.component.CardThumbPreview
 import dev.nycocado.atlas.ui.component.DockPreview
+import dev.nycocado.atlas.ui.component.GenePoolChoicesPreview
+import dev.nycocado.atlas.ui.component.NoCreatures
+import dev.nycocado.atlas.ui.component.PlayerDiscsPreview
+import dev.nycocado.atlas.ui.component.PlayerTokenPreview
 import dev.nycocado.atlas.ui.component.RoundButtonPreview
 import dev.nycocado.atlas.ui.component.SunsetBandPreview
+import dev.nycocado.atlas.ui.component.TitleHeaderPreview
 import dev.nycocado.atlas.ui.component.TraitGlyphPreview
 import dev.nycocado.atlas.ui.component.UnofficialNoticePreview
 import dev.nycocado.atlas.update.UpdateStickerPreview
@@ -93,6 +108,106 @@ fun CardStackScreenshot() = CardStackPreview()
 @PreviewLightDark
 @Composable
 fun DockScreenshot() = DockPreview()
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun PlayerTokenScreenshot() = NoCreatures { PlayerTokenPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun PlayerDiscsScreenshot() = NoCreatures { PlayerDiscsPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun GenePoolChoicesScreenshot() = NoCreatures { GenePoolChoicesPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun StepsHeaderScreenshot() = StepsHeaderPreview()
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun TitleHeaderScreenshot() = TitleHeaderPreview()
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun ScorePartsScreenshot() = NoCreatures { ScorePartsPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun ScoreHomeEmptyScreenshot() = NoCreatures { ScoreHomeEmptyPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun ScoreHomeSummaryScreenshot() = NoCreatures { ScoreHomeSummaryPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun GameMatchScreenshot() = NoCreatures { GameMatchPreview() }
+
+@PreviewTest
+@Preview(fontScale = 2f)
+@Composable
+fun GameMatchFontScale200Screenshot() = NoCreatures { GameMatchPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun GamePilesScreenshot() = NoCreatures { GamePilesPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun PlayerFormEditScreenshot() = NoCreatures { PlayerFormEditPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun PlayerFormNewScreenshot() = NoCreatures { PlayerFormNewPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun CatastrophePickerScreenshot() = NoCreatures { CatastrophePickerPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun ConfirmQuestionScreenshot() = NoCreatures { ConfirmQuestionPreview() }
+
+@PreviewTest
+@Preview(fontScale = 2f)
+@Composable
+fun PlayerTokenFontScale200Screenshot() = NoCreatures { PlayerTokenPreview() }
+
+@PreviewTest
+@Preview(fontScale = 2f)
+@Composable
+fun ScoreHomeEmptyFontScale200Screenshot() = NoCreatures { ScoreHomeEmptyPreview() }
+
+@PreviewTest
+@Preview(fontScale = 2f)
+@Composable
+fun ScoreHomeSummaryFontScale200Screenshot() = NoCreatures { ScoreHomeSummaryPreview() }
+
+@PreviewTest
+@Preview(fontScale = 2f)
+@Composable
+fun PlayerFormEditFontScale200Screenshot() = NoCreatures { PlayerFormEditPreview() }
+
+@PreviewTest
+@Preview(fontScale = 2f)
+@Composable
+fun CatastrophePickerFontScale200Screenshot() = NoCreatures { CatastrophePickerPreview() }
 
 @PreviewTest
 @PreviewLightDark

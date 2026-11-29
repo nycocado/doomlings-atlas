@@ -294,6 +294,14 @@ abstract class PackageCards : DefaultTask() {
             from(setData)
             from(translations)
             from(source) { include(cards.map { it["image"] as String }) }
+            // A Gene Pool card's creature, cut out for the player token, where the set has one.
+            from(source) {
+                include(
+                    cards
+                        .filter { it["type"] == "gene-pool" }
+                        .map { (it["image"] as String).replace("gene-pools/", "gene-pools/creatures/") },
+                )
+            }
             into(output.dir("cards"))
         }
     }

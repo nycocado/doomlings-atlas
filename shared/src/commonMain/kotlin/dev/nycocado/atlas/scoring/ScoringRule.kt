@@ -445,6 +445,3 @@ data class RuleValue(
 )
 
 fun needsOf(pile: List<Trait>): Set<PlayerInput> = pile.flatMapTo(mutableSetOf()) { it.scoring?.needs.orEmpty() }
-
-// The sets whose every scoring card has its rule; a game's cards come only from these.
-val scoredSets: Set<String> = setOf("classic")

@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import dev.nycocado.atlas.ui.theme.AtlasTheme
@@ -21,15 +22,17 @@ fun Modifier.describedButton(
     interactions: MutableInteractionSource,
     onClickLabel: String? = null,
     shape: Shape = Radius.cardSm,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ): Modifier =
     clickable(
         interactions,
         FocusRing(AtlasTheme.colors.focusRing, shape),
+        enabled = enabled,
         onClickLabel = onClickLabel,
         onClick = onClick,
     ).clearAndSetSemantics {
         contentDescription = description
         role = Role.Button
-        onClick(onClickLabel) { onClick().let { true } }
+        if (enabled) onClick(onClickLabel) { onClick().let { true } } else disabled()
     }

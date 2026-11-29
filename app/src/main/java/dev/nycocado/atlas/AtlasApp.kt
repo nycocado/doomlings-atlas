@@ -2,20 +2,29 @@ package dev.nycocado.atlas
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.core.content.edit
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -31,7 +40,14 @@ import dev.nycocado.atlas.cardpane.rememberCardPane
 import dev.nycocado.atlas.cardpane.rememberListDetailLayout
 import dev.nycocado.atlas.compendium.CompendiumScreen
 import dev.nycocado.atlas.compendium.CompendiumViewModel
+import dev.nycocado.atlas.compendium.RailMinWidth
+import dev.nycocado.atlas.scoring.CatastrophePickerScreen
+import dev.nycocado.atlas.scoring.GameScreen
+import dev.nycocado.atlas.scoring.ScoreHomeScreen
+import dev.nycocado.atlas.ui.component.DockTab
+import dev.nycocado.atlas.ui.component.LocalDockTransition
 import dev.nycocado.atlas.ui.theme.AtlasTheme
+import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.StatusBarIcons
 import dev.nycocado.atlas.update.InstallUpdate
 import dev.nycocado.atlas.update.UpdateViewModel
@@ -42,6 +58,47 @@ data object CompendiumKey : NavKey
 
 @Serializable
 data object AboutKey : NavKey
+
+// The Score tab of the dock.
+@Serializable
+data object ScoreKey : NavKey
+
+// The game's flow, pushed over the Score tab.
+@Serializable
+data object GameKey : NavKey
+
+// Picking the catastrophe of a slot of the game, pushed over its flow.
+@Serializable
+data class CatastropheKey(
+    val slot: Int,
+) : NavKey
+
+// The list's share of the window when a card opens beside it.
+private const val LIST_PANE_SHARE = 0.5f
+
+// Between the dock's tabs the screens crossfade, as the dock and its highlight stay.
+private val TabSwitch =
+    NavDisplay.transitionSpec { fadeIn(Motion.spec()) togetherWith fadeOut(Motion.spec()) } +
+        NavDisplay.popTransitionSpec { fadeIn(Motion.spec()) togetherWith fadeOut(Motion.spec()) } +
+        NavDisplay.predictivePopTransitionSpec { fadeIn(Motion.spec()) togetherWith fadeOut(Motion.spec()) }
+
+// A flow slides in over the screen it starts from, which drifts a little the other way, and slides back out.
+private val Push =
+    NavDisplay.transitionSpec {
+        slideInHorizontally(Motion.spec()) { it } togetherWith
+            slideOutHorizontally(Motion.spec()) { -it / 4 } +
+            fadeOut(Motion.spec(), targetAlpha = 0.6f)
+    } +
+        NavDisplay.popTransitionSpec {
+            slideInHorizontally(Motion.spec()) { -it / 4 } +
+                fadeIn(Motion.spec(), initialAlpha = 0.6f) togetherWith
+                slideOutHorizontally(Motion.spec()) { it }
+        } +
+        NavDisplay.predictivePopTransitionSpec {
+            slideInHorizontally(Motion.spec()) { -it / 4 } +
+                fadeIn(Motion.spec(), initialAlpha = 0.6f) togetherWith
+                slideOutHorizontally(Motion.spec()) { it }
+        }
 
 // A screen fading out keeps its back button, which can fire again after the screen left: it must not take the screen
 // below with it.
@@ -89,6 +146,21 @@ fun AtlasApp() {
             viewModel::chooseCardLanguage,
         )
     val layout = rememberListDetailLayout(cardPane)
+    // The dock's highlight, shared by the dock of every screen: it slides when the Score tab opens or closes, by the dock
+    // or by back.
+    val tab = if (ScoreKey in backStack) DockTab.Score else DockTab.Cards
+    val dockHighlight = remember { Animatable(tab.ordinal.toFloat()) }
+    LaunchedEffect(tab) { dockHighlight.animateTo(tab.ordinal.toFloat(), Motion.spec()) }
+    // The Score tab's dock is a rail exactly when the compendium's is (its pane is 600dp or more, beside a card or
+    // not), so the dock both screens share never changes shape between them.
+    val windowWidth =
+        with(LocalDensity.current) {
+            LocalWindowInfo.current.containerSize.width
+                .toDp()
+        }
+    val dockRail = windowWidth * (if (layout.besideCard) LIST_PANE_SHARE else 1f) >= RailMinWidth
+    val translations by viewModel.translations.collectAsStateWithLifecycle()
+    val cardLanguage by viewModel.cardLanguage.collectAsStateWithLifecycle()
     val listDetail =
         rememberListDetailSceneStrategy<NavKey>(
             shouldHandleSinglePaneLayout = layout.sideBySide,
@@ -99,52 +171,87 @@ fun AtlasApp() {
     BackHandler(enabled = layout.besideCard && backStack.lastOrNull() is CardKey, onBack = {
         (backStack.lastOrNull() as? CardKey)?.let(cardPane::close)
     })
-    NavDisplay(
-        backStack = backStack,
-        // Shows wherever the panes leave room, like around the fold.
-        modifier = Modifier.background(AtlasTheme.colors.surface),
-        onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
-        sceneStrategies = listOf(listDetail),
-        entryProvider =
-            entryProvider {
-                entry<CompendiumKey>(
-                    metadata =
-                        ListDetailSceneStrategy.listPane(
-                            detailPlaceholder = { cardPane.DetailPlaceholder(layout) },
-                        ) +
-                            ListDetailSceneStrategy.preferredPaneSize(width = 0.5f) +
-                            ListDetailSceneStrategy.paneAnimation(boundsAnimationSpec = snap()),
-                ) {
-                    StatusBarIcons(dark = false)
-                    CompendiumScreen(
-                        viewModel,
-                        onCardClick = cardPane::open,
-                        onAboutClick = { backStack.open(AboutKey) },
-                        layout = layout,
-                        update = banner,
-                        onInstallUpdate = updates::install,
-                        onDismissUpdate = updates::dismiss,
-                    )
-                }
-                // One content key for every card at a depth, so picking another card beside the list only changes what
-                // the pane shows instead of replacing the pane (which also flickered the status bar icons). A cited
-                // card sits on top of its citer, so it needs a key of its own.
-                entry<CardKey>(
-                    clazzContentKey = { "card ${it.depth}" },
-                    metadata =
-                        ListDetailSceneStrategy.detailPane() +
-                            ListDetailSceneStrategy.paneAnimation(
-                                enterTransition = fadeIn(),
-                                exitTransition = fadeOut(),
-                                boundsAnimationSpec = snap(),
-                            ),
-                ) { key ->
-                    cardPane.Detail(key, layout) { backStack.open(AboutKey) }
-                }
-                entry<AboutKey> {
-                    StatusBarIcons(dark = false)
-                    AboutScreen(update, updates::install) { backStack.leave(AboutKey) }
-                }
-            },
-    )
+    SharedTransitionLayout {
+        CompositionLocalProvider(LocalDockTransition provides this) {
+            NavDisplay(
+                backStack = backStack,
+                sharedTransitionScope = this,
+                // Shows wherever the panes leave room, like around the fold.
+                modifier = Modifier.background(AtlasTheme.colors.surface),
+                onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+                sceneStrategies = listOf(listDetail),
+                entryProvider =
+                    entryProvider {
+                        entry<CompendiumKey>(
+                            metadata =
+                                ListDetailSceneStrategy.listPane(
+                                    detailPlaceholder = { cardPane.DetailPlaceholder(layout) },
+                                ) +
+                                    ListDetailSceneStrategy.preferredPaneSize(width = LIST_PANE_SHARE) +
+                                    ListDetailSceneStrategy.paneAnimation(boundsAnimationSpec = snap()),
+                        ) {
+                            StatusBarIcons(dark = false)
+                            CompendiumScreen(
+                                viewModel,
+                                onCardClick = cardPane::open,
+                                onAboutClick = { backStack.open(AboutKey) },
+                                layout = layout,
+                                update = banner,
+                                onInstallUpdate = updates::install,
+                                onDismissUpdate = updates::dismiss,
+                                onScoreClick = { backStack.open(ScoreKey) },
+                                dockHighlight = dockHighlight.value,
+                            )
+                        }
+                        // One content key for every card at a depth, so picking another card beside the list only changes what
+                        // the pane shows instead of replacing the pane (which also flickered the status bar icons). A cited
+                        // card sits on top of its citer, so it needs a key of its own.
+                        entry<CardKey>(
+                            clazzContentKey = { "card ${it.depth}" },
+                            metadata =
+                                ListDetailSceneStrategy.detailPane() +
+                                    ListDetailSceneStrategy.paneAnimation(
+                                        enterTransition = fadeIn(),
+                                        exitTransition = fadeOut(),
+                                        boundsAnimationSpec = snap(),
+                                    ),
+                        ) { key ->
+                            cardPane.Detail(key, layout) { backStack.open(AboutKey) }
+                        }
+                        entry<ScoreKey>(metadata = TabSwitch) {
+                            StatusBarIcons(dark = false)
+                            ScoreHomeScreen(
+                                hiltViewModel(),
+                                translations,
+                                cardLanguage,
+                                dockHighlight.value,
+                                dockRail,
+                                onCardsClick = { backStack.leave(ScoreKey) },
+                                onOpenGame = { backStack.open(GameKey) },
+                            )
+                        }
+                        entry<GameKey>(metadata = Push) {
+                            StatusBarIcons(dark = false)
+                            GameScreen(
+                                hiltViewModel(),
+                                translations,
+                                cardLanguage,
+                                onBack = { backStack.leave(GameKey) },
+                                onPickCatastrophe = { backStack.open(CatastropheKey(it)) },
+                            )
+                        }
+                        entry<CatastropheKey>(metadata = Push) { key ->
+                            StatusBarIcons(dark = false)
+                            CatastrophePickerScreen(hiltViewModel(), key.slot, translations, cardLanguage) {
+                                backStack.leave(key)
+                            }
+                        }
+                        entry<AboutKey> {
+                            StatusBarIcons(dark = false)
+                            AboutScreen(update, updates::install) { backStack.leave(AboutKey) }
+                        }
+                    },
+            )
+        }
+    }
 }

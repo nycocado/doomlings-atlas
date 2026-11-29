@@ -63,7 +63,7 @@ fun RoundButton(
     Box(
         modifier
             .size(Sizes.touchTarget)
-            .describedButton(description, interactions, onClickLabel, CircleShape, onClick),
+            .describedButton(description, interactions, onClickLabel, CircleShape, onClick = onClick),
     ) {
         Box(
             Modifier
