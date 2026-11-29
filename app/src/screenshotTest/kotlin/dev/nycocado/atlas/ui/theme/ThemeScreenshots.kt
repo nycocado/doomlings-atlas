@@ -60,9 +60,13 @@ import dev.nycocado.atlas.compendium.SearchFieldPreview
 import dev.nycocado.atlas.compendium.SearchFieldTypedPreview
 import dev.nycocado.atlas.compendium.SetsChipPreview
 import dev.nycocado.atlas.compendium.SetsListPreview
+import dev.nycocado.atlas.scoring.GameMatchPreview
+import dev.nycocado.atlas.scoring.GameNonePreview
 import dev.nycocado.atlas.ui.component.CardStackPreview
 import dev.nycocado.atlas.ui.component.CardThumbPreview
 import dev.nycocado.atlas.ui.component.DockPreview
+import dev.nycocado.atlas.ui.component.GenePoolChoicesPreview
+import dev.nycocado.atlas.ui.component.PlayerTokenPreview
 import dev.nycocado.atlas.ui.component.RoundButtonPreview
 import dev.nycocado.atlas.ui.component.SunsetBandPreview
 import dev.nycocado.atlas.ui.component.TraitGlyphPreview
@@ -93,6 +97,31 @@ fun CardStackScreenshot() = CardStackPreview()
 @PreviewLightDark
 @Composable
 fun DockScreenshot() = DockPreview()
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun PlayerTokenScreenshot() = PlayerTokenPreview()
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun GenePoolChoicesScreenshot() = GenePoolChoicesPreview()
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun GameMatchScreenshot() = GameMatchPreview()
+
+@PreviewTest
+@Preview(fontScale = 2f)
+@Composable
+fun GameMatchFontScale200Screenshot() = GameMatchPreview()
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun GameNoneScreenshot() = GameNonePreview()
 
 @PreviewTest
 @PreviewLightDark

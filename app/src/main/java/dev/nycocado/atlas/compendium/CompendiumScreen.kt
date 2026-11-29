@@ -96,6 +96,7 @@ fun CompendiumScreen(
     update: AppUpdate?,
     onInstallUpdate: () -> Unit,
     onDismissUpdate: () -> Unit,
+    onScoreClick: () -> Unit,
 ) {
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val cells by viewModel.cells.collectAsStateWithLifecycle()
@@ -114,6 +115,7 @@ fun CompendiumScreen(
         onDismissUpdate = onDismissUpdate,
         kinds = kinds,
         sets = library.setsToChoose,
+        onScoreClick = onScoreClick,
     )
 }
 
@@ -132,6 +134,7 @@ fun CompendiumContent(
     onDismissUpdate: () -> Unit = {},
     kinds: List<CardKind> = CardKind.entries,
     sets: List<CardSet> = emptyList(),
+    onScoreClick: () -> Unit = {},
 ) {
     val theme = AtlasTheme.colors
     val distance = with(LocalDensity.current) { CollapseDistance.toPx() }
@@ -280,6 +283,7 @@ fun CompendiumContent(
                 dock = {
                     Dock(
                         onCardsClick,
+                        onScoreClick,
                         if (rail) {
                             Modifier
                         } else {

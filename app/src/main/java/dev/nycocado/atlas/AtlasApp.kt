@@ -31,6 +31,7 @@ import dev.nycocado.atlas.cardpane.rememberCardPane
 import dev.nycocado.atlas.cardpane.rememberListDetailLayout
 import dev.nycocado.atlas.compendium.CompendiumScreen
 import dev.nycocado.atlas.compendium.CompendiumViewModel
+import dev.nycocado.atlas.scoring.GameScreen
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.StatusBarIcons
 import dev.nycocado.atlas.update.InstallUpdate
@@ -42,6 +43,9 @@ data object CompendiumKey : NavKey
 
 @Serializable
 data object AboutKey : NavKey
+
+@Serializable
+data object GameKey : NavKey
 
 // A screen fading out keeps its back button, which can fire again after the screen left: it must not take the screen
 // below with it.
@@ -124,6 +128,7 @@ fun AtlasApp() {
                         update = banner,
                         onInstallUpdate = updates::install,
                         onDismissUpdate = updates::dismiss,
+                        onScoreClick = { backStack.open(GameKey) },
                     )
                 }
                 // One content key for every card at a depth, so picking another card beside the list only changes what
@@ -140,6 +145,10 @@ fun AtlasApp() {
                             ),
                 ) { key ->
                     cardPane.Detail(key, layout) { backStack.open(AboutKey) }
+                }
+                entry<GameKey> {
+                    StatusBarIcons(dark = false)
+                    GameScreen(hiltViewModel()) { backStack.leave(GameKey) }
                 }
                 entry<AboutKey> {
                     StatusBarIcons(dark = false)

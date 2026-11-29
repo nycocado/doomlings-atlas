@@ -51,6 +51,7 @@ private enum class Destination(
 @Composable
 fun Dock(
     onCardsClick: () -> Unit,
+    onScoreClick: () -> Unit,
     modifier: Modifier = Modifier,
     vertical: Boolean = false,
 ) {
@@ -71,13 +72,13 @@ fun Dock(
                 Modifier.padding(vertical = Space.s2),
                 verticalArrangement = Arrangement.spacedBy(Space.s3),
                 horizontalAlignment = Alignment.CenterHorizontally,
-            ) { Destination.entries.forEach { DockItem(it, vertical, onCardsClick) } }
+            ) { Destination.entries.forEach { DockItem(it, vertical, onCardsClick, onScoreClick) } }
         } else {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = Space.s2),
                 horizontalArrangement = Arrangement.SpaceAround,
                 verticalAlignment = Alignment.CenterVertically,
-            ) { Destination.entries.forEach { DockItem(it, vertical, onCardsClick) } }
+            ) { Destination.entries.forEach { DockItem(it, vertical, onCardsClick, onScoreClick) } }
         }
     }
 }
@@ -87,6 +88,7 @@ private fun DockItem(
     destination: Destination,
     vertical: Boolean,
     onCardsClick: () -> Unit,
+    onScoreClick: () -> Unit,
 ) {
     val theme = AtlasTheme.colors
     val label = stringResource(destination.label)
@@ -115,6 +117,24 @@ private fun DockItem(
                 BasicText(label, style = AtlasTypography.labelLg.copy(color = theme.onHighlight), maxLines = 1)
             }
         }
+    } else if (destination == Destination.Score) {
+        Box(
+            Modifier
+                .size(Sizes.touchTarget)
+                .clickable(onClick = onScoreClick)
+                .clearAndSetSemantics {
+                    contentDescription = label
+                    onClick { onScoreClick().let { true } }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painterResource(destination.icon),
+                null,
+                Modifier.size(24.dp),
+                colorFilter = ColorFilter.tint(theme.onInverseSurface),
+            )
+        }
     } else {
         val comingSoon = stringResource(R.string.coming_soon, label)
         Box(
@@ -139,7 +159,7 @@ private fun DockItem(
 internal fun DockPreview() =
     AtlasTheme {
         Row(Modifier.background(AtlasTheme.colors.surface).padding(Space.s4)) {
-            Dock({}, Modifier.weight(1f))
-            Dock({}, Modifier.padding(start = Space.s4), vertical = true)
+            Dock({}, {}, Modifier.weight(1f))
+            Dock({}, {}, Modifier.padding(start = Space.s4), vertical = true)
         }
     }
