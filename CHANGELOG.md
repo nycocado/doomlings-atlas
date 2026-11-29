@@ -2,6 +2,34 @@
 
 Notable changes in each release of Doomlings Atlas, generated from the commit history by [git-cliff](https://git-cliff.org).
 
+## 0.5.0 (2026-11-29)
+
+### Features
+
+- Scoring core and compass stars ([#285](https://github.com/nycocado/doomlings-atlas/pull/285))
+- Gene Pool creatures and player colors ([#287](https://github.com/nycocado/doomlings-atlas/pull/287))
+- Drop of Life bonuses and trait World's End choices ([#290](https://github.com/nycocado/doomlings-atlas/pull/290))
+- Catastrophes' World's End and full Classic games ([#295](https://github.com/nycocado/doomlings-atlas/pull/295))
+- Synthetic photo generator in tools/synth ([#296](https://github.com/nycocado/doomlings-atlas/pull/296))
+- Render synthetic photos on any device and Blender install ([#297](https://github.com/nycocado/doomlings-atlas/pull/297))
+- Label check, lint and cleanup for the synthetic photo generator ([#299](https://github.com/nycocado/doomlings-atlas/pull/299))
+- Recognition test without training in tools/recognition ([#304](https://github.com/nycocado/doomlings-atlas/pull/304))
+- Score tab with the Match step, player sheet and catastrophe picker ([#298](https://github.com/nycocado/doomlings-atlas/pull/298))
+- Image variations and gallery sizes in the recognition test ([#310](https://github.com/nycocado/doomlings-atlas/pull/310))
+
+### Documentation
+
+- A PR per ticket, specs without a ticket limit ([#266](https://github.com/nycocado/doomlings-atlas/pull/266))
+- PR body from the repo's template ([#286](https://github.com/nycocado/doomlings-atlas/pull/286))
+- Card scanner steps in the roadmap ([#303](https://github.com/nycocado/doomlings-atlas/pull/303))
+
+### Tooling
+
+- Bump actions/setup-java from 6.2.0 to 6.3.0 in the actions group ([#263](https://github.com/nycocado/doomlings-atlas/pull/263))
+- Bump the gradle group with 6 updates ([#264](https://github.com/nycocado/doomlings-atlas/pull/264))
+- Bump actions/dependency-review-action from 5.0.0 to 5.0.1 in the actions group ([#288](https://github.com/nycocado/doomlings-atlas/pull/288))
+- Bump the gradle group with 6 updates ([#289](https://github.com/nycocado/doomlings-atlas/pull/289))
+
 ## 0.4.1 (2026-11-20)
 
 ### Fixes
