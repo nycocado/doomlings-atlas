@@ -12,10 +12,7 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import androidx.savedstate.read
 import dagger.hilt.android.testing.HiltAndroidTest
-import dev.nycocado.atlas.cardpane.CardKey
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.Robolectric
 
@@ -74,13 +71,17 @@ class RecreationTest : AtlasBehaviorTest() {
     @Test
     fun aRestoredCardTheDataDoesNotHaveLandsOnTheList() {
         val saved = saveAfterOpening("Adorable", filterGreen = false)
-        val renamed = renameSavedCards(saved, "classic/traits/no-longer-in-the-data")
-        assertTrue("The saved state holds no card to rename", renamed > 0)
+        cardsLeftOutOfTheData += "classic/traits/adorable"
 
-        restoreInNewActivity(saved)
+        try {
+            restoreInNewActivity(saved)
 
-        text(R.string.search_placeholder).assertIsDisplayed()
-        card("Adorable").assertIsDisplayed()
+            text(R.string.search_placeholder).assertIsDisplayed()
+            card("Altruistic").assertIsDisplayed()
+            card("Adorable").assertDoesNotExist()
+        } finally {
+            cardsLeftOutOfTheData.clear()
+        }
     }
 
     @Test
@@ -158,25 +159,5 @@ class RecreationTest : AtlasBehaviorTest() {
             .restoreInstanceState(restored)
             .resume()
             .visible()
-    }
-
-    // The back stack is saved as a list of bundles, each a key's class name and its fields (CardKey holds the id).
-    // Returns how many card ids it renamed.
-    private fun renameSavedCards(
-        bundle: Bundle,
-        id: String,
-    ): Int {
-        var renamed = 0
-        if (bundle.getString("type") == CardKey::class.java.name) {
-            bundle.getBundle("value")!!.putString("id", id)
-            renamed++
-        }
-        bundle.read { toMap() }.values.forEach { value ->
-            when (value) {
-                is Bundle -> renamed += renameSavedCards(value, id)
-                is List<*> -> renamed += value.filterIsInstance<Bundle>().sumOf { renameSavedCards(it, id) }
-            }
-        }
-        return renamed
     }
 }
