@@ -145,7 +145,7 @@ sealed interface ScoringRule {
             card: Trait,
             player: Player,
             game: FinishedGame,
-        ) = player.pile.count { (it.points ?: 0) < 0 }.let {
+        ) = player.pile.count { it.faceValue < 0 }.let {
             RuleValue(
                 card,
                 it,
@@ -205,12 +205,20 @@ sealed interface ScoringRule {
             player: Player,
             game: FinishedGame,
         ): RuleValue {
-            val ahead = (game.players - player).all { it.pile.size < player.pile.size }
-            return RuleValue(card, if (ahead) 1 else 0, Counted.MoreTraitsThanOpponents, if (ahead) bonus else 0)
+            val traits = player.pile.size
+            val mostOpponentTraits = (game.players - player).maxOf { it.pile.size }
+            val ahead = traits > mostOpponentTraits
+            return RuleValue(
+                card,
+                if (ahead) 1 else 0,
+                Counted.MoreTraitsThanOpponents(traits, mostOpponentTraits),
+                if (ahead) bonus else 0,
+            )
         }
     }
 
-    // Among the colors with at least 1 trait, and only when there are 2 or more of them.
+    // Among the colors with at least 1 trait, and only when there are 2 or more of them. A tie takes the first color,
+    // as the card lets the player pick any.
     @Serializable
     @SerialName("lowestColorCount")
     data class LowestColorCount(
@@ -221,9 +229,10 @@ sealed interface ScoringRule {
             player: Player,
             game: FinishedGame,
         ): RuleValue {
-            val counts = CardColor.entries.map(player::traitsOf).filter { it > 0 }
-            val lowest = if (counts.size >= 2) counts.min() else 0
-            return RuleValue(card, lowest, Counted.LowestColorCount, lowest * each)
+            val counts = CardColor.entries.associateWith(player::traitsOf).filterValues { it > 0 }
+            val lowest = counts.entries.minByOrNull { it.value }?.takeIf { counts.size >= 2 }
+            val count = lowest?.value ?: 0
+            return RuleValue(card, count, Counted.LowestColorCount(lowest?.key), count * each)
         }
     }
 
@@ -261,7 +270,6 @@ sealed interface ScoringRule {
         )
     }
 
-    // Sentience.
     @Serializable
     @SerialName("chosenColor")
     data object ChosenColor : ScoringRule {
@@ -272,9 +280,9 @@ sealed interface ScoringRule {
             player: Player,
             game: FinishedGame,
         ) = player.choices.sentience?.let { RuleValue(card, player.traitsOf(it), Counted.TraitsOfColor(it)) }
+            ?: RuleValue(card, 0, Counted.ChoiceMissing)
     }
 
-    // Viral.
     @Serializable
     @SerialName("opponentsChosenColor")
     data class OpponentsChosenColor(
@@ -302,7 +310,7 @@ sealed interface ScoringRule {
     @Serializable
     @SerialName("changeColor")
     data object ChangeColor : ScoringRule {
-        override val needs = setOf(PlayerInput.FaithChange)
+        override val needs = setOf(PlayerInput.FaithColors)
 
         override fun count(
             card: Trait,
@@ -321,7 +329,7 @@ enum class Zone {
     AllPiles,
 }
 
-enum class PlayerInput { Hand, GenePoolSize, SentienceColor, ViralColor, FaithChange }
+enum class PlayerInput { Hand, GenePoolSize, SentienceColor, ViralColor, FaithColors }
 
 // What a rule counted, as data: the app writes it in the interface language ("4 Kidneys").
 sealed interface Counted {
@@ -355,17 +363,23 @@ sealed interface Counted {
         val color: CardColor,
     ) : Counted
 
-    data object MoreTraitsThanOpponents : Counted
+    data class MoreTraitsThanOpponents(
+        val traits: Int,
+        val mostOpponentTraits: Int,
+    ) : Counted
 
-    data object LowestColorCount : Counted
+    // null when the pile has fewer than 2 colors.
+    data class LowestColorCount(
+        val color: CardColor?,
+    ) : Counted
 
     data object DominantsInHand : Counted
 
     data object ColorsInHand : Counted
-}
 
-private fun Player.traitsOf(color: CardColor?) =
-    pile.count { trait -> colorsOf(trait).let { if (color == null) it.isEmpty() else color in it } }
+    // The rule needs a choice the player hasn't made, so the app asks for it.
+    data object ChoiceMissing : Counted
+}
 
 // A compass star's value is its count; a Drop of Life bonus may give a value apart from it.
 data class RuleValue(

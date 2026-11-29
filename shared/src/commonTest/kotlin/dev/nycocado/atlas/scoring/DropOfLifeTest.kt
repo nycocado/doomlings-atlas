@@ -11,8 +11,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
-// Classic cards with their printed points, colors and dominance, and the rules DropOfLifeDataTest pins to the card
-// data; expected scores are worked out by hand from the printed text.
 private fun trait(
     name: String,
     points: Int?,
@@ -39,16 +37,26 @@ private fun trait(
         )
 }
 
-private val classic =
+// Classic cards with their printed points, colors, dominance and rules, which DropOfLifeDataTest pins to the card
+// data; expected scores are worked out by hand from the printed text.
+internal val dropOfLifeCards =
     mapOf(
         trait("Adorable", 4, listOf(Purple)),
         trait("Antlers", 3, listOf(Red)),
         trait("Bark", 2, listOf(Green)),
+        trait("Big Ears", 1, listOf(Purple)),
+        trait("Deep Roots", 2, listOf(Green)),
+        trait("Delicious", 4),
         trait("Fangs", 1, listOf(Red)),
         trait("Bad", 1, listOf(Red)),
+        trait("Leaves", 1, listOf(Green)),
+        trait("Quick", 2, listOf(Red)),
+        trait("Trunk", 1, listOf(Green)),
+        trait("Woody Stems", 1, listOf(Green)),
         trait("Confusion", -2),
         trait("Kidney", null, listOf(Red), scoring = ScoringRule.CountByName(Zone.OwnPile)),
         trait("Random Fertilization", null, listOf(Green), scoring = ScoringRule.GenePoolSize),
+        trait("Gratitude", null, scoring = ScoringRule.DifferentColors),
         trait("Egg Clusters", -1, listOf(Blue), scoring = ScoringRule.TraitsOfColor(Blue)),
         trait("Heat Vision", -1, listOf(Red), scoring = ScoringRule.TraitsOfColor(Red)),
         trait("Overgrowth", -1, listOf(Green), scoring = ScoringRule.TraitsOfColor(Green)),
@@ -69,7 +77,7 @@ private val classic =
         trait("Faith", 4, dominant = true, scoring = ScoringRule.ChangeColor),
     )
 
-private fun card(name: String) = classic.getValue(name)
+private fun card(name: String) = dropOfLifeCards.getValue(name)
 
 private val catastrophes =
     listOf("ai-takeover", "deus-ex-machina", "glacial-meltdown").map {
@@ -83,11 +91,17 @@ private fun player(
     choices: Choices = Choices(),
 ) = Player(name, pile.map(::card), hand.map(::card), 5, 0, choices)
 
-private fun scoresOf(vararg players: Player) = FinishedGame(players.toList(), catastrophes).score()
+// Every game is one the rules allow: each card in one place only and at most 2 dominants per pile.
+private fun scoresOf(vararg players: Player): List<PlayerScore> {
+    val cards = players.flatMap { it.pile + it.hand }.map { it.name }
+    require(cards.size == cards.toSet().size) { "a card is in two places: $cards" }
+    require(players.all { player -> player.pile.count { it.dominant } <= 2 }) { "a pile has more than 2 dominants" }
+    return FinishedGame(players.toList(), catastrophes).score()
+}
 
 private fun PlayerScore.rule(name: String) = breakdown.rules.single { it.card.name == name }
 
-private val filler = player("Filler", "Adorable")
+private val filler = player("Filler", "Delicious")
 
 class DropOfLifeTest {
     @Test
@@ -164,14 +178,25 @@ class DropOfLifeTest {
     }
 
     @Test
+    fun branchesReadsTheColorsAfterAnOpponentsFaith() {
+        // Ben's 3 greens would make a pair; his Faith turns them blue.
+        val ben =
+            player("Ben", "Faith", "Bark", "Deep Roots", "Leaves", choices = Choices(faith = FaithChange(Green, Blue)))
+        val scores = scoresOf(player("Ana", "Branches"), ben)
+
+        assertEquals(RuleValue(card("Branches"), 0, Counted.OpponentPairsOfColor(Green)), scores[0].rule("Branches"))
+    }
+
+    @Test
     fun apexPredatorNeedsMoreTraitsThanEveryOpponentAndTiesDontCount() {
         val apex = card("Apex Predator")
         val ahead = scoresOf(player("Ana", "Apex Predator", "Fangs"), player("Ben", "Bark"), player("Cy", "Bad"))
-        val tied = scoresOf(player("Ana", "Apex Predator", "Fangs"), player("Ben", "Bark"), player("Cy", "Bad", "Bark"))
+        val tied =
+            scoresOf(player("Ana", "Apex Predator", "Fangs"), player("Ben", "Bark"), player("Cy", "Bad", "Leaves"))
 
-        assertEquals(RuleValue(apex, 1, Counted.MoreTraitsThanOpponents, 4), ahead[0].rule("Apex Predator"))
+        assertEquals(RuleValue(apex, 1, Counted.MoreTraitsThanOpponents(2, 1), 4), ahead[0].rule("Apex Predator"))
         assertEquals(9, ahead[0].score)
-        assertEquals(RuleValue(apex, 0, Counted.MoreTraitsThanOpponents, 0), tied[0].rule("Apex Predator"))
+        assertEquals(RuleValue(apex, 0, Counted.MoreTraitsThanOpponents(2, 2), 0), tied[0].rule("Apex Predator"))
         assertEquals(5, tied[0].score)
     }
 
@@ -180,14 +205,14 @@ class DropOfLifeTest {
         // Green 3, red 1, no blue or purple: the lowest count with a trait is red.
         val score = scoresOf(player("Ana", "Symbiosis", "Bark", "Overgrowth", "Fangs", "Mindful"), filler).first()
 
-        assertEquals(RuleValue(card("Symbiosis"), 1, Counted.LowestColorCount, 2), score.rule("Symbiosis"))
+        assertEquals(RuleValue(card("Symbiosis"), 1, Counted.LowestColorCount(Red), 2), score.rule("Symbiosis"))
     }
 
     @Test
     fun symbiosisMustHaveTwoColorsOrMore() {
         val score = scoresOf(player("Ana", "Symbiosis", "Bark", "Mindful"), filler).first()
 
-        assertEquals(RuleValue(card("Symbiosis"), 0, Counted.LowestColorCount, 0), score.rule("Symbiosis"))
+        assertEquals(RuleValue(card("Symbiosis"), 0, Counted.LowestColorCount(null), 0), score.rule("Symbiosis"))
     }
 
     @Test
@@ -203,6 +228,21 @@ class DropOfLifeTest {
     }
 
     @Test
+    fun saudadeReadsTheHandsPrintedColorsUnderFaith() {
+        val ana =
+            player(
+                "Ana",
+                "Faith",
+                "Saudade",
+                hand = listOf("Fangs", "Bark"),
+                choices = Choices(faith = FaithChange(Red, Green)),
+            )
+        val score = scoresOf(ana, filler).first()
+
+        assertEquals(RuleValue(card("Saudade"), 2, Counted.ColorsInHand), score.rule("Saudade"))
+    }
+
+    @Test
     fun sentienceCountsTheChosenColor() {
         val ana = player("Ana", "Sentience", "Bark", "Overgrowth", "Fangs", choices = Choices(sentience = Green))
         val score = scoresOf(ana, filler).first()
@@ -212,10 +252,10 @@ class DropOfLifeTest {
     }
 
     @Test
-    fun sentienceWithoutAChoiceCountsNothing() {
+    fun sentienceWithoutAChoiceMarksItMissing() {
         val score = scoresOf(player("Ana", "Sentience", "Fangs"), filler).first()
 
-        assertEquals(emptyList(), score.breakdown.rules)
+        assertEquals(listOf(RuleValue(card("Sentience"), 0, Counted.ChoiceMissing)), score.breakdown.rules)
     }
 
     @Test
@@ -223,9 +263,9 @@ class DropOfLifeTest {
         val viral = card("Viral")
         val scores =
             scoresOf(
-                player("Ana", "Viral", "Bark", choices = Choices(viral = Green)),
+                player("Ana", "Viral", "Leaves", choices = Choices(viral = Green)),
                 player("Ben", "Bark", "Overgrowth", "Fangs"),
-                player("Cy", "Fangs"),
+                player("Cy", "Antlers"),
             )
 
         assertEquals(emptyList(), scores[0].breakdown.rules)
@@ -238,41 +278,84 @@ class DropOfLifeTest {
     }
 
     @Test
+    fun viralWithoutAChoiceTakesNothing() {
+        val scores = scoresOf(player("Ana", "Viral"), player("Ben", "Bark"))
+
+        assertEquals(emptyList(), scores[0].breakdown.rules)
+        assertEquals(emptyList(), scores[1].breakdown.opponentRules)
+    }
+
+    @Test
     fun faithDeclaresItsChange() {
-        assertEquals(setOf(PlayerInput.FaithChange), card("Faith").scoring?.needs)
+        assertEquals(setOf(PlayerInput.FaithColors), card("Faith").scoring?.needs)
         assertFailsWith<IllegalArgumentException> { FaithChange(Red, Red) }
     }
 
     @Test
-    fun faithChangeMovesTraitsIntoAndOutOfTheColorsSentienceViralAndSymbiosisCount() {
-        // Ana's red becomes green; Ben's green becomes blue, out of the reach of Ana's Viral.
+    fun faithMovesTraitsIntoTheColorSentienceCounts() {
+        // Green 1 (Bark) without Faith; Sentience and Fangs turn green with it.
+        val choices = Choices(sentience = Green, faith = FaithChange(Red, Green))
+        val score = scoresOf(player("Ana", "Faith", "Sentience", "Fangs", "Bark", choices = choices), filler).first()
+
+        assertEquals(RuleValue(card("Sentience"), 3, Counted.TraitsOfColor(Green)), score.rule("Sentience"))
+    }
+
+    @Test
+    fun faithMovesTraitsIntoAndOutOfTheColorViralCounts() {
+        // Without Faith, Ben has 1 green (Deep Roots) and Cy 2 (Trunk, Woody Stems).
+        val scores =
+            scoresOf(
+                player("Ana", "Viral", "Leaves", choices = Choices(viral = Green)),
+                player("Ben", "Faith", "Deep Roots", "Quick", choices = Choices(faith = FaithChange(Red, Green))),
+                player("Cy", "Trunk", "Woody Stems"),
+            )
+        val viral = card("Viral")
+
+        assertEquals(RuleValue(viral, 2, Counted.TraitsOfColor(Green), -2), scores[1].breakdown.opponentRules.single())
+        assertEquals(RuleValue(viral, 2, Counted.TraitsOfColor(Green), -2), scores[2].breakdown.opponentRules.single())
+
+        val out =
+            scoresOf(
+                player("Ana", "Viral", "Leaves", choices = Choices(viral = Green)),
+                player("Ben", "Faith", "Deep Roots", "Quick", choices = Choices(faith = FaithChange(Green, Red))),
+            )
+
+        assertEquals(RuleValue(viral, 0, Counted.TraitsOfColor(Green), 0), out[1].breakdown.opponentRules.single())
+    }
+
+    @Test
+    fun faithMovingTheLowestColorOutLeavesSymbiosisWithOneColor() {
+        // Without Faith: green 2, purple 1, so +2. Big Ears turns green: one color only.
         val ana =
             player(
                 "Ana",
                 "Faith",
-                "Sentience",
                 "Symbiosis",
-                "Viral",
-                "Fangs",
-                choices = Choices(sentience = Green, viral = Green, faith = FaithChange(Red, Green)),
+                "Big Ears",
+                "Woody Stems",
+                choices = Choices(faith = FaithChange(Purple, Green)),
             )
-        val ben =
-            player(
-                "Ben",
-                "Faith",
-                "Bark",
-                "Overgrowth",
-                "Adorable",
-                choices = Choices(faith = FaithChange(Green, Blue)),
-            )
-        val scores = scoresOf(ana, ben, player("Cy", "Bark", "Fangs"))
-        val viral = card("Viral")
+        val score = scoresOf(ana, filler).first()
 
-        // Ana: green 3 (Sentience, Symbiosis, Fangs), purple 1 (Viral).
-        assertEquals(RuleValue(card("Sentience"), 3, Counted.TraitsOfColor(Green)), scores[0].rule("Sentience"))
-        assertEquals(RuleValue(card("Symbiosis"), 1, Counted.LowestColorCount, 2), scores[0].rule("Symbiosis"))
-        assertEquals(RuleValue(viral, 0, Counted.TraitsOfColor(Green), 0), scores[1].breakdown.opponentRules.single())
-        assertEquals(RuleValue(viral, 1, Counted.TraitsOfColor(Green), -1), scores[2].breakdown.opponentRules.single())
+        assertEquals(RuleValue(card("Symbiosis"), 0, Counted.LowestColorCount(null), 0), score.rule("Symbiosis"))
+    }
+
+    @Test
+    fun faithChangesTheColorsGratitudeCounts() {
+        // Red, green and purple without Faith; Big Ears turns red.
+        val ana =
+            player(
+                "Ana",
+                "Faith",
+                "Gratitude",
+                "Fangs",
+                "Bark",
+                "Big Ears",
+                choices = Choices(faith = FaithChange(Purple, Red)),
+            )
+        val score = scoresOf(ana, filler).first()
+
+        assertEquals(RuleValue(card("Gratitude"), 2, Counted.Colors), score.rule("Gratitude"))
     }
 
     @Test
@@ -290,5 +373,15 @@ class DropOfLifeTest {
 
         assertEquals(RuleValue(card("Heat Vision"), 3, Counted.TraitsOfColor(Red)), score.rule("Heat Vision"))
         assertEquals(RuleValue(card("Overgrowth"), 0, Counted.TraitsOfColor(Green)), score.rule("Overgrowth"))
+    }
+
+    @Test
+    fun aChoiceWithoutItsCardIsIgnored() {
+        val choices = Choices(sentience = Red, viral = Green, faith = FaithChange(Green, Red))
+        val scores = scoresOf(player("Ana", "Heat Vision", "Overgrowth", choices = choices), player("Ben", "Bark"))
+
+        assertEquals(RuleValue(card("Heat Vision"), 1, Counted.TraitsOfColor(Red)), scores[0].rule("Heat Vision"))
+        assertEquals(RuleValue(card("Overgrowth"), 1, Counted.TraitsOfColor(Green)), scores[0].rule("Overgrowth"))
+        assertEquals(emptyList(), scores[1].breakdown.opponentRules)
     }
 }
