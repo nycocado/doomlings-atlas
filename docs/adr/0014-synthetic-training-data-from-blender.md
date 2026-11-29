@@ -5,7 +5,7 @@
 
 ## Context
 
-The card scanner (phase 5 of the [ROADMAP](../../ROADMAP.md)) needs labeled photos to train on: cards held in a hand, lying on a table and stacked in trait piles, each with its corners, points circle, visibility and owner. Real photos are scarce: the maintainer owns no cards and depends on friends' games to take any. Labeling them by hand is slow, and corners and visible fractions drawn by hand are inexact. No public dataset of Doomlings cards exists.
+The card scanner (phase 5 of the [ROADMAP](../../ROADMAP.md)) needs labeled photos to train on: cards held in a hand, lying on a table and stacked in trait piles, each with its corners, points circle, visibility and owner. Real photos are scarce: they can only be taken at game sessions. Labeling them by hand is slow, and corners and visible fractions drawn by hand are inexact. No public dataset of Doomlings cards exists.
 
 ## Decision
 
@@ -23,5 +23,5 @@ The card scanner (phase 5 of the [ROADMAP](../../ROADMAP.md)) needs labeled phot
 
 - Labels are exact and free, in any volume and with any mix of scenes.
 - Synthetic images differ from real photos in ways the model can learn (domain gap), so every claim about the scanner's accuracy must come from real photos.
-- Rendering needs Blender and a GPU; about 1.2 GB of assets are fetched by a script instead of committed.
+- Rendering needs Blender; a GPU makes it practical. About 1.2 GB of assets are fetched by a script instead of committed.
 - The generated images contain Doomlings art, so they stay local and are never published ([Doomlings Assets](../../CONTRIBUTING.md#doomlings-assets)).

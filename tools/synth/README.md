@@ -2,7 +2,7 @@
 
 Renders fake but physically plausible phone photos of Doomlings cards, each with exact labels, to train the card scanner (phase 5 of the [ROADMAP](../../ROADMAP.md)). Why it exists: [ADR 0014](../../docs/adr/0014-synthetic-training-data-from-blender.md).
 
-The synthetic photos are for **training** (corner detector, embedding fine-tuning, then the points-circle detector). How well the scanner works is **evaluated** on real photos only: measuring on synthetic images misleads, because the model learns the generator's habits. Real photos are evaluation only, never training, and never committed.
+The synthetic photos are for **training** the card scanner. How well the scanner works is **evaluated** on real photos only: measuring on synthetic images misleads, because the model learns the generator's habits. Real photos are evaluation only, never training, and never committed.
 
 ## The Assets
 
@@ -23,7 +23,7 @@ The images it renders contain card art, © Doomlings LLC and used with permissio
 | `scripts/bl.sh`        | Headless Blender with an isolated profile.                                                                                                         |
 | `download.py`          | Fetches every downloaded asset.                                                                                                                    |
 | `LABELS.md`            | Card geometry, the points circle position and the label format.                                                                                    |
-| `dl/`                  | Downloaded assets, ignored by git; `dl/SOURCES.json` lists each one's URL and licence.                                                             |
+| `dl/`                  | Downloaded assets, ignored by git; `dl/SOURCES.json` lists each one's URL and license.                                                             |
 | `blender_user/`        | The isolated Blender profile with MPFB and its asset packs, ignored by git.                                                                        |
 | `.venv/`               | Host Python with numpy, OpenCV and Pillow, ignored by git.                                                                                         |
 | `out/`                 | `raw`, `final`, `labels` and `overlay`: clean render, phone photo, JSON labels and the check overlay, ignored by git.                              |
@@ -33,6 +33,7 @@ The images it renders contain card art, © Doomlings LLC and used with permissio
 
 - **Blender 5.3 as a Flatpak** (`org.blender.Blender`), rendering with Cycles on an NVIDIA GPU with OptiX. `scripts/bl.sh` grants the Flatpak this folder and the repo's `assets/` (read only), and points `BLENDER_USER_RESOURCES` at `blender_user/`, so it never touches your own Blender.
 - **Denoiser:** OpenImageDenoise. The OptiX denoiser fails inside the Flatpak ("Failed to create OptiX denoiser").
+- **Install Blender first**, before `download.py`, which installs MPFB through it: `flatpak install flathub org.blender.Blender` (version 5.3).
 - **Host Python 3.11 or newer** for `download.py` (standard library only) and, in a venv, numpy, OpenCV and Pillow for the phone-camera pass. Blender's own Python has only numpy.
 
 From `tools/synth`:
@@ -47,7 +48,16 @@ python3 -m venv .venv                    # or: uv venv -p /usr/bin/python3
 
 ## How to Run
 
-From `tools/synth` (Blender runs in a Flatpak with its own `/tmp`, so the scripts get absolute paths):
+From `tools/synth` (Blender runs in a Flatpak with its own `/tmp`, so the scripts get absolute paths).
+
+First check, one image of each scene:
+
+```sh
+for s in A B C; do scripts/bl.sh -P "$PWD/scripts/scene.py" -- --scene $s --start 0 --count 1 --samples 16; done
+.venv/bin/python scripts/phone_cam.py --all
+```
+
+Each scene writes `out/final/<s>_000.jpg` and `out/labels/<s>_000.json` (`a_000`, `b_000`, `c_000`). A full run:
 
 ```sh
 scripts/bl.sh -P "$PWD/scripts/scene.py" -- --scene A --start 0 --count 12 --samples 128
@@ -77,31 +87,33 @@ Each round renders a few images of every scene (8 of A, 6 of B, 4 of C and 1 tab
 
 All three scenes take place in the middle of a game, built from the patterns of real photos (without copying their table, objects or people):
 
-- **Players:** 3 to 6. The player taking the photo (index 0) sits on the near long side; the others on the long sides and the ends, each mat facing its owner (those at the ends turned 90°), off by a few degrees and centimetres. Neighbouring mats are pushed apart until they just touch.
+- **Players:** 3 to 6. The player taking the photo (index 0) sits on the near long side; the others on the long sides and the ends, each mat facing its owner (those at the ends turned 90°), off by a few degrees and centimeters. Neighboring mats are pushed apart until they just touch.
 - **Table:** sized to the arrangement, tight (4 in 10, mats touching) or roomy, with legs and a wood or laminate floor. The top uses the drawn surface, at the same scale as before.
-- **Central mat** (56 × 28 cm, like the others), in the back row or, on wide tables, between the rows: the draw pile and the Age deck face down in their spaces, the current Age sometimes face up on top, 0 to 3 Catastrophes in the eras and a messy discard pile.
-- **The other players' trait piles:** the same rule as scene C, 2 to 5 colours of 1 to 8 cards (mode 3), sometimes past the edge, Gene Pool, dominants; sometimes reversed.
+- **Central mat** (56 × 28 cm, like the others), in the back row or, on wide tables, between the rows: the draw pile and the age deck face down in their spaces, the current Age sometimes face up on top, 0 to 3 Catastrophes in the eras and a messy discard pile.
+- **The other players' trait piles:** the same rule as scene C, 2 to 5 colors of 1 to 8 cards (mode 3), sometimes past the edge, Gene Pool, dominants; sometimes reversed.
 - **No mats** (12% of tables): the same arrangement straight on the table.
 - **Stray cards:** 0 to 3 per table next to a mat, face up or a small face-down stack (a hand put down on the table).
 - **Chairs:** upholstered, in varied fabrics and legs, pulled out at different angles; none where the photographer is. Thin wooden or plastic chairs looked like loose planks and were removed.
 - **Objects near the lens:** none closer than 35 cm to the camera (in plan), or it becomes a dark smudge over the photo.
-- **Objects:** 3 to 10 in the free gaps of the table, never on cards or mats: those of `clutter.py`, phones with cases (clear, sometimes with a magnetic ring, or coloured), an open laptop, tokens and coins (these may lie on a mat), small tubes (lip balm, glue) and sometimes a charger cable from the edge to a phone. Tall objects never stand between the camera and the target.
+- **Objects:** 3 to 10 in the free gaps of the table, never on cards or mats: those of `clutter.py`, phones with cases (clear, sometimes with a magnetic ring, or colored), an open laptop, tokens and coins (these may lie on a mat), small tubes (lip balm, glue) and sometimes a charger cable from the edge to a phone. Tall objects never stand between the camera and the target.
 - **Other players' arms:** 0 to 2 per image, forearm and hand resting on the table, built with the same MPFB skeleton as scene A (fingers slightly bent, palm down, elbow solved), with drawn skin and body, long sleeves (sometimes rolled up), short or none. They are only added when the shoulder (where the arm is cut) is out of frame and the arm at least 50 cm from the camera.
 
 ### C: Trait Piles on a Mat
 
 - **Mat:** one of the 6 player playmats, 56 × 28 cm, rubber with a matte fabric top.
 - **Layout measured on the mat itself:** 5 columns one card wide, with 8 bands of about 3.1 cm, the Gene Pool area in the top right corner and the two dominant spaces at the bottom right.
-- **Stacking** (`table.fill_mat`, the same as for the other players): one column per colour. Each new card goes on top and further from the player, leaving the bottom band of the previous one visible, with its points circle. It is the rulebook's rule: "overlap cards of the same color with the point value revealed". Two-colour traits go into the column of their first colour.
+- **Stacking** (`table.fill_mat`, the same as for the other players): one column per color. Each new card goes on top and further from the player, leaving the bottom band of the previous one visible, with its points circle. It is the rulebook's rule: "overlap cards of the same color with the point value revealed". Two-color traits go into the column of their first color.
 - **Natural mess:** a step between cards of 0.85 to 1.25 bands, misaligned by ±4 mm and ±3°.
 - **Variations:**
   - a column of 8 cards running past the edge of the mat (one image in 3);
   - a reversed pile, with the names showing (one in 4);
   - no mats (the tables without mats, above).
 - **Camera**, in a cycle of 8 images:
-  - **whole table** (2 in 8): someone standing at one of the seats, the phone 0.8 to 1.5 m above the table (by its size), looking at the centre;
-  - **another player's mat** (2 in 8), from the next seat, 35 to 60 cm high;
-  - **close-up of the columns** (2 in 8), from the player's seat (1 in 8) and from above (1 in 8).
+  - **whole table** (`overview`, 2 in 8): someone standing at one of the seats, the phone 0.8 to 1.5 m above the table (by its size), looking at the center;
+  - **another player's mat** (`neighbour`, 2 in 8), from the next seat, 35 to 60 cm high;
+  - **close-up of the columns** (`close`, 2 in 8);
+  - **the player's own mat from their seat** (`seat`, 1 in 8);
+  - **the player's own mat from above** (`above`, 1 in 8).
 
 ### C with `--views`: One Table from Several Angles
 
@@ -142,7 +154,7 @@ scripts/bl.sh -P "$PWD/scripts/scene.py" -- --scene C --views --start 0 --count 
 
   `edge` and `points` draw `key` or `support` half and half.
 
-- **Arm:** the solver penalises a forearm that doesn't rise to the card from a lower elbow, so the arm always comes in from below or from the lower side.
+- **Arm:** the solver penalizes a forearm that doesn't rise to the card from a lower elbow, so the arm always comes in from below or from the lower side.
 - **Skin:** MPFB's skin material scattered light 10 cm under the surface, under a clear coat, which looked like wax. Now the scattering is 8 mm, without coat, with roughness 0.52 to 0.64 and stronger pores.
 - **Recomposing:** the composition is redone (up to 10 times) when the card is less than 55% visible or when the arm can't reach it or would end in an impossible pose.
 
@@ -153,7 +165,7 @@ scripts/bl.sh -P "$PWD/scripts/scene.py" -- --scene C --views --start 0 --count 
 - **Light:** 4 HDRIs: night with a yellow lamp (plus a warm point light over the table), a living room by day, outdoors in the shade, and hard light (plus a small sun that makes the gloss shine). Rotation and strength are drawn.
 - **Tables:** two woods, laminate, black plastic and a checked tablecloth, with texture scales matched to real objects (checks of 2 to 3 cm).
 - **Camera:** 26 mm equivalent, 36 mm sensor, f/7 to f/11 (the depth of field of a phone sensor at f/1.8), focus on the target and a 1 cm near clip.
-- **Phone look:** Blender renders with AgX in the "AgX - Punchy" look (plain AgX washes out light colours like film). `phone_cam.py` adds the phone's tone processing: HDR that lifts the shadows (60% of photos), an S contrast curve and higher saturation, a bit more on dull colours. Each image's seed comes from its name (crc32), so the result is the same on every run.
+- **Phone look:** Blender renders with AgX in the "AgX - Punchy" look (plain AgX washes out light colors like film). `phone_cam.py` adds the phone's tone processing: HDR that lifts the shadows (60% of photos), an S contrast curve and higher saturation, a bit more on dull colors. Each image's seed comes from its name (crc32), so the result is the same on every run.
 - **Phone flash:** in 45% of the night scene's photos and 12% of the others. A tiny LED beside the lens, giving hard shadows and a strong highlight on the gloss; the room gets darker, as when the phone exposes for the flash. The label records `flash`.
 - **Objects (`clutter.py`), placed by `table.py`:**
   - CC0 models from Poly Haven (cup with saucer, bottle, bowl, plate with croissant, pens, notepads, binder, fruit, jug, thermos, glasses, watch);
@@ -164,7 +176,7 @@ scripts/bl.sh -P "$PWD/scripts/scene.py" -- --scene C --views --start 0 --count 
 - **Hand (`mh_hand.py`):**
   - **Body:** created for each image by MPFB, with drawn gender, age, weight, muscle and height, natural light, medium or dark skin, and the default skeleton (3 phalanges per finger).
   - **Fingers:** bend on a shared anatomical axis, taken from the rest mesh.
-  - **Thumb:** fitted by an optimiser over its 5 joints until the skin touches the face.
+  - **Thumb:** fitted by an optimizer over its 5 joints until the skin touches the face.
   - **Arm:** shoulder, elbow and wrist solved analytically within anatomical limits.
   - **Mesh:** the arm is kept up to the shoulder, with the cut out of frame.
 
@@ -183,7 +195,7 @@ Each image's label says the kind of photo in `shot`, so accuracy can be measured
 ## Decisions and Why
 
 - **Blender with path tracing, not 2D compositing:** shadows between stacked cards, reflections on the gloss and bounced light come from physics, not tricks.
-- **Synthetic data, not hand-annotated photos:** the label comes free and exact, and 116 cards × variations become thousands of images.
+- **Synthetic data, not hand-annotated photos:** the label comes free and exact, and every card times every variation becomes thousands of images.
 - **The repo's own assets:** the card images and the playmats, which give the exact geometry of the play layout.
 - **MakeHuman/MPFB for the hand**, after two bad attempts (below): it has a real skeleton, textured skin and a CC0 output.
 
@@ -193,10 +205,10 @@ Each of these is easy to bring back:
 
 - **Corner mask with the Z sign flipped:** cards and mat were fully transparent.
 - **Side faces exactly on the mask's edge:** the draw pile was hollow. Fixed with a 0.1 mm tolerance.
-- **Card side smoothed together with the face:** the card looked bevelled and puffed up. The side now has flat shading.
+- **Card side smoothed together with the face:** the card looked beveled and puffed up. The side now has flat shading.
 - **Checked tablecloth at the wrong scale:** 10 cm squares.
 - **Points circle position eyeballed at (0.157, 0.878):** 3.5% of the width too far left. Measured with Hough circles on every trait of every set, it is the same on all: (0.193, 0.866), radius 0.125 of the width.
-- **Phone-camera seed from `hash()`:** Python randomises the hash on every run, so the same image came out different each time. It is crc32 of the name now.
+- **Phone-camera seed from `hash()`:** Python randomizes the hash on every run, so the same image came out different each time. It is crc32 of the name now.
 - **Mat shining like plastic:** the specular was lowered.
 - **Draw pile as a single striped block:** it looked like a brick, and was rebuilt card by card.
 - **Scene C framed too far away:** real photos are close-ups.
@@ -208,13 +220,13 @@ Each of these is easy to bring back:
 - **Hand:**
   1. _Human Base Meshes_ (Blender Studio), without a skeleton, deformed by hand: waxy look, pinched joints and the arm coming in from above.
   2. MPFB with hand-picked angles: the fingers bent on a local axis 35° off the real joint (fanning out), the card was fitted into an open hand (palm to the camera) and the arm was the rest pose turned as a block.
-  3. Redone with anatomical bending, the key grip, thumb optimisation and a solved arm. Approved.
+  3. Redone with anatomical bending, the key grip, thumb optimization and a solved arm. Approved.
   4. Thumb slightly bent (it was straight before, because it stretched to a fixed point on the index finger; now the target is any skin of the index or middle finger the card rests on), the `support` grip, the arm always from below and skin without the waxy look.
-  5. A card floating over an open hand, in `support` with the `edge` style: for the tucked fingers to fit below the edge, the thumb was put a few millimetres from the foot of the card, and the index and middle fingers ended up off it, with nothing requiring them to be behind. Now a grip only counts if at least 85% of the skin the card rests on (the two outer phalanges) is behind the card; the `support` placement search is wider and, if nothing fits, the last attempt is always `key`. Also: in the `art` style the thumb now leans inwards (straight up before, which needed the card turned past its limit and used up the recompositions, letting a strained wrist through); the card may turn up to 38° when the wrist needs it, at a cost, and scene A recomposes up to 10 times.
+  5. A card floating over an open hand, in `support` with the `edge` style: for the tucked fingers to fit below the edge, the thumb was put a few millimeters from the foot of the card, and the index and middle fingers ended up off it, with nothing requiring them to be behind. Now a grip only counts if at least 85% of the skin the card rests on (the two outer phalanges) is behind the card; the `support` placement search is wider and, if nothing fits, the last attempt is always `key`. Also: in the `art` style the thumb now leans inwards (straight up before, which needed the card turned past its limit and used up the recompositions, letting a strained wrist through); the card may turn up to 38° when the wrist needs it, at a cost, and scene A recomposes up to 10 times.
 
 ## Performance
 
-RTX 4060 Laptop, 2000 × 1500, 128 samples:
+On a mid-range laptop GPU (RTX 4060 Laptop), 2000 × 1500, 128 samples:
 
 - **Scene B:** about 15 s per image, with the game around it.
 - **Scene C:** about 17 s (building the table, labelling up to 80 cards and each background arm, about 1 s each).

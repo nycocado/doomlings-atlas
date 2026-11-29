@@ -2,13 +2,13 @@
 
 Conventions shared by the scripts of the synthetic photo generator ([README](README.md)).
 
-## Card Geometry (Blender, metres)
+## Card Geometry (Blender, meters)
 
-A card is a mesh object, origin at its centre, face up along local +Z, width 0.063 along local X, height 0.088 along local Y, thickness 0.0003 (z from -0.00015 to +0.00015), corner radius 0.003. The top of the printed art is local +Y. The printed face is the +Z side.
+A card is a mesh object, origin at its center, face up along local +Z, width 0.063 along local X, height 0.088 along local Y, thickness 0.0003 (z from -0.00015 to +0.00015), corner radius 0.003. The top of the printed art is local +Y. The printed face is the +Z side.
 
 ## Points Circle (Traits Only)
 
-In card UV space (u right, v down, 0..1 over the face image), the points circle centre is at (0.193, 0.866) with radius 0.125 in units of card width, the same on the traits of every set. It was measured with Hough circles; an earlier eyeballed (0.157, 0.878) was 3.5% of the width too far left.
+In card UV space (u right, v down, 0..1 over the face image), the points circle center is at (0.193, 0.866) with radius 0.125 in units of card width, the same on the traits of every set. It was measured with Hough circles; an earlier eyeballed (0.157, 0.878) was 3.5% of the width too far left.
 
 ## Card Art
 
@@ -69,7 +69,7 @@ Per card:
 - `face_up`: whether the printed face is up.
 - `corners`: the 4 corners of the card face in image pixels (origin top-left, y down), in the order top-left, top-right, bottom-right, bottom-left of the printed face, not of the image.
 - `visible_fraction`: the share of the face seen by the camera, from rays cast from the camera to a grid on the face.
-- `points_circle`: centre and radius in pixels, and `visible` when at least 60% of the circle is uncovered and inside the frame; null for cards without one (Gene Pools, backs). `radius_px` measures how much detail the card has in the photo.
+- `points_circle`: center and radius in pixels, and `visible` when at least 60% of the circle is uncovered and inside the frame; null for cards without one (Gene Pools, backs). `radius_px` measures how much detail the card has in the photo.
 - `occluded_by_hand`: whether any hand or arm covers the card.
 - `owner`: the index of the player on whose mat the card lies (0 is the player taking the photo), `"central"` on the central mat, null for the held card and stray cards.
 
