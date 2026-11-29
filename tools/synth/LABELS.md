@@ -73,4 +73,4 @@ Per card:
 - `occluded_by_hand`: whether any hand or arm covers the card.
 - `owner`: the index of the player on whose mat the card lies (0 is the player taking the photo), `"central"` on the central mat, null for the held card and stray cards.
 
-Cards wholly out of frame or covered are left out, except scene A's held card, which is always first. Face-down decks are not labelled. The labels are computed in the 3D scene before the render, so they are exact.
+Cards wholly out of frame or covered are left out, except scene A's held card, which is always first. Face-down decks are not labelled. The labels are computed in the 3D scene before the render, so they are exact. `scripts/check_labels.py` checks every label against this format ([README](README.md#checking-the-labels)).

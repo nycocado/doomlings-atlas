@@ -6,7 +6,8 @@ batch.py --hours 2
 Each round renders a few images of every scene, turns the raw renders into final phone photos and deletes the raws,
 so a run stopped at any point leaves only finished images. Image numbers start at BASE (normal scenes) and
 VIEWS_BASE (scene C --views tables), clear of the small sample batches below them; each scene continues from its
-highest existing number. Run with the host Python of .venv.
+highest existing number. At the end it checks every label with check_labels.py and exits non-zero on a problem.
+Run with the host Python of .venv.
 """
 
 import argparse
@@ -94,6 +95,7 @@ def main():
                 flush=True,
             )
     print(f"finished: {made} images", flush=True)
+    sys.exit(subprocess.run([sys.executable, f"{T}/scripts/check_labels.py"]).returncode)
 
 
 main()

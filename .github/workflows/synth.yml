@@ -1,4 +1,4 @@
-# Lints the scripts, and renders one scene B photo on the CPU on every OS, so the synthetic photo
+# Lints the scripts, and renders and checks one scene B photo on the CPU on every OS, so the synthetic photo
 # generator keeps running outside the maintainer's machine. Scene B needs no hand, so MPFB is skipped (the other
 # players' arms just don't appear).
 name: Synth
@@ -103,3 +103,4 @@ jobs:
           python tools/synth/scripts/phone_cam.py --all
           test -s tools/synth/out/final/b_000.jpg
           python -c "import json, sys; l = json.load(open(sys.argv[1])); assert l['scene'] == 'B' and l['cards'], l" tools/synth/out/labels/b_000.json
+          python tools/synth/scripts/check_labels.py
