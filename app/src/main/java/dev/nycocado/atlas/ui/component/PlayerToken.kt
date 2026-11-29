@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -40,6 +42,7 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -221,13 +224,29 @@ private fun TokenName(
     name: String,
     color: androidx.compose.ui.graphics.Color,
     modifier: Modifier = Modifier,
-) = BasicText(
-    name,
-    modifier.fillMaxWidth(),
-    style = AtlasTypography.labelLg.copy(color = color, textAlign = TextAlign.Center),
-    maxLines = 1,
-    overflow = TextOverflow.Ellipsis,
-)
+) = BoxWithConstraints(modifier.fillMaxWidth()) {
+    // The name always shows: on one line, shrinking within the type scale, and only when even labelSm can't hold it,
+    // on two lines with a hyphen, never a bare split.
+    val small = AtlasTypography.labelSm
+    val oneLine =
+        rememberTextMeasurer().measure(name, small, maxLines = 1, softWrap = false).size.width <= constraints.maxWidth
+    BasicText(
+        name,
+        Modifier.fillMaxWidth(),
+        style =
+            (if (oneLine) AtlasTypography.labelLg else small)
+                .copy(color = color, textAlign = TextAlign.Center, hyphens = Hyphens.Auto),
+        maxLines = if (oneLine) 1 else 2,
+        overflow = TextOverflow.Ellipsis,
+        autoSize = if (oneLine) NameSize else null,
+    )
+}
+
+private val NameSize =
+    TextAutoSize.StepBased(
+        minFontSize = AtlasTypography.labelSm.fontSize,
+        maxFontSize = AtlasTypography.labelLg.fontSize,
+    )
 
 // The dashed disc that adds a player.
 @Composable
@@ -362,7 +381,13 @@ internal fun PlayerTokenPreview() =
                 editing = true,
                 onClick = {},
             )
-            PlayerToken("Carla", "classic/gene-pools/rainbow", "classic/gene-pools/rainbow.webp", "Carla", onClick = {})
+            PlayerToken(
+                "Fernanda",
+                "classic/gene-pools/rainbow",
+                "classic/gene-pools/rainbow.webp",
+                "Fernanda",
+                onClick = {},
+            )
             PlayerToken("Davi", "retired/gene-pools/gone", null, "Davi", onClick = {})
             AddPlayerToken("Add player", {})
         }

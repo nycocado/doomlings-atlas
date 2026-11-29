@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -163,5 +162,3 @@ internal fun StepsHeaderPreview() =
             TitleHeader("New count", onBack = {}, collapsed = { 1f }) { StepsRow(GameStep.Piles) {} }
         }
     }
-
-internal val ThumbShape = RoundedCornerShape(8.dp)

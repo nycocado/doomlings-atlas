@@ -185,6 +185,31 @@ fun CatastrophePickerScreenshot() = NoCreatures { CatastrophePickerPreview() }
 fun ConfirmQuestionScreenshot() = NoCreatures { ConfirmQuestionPreview() }
 
 @PreviewTest
+@Preview(fontScale = 2f)
+@Composable
+fun PlayerTokenFontScale200Screenshot() = NoCreatures { PlayerTokenPreview() }
+
+@PreviewTest
+@Preview(fontScale = 2f)
+@Composable
+fun ScoreHomeEmptyFontScale200Screenshot() = NoCreatures { ScoreHomeEmptyPreview() }
+
+@PreviewTest
+@Preview(fontScale = 2f)
+@Composable
+fun ScoreHomeSummaryFontScale200Screenshot() = NoCreatures { ScoreHomeSummaryPreview() }
+
+@PreviewTest
+@Preview(fontScale = 2f)
+@Composable
+fun PlayerFormEditFontScale200Screenshot() = NoCreatures { PlayerFormEditPreview() }
+
+@PreviewTest
+@Preview(fontScale = 2f)
+@Composable
+fun CatastrophePickerFontScale200Screenshot() = NoCreatures { CatastrophePickerPreview() }
+
+@PreviewTest
 @PreviewLightDark
 @Composable
 fun CompendiumScreenshot() = CompendiumPreview()

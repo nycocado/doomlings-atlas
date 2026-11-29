@@ -475,8 +475,8 @@ private fun SlotFace(catastrophe: NamedCatastrophe?) {
                 null,
                 Modifier
                     .size(52.dp, 72.dp)
-                    .clip(ThumbShape)
-                    .border(Stroke.thin, theme.outline, ThumbShape),
+                    .clip(Radius.cardSm)
+                    .border(Stroke.thin, theme.outline, Radius.cardSm),
             )
         }
         Column(Modifier.weight(1f)) {

@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,6 +27,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
@@ -35,6 +37,8 @@ import dev.nycocado.atlas.card.GenePool
 import dev.nycocado.atlas.ui.component.describedButton
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.CardSmRadius
+import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.Stroke
@@ -142,26 +146,27 @@ internal fun SectionTitle(
     small: Boolean = false,
 ) {
     val theme = AtlasTheme.colors
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s3)) {
+    // The hint goes below the title when the line can't hold both, and a word too long for the line breaks with a
+    // hyphen, never bare.
+    FlowRow(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Space.s3, Alignment.Start),
+        itemVerticalAlignment = Alignment.Bottom,
+    ) {
         BasicText(
             title,
-            Modifier
-                .weight(1f)
-                .alignByBaseline()
-                .semantics { heading() },
+            Modifier.semantics { heading() },
             style =
-                if (small) {
-                    AtlasTypography.titleMd.copy(color = theme.onSurface)
-                } else {
-                    AtlasTypography.titleLg.copy(color = theme.onSurface)
-                },
+                (if (small) AtlasTypography.titleMd else AtlasTypography.titleLg)
+                    .copy(color = theme.onSurface, hyphens = Hyphens.Auto),
         )
         if (hint != null) {
-            BasicText(
-                hint,
-                Modifier.alignByBaseline(),
-                style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant),
-            )
+            Box(Modifier.weight(1f), Alignment.BottomEnd) {
+                BasicText(
+                    hint,
+                    style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant),
+                )
+            }
         }
     }
 }
@@ -216,9 +221,7 @@ internal fun WorldsEndBadge(
             .rotate(tilt)
             .sinkingSticker(0.dp, CircleShape, theme.highlight, theme.outline, if (small) 0.dp else 2.dp)
             .padding(horizontal = if (small) Space.s2 else Space.s3, vertical = if (small) 1.dp else 3.dp),
-        style = AtlasTypography.labelSm.copy(color = theme.onHighlight),
-        maxLines = 1,
-        softWrap = false,
+        style = AtlasTypography.labelSm.copy(color = theme.onHighlight, textAlign = TextAlign.Center),
     )
 }
 
@@ -233,7 +236,7 @@ internal fun EmptyCardPlace(
     Box(
         modifier
             .size(width, height)
-            .background(theme.surfaceSunk, ThumbShape)
+            .background(theme.surfaceSunk, Radius.cardSm)
             .drawBehind {
                 val stroke = Stroke.sticker.toPx()
                 drawRoundRect(
@@ -244,7 +247,7 @@ internal fun EmptyCardPlace(
                             .Size(size.width - stroke, size.height - stroke),
                     cornerRadius =
                         androidx.compose.ui.geometry
-                            .CornerRadius(8.dp.toPx()),
+                            .CornerRadius(CardSmRadius.toPx()),
                     style =
                         androidx.compose.ui.graphics.drawscope.Stroke(
                             stroke,

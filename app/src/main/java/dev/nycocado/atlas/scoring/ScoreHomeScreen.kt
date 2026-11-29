@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
@@ -37,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -325,6 +326,7 @@ private fun Summary(
                                 entry.player.genePool,
                                 entry.genePool?.image,
                                 entry.player.name,
+                                Modifier.fillMaxWidth(),
                                 size = TokenSize.summary,
                             )
                         }
@@ -349,45 +351,63 @@ private val MiniTilts = listOf(-3f, 2f, -1.5f)
 private fun Minis(catastrophes: List<NamedCatastrophe?>) {
     val theme = AtlasTheme.colors
     val worldsEnd = stringResource(R.string.worlds_end)
-    Row(
-        Modifier.fillMaxWidth().padding(bottom = Space.s2),
-        horizontalArrangement = Arrangement.spacedBy(Space.s4, Alignment.CenterHorizontally),
-    ) {
-        catastrophes.forEachIndexed { slot, catastrophe ->
-            Box(
-                Modifier
-                    .rotate(MiniTilts[slot % MiniTilts.size])
-                    .semantics {
-                        contentDescription = catastrophe?.name ?: ""
-                    },
-            ) {
-                if (catastrophe == null) {
-                    EmptyCardPlace(70.dp, 98.dp)
-                } else {
-                    AsyncImage(
-                        cardImage(catastrophe.image),
-                        null,
-                        Modifier
-                            .size(70.dp, 98.dp)
-                            .sticker(Radius.cardSm, theme.surfaceSticker, theme.outline, shadow = Shadow.sticker)
-                            .clip(Radius.cardSm),
-                    )
-                }
-                if (slot == CATASTROPHES - 1) {
-                    WorldsEndBadge(
-                        worldsEnd,
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .offset(y = Space.s2)
-                            .wrapContentWidth(unbounded = true),
-                        small = true,
-                        tilt = -4f,
-                    )
+    // Handwritten: the World's End label hangs over the last card's bottom edge, centered on it, but it is wider than
+    // the card. It keeps to the room between the card before and the row's end, sliding and, at large text, wrapping
+    // between its words, so it never covers another card or leaves the row.
+    Layout(
+        content = {
+            catastrophes.forEachIndexed { slot, catastrophe ->
+                Box(
+                    Modifier
+                        .rotate(MiniTilts[slot % MiniTilts.size])
+                        .semantics { contentDescription = catastrophe?.name ?: "" },
+                ) {
+                    if (catastrophe == null) {
+                        EmptyCardPlace(MiniWidth, MiniHeight)
+                    } else {
+                        AsyncImage(
+                            cardImage(catastrophe.image),
+                            null,
+                            Modifier
+                                .size(MiniWidth, MiniHeight)
+                                .sticker(Radius.cardSm, theme.surfaceSticker, theme.outline, shadow = Shadow.sticker)
+                                .clip(Radius.cardSm),
+                        )
+                    }
                 }
             }
+            WorldsEndBadge(worldsEnd, small = true, tilt = -4f)
+        },
+        modifier = Modifier.fillMaxWidth().padding(bottom = Space.s2),
+    ) { measurables, constraints ->
+        val count = measurables.size - 1
+        val cards = measurables.take(count).map { it.measure(Constraints()) }
+        val gap = Space.s4.roundToPx()
+        val width = constraints.maxWidth
+        val xs =
+            cards.runningFold((width - cards.sumOf { it.width } - gap * (count - 1)) / 2) { x, card ->
+                x +
+                    card.width +
+                    gap
+            }
+        val last = cards.last()
+        val from = xs[count - 2] + cards[count - 2].width + Space.s1.roundToPx()
+        val label = measurables.last().measure(Constraints(maxWidth = (width - from).coerceAtLeast(0)))
+        val labelX =
+            (xs[count - 1] + (last.width - label.width) / 2).coerceIn(
+                from,
+                (width - label.width).coerceAtLeast(from),
+            )
+        val labelY = last.height + Space.s2.roundToPx() - label.height
+        layout(width, maxOf(last.height, labelY + label.height)) {
+            cards.forEachIndexed { i, card -> card.place(xs[i], 0) }
+            label.place(labelX, labelY)
         }
     }
 }
+
+private val MiniWidth = 70.dp
+private val MiniHeight = 98.dp
 
 // How far the game got. Until the Piles step counts each player's pile, the step is all there is to show.
 @Composable
