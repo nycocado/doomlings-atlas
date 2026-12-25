@@ -10,7 +10,7 @@ For each screen, state or rule the diff touches, act as a player and follow the 
 - **Navigation:** back by button and by gesture, a cancelled gesture, in the middle of a transition, the same screen opened twice.
 - **Fast input:** two taps before the screen reacts, a tap during an animation.
 - **Loading and empty:** the first frame without data, an empty list, an id that no longer resolves.
-- **Files:** missing, damaged, from an older version, failing to read or write.
+- **Files:** missing, damaged, from an older version, failing to read or write, the app killed halfway through a write.
 - **Languages:** the card language apart from the interface's, printed and translated names, accents.
 - **Search and lists:** what a player would type against what is found, and the order shown.
 - **Focus and keyboard:** focus taken without asking, content behind the keyboard.
