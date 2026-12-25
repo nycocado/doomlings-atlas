@@ -46,6 +46,12 @@ def read_json(path):
         return json.load(f)
 
 
+def older_than_photos(path, data, queries):
+    """Whether results saved per photo are from before the photos: tools/synth writes a new data set under the same
+    names, so the names alone don't show it."""
+    return os.path.getmtime(path) < max(os.path.getmtime(f"{data}/final/{q['image']}") for q in queries)
+
+
 def load_cards():
     cards = [c for f in sorted(glob.glob(f"{ASSETS}/*/cards.json")) for c in read_json(f)]
     return {c["id"]: c for c in cards}

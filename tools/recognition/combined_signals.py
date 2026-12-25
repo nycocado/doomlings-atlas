@@ -99,9 +99,12 @@ def usage_report(queries, cards, matches):
     dropped = ~nr.true_in(queries, cards, left)
     parts = nr.splits(queries)
     report = {}
+    still_in = np.ones(len(queries), bool)
     for signal in ORDER:
         readable = matches[signal].any(1)
-        wrong = used[signal] & ~nr.true_in(queries, cards, matches[signal])
+        # A card counts for the signal that drops it, not for the later ones.
+        wrong = used[signal] & still_in & ~nr.true_in(queries, cards, matches[signal])
+        still_in &= ~wrong
         report[signal] = {
             k: {
                 "n": int(p.sum()),
@@ -273,6 +276,8 @@ def main():
         saved = zs.read_json(a.readings)
         if missing := [q["image"] for q in queries if q["image"] not in saved]:
             ap.error(f"{a.readings} has no reading of {len(missing)} queries, such as {missing[0]}")
+        if zs.older_than_photos(a.readings, a.data, queries):
+            ap.error(f"{a.readings} is older than the photos: run name_reading.py again")
         readings = [saved[q["image"]] for q in queries]
     else:
         read = nr.load_reader("easyocr", device)
@@ -290,7 +295,7 @@ def main():
     }
     images = {s: nr.image_similarities(s, a.data, queries, cards, device, a.batch) for s in a.images}
     result = {
-        "settings": {"queries": len(queries), "order": ORDER, "weights": WEIGHTS},
+        "settings": {**vars(a), "queries": len(queries), "order": ORDER, "weights": WEIGHTS},
         "skipped": dict(skipped),
         "usage": usage_report(queries, cards, matches),
         "setups": {s: setup_report(queries, cards, i, name_sims, matches) for s, i in images.items()},
