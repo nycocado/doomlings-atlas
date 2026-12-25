@@ -74,11 +74,12 @@ def load_queries(data, min_visible):
     return queries, skipped
 
 
-def straighten(img, corners):
+def straighten(img, corners, scale=1):
     # Corners are top-left, top-right, bottom-right, bottom-left of the printed face (LABELS.md).
-    dst = np.float32([[0, 0], [ART_W, 0], [ART_W, ART_H], [0, ART_H]])
+    w, h = round(ART_W * scale), round(ART_H * scale)
+    dst = np.float32([[0, 0], [w, 0], [w, h], [0, h]])
     m = cv2.getPerspectiveTransform(np.float32(corners), dst)
-    return cv2.warpPerspective(img, m, (ART_W, ART_H), flags=cv2.INTER_LINEAR)
+    return cv2.warpPerspective(img, m, (w, h), flags=cv2.INTER_LINEAR)
 
 
 def card_art(card):
@@ -143,10 +144,14 @@ def input_size(box):
     return IN_W, max(14, round(IN_W * (y1 - y0) * ART_H / ((x1 - x0) * ART_W) / 14) * 14)
 
 
+def crop(img, box):
+    h, w = img.shape[:2]
+    return img[round(box[1] * h) : round(box[3] * h), round(box[0] * w) : round(box[2] * w)]
+
+
 def to_tensor(rgb, box=None):
     if box is not None:
-        h, w = rgb.shape[:2]
-        rgb = rgb[round(box[1] * h) : round(box[3] * h), round(box[0] * w) : round(box[2] * w)]
+        rgb = crop(rgb, box)
     x = cv2.resize(rgb, input_size(box), interpolation=cv2.INTER_AREA).astype(np.float32) / 255
     return torch.from_numpy(((x - MEAN) / STD).astype(np.float32)).permute(2, 0, 1)
 
@@ -349,9 +354,9 @@ def contact_sheet(data, queries_by_image, cards, failures, path, n=12):
     tiles = []
     for f in failures[:n]:
         q = queries_by_image[f["image"]]
-        crop = straighten(cv2.imread(f"{data}/final/{f['image']}"), q["corners"])
+        photo = straighten(cv2.imread(f"{data}/final/{f['image']}"), q["corners"])
         p, t = (cv2.cvtColor(card_art(cards[i]), cv2.COLOR_RGB2BGR) for i in (f["pred"], f["true"]))
-        tiles.append(np.hstack([cv2.resize(x, (ART_W // 2, ART_H // 2)) for x in (crop, p, t)]))
+        tiles.append(np.hstack([cv2.resize(x, (ART_W // 2, ART_H // 2)) for x in (photo, p, t)]))
     if tiles:
         cv2.imwrite(path, np.vstack(tiles), [cv2.IMWRITE_JPEG_QUALITY, 80])
 

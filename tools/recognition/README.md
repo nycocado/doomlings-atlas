@@ -41,6 +41,33 @@ Step 2 (#305) adds options for cheap variations, still without training, on the 
   - Known limits of the measure: the 6 Gene Pools share one drawing, so its edges count as fixed and their box is the top of the card; Treasure text varies in length, so its box keeps part of the text.
 - `--gallery-sizes`: accuracy with the gallery limited to some sets, always including the query's own set: each set alone, Classic plus one expansion, and the query's set plus the next sets in a fixed order up to all of them.
 
+## Card Name Reading
+
+Another signal of step 2 (#307), in its own script: `name_reading.py` reads the printed name of the same queries and matches it against every card name. It reuses the queries, straightening and image similarity of `zero_shot.py`.
+
+- **Readers:** [EasyOCR](https://github.com/JaidedAI/EasyOCR) (Apache-2.0; its CRAFT text detector is MIT) and [Tesseract](https://github.com/tesseract-ocr/tesseract) 5 (Apache-2.0, through `tesserocr`, MIT), both untrained on the card font. They stand in for an on-device reader such as ML Kit.
+- **Name area:** measured per card type from the card images at startup (`name_areas`): EasyOCR finds each card's own name on its card image, and the area spans the names of all cards of the type, plus 1% of the card. The query's card type is unknown, so every type's area is read, and each reading is compared only to the names of that type.
+- **Matching:** case, spaces and punctuation are dropped. The similarity is 1 minus the edit distance over the longer length ([RapidFuzz](https://github.com/rapidfuzz/RapidFuzz), MIT). The area also holds a label or flavor text, so every run of up to 5 consecutive text fragments is compared and the best one counts.
+- **Unreadable:** no name reaches a similarity of 0.6 (`--threshold`).
+- **Name matches:** the cards whose name is at most 0.1 (`--margin`) less similar than the best one.
+- **Right name, right id:** the name is right when every best match has the true card's name. The id is right only when the true card is the single best match, which reading alone can't reach for cards that share a name (Kidney, Swarm, the merchants).
+- **Combination:** image similarity ranks only the name matches, or the full gallery when the name is unreadable. In the strict top 5 only name matches count; in the filled one, the other cards follow them, ranked by image similarity.
+- **Tuning:** the reader, scale, threshold and margin were compared on every other query (the tuning half, or a third of it), and the report shows both halves apart.
+
+Gene Pools have no name: they are never a name match, and a Gene Pool query would be skipped (the data set has none).
+
+`EASYOCR_MODULE_PATH` says where EasyOCR downloads its weights, `~/.EasyOCR` by default. Tesseract is optional: it needs the system's English data, `eng.traineddata`, in `TESSDATA_PREFIX` or `/usr/share/tesseract/tessdata`.
+
+```sh
+export EASYOCR_MODULE_PATH=~/.cache/atlas-recognition/easyocr
+systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
+  ~/.cache/atlas-recognition/venv/bin/python tools/recognition/name_reading.py --images step1 best
+```
+
+Options: `--data`, `--out` (default `tools/recognition/out/name`), `--readers easyocr tesseract`, `--images` (`step1`: DINOv2 small, class token, whole card; `best`: DINOv2 base, `cls+mean`, `--art`), `--scale` (size of the straightened card), `--threshold`, `--margin`, `--min-visible` and `--batch`. It writes the report and every reading (`readings-<reader>.json`).
+
+For other scripts: `read_names` returns the readings per query, `name_similarities` the queries × cards matrix, `name_matches` the mask of matching cards, and `combine` puts those first in an image similarity matrix.
+
 ## Lint
 
 CI checks the script with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. From `tools/recognition`:
@@ -68,3 +95,57 @@ These are identification numbers on synthetic photos with perfect labelled corne
 | visible ≥ 0.95 | 675 | 67.9% | 83.3% | 44.7% | 66.2% |
 
 Same name, other id: 18 at top-1 and 7 more within the top 5 for DINOv2 (mostly Kidney and Swarm copies), 10 and 11 for MobileNet. Every scene A card is touched by the hand and no scene B card is, so the hand split equals the scene split. Scene A's held cards are only 0.85 to 0.96 visible, so the visibility split mostly re-cuts the scene split. Most confusions are cards of the same set and frame, such as Acrobatic taken for Bloom, or Random Fertilization for Pollination.
+
+### Card Name Reading
+
+The same 1,745 queries with EasyOCR at the default options (transformers 5.25.0). Reading takes about 0.15 s per query on the same GPU, over the 8 name areas.
+
+| Split | n | readable | right name | right name, of the readable | right id | true card among the name matches, of the readable |
+| --- | --- | --- | --- | --- | --- | --- |
+| overall | 1745 | 87.6% | 83.6% | 95.4% | 79.0% | 97.8% |
+| scene A | 1001 | 90.0% | 85.9% | 95.5% | 81.5% | 98.1% |
+| scene B | 744 | 84.4% | 80.4% | 95.2% | 75.7% | 97.5% |
+| flash | 348 | 86.2% | 81.0% | 94.0% | 76.4% | 98.0% |
+| no flash | 1397 | 88.0% | 84.2% | 95.7% | 79.7% | 97.8% |
+
+A readable name leaves 1.65 of the 902 cards on average, 20 at most. With image similarity ranking them, right id:
+
+| Split | step 1 top-1 | top-5 | with name top-1 | top-5 strict | top-5 filled |
+| --- | --- | --- | --- | --- | --- |
+| overall | 61.5% | 77.5% | 89.9% | 93.3% | 94.0% |
+| scene A | 57.4% | 74.2% | 91.5% | 94.1% | 94.6% |
+| scene B | 66.9% | 82.0% | 87.8% | 92.2% | 93.3% |
+| flash | 58.1% | 71.8% | 86.8% | 91.4% | 92.5% |
+| no flash | 62.4% | 79.0% | 90.7% | 93.8% | 94.4% |
+
+| Split | best of #305 top-1 | top-5 | with name top-1 | top-5 strict | top-5 filled |
+| --- | --- | --- | --- | --- | --- |
+| overall | 84.5% | 94.0% | 92.9% | 96.4% | 97.8% |
+| scene A | 84.3% | 94.0% | 94.1% | 97.1% | 98.2% |
+| scene B | 84.7% | 94.1% | 91.3% | 95.4% | 97.2% |
+| flash | 80.2% | 91.1% | 90.2% | 94.8% | 96.3% |
+| no flash | 85.5% | 94.8% | 93.6% | 96.8% | 98.1% |
+
+Counting any card with the true name as right, the combined top-1 is 91.4% with step 1's setup and 94.6% with the best one. The name fixes 173 of the best setup's top-1 misses and breaks 26 hits, each time because the reading pointed to other names.
+
+**The threshold** trades reach for precision. On the check half, right name of the readable and combined top-1, at a margin of 0.1:
+
+| Threshold | readable | right name, of the readable | with step 1 | with the best of #305 |
+| --- | --- | --- | --- | --- |
+| 0.5 | 93.4% | 89.8% | 90.0% | 91.4% |
+| 0.55 | 88.9% | 92.9% | 90.5% | 93.1% |
+| 0.6 | 87.5% | 94.0% | 89.9% | 93.1% |
+| 0.65 | 84.9% | 96.0% | 90.1% | 93.9% |
+| 0.7 | 82.3% | 97.1% | 89.8% | 93.9% |
+| 0.8 | 78.1% | 97.2% | 88.2% | 93.4% |
+
+On the tuning half the exact best was 0.55 with step 1 (90.0% against 89.9% at 0.6) and 0.65 with the best setup (93.1% against 92.7%). 0.6 is one value for both, in the flat part between them. Margins from 0 to 0.3 move the combined top-1 by about 1 point at 0.6.
+
+**Tesseract** reads far less: at its best scale (2) 73.0% are readable, 57.1% have the right name, and 78.3% of the readable are right. At the same threshold it takes step 1 to 74.0% top-1, but lowers the best setup of #305 to 80.3%. At the threshold and margin that suit it best on the tuning half (0.8 and 0.3), it reaches 81.7% and 90.3% on the check half, still behind EasyOCR (89.9% and 93.1%). EasyOCR gains nothing from a larger crop: 83.8%, 84.5% and 83.5% right names at scales 1, 1.5 and 2, on a sixth of the queries.
+
+Limits:
+
+- In these synthetic photos the hand rarely covers the name, so scene A reads better than scene B. Real players may hold cards differently: only real photos can tell.
+- In a sample of 24 unreadable names, most were blurred or washed out by glare, and a few were covered by another card. Small cards read worse: 81.0% are readable under 275 px of card width, 95.6% from 375 px.
+- A name that contains another card's name (Super Sneaky and Sneaky, Strange Matter and Strange) ties with it, so it isn't a right name by itself. Image similarity decides between them.
+- The corners are the labelled ones. Corner error moves the name area too, and isn't measured here.
