@@ -16,6 +16,7 @@ private const val USAGE = """tools/pages/pages <command>
   compare <base>..<head> --page <page> the same for two commits
   look <page> <image> [x,y,w,h]        enlarges part of an image of the page, or shows it whole
   build <page>                         makes the page from its data
+  published <page>                     notes that the page was published, for build to say what differs from it
 
 <page> is the number of the ticket or PR, or a name. Its folder is ${'$'}ATLAS_PAGES/<page>, by default
 ~/.cache/atlas-pages/<page>, outside every worktree."""
@@ -41,6 +42,7 @@ fun main(arguments: Array<String>) {
             plain.size == 2 && plain[0] == "compare" -> compare(plain[1], options["--page"], repo, language)
             plain.size in 3..4 && plain[0] == "look" -> look(folder(plain[1]), plain[2], plain.getOrNull(3))
             plain.size == 2 && plain[0] == "build" -> build(folder(plain[1]), repo)
+            plain.size == 2 && plain[0] == "published" -> published(folder(plain[1]))
             else -> throw Problem(USAGE)
         }
     } catch (problem: Problem) {
@@ -176,8 +178,8 @@ private fun build(
                 .joinToString { "${it.value} ${it.key}" }
                 .ifEmpty { "none" },
     )
-    println("To publish, written since the last build: " + built.written.joinToString().ifEmpty { "nothing" })
-    if (built.removed.isNotEmpty()) println("To remove: " + built.removed.joinToString())
+    println("To publish: " + built.toPublish.joinToString().ifEmpty { "nothing" })
+    if (built.toRemove.isNotEmpty()) println("To remove: " + built.toRemove.joinToString())
     if (built.missing.isNotEmpty()) throw Problem("No text yet: ${built.missing.joinToString()}")
 }
 

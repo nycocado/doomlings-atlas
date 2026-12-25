@@ -12,7 +12,9 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import java.io.File
+import java.security.MessageDigest
 import java.time.LocalDate
+import java.util.HexFormat
 
 /** What a page is built from, besides its own folder: the repository's files, its address and its files at a commit. */
 class Source(
@@ -21,15 +23,19 @@ class Source(
     val read: (commit: String, path: String) -> String,
 )
 
-/** What a build did. [missing] is what still has no text; [numbers] says which number has each thing that has an id. */
+/**
+ * What a build did. [missing] is what still has no text, [toPublish] and [toRemove] are how the page differs from the one
+ * last [published], and [numbers] says which number has each thing that has an id.
+ */
 class Built(
     val missing: List<String>,
-    val written: List<String>,
-    val removed: List<String>,
+    val toPublish: List<String>,
+    val toRemove: List<String>,
     val numbers: Map<String, String>,
 )
 
 const val DATA = "page.json"
+private const val PUBLISHED = "published.json"
 private val REFERENCE = Regex("""\[\[([^\[\]]+)]]""")
 
 /** Makes the folder `page` of [folder] from its `page.json`, its images and, if it has one, its comparison. */
@@ -93,7 +99,32 @@ fun build(
         name,
         data.string("description") ?: "$kind: ${data.string("title")}",
     )
-    return Built(blanks(JsonObject(data - "texts")) + texts.missing, site.written, site.finish(), preparation.numbers)
+    site.finish()
+    val now = files(folder)
+    val before =
+        folder.resolve(PUBLISHED).takeIf(File::isFile)?.let { Json.decodeFromString<Map<String, String>>(it.readText()) }
+            ?: emptyMap()
+    return Built(
+        blanks(JsonObject(data - "texts")) + texts.missing,
+        now.filter { (name, hash) -> before[name] != hash }.keys.toList(),
+        (before.keys - now.keys).toList(),
+        preparation.numbers,
+    )
+}
+
+/** Notes that the page of [folder] was published as it is, which is what the next builds are compared with. */
+fun published(folder: File) {
+    val files = files(folder).ifEmpty { throw Problem("no page in $folder: run build first") }
+    folder.resolve(PUBLISHED).writeText(Json.encodeToString(files))
+}
+
+/** The files of the page by their path in it, each with the hash of what it holds. */
+private fun files(folder: File): Map<String, String> {
+    val page = folder.resolve("page")
+    return page.walk().filter(File::isFile).sorted().associate { file ->
+        val hash = MessageDigest.getInstance("SHA-256").digest(file.readBytes())
+        file.relativeTo(page).invariantSeparatorsPath to HexFormat.of().formatHex(hash)
+    }
 }
 
 private fun readData(file: File): JsonObject {
@@ -107,13 +138,12 @@ private fun readData(file: File): JsonObject {
 
 fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
 
-/** The files of the page: the folder ends with only what this build made, and what didn't change isn't touched. */
+/** The files of the page: the folder ends with only what this build made. */
 private class Site(
     private val from: File,
     private val to: File,
 ) {
     private val made = mutableSetOf<String>()
-    val written = mutableListOf<String>()
 
     fun write(
         name: String,
@@ -121,10 +151,8 @@ private class Site(
     ) {
         made += name
         val file = to.resolve(name)
-        if (file.isFile && file.readBytes().contentEquals(bytes)) return
         file.parentFile.mkdirs()
         file.writeBytes(bytes)
-        written += name
     }
 
     /** Copies an image given by its path from the folder of the page's data, and says what it is called on the page. */
@@ -139,9 +167,9 @@ private class Site(
         return name to Raster.read(bytes)
     }
 
-    fun finish(): List<String> {
-        val left = to.walk().filter(File::isFile).filter { it.toRelativeString(to).replace('\\', '/') !in made }
-        return left.toList().map { file -> file.toRelativeString(to).replace('\\', '/').also { file.delete() } }
+    fun finish() {
+        val files = to.walk().filter(File::isFile).toList()
+        files.filter { it.relativeTo(to).invariantSeparatorsPath !in made }.forEach(File::delete)
     }
 }
 

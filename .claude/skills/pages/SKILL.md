@@ -63,13 +63,15 @@ A comparison needs no capture: you have already seen its images.
 
 A page is a private artifact, one per ticket or PR and kind:
 
-1. **Find it first:** `list_artifacts` of the `claude-artifacts` tools with `query: "#<number>"`. If it exists, publish to it, with its `slug` and version, only the files `build` listed under "To publish", and give `remove` those under "To remove". The address stays the same. If you didn't build the version that is published, publish every file of `page/` with `mode: "replace"`.
-2. **Otherwise create it** with `publish_files`: every file in `page/`, each with its path there as `as`, and the title `build` gave the page (`<title>` of `page/index.html`, such as "#298 antes e depois").
-3. Check with `get_artifact` that `read` is `owner`. Never share it.
+1. **Find it first:** `list_artifacts` of the `claude-artifacts` tools with `query: "#<number>"`. If it exists, publish to it, with its `slug` and version, so the address stays the same.
+   Otherwise create it, with the title `build` gave the page (`<title>` of `page/index.html`, such as "#298 antes e depois").
+2. `publish_files` with the files `build` lists under "To publish", which differ from the last publication, each with its path in `page/` as `as`, and those under "To remove" as `remove`. When `build` lists every file for a page that already exists, the folder is new: add `mode: "replace"`.
+3. Run `published <page>`, so the next `build` knows what is up.
+4. Check with `get_artifact` that `read` is `owner`. Never share it.
 
 **An approved mockup is frozen:** a later design is a new page, such as `321-2`, with an artifact of its own ([prototype](../prototype/UI.md#5-keep-it)).
 
-Without the artifact tools, hand over the path of `page/` instead: `index.html` opens by itself, and whoever has the tools publishes it.
+Without the artifact tools, or when `publish_files` refuses the folder because the session may not read it, hand over the path of `page/` instead: `index.html` opens by itself, and a session that can publishes it. That access is the maintainer's to give (`/add-dir ~/.cache/atlas-pages`): ask for it, and leave the page where it is.
 
 ## 6. Hand Over
 

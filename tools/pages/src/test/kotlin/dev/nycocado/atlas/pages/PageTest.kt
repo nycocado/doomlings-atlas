@@ -247,19 +247,21 @@ class PageTest {
     }
 
     @Test
-    fun onlyWhatChangedIsWrittenAgain() {
-        saveImage("a.png")
-        saveImage("b.png")
-        page("""{"type": "gallery", "images": [{"src": "a.png"}, {"src": "b.png"}]}""")
-        val first = build(folder, source)
-        assertContains(first.written, "img/a.png")
-        assertContains(first.written, "index.html")
+    fun aBuildSaysWhatIsNotPublishedYet() {
+        fun gallery(vararg names: String) =
+            page("""{"type": "gallery", "images": [${names.joinToString { """{"src": "$it.png"}""" }}]}""")
+        listOf("a", "b", "c").forEach { saveImage("$it.png") }
+        gallery("a", "b")
+        assertContains(build(folder, source).toPublish, "img/a.png")
+        published(folder)
 
-        page("""{"type": "gallery", "images": [{"src": "a.png"}]}""")
-        val second = build(folder, source)
+        gallery("a", "c")
+        build(folder, source)
+        // Building again before publishing loses nothing.
+        val built = build(folder, source)
 
-        assertEquals(listOf("data.js"), second.written)
-        assertEquals(listOf("img/b.png"), second.removed)
+        assertEquals(setOf("data.js", "img/c.png"), built.toPublish.toSet())
+        assertEquals(listOf("img/b.png"), built.toRemove)
     }
 
     @Test
