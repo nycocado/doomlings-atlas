@@ -39,12 +39,12 @@ Doomlings Atlas: unofficial companion app for the Doomlings card game. Where it 
 
 ## Workflow
 
-1. Work starts from a ticket, an issue that becomes one PR; a spec splits larger work into tickets ([docs/agents/issue-tracker.md](docs/agents/issue-tracker.md)). Pick up only issues labelled `ready-for-agent`, which only the maintainer applies; a ticket or spec you write gets `needs-triage`, even when a skill says otherwise.
-2. Each ticket, alone or in a spec, runs with `/implement` and becomes one PR. Tickets that build on each other become a stack of PRs, linked with `gh stack link`, and the PR of a spec's last open ticket also closes the spec. A small spec whose tickets only make sense together may run with `/implement-spec` instead and become one PR; before merging a ticket into its integration branch, it runs the `ticket-review` agent on the ticket's commits and fixes or sends back what it finds.
-3. Work on a branch from `main` (`feat/...`, `fix/...`, `docs/...`). Agents working on their own, and the session that orchestrates `/implement-spec` (`claude --worktree`), use a worktree; the main checkout is the maintainer's, open in Android Studio.
+1. Work starts from a ticket, an issue that becomes one PR; a spec splits larger work into tickets ([docs/agents/issue-tracker.md](docs/agents/issue-tracker.md)). Pick up only issues labelled `ready-for-agent`, which only the maintainer applies; a ticket or spec you write gets `needs-triage`.
+2. The session builds each ticket, alone or in a spec, with the `implement` skill, whether the maintainer types `/implement` or asks in plain words. Its subagent, the implementer, follows steps 3 to 6 up to the draft PR.
+3. Work on a branch from `main` (`feat/...`, `fix/...`, `docs/...`), or from the branch of the ticket yours builds on. Agents working on their own use a worktree; the main checkout is the maintainer's, open in Android Studio.
 4. In `shared`, write the failing test first, then the code. In `app`, give every component and screen a `@PreviewLightDark` preview, following [docs/design.md](docs/design.md).
 5. Run `./gradlew spotlessApply check validateDebugScreenshotTest` and fix everything it reports.
-6. Commit and push your branch freely, and open a draft PR titled in the commit format, its body in the sections of `.github/pull_request_template.md` (never a skill's template, such as `/mattpocock-skills:pr`): what changed and why, with `Closes #N`, how it was tested, what the review found and what you decided without asking. Agents that didn't write the PR review it, and what you commit after a review is reviewed too: follow [docs/agents/review.md](docs/agents/review.md). Mark the PR ready when CI passes and the reviews have nothing left.
+6. Commit and push your branch freely, and open a draft PR titled in the commit format, its body in the sections of `.github/pull_request_template.md`: what changed and why, with `Closes #N`, how it was tested, what the review found and what you decided without asking. Agents that didn't write the PR review it, and what you commit after a review is reviewed too: follow [docs/agents/review.md](docs/agents/review.md). Mark the PR ready when CI passes and the reviews have nothing left.
 7. Only the maintainer merges: by squash, with the PR title plus ` (#N)` as the subject and an empty body. "Pode forçar" (force it) means `gh pr merge --admin`.
 
 Claude Code hooks in `.claude/settings.json` enforce part of this (no commits on `main`, no AI attribution, no `ready-for-agent` from agents, a confirmation before protected files); don't disable them.
@@ -68,13 +68,13 @@ Claude Code hooks in `.claude/settings.json` enforce part of this (no commits on
 
 GitHub issues, through `gh`. See [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md).
 
-### Triage Labels
-
-The five default labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See [docs/agents/triage-labels.md](docs/agents/triage-labels.md).
-
 ### Domain Docs
 
 Single-context: `GLOSSARY.md` and `docs/adr/` at the root. See [docs/agents/domain.md](docs/agents/domain.md).
+
+### Copied and Own Skills
+
+Before editing a skill, read [.claude/skills/UPSTREAM.md](.claude/skills/UPSTREAM.md): it lists the ones copied from another repo, and every change to a copy is recorded there. A skill or agent of ours names the model of each subagent it starts, by family and never by version.
 
 ## Tooling
 
