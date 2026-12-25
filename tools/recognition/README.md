@@ -138,7 +138,7 @@ for part in tolerance orientation detectors; do
 done
 ```
 
-Options: `--data`, `--out` (default `tools/recognition/out/corners`), `--detectors`, `--reuse` (take the detections an earlier run saved in `--out`; run without it after changing a detector), `--no-identify` (only the corners), `--sheet` (draw detected and labelled corners on some photos, local only), `--sizes` and `--seed` (of the corner error), `--every` (a subset, for a quick try), `--min-visible` and `--batch`.
+Options: `--data`, `--out` (default `tools/recognition/out/corners`), `--detectors`, `--reuse` (take the detections an earlier run saved in `--out`; run without it after changing a detector), `--no-identify` (only the corners), `--sheet` (draw detected and labelled corners on some photos, local only), `--sizes` and `--seed` (of the corner error), `--every` (a subset, for a quick try), `--min-visible` and `--batch`. A subset, another seed or `--no-identify` writes files of its own, beside the full report.
 
 ## Lint
 
@@ -443,7 +443,7 @@ The same 1,745 queries, DINOv2 base with `cls+mean`. Each cell is top-1 / top-5.
 
 **The tolerated error is between 1% and 2% of the card's width.** On the art area, the better setup, top-5 falls by 1.4 points at 1% and 2.6 at 2%, the first size over 2 points. Two more draws of the random error (`--seed 318` and `319`) agree: 0.4 and 1.4 points at 1%, 2.5 and 2.2 at 2%. By scene, over the 3 draws, 2% costs 2.8 points in scene A and 1.9 in scene B, which passes 2 points at 3%.
 
-The whole card behaves differently: it loses about 2 points of top-5, and 4 to 5 of top-1, as soon as the corners move at all, then stays almost flat up to 10%. The size at which it passes 2 points changes with the draw, so it gives no target. A check on a quarter of the queries points to the strip of background that enters the crop: the card's outline enlarged by 1% around its center cost 2.7 points of top-5, and shrunk by 3% gained 2.7 over the exact one.
+The whole card behaves differently: it loses about 2 points of top-5, and 4 to 5 of top-1, as soon as the corners move at all, then stays almost flat up to 10%. The size at which it passes 2 points changes with the draw, so it gives no target. A one-off check on a quarter of the queries, which the script doesn't include, points to the strip of background that enters the crop: the card's outline enlarged by 1% around its center cost 2.7 points of top-5, and shrunk by 3% gained 2.7 over the exact one.
 
 **Unknown orientation**, with the labelled corners:
 
@@ -455,7 +455,7 @@ The whole card behaves differently: it loses about 2 points of top-5, and 4 to 5
 | flash | 79.6% / 90.2% | 77.3% / 86.8% | 88.5% | 80.2% / 91.1% | 77.9% / 88.8% | 90.8% |
 | no flash | 81.9% / 92.3% | 80.1% / 90.0% | 91.7% | 85.5% / 94.8% | 84.5% / 92.4% | 93.1% |
 
-**Detectors**, finding the main card. The errors are of the found cards. The median and the 90th percentile take every corner by itself. The tolerated error moves all 4 corners, so a card is within it only when its worst corner is, which the last column counts:
+**Detectors**, finding the main card. The errors are of the found cards. The median and the 90th percentile take every corner by itself. The tolerated error moves all 4 corners, so a card is within it only when its worst corner is. The last column counts those cards at 2%, the size to stay under; within 1%, a size that costs less than 2 points, it is 13.7% for `sam2`, 6.8% for `lines` and 2.1% for `contours`:
 
 | Detector | Split | found | median error | 90th percentile | worst corner, 90th percentile | all 4 corners within 2% |
 | --- | --- | --- | --- | --- | --- | --- |

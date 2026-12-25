@@ -25,9 +25,9 @@ SEED = 317
 SIZES = (0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.1)
 # The tolerated error is the one at which top-5 falls by more than this.
 MAX_DROP = 0.02
-# The corner error the tolerance part arrives at. It moves all 4 corners, so a detected card is within it only if its
-# worst corner is.
-TOLERATED = 0.02
+# The corner error to stay under: the first size at which top-5 falls too far in the tolerance part. That part moves all
+# 4 corners, so a detected card is under it only if its worst corner is.
+TARGET = 0.02
 FOUND_IOU = 0.5
 # Image similarity: one model and summary, on the whole card and on the art area.
 MODEL, POOL, _ = nr.IMAGE_SETUPS["best"]
@@ -297,7 +297,10 @@ def tolerance_report(queries, cards, sims, sizes):
             for k in at[0]
         }
         r["top5 falls at"] = {
-            n: next((z for z, x in row.items() if x is not None and next(iter(row.values())) - x > MAX_DROP), None)
+            # Rounded like the shares, so a drop of exactly MAX_DROP doesn't count.
+            n: next(
+                (z for z, x in row.items() if x is not None and round(next(iter(row.values())) - x, 4) > MAX_DROP), None
+            )
             for n, row in r["top5"].items()
         }
         result[setup] = r
@@ -321,7 +324,7 @@ def corner_report(queries, found):
             "median error": round(float(np.median(e)), 4) if len(e) else None,
             "p90 error": round(float(np.percentile(e, 90)), 4) if len(e) else None,
             "p90 of the worst corner": round(float(np.percentile(e.max(1), 90)), 4) if len(e) else None,
-            "all corners tolerated": round(float((e.max(1) <= TOLERATED).mean()), 4) if len(e) else None,
+            "all corners within the target": round(float((e.max(1) <= TARGET).mean()), 4) if len(e) else None,
         }
 
     return {n: row(p) for n, p in nr.splits(queries).items()}
@@ -440,21 +443,25 @@ def main():
     queries, skipped = zs.load_queries(a.data, a.min_visible)
     queries = queries[:: a.every]
     print(f"{len(cards)} card images, {len(queries)} queries, skipped {dict(skipped)}, on {device}")
+    # A run on a subset, or with another seed, keeps its files apart from the full one's.
+    subset = f"-every{a.every}" if a.every > 1 else ""
     result = {"settings": {"queries": len(queries), "model": MODEL, "pool": POOL, "seed": a.seed}}
 
     detections = {}
     if a.part == "detectors":
         result["detectors"] = {}
         for name in a.detectors:
-            saved = f"{a.out}/detections-{name}.json"
             if a.reuse:
+                saved = f"{a.out}/detections-{name}.json"
                 d = zs.read_json(saved)
+                if zs.older_than_photos(saved, a.data, queries):
+                    ap.error(f"{saved} is older than the photos: run without --reuse")
                 if missing := sum(q["image"] not in d["corners"] for q in queries):
                     ap.error(f"{saved} has no detection of {missing} queries: run without --reuse")
             else:
                 found, seconds = detect_all(name, a.data, queries, device)
                 d = {"seconds": seconds, "corners": {q["image"]: f for q, f in zip(queries, found)}}
-                with open(saved, "w") as f:
+                with open(f"{a.out}/detections-{name}{subset}.json", "w") as f:
                     json.dump(d, f)
             found = [d["corners"][q["image"]] for q in queries]
             detections[name] = found
@@ -502,7 +509,11 @@ def main():
                 result["detectors"][name]["end to end"] = end_to_end_report(queries, cards, sims, found)
     md = markdown(result)
     print(md)
-    name = "-".join([a.part, *detections])
+    name = "-".join([a.part, *detections]) + subset
+    if a.part == "tolerance" and a.seed != SEED:
+        name += f"-seed{a.seed}"
+    if a.no_identify:
+        name += "-corners"
     with open(f"{a.out}/{name}.json", "w") as f:
         json.dump(result, f, indent=1)
     with open(f"{a.out}/{name}.md", "w") as f:
