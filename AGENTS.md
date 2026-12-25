@@ -17,6 +17,7 @@ Doomlings Atlas: unofficial companion app for the Doomlings card game. Where it 
 | Anything                          | [GLOSSARY.md](GLOSSARY.md), [docs/architecture.md](docs/architecture.md)                                                                      |
 | Card data, game rules, scoring    | [docs/rules](docs/rules/README.md), [ADR 0005](docs/adr/0005-scoring-rules-in-card-data.md), [Doomlings Assets](CONTRIBUTING.md#doomlings-assets) |
 | UI                                | [docs/design.md](docs/design.md), [ADR 0006](docs/adr/0006-own-design-system.md)                                                              |
+| Navigation, back gestures         | The `navigation-3` and `navigation-event` skills, with our components in place of their Material 3 ones ([ADR 0006](docs/adr/0006-own-design-system.md)) |
 | Tests, checking a change          | [docs/testing.md](docs/testing.md); the running app only through the `verify-ui` skill                                                        |
 | Build, CI, releases, dependencies | [docs/development.md](docs/development.md)                                                                                                    |
 | Translations                      | Card text through the `translate-cards` skill; [docs/glossary](docs/glossary), [Translations](CONTRIBUTING.md#translations)                   |
