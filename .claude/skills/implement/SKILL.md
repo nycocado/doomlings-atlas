@@ -62,6 +62,8 @@ Send all the findings in one message to the same implementer, with SendMessage: 
 
 For a PR that changes what screens show or how they look, now comes the [screen check][screens]: a new subagent, with `model: "opus"`, `effort: "high"` and `isolation: "worktree"`, told to follow "Compare the Screens with the Mockup" of the `verify-ui` skill for this PR, and what to compare it with, and then to make the PR's before and after with the [`pages`](../pages/SKILL.md) skill. Its differences, and what it saw wrong on the way, go to the implementer as the findings did.
 
+A PR that changes saved images without needing the screen check gets its before and after too: start the same kind of subagent, told only to make that page, and treat what it saw wrong the same way.
+
 Then get all these fixes their second look, from new agents. This step is done when every finding and difference is fixed or has a reason not to be, and no commit is left without the look review.md asks for.
 
 ## 4. Finish

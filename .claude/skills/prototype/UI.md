@@ -21,12 +21,14 @@ Where the mockup leaves `docs/design.md`, say so when you show it. If it is appr
 
 ## 3. Capture It
 
-Start the page with `tools/pages/pages new mockup <ticket>`, and work in the folder it makes, `~/.cache/atlas-pages/<ticket>/`: a worktree may be removed with everything git doesn't see in it, and nothing of a mockup goes into the repo. The drawing is `mockup.html`, with the fonts and art it uses copied beside it. From that folder:
+Start the page with `tools/pages/pages new mockup <ticket>`, and work in the folder it makes, `~/.cache/atlas-pages/<ticket>-mockup/`: a worktree may be removed with everything git doesn't see in it, and nothing of a mockup goes into the repo. If the ticket already has a mockup, the command says what to do.
+
+Draw in its `drawing/`: `mockup.html`, with its styles and the fonts and art it uses copied beside it, all by relative path. That folder is published with the page, so that whoever builds the screen reads exact sizes and colors there instead of measuring the captures. From inside it:
 
 ```sh
 google-chrome --headless --user-data-dir="$(mktemp -d)" --allow-file-access-from-files --hide-scrollbars \
   --window-size=390,844 --force-device-scale-factor=2 \
-  --screenshot="$PWD/<screen>-dark.png" "file://$PWD/mockup.html?theme=dark"
+  --screenshot="$PWD/../<screen>-dark.png" "file://$PWD/mockup.html?theme=dark"
 ```
 
 This gives the size of the images in `design/screens`. A longer screen takes a taller window. Lay the page out with CSS only: a script sees another window size while the page loads.
@@ -44,8 +46,12 @@ A subagent stops before asking: it returns the link and what differs, and the se
 
 ## 5. Keep It
 
-Once the maintainer has chosen, leave only the approved version in `page.json`, in all its states, build, and publish to the same artifact, removing the files `build` says to remove: whoever builds or checks the screens must find one design there. If there was a single version and it was approved as it was, publish nothing.
+Once the maintainer has chosen, leave only the approved version in `page.json` and in `drawing/`, in all its states, build, and publish to the same artifact, removing the files `build` says to remove: whoever builds or checks the screens must find one design there. If there was a single version and it was approved as it was, publish nothing.
 
 Then put the artifact's link and the date under Approved mockup in the ticket, or in each ticket it covers. The artifact doesn't change after that: a later design is a new one, and the ticket's link changes when that one is approved.
 
-To get the approved mockup back, always start from that link, never from the folder it was made in, which may be gone or hold something newer: `list_files`, then `read_file` with `paths`, which saves the files as they were published. The captures are in `img/`, and `data.js` says what each one is and what its points explain. One call takes 32 files and 4 MB at most.
+To get the approved mockup back, always start from that link, never from the folder it was made in, which may be gone or hold something newer: `list_files`, then `read_file` with `paths`, which saves the files as they were published. One call takes 32 files and 4 MB at most.
+
+- `drawing/mockup.html`, with its styles: the exact sizes, spacing and colors to build from.
+- `img/`: the captures the maintainer approved, which the screens are compared with.
+- `data.js`: what each capture is and what its points explain.

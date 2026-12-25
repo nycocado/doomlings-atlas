@@ -9,31 +9,33 @@ A **page** is what the maintainer opens to judge something: what changed, what t
 
 Your time goes into looking and into the words.
 
-Run `tools/pages/pages` without arguments for the commands. Everything happens in `~/.cache/atlas-pages/<page>/`, outside every worktree, where `<page>` is the number of the ticket or PR:
+Run `tools/pages/pages` without arguments for the commands. Everything happens in `~/.cache/atlas-pages/<page>/`, outside every worktree. A `<page>` is the number of the ticket or PR and its kind, such as `321-mockup`, `321-report` or `350-before-after`: each has its own folder and its own address, and making one never touches another.
 
 | In the folder       | What it is                                                                     |
 | ------------------- | ------------------------------------------------------------------------------ |
 | `page.json`         | The data: all you write                                                        |
 | `images/`, `look/`  | What `compare` and `look` leave for you to open; the next `compare` makes them again |
+| `drawing/`          | For a mockup, what it was drawn from, published as it is                       |
 | `page/`             | The finished page, which is what gets published; `build` makes it again        |
 
 Nothing of a page goes into the repo.
 
 ## 1. Start
 
-- **The before and after of a PR:** `compare <PR>`, open or merged. It compares the saved images of the screenshot tests and lists every change, then starts `page.json` with an empty text for each.
-- **A mockup or a report:** `new mockup <ticket>` or `new report <ticket>`.
+- **The before and after of a PR:** `compare <PR>`, open or merged, makes `<PR>-before-after`. It compares the saved images of the screenshot tests and lists every change, then starts `page.json` with an empty text for each.
+- **A mockup or a report:** `new mockup <ticket>` or `new report <ticket>`. A page about no ticket takes a name in its place, and `"source": {}`.
+- **A second page of the same kind:** put something after the number. `new mockup 321-2` makes `321-2-mockup`, still a page of #321.
 - **Anything else:** start from the closest of the three. A kind is only a starting set of blocks: any page combines any of them ([BLOCKS.md](BLOCKS.md)), including a comparison inside a report.
 
-If the folder already has a `page.json`, go on with it: it is the page you or another agent made before, and is published at the same address.
+If the page is already there, go on with it when it is the one you were asked for: it is published at the same address. **An approved mockup is frozen:** leave its folder and its artifact as they are, and start a second one ([prototype](../prototype/UI.md#5-keep-it)).
 
 ## 2. Look
 
-For a comparison, open **every** `look/<change>.png` and **every** image of a new screen, in each theme and at 200%, however many there are. The list tells where the pixels differ; only your eyes tell what it means and whether it is right. Where a crop isn't enough, open the whole image in `images/`, or enlarge a part with `look <page> images/<image>.png x,y,w,h`.
+For a comparison, open **every** `look/<change>.png` and **every** image of a new screen, in each theme and at 200%, however many there are. The list tells where the pixels differ; only your eyes tell what it means and whether it is right. A screen under "nothing of their own" shares a change with one of those, and the page only names it: its files are listed too, for when the change may sit differently there, as at 200% or in another language. Where a crop isn't enough, open the whole image in `images/`, or enlarge a part with `look <page> images/<image>.png x,y,w,h`.
 
 While looking, hunt for what looks **wrong**, asked for or not: text cut or overlapping, something off center or out of its box, a theme that lost its contrast, a stray line, a change the PR doesn't mention. The agent that built the screen often missed it. Each one goes on the page as a doubt (`"doubt": true`) and in your message.
 
-This step is done when every image on the list was opened and each has either a text in your head or a doubt.
+This step is done when every change and every image of a new screen was opened, and you know what to say of each, or what you doubt.
 
 ## 3. Write
 
@@ -61,15 +63,13 @@ A comparison needs no capture: you have already seen its images.
 
 ## 5. Publish
 
-A page is a private artifact, one per ticket or PR and kind:
+Each page is a private artifact of its own:
 
-1. **Find it first:** `list_artifacts` of the `claude-artifacts` tools with `query: "#<number>"`. If it exists, publish to it, with its `slug` and version, so the address stays the same.
-   Otherwise create it, with the title `build` gave the page (`<title>` of `page/index.html`, such as "#298 antes e depois").
+1. **Find it first:** `list_artifacts` of the `claude-artifacts` tools with `query: "#<number>"`, which lists every page of the ticket. If one has the title of this page, publish to that one, with its `slug` and version, so the address stays the same.
+   Otherwise create it, with the title `build` gave the page (`<title>` of `page/index.html`, such as "#298 antes e depois" or "#321 mockup 2").
 2. `publish_files` with the files `build` lists under "To publish", which differ from the last publication, each with its path in `page/` as `as`, and those under "To remove" as `remove`. When `build` lists every file for a page that already exists, the folder is new: add `mode: "replace"`.
 3. Run `published <page>`, so the next `build` knows what is up.
 4. Check with `get_artifact` that `read` is `owner`. Never share it.
-
-**An approved mockup is frozen:** a later design is a new page, such as `321-2`, with an artifact of its own ([prototype](../prototype/UI.md#5-keep-it)).
 
 Without the artifact tools, or when `publish_files` refuses the folder because the session may not read it, hand over the path of `page/` instead: `index.html` opens by itself, and a session that can publishes it. That access is the maintainer's to give (`/add-dir ~/.cache/atlas-pages`): ask for it, and leave the page where it is.
 
@@ -77,4 +77,4 @@ Without the artifact tools, or when `publish_files` refuses the folder because t
 
 Give the maintainer the link, the conclusion and the question, and name what looks wrong by its number. If you are a subagent, return the same to the session that started you.
 
-After new commits, run `compare <PR>` again: it keeps your texts, says which changes are new to look at, and which are gone with their texts to move. Then steps 2 to 5 for those.
+After new commits, run `compare <PR>` again: it keeps your texts, and says which changes are new and which images were redrawn, to look at, and what is gone, with its texts to move. Then steps 2 to 5 for those.

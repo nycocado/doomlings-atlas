@@ -17,6 +17,7 @@
 ```
 
 - `kind`: `before-after`, `mockup`, `report`, or any word for another kind.
+- `source`: the ticket or PR the page is about, shown at the top and in its title; `{}` when there is none.
 - `decision`: `{}` when there is nothing to decide.
 - `commit`: what the page shows; links and code come from it. A comparison uses the PR's last commit.
 - `date` (today), `name` (the title of the artifact, `#321 relatório`) and `description` have defaults. `example` marks a page that only serves as an example, and says for what.
@@ -45,14 +46,14 @@ Items are numbered 1, 2, 3 through the page, and the points inside them 1a, 1b. 
 | `gallery`    | `images` (`src`, `title`, `text`, `id`, or `images` with every version), `numbered`, `cell` (width in px)    | Many small images, each enlarged with a click                    |
 | `diagram`    | `arrows`, `boxes`, `title`                                                                                   | What calls, holds or feeds what, with branches and joins         |
 | `steps`      | `steps` (strings, or `text` and `tone`)                                                                      | A chain without branches                                         |
-| `code`       | `path`, `lines` (`"75-77"`), `note`                                                                          | Lines of a file, read from the commit; or `code`, a list of lines |
+| `code`       | `path`, `lines` (`"75-77"`), `note`                                                                          | Lines of a file, read from the commit; or `code`, a list of lines, in place of both |
 | `table`      | `columns`, `rows`, `title`                                                                                   | Things compared on the same points                               |
 | `bars`       | `bars` (`label`, `value`, `text`, `tone`)                                                                    | A few numbers whose size matters                                 |
 | `comparison` | none; its texts are in `texts`                                                                               | Everything `compare` found                                       |
 
 An `item` with `"card": true` sits on a card, as findings do. `facts` is a list of `["Name", "text"]`. `beside` holds blocks that stand beside the item's text on a wide window (code, a diagram); `blocks` come under it.
 
-Images are files beside `page.json`, in any subfolder but `images/` and `look/`, which `compare` empties.
+Images are files beside `page.json`, in any subfolder but `images/` and `look/`, which `compare` empties. `drawing/` is published whole ([prototype](../prototype/UI.md#3-capture-it)).
 
 ## Points
 
@@ -64,7 +65,7 @@ A **point** marks a place on the images of its block and explains it:
 
 - `at` is `[x, y, width, height]` in pixels of the image, or a list with one such place, or `null`, for each image. Without `at` there is only text.
 - `image`: the label of the one image the point is about, which also shows that part enlarged. `"crop": true` enlarges a mark that is on all of them, and `"crop": false` leaves it out.
-- In a `pair`: `atBefore` when the place was another one before, `"only": "after"` when it exists on one side only.
+- In a `pair`: `atBefore` when the place was another one before; `"only": "after"` or `"only": "before"` when it exists on one side only, with its place in `at`.
 - `doubt` marks it as looking wrong.
 
 ## Diagrams
@@ -100,5 +101,5 @@ An arrow is `"from -> to"` or `"from -> to: text"`, or an object when it has a t
 - A screen has a `title`, for people, and a `text`. Screens appear in the order they have here: put first what matters most.
 - A change has a string, or an object when it is a doubt. Several ids of the same screen in one key share one text and one number.
 - What only moved has a text already. Write one under its id to replace it.
-- A new screen goes in the gallery. With `points`, or with `"full": true`, it is shown whole, with every version side by side; there `image` is `light`, `dark` or `200%`.
-- The page ends the comparison with a table of every image, and says on which number each one is.
+- A new screen goes in the gallery. With `points`, or with `"full": true`, it is shown whole, with every version side by side; there `image` is `light`, `dark` or `200%`. A screen that only gained or lost one of its images is under what changed, and its `points` go on that image.
+- The page ends the comparison with a table of every image, and says on which number each one is. `build` stops if an image of the comparison is neither shown nor named.
