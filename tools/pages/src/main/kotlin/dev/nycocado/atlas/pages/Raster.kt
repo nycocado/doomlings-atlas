@@ -2,7 +2,6 @@ package dev.nycocado.atlas.pages
 
 import kotlinx.serialization.Serializable
 import java.awt.image.BufferedImage
-import java.io.InputStream
 import javax.imageio.ImageIO
 
 /** A rectangle in the pixels of an image. */
@@ -96,8 +95,8 @@ class Raster(
         }
 
     companion object {
-        fun read(input: InputStream): Raster {
-            val image = requireNotNull(input.use(ImageIO::read)) { "not an image Java can read" }
+        fun read(bytes: ByteArray): Raster {
+            val image = ImageIO.read(bytes.inputStream()) ?: throw Problem("not an image Java can read: save it as PNG")
             return Raster(
                 image.width,
                 image.height,

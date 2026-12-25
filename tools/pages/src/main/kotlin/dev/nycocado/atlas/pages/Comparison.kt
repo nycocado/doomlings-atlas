@@ -6,8 +6,8 @@ import kotlinx.serialization.Serializable
 class Version(
     val beforePath: String?,
     val afterPath: String?,
-    val before: () -> Raster,
-    val after: () -> Raster,
+    val before: () -> ByteArray,
+    val after: () -> ByteArray,
 )
 
 enum class Status { CHANGED, NEW, GONE, SAME }
@@ -22,7 +22,18 @@ data class Shot(
     val renamedFrom: String? = null,
     val before: Size? = null,
     val after: Size? = null,
-)
+) {
+    /** Where its image is saved, from the folder of the page. */
+    fun file(isBefore: Boolean): String {
+        val parts =
+            listOf(
+                screen,
+                variant.replace("%", "").replace(Regex("[^A-Za-z0-9]+"), "-"),
+                if (isBefore) "before" else "",
+            )
+        return "images/" + parts.filter(String::isNotEmpty).joinToString("-") + ".png"
+    }
+}
 
 /** Where a change is in one of the images it shows in, by the position of that image in [Comparison.shots]. */
 @Serializable
@@ -118,7 +129,11 @@ fun compare(
     versions: List<Version>,
     unchanged: List<String> = emptyList(),
 ): Comparison {
-    val found = versions.map(::look).sortedWith(compareBy(Looked::screen).thenBy(ShotName.byVariant) { it.shot.variant })
+    val found =
+        versions
+            .map(
+                ::look,
+            ).sortedWith(compareBy(Looked::screen).thenBy(ShotName.byVariant) { it.shot.variant })
     val shots = found.map { it.shot }
     val groups = Groups(found).all()
     val homes = homes(groups, shots)
@@ -129,14 +144,24 @@ fun compare(
                 val screen = homes.getValue(index)
                 val places = seen.sortedBy { if (shots[it.shot].screen == screen) it.shot else shots.size + it.shot }
                 Change(id(screen, places.first(), taken), screen, places.map { Place(it.shot, it.difference) })
-            }.sortedWith(compareBy({ it.screen }, { it.kind }, { it.places[0].difference.place.y }))
+            }.sortedWith(
+                compareBy({ it.screen }, { it.kind }, {
+                    it.places[0]
+                        .difference.place.y
+                }),
+            )
     val screens =
         shots.indices.groupBy { shots[it].screen }.map { (name, own) ->
             Screen(
                 name,
                 own,
                 changes.filter { it.screen == name }.map { it.id },
-                unchanged.map(ShotName::of).filter { it.screen == name }.map { it.variant }.sortedWith(ShotName.byVariant),
+                unchanged
+                    .map(
+                        ShotName::of,
+                    ).filter { it.screen == name }
+                    .map { it.variant }
+                    .sortedWith(ShotName.byVariant),
             )
         }
     return Comparison(shots, changes, screens)
@@ -159,8 +184,8 @@ private class Looked(
 private fun look(version: Version): Looked {
     val path = version.afterPath ?: version.beforePath!!
     val name = ShotName.of(path)
-    val before = version.beforePath?.let { version.before() }
-    val after = version.afterPath?.let { version.after() }
+    val before = version.beforePath?.let { Raster.read(version.before()) }
+    val after = version.afterPath?.let { Raster.read(version.after()) }
     val same = before != null && after != null && before.size == after.size && before.pixels.contentEquals(after.pixels)
     val found = if (before != null && after != null && !same) differences(before, after) else emptyList()
     val status =
@@ -172,7 +197,15 @@ private fun look(version: Version): Looked {
         }
     val renamed = version.beforePath?.takeIf { version.afterPath != null && ShotName.of(it) != name }
     return Looked(
-        Shot(name.screen, name.variant, status, path, renamed?.let { ShotName.of(it).screen }, before?.size, after?.size),
+        Shot(
+            name.screen,
+            name.variant,
+            status,
+            path,
+            renamed?.let { ShotName.of(it).screen },
+            before?.size,
+            after?.size,
+        ),
         found.map { it to Look.of(it, before!!, after!!) },
     )
 }
@@ -258,21 +291,28 @@ private class Groups(
     private val seen = looked.flatMapIndexed { shot, it -> it.differences.map { (one, look) -> Seen(shot, one, look) } }
     private val parent = IntArray(seen.size) { it }
 
+    // The images each group is in: one image has a change only once.
+    private val shots = seen.indices.associateWith { setOf(seen[it].shot) }.toMutableMap()
+
     fun all(): List<List<Seen>> {
         val byShot = seen.indices.groupBy { seen[it].shot }
         // The same screen in another theme or font scale.
-        for (shots in looked.indices.groupBy { looked[it].screen }.values) {
-            val lists = shots.mapNotNull(byShot::get)
+        for (own in looked.indices.groupBy { looked[it].screen }.values) {
+            val lists = own.mapNotNull(byShot::get)
             lists.forEachIndexed { at, first -> lists.drop(at + 1).forEach { joinVariants(first, it) } }
         }
         // The same pixels in another screen.
-        for (one in seen.indices) {
-            for (other in one + 1 until seen.size) {
-                if (seen[one].shot != seen[other].shot && seen[one].look.isLike(seen[other].look)) join(one, other)
-            }
-        }
-        return seen.indices.groupBy(::root).values.map { group -> group.map(seen::get) }
+        val alike = pairs().filter { (one, other) -> seen[one].look.isLike(seen[other].look) }
+        // Where they are decides first, for a screen may have the same change twice.
+        val (near, apart) = alike.partition { (a, b) -> seen[a].difference.place.near(seen[b].difference.place, 4) }
+        (near + apart).forEach { (one, other) -> join(one, other) }
+        return seen.indices
+            .groupBy(::root)
+            .values
+            .map { group -> group.map(seen::get) }
     }
+
+    private fun pairs() = seen.indices.flatMap { one -> (one + 1 until seen.size).map { one to it } }
 
     private fun joinVariants(
         first: List<Int>,
@@ -281,7 +321,11 @@ private class Groups(
         val left = second.toMutableList()
         val alone =
             first.filter { one ->
-                val same = left.find { isSamePlace(seen[one].difference, seen[it].difference) || seen[one].look.isLike(seen[it].look) }
+                val same =
+                    left.find {
+                        isSamePlace(seen[one].difference, seen[it].difference) ||
+                            seen[one].look.isLike(seen[it].look)
+                    }
                 if (same != null) join(one, same.also(left::remove))
                 same == null
             }
@@ -315,7 +359,10 @@ private class Groups(
         a: Int,
         b: Int,
     ) {
-        parent[maxOf(root(a), root(b))] = minOf(root(a), root(b))
+        val (first, second) = listOf(root(a), root(b)).sorted()
+        if (first == second || shots.getValue(first).any(shots.getValue(second)::contains)) return
+        parent[second] = first
+        shots[first] = shots.getValue(first) + shots.getValue(second)
     }
 }
 
@@ -334,7 +381,17 @@ private fun homes(
                 .flatMap { it.value }
                 .distinct()
                 .sortedWith(
-                    compareBy({ name -> -left.sumOf { if (name in it.value) it.value.size else 0 } }, { -images.getValue(it) }, { it.length }, { it }),
+                    compareBy({ name ->
+                        -left.sumOf {
+                            if (name in
+                                it.value
+                            ) {
+                                it.value.size
+                            } else {
+                                0
+                            }
+                        }
+                    }, { -images.getValue(it) }, { it.length }, { it }),
                 ).first()
         left.filter { best in it.value }.forEach { homes[it.index] = best }
     }

@@ -3,7 +3,6 @@ package dev.nycocado.atlas.pages
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.io.ByteArrayInputStream
 import java.io.File
 
 private const val REFERENCE = "app/src/screenshotTestDebug/reference"
@@ -64,16 +63,20 @@ class Repo(
         }
         val versions =
             pairs(before, after, renames).map { (old, new) ->
-                Version(old, new, { image(base, old!!) }, { image(head, new!!) })
+                Version(old, new, { file(base, old!!) }, { file(head, new!!) })
             }
-        val all = git("ls-tree", "-r", "-z", "--name-only", head, "--", REFERENCE).split('\u0000').filter(String::isNotEmpty)
+        val all =
+            git(
+                "ls-tree",
+                "-r",
+                "-z",
+                "--name-only",
+                head,
+                "--",
+                REFERENCE,
+            ).split('\u0000').filter(String::isNotEmpty)
         return versions to all - after.toSet()
     }
-
-    fun image(
-        commit: String,
-        path: String,
-    ) = Raster.read(ByteArrayInputStream(file(commit, path)))
 
     private fun git(vararg arguments: String) = String(run("git", *arguments))
 

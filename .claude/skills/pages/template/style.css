@@ -11,6 +11,7 @@
   --shadow: 3px 3px 0 var(--outline);
   --shadow-lg: 5px 5px 0 var(--outline);
   --phone: 372px;
+  --floor: var(--surface);
 }
 :root[data-theme=light] { color-scheme: light; }
 :root[data-theme=dark] { color-scheme: dark; }
@@ -31,7 +32,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .muted { color: var(--on-surface-variant); }
 
 /* Shared pieces */
-.sticker { background: var(--surface-sticker); border: var(--stroke) solid var(--outline); border-radius: 22px; padding: 18px; }
+.sticker { --floor: var(--surface-sticker); background: var(--floor); border: var(--stroke) solid var(--outline); border-radius: 22px; padding: 18px; }
 .sticker.up { box-shadow: var(--shadow-lg); }
 .disc { flex: none; display: inline-grid; place-items: center; min-width: 32px; height: 32px; padding: 0 5px; border-radius: 99px; background: var(--primary); color: var(--on-primary); font: 600 16px/1 var(--display); }
 .chip { display: inline-block; font-size: 13px; line-height: 18px; font-weight: 700; border: 2px solid var(--outline); border-radius: 99px; padding: 1px 10px; white-space: nowrap; }
@@ -82,7 +83,7 @@ main > .card + .card { margin-top: -20px; }
 .list { display: grid; gap: 8px; }
 .list li { display: grid; grid-template-columns: 10px 1fr; gap: 12px; }
 .list li::before { content: ""; width: 10px; height: 10px; margin-top: 7px; border: 2px solid var(--on-surface-variant); border-radius: 99px; }
-.note { background: var(--surface-sunk); border: 2px dashed var(--on-surface-variant); border-radius: 22px; padding: 18px; }
+.note { --floor: var(--surface-sunk); background: var(--floor); border: 2px dashed var(--on-surface-variant); border-radius: 22px; padding: 18px; }
 
 /* Index */
 .index ol { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); margin-top: 12px; }
@@ -130,7 +131,14 @@ main > .card + .card { margin-top: -20px; }
 .mark { position: absolute; margin: calc(-3px - var(--air)); padding: var(--air); box-sizing: content-box; --air: 4px; border: 3px solid var(--sunset-red); border-radius: 8px; box-shadow: 0 0 0 1.5px var(--on-sunset), inset 0 0 0 1.5px var(--on-sunset); pointer-events: none; }
 .mark b { position: absolute; left: -10px; top: -21px; min-width: 28px; height: 24px; padding: 0 5px; display: grid; place-items: center; border-radius: 99px; background: var(--sunset-red); color: var(--on-sunset); border: 1.5px solid var(--on-sunset); font: 700 14px/1 var(--display); }
 .mark.tight { --air: 0px; border-width: 2px; margin: -2px; }
-.mark.tight b { left: calc(100% + 5px); top: -4px; }
+/* Where a number goes: on a corner of its mark, or beside it when it would cover something there. */
+.mark.to-ne b { left: auto; right: -10px; }
+.mark.to-sw b { top: auto; bottom: -21px; }
+.mark.to-se b { left: auto; right: -10px; top: auto; bottom: -21px; }
+.mark.to-above b { left: -3px; top: auto; bottom: calc(100% + 7px); }
+.mark.to-below b { left: -3px; top: calc(100% + 7px); }
+.mark.to-right b { left: calc(100% + 5px); top: -4px; }
+.mark.to-left b { left: auto; right: calc(100% + 5px); top: -4px; }
 .no-marks .mark { display: none; }
 .pair { grid-template-columns: repeat(2, minmax(0, var(--phone))); }
 .pair.single { grid-template-columns: minmax(0, 412px); }
@@ -165,6 +173,9 @@ dialog::backdrop { background: color-mix(in srgb, #140c24 82%, transparent); }
 dialog button { display: block; padding: 16px; width: min(100vw, var(--w)); }
 dialog .chip { position: sticky; top: 12px; z-index: 1; display: table; margin: 0 0 10px auto; padding: 5px 16px; font-size: 15px; }
 dialog img { border: 3px solid var(--outline); border-radius: 12px; }
+.versions { display: flex; gap: 18px; align-items: start; }
+.versions > span { flex: var(--of) 1 0; }
+.versions .chip { position: static; margin: 0 0 8px; background: var(--surface-sticker); }
 dialog button:focus-visible { outline: none; }
 dialog button:focus-visible img { outline: 3px solid var(--sunset-yellow); outline-offset: 3px; }
 
@@ -202,6 +213,26 @@ th:last-child, td:last-child { padding-right: 0; }
   .steps li + li::before { left: 20px; top: -18px; transform: rotate(135deg); }
 }
 
+/* Diagram: boxes as those of the steps, with arrows that branch and join. page.js gives each one its place. */
+.diagram figcaption { font: 600 16px/22px var(--display); margin-bottom: 10px; }
+.diagram .scroll { overflow-x: auto; }
+.diagram .area { position: relative; margin-inline: auto; }
+.diagram svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.diagram path { fill: none; stroke: var(--on-surface); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.diagram .bad path { stroke: var(--error); }
+.diagram .on path { stroke-width: 5; }
+.diagram .off path { stroke: var(--on-surface-variant); }
+.diagram .off path:first-child { stroke-dasharray: 2 7; }
+.diagram .box, .diagram .label { position: absolute; width: max-content; max-width: var(--box); text-align: center; }
+.diagram .box { display: grid; align-content: center; min-width: 72px; min-height: 40px; padding: 8px 12px; border: 2px solid var(--outline); border-radius: 10px; background: var(--surface-sticker); font-size: 15px; line-height: 20px; overflow-wrap: anywhere; }
+.diagram small { font-size: 13px; line-height: 17px; }
+.diagram .box.bad { border-color: var(--error); color: var(--error); }
+.diagram .box.on { background: var(--highlight); color: var(--on-highlight); }
+.diagram .box.off { border-style: dashed; }
+.diagram .label { padding: 2px 6px; border-radius: 6px; background: var(--floor); font-size: 14px; line-height: 18px; }
+.diagram .label.bad { color: var(--error); font-weight: 700; }
+.said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
 /* Dock: the page's numbers, always at hand; below on narrow windows and a rail on wide ones, as in the app */
 .dock { position: fixed; z-index: 5; left: 50%; bottom: 10px; transform: translateX(-50%); max-width: calc(100vw - 32px); display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; padding: 5px; border-radius: 99px; background: var(--inverse-surface); color: var(--on-inverse-surface); box-shadow: 0 0 0 2px var(--surface); }
 .dock::-webkit-scrollbar { display: none; }
@@ -210,11 +241,9 @@ th:last-child, td:last-child { padding-right: 0; }
 .dock a:focus-visible { outline-color: var(--on-inverse-surface); outline-offset: -5px; }
 .dock a[aria-current]:focus-visible { outline-color: var(--on-highlight); }
 
-/* Images too many or too wide to sit side by side at a readable size: the row scrolls by itself, one at a time. */
-@media (max-width: 1079px) {
-  .below .row { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; margin: -22px -20px 0; padding: 22px 20px 12px; scroll-padding-inline: 20px; }
-  .below .row .shot { flex: none; width: 320px; scroll-snap-align: start; }
-}
+/* Too many images for one line at a readable size: they go on to the next one, so none is out of sight. */
+@media (max-width: 1079px) { .below .row { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); } }
+/* On a phone the row scrolls by itself, one image at a time. */
 @media (max-width: 639px) {
   .sticker, .note { padding: 16px; }
   .row, .wide .pair.single { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; margin: -22px -20px 0; padding: 22px 20px 12px; scroll-padding-inline: 20px; }
@@ -225,6 +254,8 @@ th:last-child, td:last-child { padding-right: 0; }
   .code pre { word-break: break-all; }
   header dl { column-gap: 14px; }
   .seg button, .toggle { padding: 0 11px; }
+  .versions { flex-direction: column; }
+  .versions > span { flex: none; width: 100%; }
 }
 /* On a narrow window the dock covers the page, so it waits until the reader is past the index. */
 @media (max-width: 999px) { .dock:not(:has([aria-current])) { visibility: hidden; } }

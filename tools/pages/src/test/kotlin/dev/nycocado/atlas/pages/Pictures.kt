@@ -1,5 +1,8 @@
 package dev.nycocado.atlas.pages
 
+import java.io.ByteArrayOutputStream
+import javax.imageio.ImageIO
+
 const val PAPER = 0xFFFFF4E8.toInt()
 const val RED = 0xFFEB4244.toInt()
 const val BLUE = 0xFF0192D0.toInt()
@@ -39,3 +42,12 @@ fun Raster.copyTo(
 ) {
     pixels.copyInto(picture.pixels, to * width, from * width, (height - to + from) * width)
 }
+
+fun Raster.png() = ByteArrayOutputStream().also { ImageIO.write(toImage(), "png", it) }.toByteArray()
+
+fun version(
+    beforePath: String?,
+    afterPath: String?,
+    before: Raster? = null,
+    after: Raster? = null,
+) = Version(beforePath, afterPath, { before!!.png() }, { after!!.png() })

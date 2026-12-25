@@ -1,14 +1,24 @@
-// Draws window.PAGE (data.js): the header, the opening and then page.blocks, in order. Each block type is a function of
-// `blocks` below, and any page may use any of them. The words here are the template's own; everything else is data.
+// Draws window.PAGE (data.js, made by `tools/pages/pages build`): the header, the opening and then page.blocks, in order.
+// Each block type is a function of `blocks` below, and any page may use any of them. The words here are the template's
+// own; everything else is data.
 {
   const page = window.PAGE;
   const words = {
-    ask: "O que decidir", none: "Nada a decidir", before: "Antes", after: "Depois", both: "Lado a lado", marks: "Marcas",
-    doubt: "Parece errado", commit: "Commit", date: "Data", example: "Página de exemplo.", dock: "Ir para o número",
-    version: "Versão", image: "Imagem", close: "Fechar", enlarge: "Ampliar", swap: "Trocar para",
-    points: (n) => (n === 1 ? "1 ponto" : `${n} pontos`),
-    doubts: (n) => (n === 1 ? "1 parece errado" : `${n} parecem errados`),
-  };
+    pt: {
+      ask: "O que decidir", none: "Nada a decidir", before: "Antes", after: "Depois", both: "Lado a lado", marks: "Marcas",
+      doubt: "Parece errado", commit: "Commit", date: "Data", example: "Página de exemplo.", dock: "Ir para o número",
+      version: "Versão", image: "Imagem", close: "Fechar", enlarge: "Ampliar", swap: "Trocar para", to: "para",
+      points: (n) => (n === 1 ? "1 ponto" : `${n} pontos`),
+      doubts: (n) => (n === 1 ? "1 parece errado" : `${n} parecem errados`),
+    },
+    en: {
+      ask: "To decide", none: "Nothing to decide", before: "Before", after: "After", both: "Side by side", marks: "Marks",
+      doubt: "Looks wrong", commit: "Commit", date: "Date", example: "Example page.", dock: "Go to number",
+      version: "Version", image: "Image", close: "Close", enlarge: "Enlarge", swap: "Switch to", to: "to",
+      points: (n) => (n === 1 ? "1 point" : `${n} points`),
+      doubts: (n) => (n === 1 ? "1 looks wrong" : `${n} look wrong`),
+    },
+  }[page.lang.split("-")[0]];
   const phone = matchMedia("(max-width: 639px)").matches;
 
   // Element builder: text goes in as text, never as markup.
@@ -26,37 +36,38 @@
     return el;
   };
   const cls = (...names) => names.filter(Boolean).join(".");
-  // The little markup a text may use: `code`, **bold** and #123 for an issue or PR.
+  // The little markup a text may use: `code`, **bold**, #123 for an issue or PR and [[2b]] for a number of the page.
   const rich = (text) =>
-    String(text).split(/(`[^`]+`|\*\*[^*]+\*\*|#\d+\b)/).map((part) => {
+    String(text).split(/(`[^`]+`|\*\*[^*]+\*\*|#\d+\b|\[\[\d*[a-z]*\]\])/).map((part) => {
       if (/^`/.test(part)) return h("code", {}, part.slice(1, -1));
       if (/^\*\*/.test(part)) return h("b", {}, part.slice(2, -2));
+      if (/^\[\[/.test(part)) return h("a", { href: `#n${parseInt(part.slice(2), 10)}` }, h("b", {}, part.slice(2, -2)));
       if (/^#\d/.test(part)) return h("a", { href: `${page.repo}/issues/${part.slice(1)}` }, part);
       return part;
     });
   const paragraphs = (text) => [text ?? []].flat().map((p) => h("p", {}, rich(p)));
   const list = (items) => items && h("ul.list", {}, items.map((it) => h("li", {}, h("span", {}, rich(it)))));
 
-  // Numbers follow the order of the page: 1, 2, 3 for items and gallery images, 1a, 1b for the points of an item.
+  // Everything with a number, in the order of the page, with the section it is in. The build gives the numbers.
   const numbered = [];
   {
     let group = null;
-    const walk = (list, item) =>
+    const walk = (list) =>
       (list ?? []).forEach((block) => {
         if (block.type === "section") group = block;
         if (block.type === "item") {
-          block.number = numbered.push({ ...block, group, block });
-          walk([...(block.blocks ?? []), ...(block.beside ?? [])], block);
+          numbered.push({ ...block, group });
+          walk([...(block.blocks ?? []), ...(block.beside ?? [])]);
         }
-        if (block.type === "gallery" && block.numbered) for (const it of block.images) it.number = numbered.push({ ...it, group, block: it });
-        (block.points ?? []).forEach((point, i) => { point.id = `${item?.number ?? ""}${String.fromCharCode(97 + i)}`; });
+        if (block.type === "gallery" && block.numbered) for (const it of block.images) numbered.push({ ...it, group });
       });
     walk(page.blocks);
-    numbered.forEach((it, i) => { it.number = i + 1; });
   }
   const inside = (it) => [...(it.blocks ?? []), ...(it.beside ?? [])];
   const thumbOf = (it) => it.src ?? inside(it).flatMap((block) => block.images ?? []).map((image) => image.src ?? image.after ?? image.before)[0];
 
+  // Images of one block may differ in size, and an image may have changed size.
+  const sizeOf = (block, i, side) => (side === "before" && block.images[i].sizeBefore) || block.images[i].size;
   // Marks and crops are in the pixels of the image. A place is one box, or a list with one box for each image.
   const placeOn = (place, i) => (Array.isArray(place?.[0]) || place?.[0] === null ? place[i] : place);
   const percent = (v, of) => `${(v / of) * 100}%`;
@@ -64,26 +75,28 @@
     if (point.image != null && point.image !== i) return null;
     const at = placeOn(side === "before" && point.atBefore !== undefined ? point.atBefore : point.at, i);
     if (!at) return null;
-    const [w, t] = block.size;
-    // A narrow box in a wide image is small on the page: its number goes beside it, clear of the next box.
-    return h(cls("span.mark", w > t * 1.2 && at[2] < w * 0.1 && "tight"), { style: { left: percent(at[0], w), top: percent(at[1], t), width: percent(at[2], w), height: percent(at[3], t) } }, h("b", {}, point.id));
+    const [w, t] = sizeOf(block, i, side);
+    // A narrow box in a wide image is small on the page, and so is its line. The build says where its number covers least.
+    return h(cls("span.mark", w > t * 1.2 && at[2] < w * 0.1 && "tight", `to-${point.place?.[i] ?? "nw"}`), { style: { left: percent(at[0], w), top: percent(at[1], t), width: percent(at[2], w), height: percent(at[3], t) } }, h("b", {}, point.id));
   };
-  const crop = (block, src, [x, y, w, t], caption) =>
+  const crop = (src, size, [x, y, w, t], caption) =>
     h("figure.crop", {}, caption && h("figcaption", {}, caption),
       h("div", { style: { "aspect-ratio": `${w} / ${t}` } },
-        h("img", { src, alt: "", style: { width: percent(block.size[0], w), left: percent(-x, w), top: percent(-y, t) } })));
+        h("img", { src, alt: "", style: { width: percent(size[0], w), left: percent(-x, w), top: percent(-y, t) } })));
   const crops = (block, point, i) => {
     const at = placeOn(point.crop, point.image ?? i);
     if (!at) return null;
-    const image = block.images[point.image ?? i];
-    if (!image.before || !image.after || point.only)
-      return h("div.crops", {}, crop(block, image[point.only] ?? image.src ?? image.after ?? image.before, at, point.only ? words[point.only] : block.images.length > 1 && image.label));
-    return h(cls("div.crops", at[3] >= at[2] * 0.8 && "across"), {}, crop(block, image.before, at, words.before), crop(block, image.after, at, words.after));
+    const on = point.image ?? i;
+    const image = block.images[on];
+    const both = image.before && image.after && !point.only;
+    const one = (side, box, caption) => crop(image[side] ?? image.src, sizeOf(block, on, side), box, caption);
+    if (!both) return h("div.crops", {}, one(point.only ?? "after", at, point.only ? words[point.only] : block.images.length > 1 && image.label));
+    return h(cls("div.crops", at[3] >= at[2] * 0.8 && "across"), {}, one("before", placeOn(point.cropBefore, on) ?? at, words.before), one("after", at, words.after));
   };
   const points = (block, i) =>
     block.points?.length &&
     h("ol.points", {}, block.points.map((point) =>
-      h("li.point", {}, h("div", {}, h("span.tag", {}, point.id), h("div", {}, point.doubt && h("span.chip.bad", {}, words.doubt), paragraphs(point.text))), crops(block, point, i))));
+      h("li.point", {}, h("div", {}, h("span.tag", {}, point.id), h("div", {}, point.doubt && h("span.chip.bad", {}, words.doubt), point.in && h("span.chip.off", {}, point.in), paragraphs(point.text))), crops(block, point, i))));
   const layout = (block, count) => (block.size[0] > block.size[1] * 1.2 ? "wide" : count < 3 && block.points?.length ? "beside" : "below");
   // On a phone, an image of a wide window keeps a readable size and scrolls sideways in its row.
   // Opened alone on a computer, an image of a phone's width doesn't grow past what is comfortable to read.
@@ -95,11 +108,186 @@
       h("button", { type: "button", "aria-pressed": String(value === chosen), "data-key": `${key} ${value}`, onclick: () => choose(value) }, text)));
 
   const viewer = h("dialog", { "aria-label": words.image });
+  // An image alone, or every version of it side by side.
   const enlarge = (it) => {
-    viewer.replaceChildren(h("button", { type: "button", "aria-label": words.close, onclick: () => viewer.close(), style: { "--w": `${Math.max(it.size[0] / 2, 412) + 32}px` } }, h("span.chip.on", {}, words.close), img(it.src, it.title ?? it.label ?? "", it.size)));
+    const all = it.images ?? [it];
+    const wide = (image) => Math.max(image.size[0] / 2, 412);
+    viewer.replaceChildren(h("button", { type: "button", "aria-label": words.close, onclick: () => viewer.close(), style: { "--w": `${all.reduce((sum, image) => sum + wide(image) + 18, 14)}px` } },
+      h("span.chip.on", {}, words.close),
+      it.images ? h("span.versions", {}, all.map((image) => h("span", { style: { "--of": wide(image) } }, h("span.chip", {}, image.label), img(image.src, image.label, image.size)))) : img(it.src, it.title ?? it.label ?? "", it.size)));
     viewer.showModal();
     viewer.scrollTop = 0;
   };
+
+  // Boxes and arrows that branch and join. Handwritten because a page loads nothing from other sites, and the libraries
+  // that lay out graphs are many times the size of this whole template. It does what they do, in the usual four steps:
+  // a row for each box, below all that point to it; an order in each row with few crossings; a place across the row
+  // near what a box is joined to; and lines that go around the boxes, through a point kept for them in every row.
+  const GAP = 14;
+  function rowsOf(boxes, arrows) {
+    const nodes = boxes.map((box) => ({ box, out: [], in: [] }));
+    const byId = new Map(boxes.map((box, i) => [box.id, nodes[i]]));
+    const edges = arrows.map((arrow) => ({ arrow, from: byId.get(arrow.from), to: byId.get(arrow.to) }));
+    // An arrow back to something above it is laid out the other way round, and only its head tells.
+    const state = new Map();
+    const visit = (node) => {
+      state.set(node, "open");
+      for (const edge of edges.filter((it) => it.from === node && !it.back)) {
+        if (state.get(edge.to) === "open") edge.back = true;
+        else if (!state.has(edge.to)) visit(edge.to);
+      }
+      state.set(node, "done");
+    };
+    nodes.forEach((node) => state.has(node) || visit(node));
+    for (const edge of edges) {
+      [edge.top, edge.bottom] = edge.back ? [edge.to, edge.from] : [edge.from, edge.to];
+      edge.top.out.push(edge);
+      edge.bottom.in.push(edge);
+    }
+    const rowOf = (node) => (node.row ??= node.in.length ? Math.max(...node.in.map((edge) => rowOf(edge.top))) + 1 : 0);
+    nodes.forEach(rowOf);
+    for (const node of nodes) if (!node.in.length && node.out.length) node.row = Math.min(...node.out.map((edge) => edge.bottom.row)) - 1;
+    // Rows of boxes and, between them, rows for the texts of the arrows. A line has a place in each row it crosses.
+    const rows = Array.from({ length: Math.max(...nodes.map((node) => node.row)) * 2 + 1 }, () => []);
+    for (const node of nodes) rows[(node.at = node.row * 2)].push(node);
+    for (const edge of edges) {
+      const crossed = Array.from({ length: edge.bottom.at - edge.top.at - 1 }, (_, i) => ({ edge, at: edge.top.at + 1 + i }));
+      crossed[2 * Math.floor(crossed.length / 4)].label = edge.arrow.text;
+      edge.path = [edge.top, ...crossed, edge.bottom];
+      for (const place of crossed) rows[place.at].push(place);
+      edge.path.forEach((place, i) => {
+        if (i > 0) (place.up ??= []).push(edge.path[i - 1]);
+        if (i < edge.path.length - 1) (place.down ??= []).push(edge.path[i + 1]);
+      });
+    }
+    return { rows: ordered(rows), edges };
+  }
+  const mean = (list) => list.reduce((sum, it) => sum + it, 0) / list.length;
+  function ordered(rows) {
+    const index = (all) => all.forEach((row) => row.forEach((place, i) => { place.i = i; }));
+    const crossings = (all) => {
+      let count = 0;
+      for (const row of all) {
+        const lines = row.flatMap((place) => (place.down ?? []).map((next) => [place.i, next.i]));
+        lines.forEach(([a, b], i) => lines.slice(i + 1).forEach(([c, d]) => { if ((a - c) * (b - d) < 0) count += 1; }));
+      }
+      return count;
+    };
+    index(rows);
+    let best = rows.map((row) => [...row]);
+    let least = crossings(rows);
+    for (let turn = 0; turn < 12 && least > 0; turn += 1) {
+      const side = turn % 2 ? "down" : "up";
+      for (const row of turn % 2 ? [...rows].reverse() : rows) {
+        const wanted = new Map(row.map((place) => [place, place[side] ? mean(place[side].map((it) => it.i)) : place.i]));
+        row.sort((a, b) => wanted.get(a) - wanted.get(b));
+        row.forEach((place, i) => { place.i = i; });
+      }
+      const count = crossings(rows);
+      if (count < least) [least, best] = [count, rows.map((row) => [...row])];
+    }
+    index(best);
+    return best;
+  }
+  // The centers nearest to the wanted ones that keep the order of a row and the space between its boxes.
+  function settle(row, wanted) {
+    let reach = 0;
+    const offsets = row.map((place, i) => (reach += i ? (row[i - 1].w + place.w) / 2 + GAP : 0));
+    const groups = [];
+    row.forEach((place, i) => {
+      let group = { sum: wanted[i] - offsets[i], n: 1 };
+      while (groups.length && groups.at(-1).sum / groups.at(-1).n > group.sum / group.n) {
+        const last = groups.pop();
+        group = { sum: group.sum + last.sum, n: group.n + last.n };
+      }
+      groups.push(group);
+    });
+    const starts = groups.flatMap((group) => Array(group.n).fill(group.sum / group.n));
+    row.forEach((place, i) => { place.x = starts[i] + offsets[i]; });
+  }
+  function diagram(b) {
+    const { rows, edges } = rowsOf(b.boxes, b.arrows);
+    const places = rows.flat();
+    // A name in code breaks between its words.
+    const broken = (text) => rich(text).flatMap((part) => (typeof part === "string" ? part.split(/(?<=[a-z])(?=[A-Z])/).flatMap((word, i) => (i ? [h("wbr"), word] : [word])) : [part]));
+    for (const place of places) {
+      if (place.box) place.el = h(cls("div.box", place.box.tone), {}, h("b", {}, broken(place.box.text)), place.box.note && h("small", {}, rich(place.box.note)));
+      else if (place.label) place.el = h(cls("span.label", place.edge.arrow.tone), {}, h("span", {}, rich(place.label)));
+    }
+    const lines = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const area = h("div.area", { "aria-hidden": "true" }, lines, places.map((place) => place.el));
+    const name = (id) => b.boxes.find((box) => box.id === id).text;
+    const root = h("figure.diagram", {}, b.title && h("figcaption", {}, rich(b.title)), h("div.scroll", {}, area),
+      h("ul.said", {}, b.arrows.map((arrow) => h("li", {}, `${name(arrow.from)} ${words.to} ${name(arrow.to)}${arrow.text ? `: ${arrow.text}` : ""}`))));
+
+    const draw = () => {
+      const room = root.clientWidth;
+      if (!room) return;
+      const most = Math.max(...rows.map((row) => row.filter((place) => place.box).length));
+      area.style.setProperty("--box", `${Math.max(92, Math.min(230, Math.floor((room - GAP * (most - 1)) / most)))}px`);
+      for (const place of places) {
+        if (place.el) place.el.style.height = "";
+        place.w = place.el ? Math.ceil(place.el.getBoundingClientRect().width) : 6;
+        place.h = place.el ? Math.ceil(place.el.getBoundingClientRect().height) : 0;
+      }
+      for (const row of rows) settle(row, row.map((_, i) => i));
+      for (let turn = 0; turn < 24; turn += 1) {
+        for (const row of turn % 2 ? [...rows].reverse() : rows) {
+          settle(row, row.map((place) => {
+            const near = [...(place.up ?? []), ...(place.down ?? [])];
+            return near.length ? mean(near.map((it) => it.x)) : place.x;
+          }));
+        }
+      }
+      const left = Math.min(...places.map((place) => place.x - place.w / 2));
+      let y = 0;
+      rows.forEach((row, i) => {
+        const height = Math.max(0, ...row.map((place) => place.h));
+        for (const place of row) Object.assign(place, { x: place.x - left, y, h: place.box ? height : place.h, row: height });
+        y += height + (i < rows.length - 1 ? 17 : 0);
+      });
+      const width = Math.max(...places.map((place) => place.x + place.w / 2));
+      Object.assign(area.style, { width: `${width}px`, height: `${y}px` });
+      for (const { el, box, x, y: top, w, h: height, row } of places) {
+        if (el) Object.assign(el.style, { left: `${x - w / 2}px`, top: `${top + (box ? 0 : (row - height) / 2)}px`, height: box ? `${height}px` : "" });
+      }
+      // Where each line leaves and enters: apart from the others of the same side, and straight when it can be.
+      const ports = (place, side, next) => {
+        const own = edges.filter((edge) => edge[side] === place).sort((a, c) => next(a).x - next(c).x);
+        own.forEach((edge, i) => {
+          const half = place.w / 2 - 16;
+          edge[`${side}X`] = own.length === 1 ? Math.max(place.x - half, Math.min(place.x + half, next(edge).x)) : place.x - half + (2 * half * (i + 0.5)) / own.length;
+        });
+      };
+      for (const place of places.filter((it) => it.box)) {
+        ports(place, "top", (edge) => edge.path[1]);
+        ports(place, "bottom", (edge) => edge.path.at(-2));
+      }
+      lines.setAttribute("viewBox", `0 0 ${width} ${y}`);
+      lines.replaceChildren(...edges.map((edge) => {
+        const crossed = edge.path.slice(1, -1);
+        const stops = [[edge.topX, edge.top.y + edge.top.h], ...crossed.flatMap((it) => (it.row ? [[it.x, it.y], [it.x, it.y + it.row]] : [[it.x, it.y]])), [edge.bottomX, edge.bottom.y]];
+        const [head, tail] = edge.back ? [stops[0], 1] : [stops.at(-1), -1];
+        const line = stops.slice(1).reduce((d, [x, down], i) => {
+          const [x0, y0] = stops[i];
+          const middle = (y0 + down) / 2;
+          return `${d}${x0 === x ? `V${down}` : `C${x0} ${middle} ${x} ${middle} ${x} ${down}`}`;
+        }, `M${stops[0].join(" ")}`);
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        if (edge.arrow.tone) path.setAttribute("class", edge.arrow.tone);
+        for (const d of [line, `M${head[0] - 6} ${head[1] + tail * 8}L${head[0]} ${head[1] + tail * 1.5}L${head[0] + 6} ${head[1] + tail * 8}`]) {
+          const one = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          one.setAttribute("d", d);
+          path.append(one);
+        }
+        return path;
+      }));
+    };
+    let last = 0;
+    new ResizeObserver(() => { if (root.clientWidth !== last) { last = root.clientWidth; draw(); } }).observe(root);
+    document.fonts.ready.then(draw);
+    return root;
+  }
 
   const blocks = {
     section: (b) => h("div.section.text", {}, h("h2", {}, rich(b.title)), paragraphs(b.text)),
@@ -134,7 +322,7 @@
     images: (b) => {
       const look = h(cls("div.look", layout(b, b.images.length)));
       look.append(h("div.stage.row", { style: { "--n": b.images.length, ...sizes(b) }, ...(b.images.length > 1 && { tabindex: 0, role: "group", "aria-label": words.image }) }, b.images.map((image, i) =>
-        h("figure.shot", {}, h("figcaption", {}, h("span", {}, image.label)), h("div.pic", {}, img(image.src, image.alt ?? image.label ?? "", b.size), (b.points ?? []).map((point) => mark(b, point, "after", i)))))), points(b, 0) || "");
+        h("figure.shot", {}, h("figcaption", {}, h("span", {}, image.label)), h("div.pic", {}, img(image.src, image.alt ?? image.label ?? "", image.size), (b.points ?? []).map((point) => mark(b, point, "after", i)))))), points(b, 0) || "");
       if (!b.points?.some((point) => point.at)) return look;
       const press = (event) => event.currentTarget.setAttribute("aria-pressed", String(!look.classList.toggle("no-marks")));
       return h("div", {}, h("div.controls", {}, toggle(true, press)), look);
@@ -159,7 +347,7 @@
           const to = single ? other[side] : side;
           return h(`figure.shot.${side}`, {}, h("figcaption", {}, h("span", {}, words[side])),
             h("button.pic", { type: "button", "data-key": `pic ${side}`, "aria-label": `${words[side]}. ${words.swap} ${words[to]}`, onclick: () => update({ view: to }, `pic ${to}`) },
-              img(image[side], "", b.size), (b.points ?? []).map((point) => mark(b, point, side, state.image))));
+              img(image[side], "", sizeOf(b, state.image, side)), (b.points ?? []).map((point) => mark(b, point, side, state.image))));
         };
         look.classList.toggle("no-marks", !state.marks);
         look.replaceChildren(h(cls("div.stage.pair", single && "single"), { "data-view": state.view, style: { ...sizes(b) } }, shot("before"), shot("after")), points(b, state.image) || "");
@@ -175,7 +363,7 @@
       h("div.gallery", { style: { "--cell": b.cell ? `${b.cell}px` : null } }, b.images.map((it) =>
         h("figure.shot", { id: it.number && `n${it.number}`, "data-number": it.number },
           h("button.pic", { type: "button", "aria-label": `${words.enlarge}: ${it.title ?? ""}`, onclick: () => enlarge(it) }, img(it.src, "", it.size)),
-          h("figcaption", {}, it.number && h("span.disc", {}, it.number), h("div", {}, h("b", {}, rich(it.title)), paragraphs(it.text)))))),
+          (it.number || it.title || it.text) && h("figcaption", {}, it.number && h("span.disc", {}, it.number), h("div", {}, it.title && h("b", {}, rich(it.title)), paragraphs(it.text)))))),
 
     code: (b) =>
       h("figure.code", {},
@@ -195,6 +383,7 @@
       return h("ul.bars", {}, b.bars.map((bar) => h("li", {}, h("b", {}, bar.label), h(cls("span.track", bar.tone), {}, h("i", { style: { width: percent(bar.value, top) } })), h("b", {}, bar.text ?? bar.value))));
     },
     steps: (b) => h("div.flow", {}, h("ol.steps", {}, b.steps.map((step) => h(cls("li", step.tone), {}, h("span", {}, rich(step.text ?? step)))))),
+    diagram,
   };
   const draw = (list) => (list ?? []).map((block) => blocks[block.type](block));
 
@@ -204,7 +393,7 @@
         h("img", { src: "logo.svg", alt: "", width: 44, height: 44 }),
         h("div", {}, h("p.eyebrow", {}, page.kind), h("h1", {}, page.title)),
         h("dl", {},
-          h("div", {}, h("dt", {}, page.source.kind), h("dd", {}, rich(`#${page.source.number}`))),
+          page.source && h("div", {}, h("dt", {}, page.source.kind), h("dd", {}, rich(`#${page.source.number}`))),
           h("div", {}, h("dt", {}, words.commit), h("dd", {}, h("a", { href: `${page.repo}/commit/${page.commit}` }, h("code", {}, page.commit)))),
           h("div", {}, h("dt", {}, words.date), h("dd", {}, page.date)))),
       h("div.band", { "aria-hidden": "true" }, h("i"), h("i"), h("i"), h("i")));

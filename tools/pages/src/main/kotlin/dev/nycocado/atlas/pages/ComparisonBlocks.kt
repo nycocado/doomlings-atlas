@@ -1,0 +1,387 @@
+package dev.nycocado.atlas.pages
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlin.math.absoluteValue
+
+/** The texts the agent wrote for a comparison, by the name of a screen or the id of a change, or of several. */
+class Texts(
+    private val texts: JsonObject,
+) {
+    private val used = mutableSetOf<String>()
+    val missing = mutableListOf<String>()
+
+    fun screen(name: String): JsonObject {
+        used += name
+        val text = texts[name] ?: JsonNull
+        val screen =
+            when (text) {
+                is JsonObject -> text
+                is JsonNull -> JsonObject(emptyMap())
+                else -> JsonObject(mapOf("title" to text))
+            }
+        (screen.keys - setOf("title", "text", "points", "full")).firstOrNull()?.let {
+            throw Problem("texts.$name: \"$it\" is not one of title, text, points, full")
+        }
+        if (screen.string("title").isNullOrBlank()) missing += "$name.title"
+        if (screen.string("text")?.isBlank() == true) missing += "$name.text"
+        return screen
+    }
+
+    /** The changes [ids] in the groups the texts give them, each with its text, null where there is none yet. */
+    fun changes(ids: List<String>): List<Pair<List<String>, JsonElement?>> {
+        val left = ids.toMutableList()
+        return ids.mapNotNull { id ->
+            if (id !in left) return@mapNotNull null
+            val key = texts.keys.firstOrNull { id in it.split(" ") }
+            val group = key?.split(" ")?.filter(String::isNotEmpty) ?: listOf(id)
+            group
+                .firstOrNull {
+                    it !in ids
+                }?.let { throw Problem("texts: \"$key\" has $it, which is not a change of the same screen") }
+            left -= group.toSet()
+            key?.let(used::add)
+            group to key?.let(texts::get)?.takeUnless { it is JsonPrimitive && it.content.isBlank() }
+        }
+    }
+
+    fun unused() = texts.keys - used
+}
+
+private fun text(value: String) = JsonPrimitive(value)
+
+private fun texts(vararg values: String) = JsonArray(values.map(::text))
+
+private fun block(vararg pairs: Pair<String, JsonElement?>) =
+    JsonObject(pairs.mapNotNull { (key, value) -> value?.let { key to it } }.toMap())
+
+/** The blocks a comparison becomes: an index, what changed, what is new, what is gone, and where each image went. */
+fun comparisonBlocks(
+    comparison: Comparison,
+    texts: Texts,
+    words: Words,
+): List<JsonObject> {
+    val shown = comparison.screens.associateWith { screen -> kindOf(screen, comparison) }
+    val changed = shown.filterValues { it == Status.CHANGED }.keys.filter { it.changes.isNotEmpty() }
+    val titles = mutableMapOf<String, String>()
+
+    fun described(screen: Screen) =
+        texts.screen(screen.name).also { titles[screen.name] = it.string("title")?.ifBlank { null } ?: screen.name }
+
+    val items = changed.map { changedItem(it, described(it), comparison, texts, words) }
+    val new = shown.filterValues { it == Status.NEW }.keys.associateWith(::described)
+    val whole = new.filterValues { "points" in it || it.string("full") == "true" }
+    val gone = shown.filterValues { it == Status.GONE }.keys.associateWith(::described)
+
+    fun gallery(screens: Map<Screen, JsonObject>) =
+        block(
+            "type" to text("gallery"),
+            "numbered" to JsonPrimitive(true),
+            "images" to JsonArray(screens.map { (screen, text) -> galleryImage(screen, text, comparison, words) }),
+        )
+
+    fun section(
+        title: String,
+        hint: String?,
+    ) = block("type" to text("section"), "title" to text(title), "text" to hint?.let(::text))
+    return buildList {
+        add(block("type" to text("index"), "title" to text(words.screens)))
+        if (items.isNotEmpty()) add(section(words.changed, words.changedHint))
+        addAll(items)
+        val small = new - whole.keys
+        if (new.isNotEmpty()) add(section(words.new, words.newHint.takeIf { small.isNotEmpty() }))
+        whole.forEach { (screen, text) -> add(newItem(screen, text, comparison, words)) }
+        if (small.isNotEmpty()) add(gallery(small))
+        if (gone.isNotEmpty()) {
+            add(section(words.gone, words.goneHint))
+            add(gallery(gone))
+        }
+        add(everyImage(comparison, titles, words))
+    }
+}
+
+/** What a screen is for the page: changed as soon as one of its images is, or if it only has some more or fewer. */
+private fun kindOf(
+    screen: Screen,
+    comparison: Comparison,
+): Status {
+    val statuses = screen.shots.map { comparison.shots[it].status }.toSet()
+    return statuses.singleOrNull() ?: Status.CHANGED
+}
+
+private fun label(
+    shot: Shot,
+    words: Words,
+) = words.variant(shot.variant)
+
+private fun changedItem(
+    screen: Screen,
+    described: JsonObject,
+    comparison: Comparison,
+    texts: Texts,
+    words: Words,
+): JsonObject {
+    val shots = screen.shots.map(comparison.shots::get)
+    val pairs = screen.shots.filter { comparison.shots[it].status == Status.CHANGED }
+    val points =
+        texts.changes(screen.changes).map { (ids, text) ->
+            changePoint(ids.map(comparison::change), text, pairs, comparison, texts, words)
+        }
+    // Said once when it is the same for every change of the screen.
+    val also = texts.also(screen, comparison)
+    val everywhere = also.values.distinct().singleOrNull()
+    val pair =
+        block(
+            "type" to text("pair"),
+            "images" to
+                JsonArray(
+                    pairs.map(comparison.shots::get).map {
+                        block(
+                            "label" to text(label(it, words)),
+                            "before" to text(it.file(true)),
+                            "after" to text(it.file(false)),
+                        )
+                    },
+                ),
+            "points" to
+                JsonArray(
+                    points.map { point ->
+                        val names = also.getValue(point.string("id")!!.split(" ").first())
+                        if (everywhere != null || names.isEmpty()) return@map point
+                        val said = point.getValue("text").let { it as? JsonArray ?: JsonArray(listOf(it)) }
+                        JsonObject(
+                            point + ("text" to JsonArray(said + text("${words.also}: ${names.joinToString()}."))),
+                        )
+                    },
+                ),
+        )
+    // A variant the screen didn't have before, or has no more, has nothing to be compared with.
+    val alone =
+        shots.filter { it.status == Status.NEW || it.status == Status.GONE }.map { shot ->
+            val state = if (shot.status == Status.NEW) words.chipNew else words.gone
+            block(
+                "label" to text("${label(shot, words)} · $state"),
+                "src" to text(shot.file(shot.status == Status.GONE)),
+            )
+        }
+    val renamed = shots.firstNotNullOfOrNull { it.renamedFrom }
+    val facts =
+        listOfNotNull(
+            everywhere?.takeIf { it.isNotEmpty() }?.let { texts(words.also, it.joinToString()) },
+            renamed?.let { texts(words.renamed, it) },
+        )
+    return block(
+        "type" to text("item"),
+        "id" to text(screen.name),
+        "title" to (described["title"]?.takeUnless { described.string("title").isNullOrBlank() } ?: text(screen.name)),
+        "chip" to block("text" to text(words.chipChanged)),
+        "source" to text(screen.name),
+        "text" to described["text"],
+        "facts" to facts.takeIf { it.isNotEmpty() }?.let(::JsonArray),
+        "blocks" to
+            JsonArray(
+                listOf(pair) +
+                    listOfNotNull(
+                        alone.takeIf { it.isNotEmpty() }?.let {
+                            block(
+                                "type" to text("images"),
+                                "images" to JsonArray(it),
+                            )
+                        },
+                    ),
+            ),
+    )
+}
+
+/** The other screens each change of [screen] is in. */
+private fun Texts.also(
+    screen: Screen,
+    comparison: Comparison,
+) = screen.changes.associateWith { id -> comparison.change(id).alsoIn(comparison).map { it.name } }
+
+private fun changePoint(
+    changes: List<Change>,
+    text: JsonElement?,
+    shots: List<Int>,
+    comparison: Comparison,
+    texts: Texts,
+    words: Words,
+): JsonObject {
+    val ids = changes.joinToString(" ") { it.id }
+    val given = text as? JsonObject
+    val said = (if (given != null) given["text"] else text) ?: moved(changes, words)?.let(::text)
+    if (said == null) texts.missing += ids
+    val places =
+        shots.map { shot ->
+            changes
+                .flatMap { change ->
+                    change.places.filter { it.shot == shot }.map { it.difference }
+                }.takeIf { it.isNotEmpty() }
+        }
+
+    fun boxes(side: (Difference) -> Box?) = places.map { all -> all?.mapNotNull(side)?.reduceOrNull(Box::plus) }
+    val after = boxes { it.after }
+    val before = boxes { it.before }
+    val only =
+        when {
+            before.all { it == null } -> "after"
+            after.all { it == null } -> "before"
+            else -> null
+        }
+    val sizes = shots.map { comparison.shots[it] }
+    val isMove = changes.all { it.kind == Difference.Kind.MOVED }
+    val crops =
+        shots.indices.map { at ->
+            val new =
+                (after[at] ?: before[at])?.let {
+                    cropAround(
+                        it,
+                        (
+                            if (only ==
+                                "before"
+                            ) {
+                                sizes[at].before
+                            } else {
+                                sizes[at].after
+                            }
+                        )!!,
+                    )
+                }
+            val old = (before[at] ?: after[at])?.let { cropAround(it, sizes[at].before!!) }
+            (new to old).takeIf { !isMove && new != null && (old != null || only == "after") }
+        }
+    val present = places.withIndex().filter { it.value != null }.map { label(comparison.shots[shots[it.index]], words) }
+    return block(
+        "id" to text(ids),
+        "text" to (said ?: text("")),
+        "doubt" to given?.get("doubt"),
+        "at" to JsonArray(after.map(::json)),
+        "atBefore" to JsonArray(before.map(::json)).takeIf { before != after },
+        "crop" to JsonArray(crops.map { json(it?.first) }),
+        "cropBefore" to
+            JsonArray(crops.map { json(it?.second) }).takeIf { crops.any { it != null && it.first != it.second } },
+        "only" to only?.let(::text),
+        "in" to text(present.joinToString()).takeIf { present.size < shots.size },
+    )
+}
+
+/** What to say of a move that nobody wrote about. */
+private fun moved(
+    changes: List<Change>,
+    words: Words,
+): String? {
+    if (changes.any { it.kind != Difference.Kind.MOVED }) return null
+    val by = changes.flatMap { it.places }.flatMap { it.difference.by }
+    val sizes =
+        by
+            .map { it.absoluteValue }
+            .distinct()
+            .sorted()
+            .joinToString("/")
+    return (if (by.first() > 0) words.movedDown else words.movedUp).format(sizes)
+}
+
+private fun newItem(
+    screen: Screen,
+    described: JsonObject,
+    comparison: Comparison,
+    words: Words,
+) = block(
+    "type" to text("item"),
+    "id" to text(screen.name),
+    "title" to text(described.string("title")?.ifBlank { null } ?: screen.name),
+    "chip" to block("text" to text(words.chipNew), "tone" to text("on")),
+    "source" to text(screen.name),
+    "text" to described["text"],
+    "blocks" to
+        JsonArray(
+            listOf(
+                block(
+                    "type" to text("images"),
+                    "images" to JsonArray(versions(screen, comparison, words)),
+                    "points" to
+                        described["points"]?.jsonArray?.let { points ->
+                            JsonArray(points.map { translated(it as JsonObject, words) })
+                        },
+                ),
+            ),
+        ),
+)
+
+/** A point names its image as compare does, and the label of the image on the page is in the page's language. */
+private fun translated(
+    point: JsonObject,
+    words: Words,
+): JsonObject {
+    val image = point.string("image") ?: return point
+    return JsonObject(point + ("image" to text(words.variant(image))))
+}
+
+private fun versions(
+    screen: Screen,
+    comparison: Comparison,
+    words: Words,
+) = screen.shots.map(comparison.shots::get).map { shot ->
+    block("label" to text(label(shot, words)), "src" to text(shot.file(shot.status == Status.GONE)))
+}
+
+private fun galleryImage(
+    screen: Screen,
+    described: JsonObject,
+    comparison: Comparison,
+    words: Words,
+): JsonObject {
+    val versions = versions(screen, comparison, words)
+    return buildJsonObject {
+        put("id", text(screen.name))
+        put("title", text(described.string("title")?.ifBlank { null } ?: screen.name))
+        described["text"]?.let { put("text", it) }
+        put("src", versions.first().getValue("src"))
+        if (versions.size > 1) put("images", JsonArray(versions))
+    }
+}
+
+/** One row for each screen, so every image the PR touched is somewhere on the page. */
+private fun everyImage(
+    comparison: Comparison,
+    titles: Map<String, String>,
+    words: Words,
+): JsonObject {
+    val all = listOf(Status.CHANGED, Status.NEW, Status.GONE, Status.SAME)
+    val columns = all.filter { status -> comparison.shots.any { it.status == status } }
+
+    fun counts(shots: List<Shot>) = columns.map { status -> shots.count { it.status == status }.toString() }
+    val rows =
+        comparison.screens.map { screen ->
+            val homes =
+                comparison.changes
+                    .filter { change ->
+                        change.places.any { it.shot in screen.shots }
+                    }.map { it.screen }
+            val where =
+                (
+                    listOf(
+                        screen.name,
+                    ).filter { it in titles } + homes
+                ).distinct().joinToString(", ") { "[[$it]]" }
+            val title = titles[screen.name] ?: screen.name
+            texts(title, where, *counts(screen.shots.map(comparison.shots::get)).toTypedArray())
+        }
+    val total = texts("**Total**", "", *counts(comparison.shots).toTypedArray())
+    return block(
+        "type" to text("table"),
+        "title" to text(words.all),
+        "columns" to
+            texts(
+                words.columns[0],
+                words.columns[1],
+                *columns.map { words.columns[2 + all.indexOf(it)] }.toTypedArray(),
+            ),
+        "rows" to JsonArray(rows + listOf(total)),
+    )
+}

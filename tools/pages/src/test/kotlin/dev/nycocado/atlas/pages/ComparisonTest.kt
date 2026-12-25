@@ -13,11 +13,11 @@ class ComparisonTest {
         name: String,
         at: Box = icon,
         color: Int = RED,
-    ) = Version("dir/$name", "dir/$name", { screen() }, { screen().fill(at, color) })
+    ) = version("dir/$name", "dir/$name", screen(), screen().fill(at, color))
 
-    private fun new(name: String) = Version(null, "dir/$name", { error("no image before") }, { screen() })
+    private fun new(name: String) = version(null, "dir/$name", after = screen())
 
-    private fun gone(name: String) = Version("dir/$name", null, { screen() }, { error("no image after") })
+    private fun gone(name: String) = version("dir/$name", null, before = screen())
 
     @Test
     fun theSameChangeInBothThemesAndAt200IsOneChangeOfOneScreen() {
@@ -45,7 +45,10 @@ class ComparisonTest {
         assertEquals("Compendium", comparison.changes.single().screen)
         assertEquals(
             listOf("CompendiumPortuguese", "CompendiumUpdate"),
-            comparison.changes.single().alsoIn(comparison).map { it.name },
+            comparison.changes
+                .single()
+                .alsoIn(comparison)
+                .map { it.name },
         )
         assertEquals(listOf("Compendium"), comparison.screens.filter { it.changes.isNotEmpty() }.map { it.name })
         assertEquals(3, comparison.shots.size)
@@ -57,11 +60,15 @@ class ComparisonTest {
             name: String,
             x: Int,
             edge: Int,
-        ) = Version("dir/$name", "dir/$name", ::screen) {
-            screen().fill(Box(x, 500, 40, 40), RED).fill(Box(x, 500, 1, 40), edge)
-        }
+        ) = version(
+            "dir/$name",
+            "dir/$name",
+            screen(),
+            screen().fill(Box(x, 500, 40, 40), RED).fill(Box(x, 500, 1, 40), edge),
+        )
 
-        val comparison = compare(listOf(soft("AboutScreenshot$DAY", 100, GRAYS[8]), soft("NoticeScreenshot$DAY", 160, RED)))
+        val comparison =
+            compare(listOf(soft("AboutScreenshot$DAY", 100, GRAYS[8]), soft("NoticeScreenshot$DAY", 160, RED)))
 
         assertEquals(1, comparison.changes.size)
     }
@@ -71,12 +78,15 @@ class ComparisonTest {
         fun word(
             name: String,
             vararg letters: Int,
-        ) = Version("dir/$name", "dir/$name", ::screen) {
-            screen().also { picture -> letters.forEach { picture.fill(Box(100 + it, 500, 4, 30), RED) } }
-        }
+        ) = version(
+            "dir/$name",
+            "dir/$name",
+            screen(),
+            screen().also { picture -> letters.forEach { picture.fill(Box(100 + it, 500, 4, 30), RED) } },
+        )
 
         val comparison =
-            compare(listOf(word("AboutScreenshot$DAY", 0, 10, 40, 96), word("NoticeScreenshot$DAY", 0, 30, 60, 96)))
+            compare(listOf(word("AboutScreenshot$DAY", 0, 10, 30, 46), word("NoticeScreenshot$DAY", 0, 16, 36, 46)))
 
         assertEquals(2, comparison.changes.size)
     }
@@ -92,9 +102,12 @@ class ComparisonTest {
     @Test
     fun aScreenWithItsOwnChangeListsOnlyThatOne() {
         val both =
-            Version("dir/NoticeScreenshot$DAY", "dir/NoticeScreenshot$DAY", { screen() }) {
-                screen().fill(icon, RED).fill(Box(10, 10, 80, 30), BLUE)
-            }
+            version(
+                "dir/NoticeScreenshot$DAY",
+                "dir/NoticeScreenshot$DAY",
+                screen(),
+                screen().fill(icon, RED).fill(Box(10, 10, 80, 30), BLUE),
+            )
 
         val comparison = compare(listOf(changed("AboutScreenshot$DAY"), both))
 
@@ -116,7 +129,7 @@ class ComparisonTest {
 
     @Test
     fun equalPixelsAreNoChangeButStayAccountedFor() {
-        val comparison = compare(listOf(Version("dir/AScreenshot$DAY", "dir/AScreenshot$DAY", ::screen, ::screen)))
+        val comparison = compare(listOf(version("dir/AScreenshot$DAY", "dir/AScreenshot$DAY", screen(), screen())))
 
         assertEquals(listOf(Status.SAME), comparison.shots.map { it.status })
         assertEquals(emptyList(), comparison.changes)
@@ -126,8 +139,18 @@ class ComparisonTest {
     fun anImageWithAnotherHashIsTheSamePreview() {
         val versions =
             pairs(
-                before = listOf("dir/AboutScreenshot_f5130058_0.png", "dir/OldNameScreenshot$DAY", "dir/GoneScreenshot$DAY"),
-                after = listOf("dir/AboutScreenshot_54eb4331_0.png", "dir/NewNameScreenshot$DAY", "dir/AddedScreenshot$DAY"),
+                before =
+                    listOf(
+                        "dir/AboutScreenshot_f5130058_0.png",
+                        "dir/OldNameScreenshot$DAY",
+                        "dir/GoneScreenshot$DAY",
+                    ),
+                after =
+                    listOf(
+                        "dir/AboutScreenshot_54eb4331_0.png",
+                        "dir/NewNameScreenshot$DAY",
+                        "dir/AddedScreenshot$DAY",
+                    ),
                 renames = mapOf("dir/OldNameScreenshot$DAY" to "dir/NewNameScreenshot$DAY"),
             )
 
@@ -148,9 +171,12 @@ class ComparisonTest {
         val second =
             compare(
                 listOf(
-                    Version("dir/AboutScreenshot$DAY", "dir/AboutScreenshot$DAY", ::screen) {
-                        screen().fill(icon, RED).fill(Box(10, 10, 80, 30), BLUE)
-                    },
+                    version(
+                        "dir/AboutScreenshot$DAY",
+                        "dir/AboutScreenshot$DAY",
+                        screen(),
+                        screen().fill(icon, RED).fill(Box(10, 10, 80, 30), BLUE),
+                    ),
                 ),
             ).changes[1]
 
@@ -159,7 +185,8 @@ class ComparisonTest {
 
     @Test
     fun variantsThatDidNotChangeAreNamed() {
-        val comparison = compare(listOf(changed("AboutScreenshot$DAY")), unchanged = listOf("dir/AboutScreenshot$NIGHT"))
+        val comparison =
+            compare(listOf(changed("AboutScreenshot$DAY")), unchanged = listOf("dir/AboutScreenshot$NIGHT"))
 
         assertEquals(listOf("dark"), comparison.screens.single().unchanged)
     }

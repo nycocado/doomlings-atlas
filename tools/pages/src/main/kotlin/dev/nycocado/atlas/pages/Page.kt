@@ -1,0 +1,491 @@
+package dev.nycocado.atlas.pages
+
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import java.io.File
+import java.time.LocalDate
+
+/** What a page is built from, besides its own folder: the repository's files, its address and its files at a commit. */
+class Source(
+    val root: File,
+    val url: String,
+    val read: (commit: String, path: String) -> String,
+)
+
+/** What a build did. [missing] is what still has no text; [numbers] says which number has each thing that has an id. */
+class Built(
+    val missing: List<String>,
+    val written: List<String>,
+    val removed: List<String>,
+    val numbers: Map<String, String>,
+)
+
+const val DATA = "page.json"
+private val REFERENCE = Regex("""\[\[([^\[\]]+)]]""")
+
+/** Makes the folder `page` of [folder] from its `page.json`, its images and, if it has one, its comparison. */
+fun build(
+    folder: File,
+    source: Source,
+): Built {
+    val data = readData(folder.resolve(DATA))
+    check(data)
+    val words = Words.of(data.string("lang") ?: "pt-BR")
+    val comparison = folder.resolve(COMPARISON).takeIf(File::isFile)?.let { decodeComparison(it.readText()) }
+    val texts = Texts(data["texts"]?.jsonObject ?: JsonObject(emptyMap()))
+    val blocks =
+        data.getValue("blocks").jsonArray.flatMap { block ->
+            if (block.jsonObject.string("type") != "comparison") return@flatMap listOf(block)
+            comparison ?: throw Problem("there is a comparison block, but no comparison: run compare first")
+            comparisonBlocks(comparison, texts, words)
+        }
+    texts.unused().firstOrNull()?.let {
+        throw Problem(
+            "texts: nothing in the comparison is called \"$it\" any more; look at the change again and move its text",
+        )
+    }
+    val commit = data.string("commit") ?: comparison?.head ?: throw Problem("\"commit\" is missing")
+    val site = Site(folder, folder.resolve("page"))
+    val preparation = Preparation(site, commit, source.read)
+    val number = data["source"] as? JsonObject
+    val kind = data.string("kind")!!.let { words.kinds[it] ?: it }
+    val name =
+        data.string("name")
+            ?: if (number != null) "#${number.string("number")} ${kind.lowercase()}" else data.string("title")!!
+    val drawn =
+        data -
+            setOf("texts", "name", "description") +
+            mapOf(
+                "lang" to JsonPrimitive(data.string("lang") ?: "pt-BR"),
+                "kind" to JsonPrimitive(kind),
+                "repo" to JsonPrimitive(source.url),
+                "commit" to JsonPrimitive(commit.take(7)),
+                "date" to JsonPrimitive(data.string("date") ?: words.date(LocalDate.now())),
+                "blocks" to preparation.blocks(blocks),
+            ) +
+            listOfNotNull(
+                (data["summary"] as JsonObject).let { summary ->
+                    "summary" to
+                        JsonObject(
+                            summary +
+                                listOfNotNull(summary["blocks"]?.let { "blocks" to preparation.blocks(it.jsonArray) }),
+                        )
+                },
+            )
+    val text = "window.PAGE = " + resolved(JsonObject(drawn), preparation.numbers) + ";\n"
+    System.getProperty("user.home").let {
+        if (it.length > 1 &&
+            it in text
+        ) {
+            throw Problem("a path of this machine is in the data: $it")
+        }
+    }
+
+    site.write("data.js", text.toByteArray())
+    writeTemplate(
+        site,
+        source.root,
+        JsonObject(drawn),
+        name,
+        data.string("description") ?: "$kind: ${data.string("title")}",
+    )
+    return Built(blanks(JsonObject(data - "texts")) + texts.missing, site.written, site.finish(), preparation.numbers)
+}
+
+private fun readData(file: File): JsonObject {
+    if (!file.isFile) throw Problem("no ${file.name} in ${file.parent}: run new or compare first")
+    return try {
+        Json.parseToJsonElement(file.readText()) as? JsonObject ?: throw Problem("${file.name}: an object goes here")
+    } catch (e: SerializationException) {
+        throw Problem("${file.name} is not valid JSON: ${e.message}")
+    }
+}
+
+fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
+
+/** The files of the page: the folder ends with only what this build made, and what didn't change isn't touched. */
+private class Site(
+    private val from: File,
+    private val to: File,
+) {
+    private val made = mutableSetOf<String>()
+    val written = mutableListOf<String>()
+
+    fun write(
+        name: String,
+        bytes: ByteArray,
+    ) {
+        made += name
+        val file = to.resolve(name)
+        if (file.isFile && file.readBytes().contentEquals(bytes)) return
+        file.parentFile.mkdirs()
+        file.writeBytes(bytes)
+        written += name
+    }
+
+    /** Copies an image given by its path from the folder of the page's data, and says what it is called on the page. */
+    fun image(path: String): Pair<String, Raster> {
+        val file = from.resolve(path)
+        if (!file.isFile) throw Problem("no image at $path")
+        val bytes = file.readBytes()
+        val name = "img/" + path.removePrefix("images/").trimStart('/').replace('/', '-')
+        write(name, bytes)
+        return name to Raster.read(bytes)
+    }
+
+    fun finish(): List<String> {
+        val left = to.walk().filter(File::isFile).filter { it.toRelativeString(to).replace('\\', '/') !in made }
+        return left.toList().map { file -> file.toRelativeString(to).replace('\\', '/').also { file.delete() } }
+    }
+}
+
+private fun writeTemplate(
+    site: Site,
+    root: File,
+    page: JsonObject,
+    name: String,
+    description: String,
+) {
+    fun escaped(text: String) = text.replace("&", "&amp;").replace("<", "&lt;").replace("\"", "&quot;")
+    val template = root.resolve(".claude/skills/pages/template")
+    val html =
+        template
+            .resolve("index.html")
+            .readText()
+            .replace("{{lang}}", escaped(page.string("lang")!!))
+            .replace("{{title}}", escaped(name))
+            .replace("{{description}}", escaped(description))
+    site.write("index.html", html.toByteArray())
+    for (file in listOf("page.js", "style.css")) site.write(file, template.resolve(file).readBytes())
+    site.write("tokens.css", tokens(root.resolve("design/tokens.json").readText()).toByteArray())
+    site.write("logo.svg", root.resolve("design/brand/logo/mark-dark.svg").readBytes())
+    for (font in listOf("fredoka.ttf", "atkinson_hyperlegible_next.ttf")) {
+        site.write("fonts/$font", root.resolve("app/src/main/res/font/$font").readBytes())
+    }
+}
+
+/** The colors of design/tokens.json as CSS variables, which follow the theme by themselves. */
+private fun tokens(json: String): String {
+    val colors =
+        Json
+            .parseToJsonElement(json)
+            .jsonObject
+            .getValue("color")
+            .jsonObject
+            .getValue("tokens")
+    val lines =
+        colors.jsonArray.map { it.jsonObject }.map { token ->
+            val value =
+                token.string("value")
+                    ?: token
+                        .getValue(
+                            "value",
+                        ).jsonObject
+                        .let { "light-dark(${it.string("light")}, ${it.string("dark")})" }
+            "  --${token.string("name")}: $value;\n"
+        }
+    return lines.joinToString("", ":root {\n", "}\n")
+}
+
+/** The places in the data with an empty text, which is how a page starts. A cell of a table or a line of code may be. */
+private fun blanks(
+    json: JsonElement,
+    at: String = "",
+): List<String> =
+    when (json) {
+        is JsonObject -> {
+            json.filterKeys { it != "rows" && it != "code" }.flatMap { (key, value) ->
+                blanks(value, if (at.isEmpty()) key else "$at.$key")
+            }
+        }
+
+        is JsonArray -> {
+            json.flatMapIndexed { index, it -> blanks(it, "$at[$index]") }
+        }
+
+        is JsonPrimitive -> {
+            if (json.isString && json.content.isBlank()) listOf(at) else emptyList()
+        }
+    }
+
+/** Puts the number of what each `[[id]]` names in its place. */
+private fun resolved(
+    json: JsonElement,
+    numbers: Map<String, String>,
+): JsonElement =
+    when (json) {
+        is JsonObject -> {
+            JsonObject(json.mapValues { resolved(it.value, numbers) })
+        }
+
+        is JsonArray -> {
+            JsonArray(json.map { resolved(it, numbers) })
+        }
+
+        is JsonPrimitive -> {
+            if (!json.isString) {
+                json
+            } else {
+                JsonPrimitive(
+                    REFERENCE.replace(json.content) { match ->
+                        val id = match.groupValues[1]
+                        "[[${numbers[id] ?: throw Problem(
+                            "[[$id]] names nothing: no item, image or change has that id",
+                        )}]]"
+                    },
+                )
+            }
+        }
+    }
+
+/** Turns the blocks of the data into what page.js draws: images, code, arrows and numbers in place. */
+private class Preparation(
+    private val site: Site,
+    private val commit: String,
+    private val read: (commit: String, path: String) -> String,
+) {
+    val numbers = mutableMapOf<String, String>()
+    private var last = 0
+
+    fun blocks(list: List<JsonElement>) = JsonArray(list.map { block(it.jsonObject, null) })
+
+    private fun block(
+        block: JsonObject,
+        item: Int?,
+    ): JsonObject =
+        when (block.string("type")) {
+            "item" -> {
+                val number = number(block)
+                val inner =
+                    listOf("blocks", "beside").filter { it in block }.map { key ->
+                        key to JsonArray(block.getValue(key).jsonArray.map { block(it.jsonObject, number) })
+                    }
+                JsonObject(block - "id" + ("number" to JsonPrimitive(number)) + inner)
+            }
+
+            "images", "pair", "gallery" -> {
+                pictures(block, item)
+            }
+
+            "code" -> {
+                code(block)
+            }
+
+            "diagram" -> {
+                diagram(block)
+            }
+
+            else -> {
+                block
+            }
+        }
+
+    private fun number(block: JsonObject): Int {
+        last++
+        name(block, "$last")
+        return last
+    }
+
+    private fun name(
+        block: JsonObject,
+        number: String,
+    ) {
+        // A text over several changes is an id for each of them.
+        for (id in block.string("id")?.split(" ") ?: return) {
+            if (numbers.put(id, number) != null) throw Problem("two things have the id $id")
+        }
+    }
+
+    private fun pictures(
+        block: JsonObject,
+        item: Int?,
+    ): JsonObject {
+        val isNumbered = (block["numbered"] as? JsonPrimitive)?.content == "true"
+        val rasters = mutableListOf<Pair<Raster?, Raster?>>()
+        val images =
+            block.getValue("images").jsonArray.map { json ->
+                val number = if (isNumbered) mapOf("number" to JsonPrimitive(number(json.jsonObject))) else emptyMap()
+                val (image, before, after) = picture(json.jsonObject)
+                rasters += before to after
+                JsonObject(image - "id" + number)
+            }
+        val size = images.firstOrNull()?.get("size") ?: throw Problem("a block of images has no image")
+        val points =
+            block["points"]?.jsonArray?.mapIndexed { index, point ->
+                val id = "${item ?: ""}${letters(index)}"
+                name(point.jsonObject, id)
+                val others = block.getValue("points").jsonArray.filterIndexed { at, _ -> at != index }
+                JsonObject(marked(point.jsonObject, images, rasters, others) + ("id" to JsonPrimitive(id)))
+            }
+        return JsonObject(
+            block + mapOf("images" to JsonArray(images), "size" to size) +
+                listOfNotNull(points?.let { "points" to JsonArray(it) }),
+        )
+    }
+
+    private fun picture(json: JsonObject): Triple<JsonObject, Raster?, Raster?> {
+        val files =
+            listOf("src", "before", "after")
+                .mapNotNull { key ->
+                    json.string(key)?.let { key to site.image(it) }
+                }.toMap()
+        val shown = (files["src"] ?: files["after"] ?: files["before"])?.second ?: throw Problem("an image has no src")
+        val before = files["before"]?.second
+        val image =
+            json +
+                files.mapValues { JsonPrimitive(it.value.first) } +
+                ("size" to size(shown)) +
+                listOfNotNull(before?.takeIf { it.size != shown.size }?.let { "sizeBefore" to size(it) }) +
+                listOfNotNull(
+                    json["images"]?.let { all ->
+                        "images" to
+                            JsonArray(all.jsonArray.map { picture(it.jsonObject).first })
+                    },
+                )
+        return Triple(JsonObject(image), before, shown)
+    }
+
+    private fun size(raster: Raster) = JsonArray(listOf(JsonPrimitive(raster.width), JsonPrimitive(raster.height)))
+
+    /** A point with what follows from its place: the crop that shows it, and where its number covers nothing. */
+    private fun marked(
+        point: JsonObject,
+        images: List<JsonObject>,
+        rasters: List<Pair<Raster?, Raster?>>,
+        others: List<JsonElement>,
+    ): JsonObject {
+        val only = point["image"]?.let { imageIndex(it as JsonPrimitive, images) }
+        val at = point["at"] ?: return JsonObject(point + listOfNotNull(only?.let { "image" to JsonPrimitive(it) }))
+        val shown = images.indices.filter { only == null || it == only }
+
+        fun place(
+            json: JsonElement?,
+            index: Int,
+        ): Box? {
+            val value =
+                if (json is JsonArray &&
+                    json.firstOrNull().let { it is JsonArray || it is JsonNull }
+                ) {
+                    json[index]
+                } else {
+                    json
+                }
+            return (value as? JsonArray)?.let {
+                Box.parse(it.joinToString(","))
+                    ?: throw Problem("a place is [x, y, width, height] in pixels of the image, not $it")
+            }
+        }
+        val boxes = images.indices.map { place(at, it) }
+        val old = images.indices.map { if ("atBefore" in point) place(point["atBefore"], it) else boxes[it] }
+        val crops =
+            images.indices.map { index ->
+                val raster = rasters[index].second ?: return@map null
+                (boxes[index] ?: old[index])?.takeIf { index in shown }?.let { cropAround(it, raster.size) }
+            }
+        val places =
+            images.indices.map { index ->
+                val (before, after) = rasters[index]
+                val on =
+                    listOfNotNull(
+                        after?.let { r -> boxes[index]?.let { r to it } },
+                        before?.let { r ->
+                            old[index]?.let {
+                                r to
+                                    it
+                            }
+                        },
+                    )
+                val near = others.mapNotNull { place((it as JsonObject)["at"], index) }
+                if (on.isEmpty() ||
+                    index !in shown
+                ) {
+                    JsonNull
+                } else {
+                    JsonPrimitive(numberPlace(on.first().second, on, near))
+                }
+            }
+        val added = mutableMapOf<String, JsonElement>("place" to JsonArray(places))
+        if (only != null) added["image"] = JsonPrimitive(only)
+        if ("crop" !in point && crops.any { it != null }) added["crop"] = JsonArray(crops.map(::json))
+        return JsonObject(point + added)
+    }
+
+    private fun imageIndex(
+        image: JsonPrimitive,
+        images: List<JsonObject>,
+    ): Int {
+        val index = images.indexOfFirst { it.string("label").equals(image.content, ignoreCase = true) }
+        return if (index >=
+            0
+        ) {
+            index
+        } else {
+            image.content.toIntOrNull()?.takeIf { it in images.indices }
+                ?: throw Problem("no image called ${image.content}")
+        }
+    }
+
+    private fun code(block: JsonObject): JsonObject {
+        val path = block.string("path") ?: return block
+        val range = block.string("lines") ?: return block
+        val (first, end) = range.split("-").map { it.trim().toIntOrNull() }.let { it.first() to it.last() }
+        val lines = read(commit, path).removeSuffix("\n").lines()
+        if (first == null || end == null || first !in 1..end || end > lines.size) {
+            throw Problem("$path has ${lines.size} lines, not $range")
+        }
+        val shown = lines.subList(first - 1, end)
+        val indentation =
+            shown.filter(String::isNotBlank).minOfOrNull { line -> line.indexOfFirst { !it.isWhitespace() } } ?: 0
+        return JsonObject(
+            block - "lines" +
+                mapOf(
+                    "from" to JsonPrimitive(first),
+                    "code" to JsonArray(shown.map { JsonPrimitive(it.drop(indentation).trimEnd()) }),
+                ),
+        )
+    }
+
+    /** Arrows written as `from -> to: text`, and a box for each name they use. */
+    private fun diagram(block: JsonObject): JsonObject {
+        val arrows =
+            block.getValue("arrows").jsonArray.map { arrow ->
+                if (arrow is JsonObject) return@map arrow
+                val text = (arrow as JsonPrimitive).content
+                val (ends, label) = text.split(": ", limit = 2).let { it[0] to it.getOrNull(1) }
+                val names = ends.split("->").map(String::trim)
+                if (names.size != 2 ||
+                    names.any(String::isEmpty)
+                ) {
+                    throw Problem("an arrow is \"from -> to\" or \"from -> to: text\", not \"$text\"")
+                }
+                JsonObject(
+                    listOfNotNull("from" to names[0], "to" to names[1], label?.let { "text" to it }).associate {
+                        it.first to
+                            JsonPrimitive(it.second)
+                    },
+                )
+            }
+        val given = block["boxes"]?.jsonArray.orEmpty().map { it.jsonObject }
+        val named =
+            arrows.flatMap { listOf(it.string("from")!!, it.string("to")!!) }.distinct() -
+                given.map { it.string("id")!! }.toSet()
+        val boxes =
+            given.map { JsonObject(mapOf("text" to it.getValue("id")) + it) } +
+                named.map { name -> JsonObject(listOf("id", "text").associateWith { JsonPrimitive(name) }) }
+        return JsonObject(block + mapOf("arrows" to JsonArray(arrows), "boxes" to JsonArray(boxes)))
+    }
+}
+
+fun json(box: Box?): JsonElement =
+    if (box == null) JsonNull else JsonArray(listOf(box.x, box.y, box.width, box.height).map(::JsonPrimitive))
+
+/** a, b, ..., z, aa, ab, ... */
+private fun letters(index: Int): String = (if (index >= 26) letters(index / 26 - 1) else "") + ('a' + index % 26)
