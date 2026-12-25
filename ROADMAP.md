@@ -75,16 +75,21 @@ Then, right after the repository goes public, since the free plan offers these o
 - Compendium search by image: photograph a card to open it.
 - In a photo of the whole table, each player's Gene Pool card identifies which trait pile belongs to whom.
 
-Done so far: the training data, synthetic phone photos with exact labels rendered by [tools/synth](tools/synth/README.md) ([ADR 0014](docs/adr/0014-synthetic-training-data-from-blender.md)).
+Done so far:
+
+- The training data: synthetic phone photos with exact labels rendered by [tools/synth](tools/synth/README.md) ([ADR 0014](docs/adr/0014-synthetic-training-data-from-blender.md)).
+- The recognition tests without training, in [tools/recognition](tools/recognition/README.md): off-the-shelf image models, the printed name, the points circle and the frame color, alone and combined, and corner detection.
 
 Steps ahead, each settled before the next starts ([#300](https://github.com/nycocado/doomlings-atlas/issues/300)):
 
-1. Recognition test without training: how well off-the-shelf image models identify a straightened card.
+1. Trained models against the untrained ones, on synthetic photos: a corner detector, and card recognition measured on sets it never saw.
 2. ADR on recognition: pipeline, models, on-device runtime and licenses.
-3. Corner detector trained on the synthetic photos.
-4. Evaluation on real photos.
-5. Compendium search by image.
+3. Compendium search by image.
+4. A release with it, before any test on real cards: players' reports tell whether it works.
+5. Photos sent by players to show what has to change in the scanner, entirely voluntary, after an ADR on how.
 6. Table scoring from a photo, after Manual Scoring.
+
+Our own real photos are measured whenever they can be taken, and no step waits for them.
 
 ## 6. Game Tutorial (Planned)
 
