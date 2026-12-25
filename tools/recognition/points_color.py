@@ -24,7 +24,8 @@ CIRCLE_U, CIRCLE_V, CIRCLE_R = 0.193, 0.866, 0.125
 DIGITS = (0.7, 0.45)
 # The box may move this many pixels, and shades wider than this blur (sigma, in pixels) are light, not digits.
 SHIFT, SHADE = 4, 20
-# A trait without a number has a compass star in its circle: `points: null` in cards.json.
+# A trait without a number (`points: null` in cards.json) has a compass star in its circle. The one exception,
+# Opposable Thumbs, prints a "?": it counts as a star here, but fits no template.
 STAR = "compass star"
 
 # The left and right edges of the frame are read in patches: columns from the card's edge inwards, and rows between the
@@ -35,9 +36,10 @@ PATCH_ROWS, PATCH_H = range(150, 555, 45), 45
 FRAME_SHIFT = 3
 # Frame styles differ by set: their cross-sections are clustered into this many templates.
 STYLES = 16
-# Printed hues in degrees. Gold is the frame of dominants, not a card color.
+# Printed hues in degrees. Gold is the frame of dominants, not a card color. It stays last: frame_votes matches HUES
+# and COLORS by position.
 HUES = {"blue": 200, "green": 135, "purple": 305, "red": 0, "gold": 55}
-COLORS = ("blue", "green", "purple", "red")
+COLORS = tuple(HUES)[:-1]
 # The frame's printed line is white, or gold from this saturation on.
 GOLD_LINE = 0.4
 # Below these saturations a pixel is gray: measured against the white line, or raw beside a gold line.
@@ -171,14 +173,16 @@ def frame_votes(patches, styles, gray=GRAY):
     return match.max(1).reshape(patches.shape[:3]), np.mean(votes, axis=2).T.reshape(*patches.shape[:3], -1)
 
 
-def read_colors(match, votes, threshold=FRAME_THRESHOLD, share=SHARE, patches=MIN_PATCHES):
+def read_colors(match, votes, threshold=FRAME_THRESHOLD, share=SHARE, min_patches=MIN_PATCHES):
     """Per query, the frame's colors as a tuple in the order of cards.json, () for colorless, or None when unreadable.
 
     Each edge is read by itself, from its patches that look like a frame: two-color traits print one color per edge. An
     edge with too few such patches, or without a clear color, is left out. A gray edge beside a colored one is no
     frame cards.json knows, so it is unreadable."""
     total = (votes * (match >= threshold)[..., None]).sum(2)
-    clear = (total.max(-1) >= share * total.sum(-1)) & ((match >= threshold).sum(2) >= patches) & (total.sum(-1) > 0)
+    clear = (
+        (total.max(-1) >= share * total.sum(-1)) & ((match >= threshold).sum(2) >= min_patches) & (total.sum(-1) > 0)
+    )
     readings = []
     for ok, best in zip(clear, total.argmax(-1)):
         seen = {(*COLORS, "gray")[b] for b in best[ok]}
@@ -247,7 +251,8 @@ def signal_row(part, read, right, matches, kept):
 
 
 def groups(queries, cards):
-    """The queries each signal is judged on (the ticket's), and the ones it should not read, counted apart."""
+    """The queries each signal is judged on, as masks, for points and then for color: the ones it applies to (traits
+    with a number, traits), and named groups to count apart, among them the ones it should not read."""
     of = [cards[q["id"]] for q in queries]
     value = np.array([str(printed_value(c)) for c in of])
     colors = [printed_colors(c) for c in of]
@@ -378,8 +383,8 @@ def main():
     def points(threshold=a.points_threshold, margin=a.points_margin):
         return read_points(sims, values, threshold), points_matches(sims, values, cards, threshold, margin)
 
-    def color(threshold=a.frame_threshold, share=a.share, patches=a.min_patches, votes=votes, exact=a.exact):
-        r = read_colors(match, votes, threshold, share, patches)
+    def color(threshold=a.frame_threshold, share=a.share, min_patches=a.min_patches, votes=votes, exact=a.exact):
+        r = read_colors(match, votes, threshold, share, min_patches)
         return r, color_matches(r, cards, exact)
 
     value = [printed_value(cards[q["id"]]) for q in queries]
@@ -416,7 +421,7 @@ def main():
             "points threshold": points_sweep("threshold", SWEEP_POINTS),
             "points margin": points_sweep("margin", SWEEP_MARGIN),
             "frame threshold": color_sweep([(t, color(threshold=t)) for t in SWEEP_FRAME]),
-            "frame patches": color_sweep([(n, color(patches=n)) for n in SWEEP_PATCHES]),
+            "frame patches": color_sweep([(n, color(min_patches=n)) for n in SWEEP_PATCHES]),
             "share of the edge": color_sweep([(x, color(share=x)) for x in SWEEP_SHARE]),
             "gray": color_sweep([(g, color(votes=frame_votes(patches, styles, g)[1])) for g in SWEEP_GRAY]),
             "colors kept": color_sweep([("every color read", color(exact=False)), ("exactly", color(exact=True))]),

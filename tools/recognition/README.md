@@ -70,14 +70,14 @@ For other scripts: `read_names` returns the readings per query, `name_similariti
 
 ## Points Circle and Frame Color
 
-Two more signals of step 2 (#306), in `points_color.py`: the value in the points circle and the color of the frame, read without training on the same queries. It reuses the queries and straightening of `zero_shot.py` and the splits, image setups and `combine` of `name_reading.py`. It uses OpenCV and numpy only, no reading model.
+Two more signals of step 2 (#306), in `points_color.py`: the value in the points circle and the color of the frame, read without training on the same queries. It reuses the queries and straightening of `zero_shot.py` and the splits, image setups and `combine` of `name_reading.py`. The readers use OpenCV and numpy only, no reading model.
 
 **Points.** The circle is at one fixed place on every trait ([LABELS.md](../synth/LABELS.md)).
 
 - **What is compared:** only a box inside the circle's ring, around the number, in the darkest of the R, G and B channels, where the white number stands out from any fill color. Wide shades (glare, shadows) are subtracted.
 - **Templates:** one per value: the median box of all card images with that value. The texture and colors of a single card drop out, so a query is matched to a printed number, not to its own card. The exception is a value few cards have: 17 is on one card only, so its template is that card's box.
 - **Reading:** the template with the highest normalized correlation, at the best shift of up to 4 px. Below 0.6 (`--points-threshold`) the circle is unreadable.
-- **Compass star:** the traits with `points: null` have a compass star instead of a number. The star has its own template, and reading it leaves those 41 traits, never a value.
+- **Compass star:** the traits with `points: null` have a compass star instead of a number, except Opposable Thumbs, which has a "?". The star has its own template, and reading it leaves those 41 traits, never a value.
 - **Cards left:** the cards whose value is at most 0.04 (`--points-margin`) less similar than the best one. This mostly keeps 4 and -4 together when the minus sign is in doubt.
 
 **Color.** The left and right edges of the frame, in 9 patches each, between the top corners and the points circle.
@@ -234,7 +234,7 @@ The same 1,745 queries at the default options. Reading both signals takes about 
 | flash | 80.2% | 91.1% | 84.8% | 94.8% | 82.8% | 92.5% | 85.9% | 95.1% |
 | no flash | 85.5% | 94.8% | 89.4% | 96.7% | 87.5% | 95.6% | 90.3% | 96.4% |
 
-With step 1's setup, both signals fix 230 top-1 misses and break 11 hits. With the best setup of #305, points fix 71 and break 1, color fixes 54 and breaks 18, and both fix 104 and break 18. So on top of the best setup color adds 0.9 points of top-1 to what points give, and no top-5: the cards it drops cancel what it gains.
+With step 1's setup, both signals fix 230 top-1 misses and break 11 hits. With the best setup of #305, points fix 71 and break 1, color fixes 54 and breaks 18, and both fix 104 and break 18. So on top of the best setup color adds 0.9 points of top-1 to what points give, and nothing at top-5.
 
 **The thresholds** were chosen on the tuning half. On the check half, one changed at a time and the others at their defaults, over all queries for the drops and the top-1 (each signal alone):
 
@@ -264,7 +264,7 @@ With step 1's setup, both signals fix 230 top-1 misses and break 11 hits. With t
 
 Limits:
 
-- **Purple under warm light** reads as red, alone or next to purple: 8 of the 16 traits dropped by color. 12 of the 16 are in photos with one of the 4 light setups, the warm `aft_lounge`.
+- **Purple reads as red,** alone or next to purple, on 8 of the 16 traits dropped by color. Four of the 8 are under strong warm light. The other four are dominants under mild light, whose gold line can't be used to cancel it. 12 of the 16 are in photos with one of the 4 light setups, `aft_lounge`.
 - **Few cards for some values:** with the query's own card left out of its template, 18 of the 1,745 readings change: 13 negative values lose their minus sign, and 17 isn't read, since it then has no template. A new card with a rare value would read worse than this table says.
 - **One circle fits no template:** Opposable Thumbs has a "?" (`points: null` too). In one of its photos it was read as a 2, which drops it.
 - **Legends of Enderas frames** vary a lot: 95 of the 151 unreadable traits are from that set, which has 155 of the 1,253 queries.
