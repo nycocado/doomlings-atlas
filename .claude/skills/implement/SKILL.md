@@ -9,7 +9,7 @@ You are the **orchestrator**: subagents build and review; you hand out the work,
 
 ## 1. Read and Plan
 
-Read the ticket with its comments, its spec ("Part of #N") and what blocks it (`gh api repos/{owner}/{repo}/issues/<N>/dependencies/blocked_by`). Then:
+Read the ticket with its comments, its spec and what blocks it (`gh issue view <N> --json blockedBy,parent`). Then:
 
 - **No `ready-for-agent` label:** stop and tell the maintainer.
 - **An open question:** ask it. Stop only if all of the ticket depends on the answer; otherwise build the rest meanwhile.
