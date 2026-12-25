@@ -34,7 +34,7 @@ MARGIN = 0.1
 # The values the report sweeps around them.
 SWEEP_THRESHOLDS = (0.4, 0.5, 0.55, 0.6, 0.65, 0.7, 0.8, 0.9, 1.0)
 SWEEP_MARGINS = (0.0, 0.05, 0.1, 0.2, 0.3)
-# Image similarity setups to combine with: model, image summary, art area only. Step 1's, and the best one of #305.
+# Image similarity setups to combine with: model, image summary, art area only. Step 1's, and the best one of #305 at top-5.
 IMAGE_SETUPS = {"step1": ("dinov2-small", "cls", False), "best": ("dinov2-base", "cls+mean", True)}
 READERS = ("easyocr", "tesseract")
 
@@ -68,7 +68,8 @@ def load_reader(name, device):
             api.SetImage(Image.fromarray(rgb))
             api.Recognize()
             found = []
-            for line in tesserocr.iterate_level(api.GetIterator() or [], tesserocr.RIL.TEXTLINE):
+            lines = api.GetIterator()
+            for line in tesserocr.iterate_level(lines, tesserocr.RIL.TEXTLINE) if lines else ():
                 # An image without text still yields one line, without a box.
                 if box := line.BoundingBox(tesserocr.RIL.TEXTLINE):
                     found.append((line.GetUTF8Text(tesserocr.RIL.TEXTLINE), box))
@@ -174,7 +175,8 @@ def combine(image_sims, matches):
 
 
 def tuning_half(queries):
-    """Every other query: the threshold and margin are chosen on these, and checked on the rest."""
+    """Every other query: the threshold and margin are chosen on these, and checked on the rest. tools/synth alternates
+    light and playmat by photo number, so the halves differ in both: they are not random samples."""
     return np.arange(len(queries)) % 2 == 0
 
 
@@ -319,7 +321,7 @@ def markdown(result):
         lines += table(list(r["name"]["card types"].items()), "Card type (true)")
         for half, rows in r["name"]["thresholds"].items():
             lines += table(list(rows.items()), f"Threshold, {half}")
-        lines += table([(m["margin"], m) for m in r["name"]["margins"]], "Margin")
+        lines += table([(m.pop("margin"), m) for m in map(dict, r["name"]["margins"])], "Margin")
         for setup, c in r["combined"].items():
             lines += [f"### {reader} with image similarity: {setup}\n"]
             lines += table([(k, s["image alone"]) for k, s in c["splits"].items()], "Image alone")
