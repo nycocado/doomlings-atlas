@@ -11,7 +11,7 @@ The maintainer keeps their own emulator and devices connected and tests on them.
 
 - Only `emulator-5580`. Every `adb` call takes `-s emulator-5580`, every `android` call `--device emulator-5580`. The `android` CLI picks the only connected device on its own, which may be the maintainer's.
 - Never `./gradlew installDebug`, `connectedAndroidTest` or `connectedDebugAndroidTest`: they install on every connected device. Build the APKs and install them with `adb -s`.
-- One emulator, and one agent on it, at a time. If `adb devices` already lists `emulator-5580`, another agent is using it: wait, never kill it. Kill yours when done: `adb -s emulator-5580 emu kill`.
+- One emulator, and one agent on it, at a time. If `adb devices` already lists `emulator-5580`, never kill it: tell the session that started you. The session knows if one of its own agents is on it, and waits for that one; if none is, it asks the maintainer, because another session's agent may be using it. Kill yours when done: `adb -s emulator-5580 emu kill`.
 - A probe test (below) is never committed.
 
 ## Start the Emulator
@@ -43,7 +43,7 @@ Read the PNG to see the screen; `android layout` gives the UI tree with bounds f
 
 The screen check of [docs/agents/review.md](../../../docs/agents/review.md#the-screen-check). You didn't build these screens, and you change no code.
 
-1. Build the PR's last commit in a worktree of your own, and open the mockup the ticket links (`/usr/bin/git fetch origin <commit>`, then `/usr/bin/git show <commit>:<path>` for each image).
+1. Build the PR's last commit in a worktree of your own, and open the mockup the ticket links (`/usr/bin/git fetch origin <commit>`, then `/usr/bin/git show <commit>:<path>` for each image). Without a mockup, compare with what that section says; for a screen as it is on the PR's base, build and capture the base too.
 2. Bring the app to each state the mockup shows, with the same content where you can, and capture it in both themes and at 200% font scale:
 
    ```sh

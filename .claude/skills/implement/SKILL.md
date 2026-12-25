@@ -12,9 +12,9 @@ You are the **orchestrator**: subagents build and review; you hand out the work,
 Read the ticket with its comments, its spec and what blocks it (`gh issue view <N> --json blockedBy,parent`). Then:
 
 - **No `ready-for-agent` label:** stop and tell the maintainer.
-- **An open question:** ask it, as [AGENTS.md][asking] says, and keep out of the brief only what depends on it.
+- **An open question:** ask it, as [AGENTS.md][asking] says, and keep out of the brief only what depends on it. If all of the ticket does, stop until it is answered.
 - **A blocker still open:** if it has a PR, this ticket stacks on it ([Several Tickets](#several-tickets)). If not, stop and say which ticket comes first.
-- **It adds a screen or changes how one looks, and links no approved mockup:** [make the mockup](#a-mockup-first) before anything that depends on it. Besides the exception in `AGENTS.md`, a ticket that only shows, hides or disables what is already drawn needs none.
+- **It needs an approved mockup, by step 4 of the Workflow in `AGENTS.md`, and links none:** [make the mockup](#a-mockup-first) before anything that depends on it.
 - **The ticket already has a PR:** continue that PR from the step it is in.
 
 Choose who builds it:
@@ -60,7 +60,7 @@ If the subagent gets stuck, help it with what you know. Fable, at medium effort,
 
 Send all the findings in one message to the same implementer, with SendMessage: it still has the context. It fixes each one, in new commits, or explains why it isn't a problem. If it can't be reached anymore, start another as in step 2, on the PR's branch, with the PR and the findings. A finding that needs a decision about behavior goes to the maintainer.
 
-For a PR that changes how screens look, now comes the [screen check][screens]: a new subagent, with `model: "opus"`, `effort: "high"` and `isolation: "worktree"`, told to follow "Compare the Screens with the Mockup" of the `verify-ui` skill for this PR and mockup. Its differences go to the implementer as the findings did.
+For a PR that changes what screens show or how they look, now comes the [screen check][screens]: a new subagent, with `model: "opus"`, `effort: "high"` and `isolation: "worktree"`, told to follow "Compare the Screens with the Mockup" of the `verify-ui` skill for this PR, and what to compare it with. Its differences go to the implementer as the findings did.
 
 Then get all these fixes their second look, from new agents. This step is done when every finding and difference is fixed or has a reason not to be, and no commit is left without the look review.md asks for.
 
