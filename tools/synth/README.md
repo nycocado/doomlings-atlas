@@ -2,7 +2,7 @@
 
 Renders fake but physically plausible phone photos of Doomlings cards, each with exact labels, to train the card scanner (phase 5 of the [ROADMAP](../../ROADMAP.md)). Why it exists: [ADR 0014](../../docs/adr/0014-synthetic-training-data-from-blender.md).
 
-The synthetic photos are for **training** the card scanner. How well the scanner works is **evaluated** on real photos only: measuring on synthetic images misleads, because the model learns the generator's habits. Real photos are evaluation only, never training, and never committed.
+The synthetic photos are for **training** the card scanner. How well the scanner works is **evaluated** on real photos only: measuring on synthetic images misleads, because the model learns the generator's habits. The maintainer's real photos are evaluation only, never training, and no real photo is ever committed ([ADR 0014](../../docs/adr/0014-synthetic-training-data-from-blender.md)).
 
 ## The Assets
 
