@@ -98,6 +98,24 @@ Options: `--data`, `--out` (default `tools/recognition/out/points-color`), `--im
 
 For other scripts: `read_signals` returns the points similarities and frame patches per query, `frame_votes` turns patches into votes, `read_points` and `read_colors` give the readings, `points_matches` and `color_matches` the queries × cards masks in the shape of `name_matches`, and `both_matches` joins two masks.
 
+## Combined Signals
+
+The last test of step 2 (#308), in `combined_signals.py`: name, points and color used together with image similarity, against image similarity alone. It reuses the readings and masks of `name_reading.py` and `points_color.py` at their default thresholds, and both image setups.
+
+- **Rule:** the signals go in order of trust: points, name, color (`ORDER`). Each readable signal narrows the cards the ones before it left, and image similarity ranks what is left. A signal that would leave no card contradicts a more trusted one and is set aside. When no signal is readable, image similarity ranks the whole gallery.
+- **Weighted score:** the rule loses cards it shouldn't (see [Results](#combined-signals-1)), so there is also a score that rules no card out: cosine similarity, plus 0.4 times the name similarity, plus 0.2 if the points match, plus 0.1 if the color matches (`WEIGHTS`). An unreadable signal adds nothing. The variant "every name reading" also counts name readings below the threshold.
+- **Top 5:** always the first five cards of the whole ranking, so in the rule the other cards follow the ones left. The strict top 5 counts only the cards left. The score has no strict one, since it rules no card out.
+- **Tuning:** the order and the weights were chosen on the tuning half, one set for both image setups. The report shows both halves, and a sweep of the order, the name threshold and margin, and each weight.
+- **Gallery limited to some sets:** the galleries of `--gallery-sizes`. The signals see only the cards of the gallery too: a name is matched against its names alone.
+
+```sh
+export EASYOCR_MODULE_PATH=~/.cache/atlas-recognition/easyocr
+systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
+  ~/.cache/atlas-recognition/venv/bin/python tools/recognition/combined_signals.py
+```
+
+Options: `--data`, `--out` (default `tools/recognition/out/combined`), `--images` (default both setups), `--readings` (a `readings-<reader>.json` of `name_reading.py` on the same photos, instead of running EasyOCR), `--min-visible` and `--batch`. It writes the report, and the readings when it runs the reader.
+
 ## Lint
 
 CI checks the scripts with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. From `tools/recognition`:
@@ -260,7 +278,7 @@ With step 1's setup, both signals fix 230 top-1 misses and break 11 hits. With t
 - **Frame threshold and patches matter most.** Too low, Ages and other cards without a frame get a color, and with the best setup the signal hurts (83.8% against 84.1% with images alone on this half). With 3 patches instead of 5 it hurts too (83.8%).
 - **Little effect:** a points margin from 0 to 0.06, a share from 0.6 to 0.9 and a gray limit from 0.15 to 0.3 move the top-1 by under 0.6 points.
 - **`--exact`** leaves 111 cards instead of 134, but drops the true card 24 times instead of 15: better with step 1 (68.8%), worse with the best setup (85.4%).
-- **Color dropped more on the check half** (15) than on the tuning half (7), at the same settings. The halves have different light: most drops are in `aft_lounge` photos, which scene A has only in the check half.
+- **Color dropped more on the check half** (15) than on the tuning half (7), at the same settings. The halves have different light (see the limits of the [combined signals](#combined-signals-1)): most drops are in `aft_lounge` photos, which scene A has only in the check half.
 
 **The white line pays off:** without it (raw colors everywhere, the same gray limit as beside a gold line) color drops 31 traits instead of 16.
 
@@ -273,3 +291,106 @@ Limits:
 - **A few circles labelled visible are not:** of the 20 unread ones, 8 are mostly or fully covered by another card in scene B, although `points_circle.visible` is true. The labels, not the reader, are wrong there: the generator lays both cards of scene B at the same height, so where they overlap the render may show one on top while the label counts both as visible. The corners are right.
 - **Fixed constants:** the frame hues, the gray and gold limits, and the number box (its size, shift, shade blur and color channel) were set while looking at all queries, not only the tuning half. Points thresholds from 0.4 to 0.8 were also seen on all queries before the tuning half chose one.
 - The corners are the labelled ones. Corner error moves the circle and the frame lines too, and isn't measured here.
+
+### Combined Signals
+
+The same 1,745 queries at the default options. Right id, over all queries; the last column is the top-1 on the check half:
+
+| Step 1's setup (DINOv2 small) | top-1 | top-5 | top-5 strict | top-1, check half |
+| --- | --- | --- | --- | --- |
+| image alone | 61.5% | 77.5% | – | 63.1% |
+| with name | 89.9% | 94.0% | 93.3% | 89.9% |
+| with points | 68.4% | 84.1% | 84.1% | 70.9% |
+| with color | 67.7% | 84.5% | 84.5% | 68.1% |
+| rule, without color | 90.8% | 95.2% | 94.5% | 91.1% |
+| rule | 91.9% | 96.0% | 95.3% | 91.7% |
+| weighted score, without color | 91.5% | 95.8% | – | 92.1% |
+| weighted score | 92.8% | 96.6% | – | 92.9% |
+| weighted score, every name reading | 93.6% | 97.1% | – | 93.8% |
+
+| Best setup of #305 (DINOv2 base) | top-1 | top-5 | top-5 strict | top-1, check half |
+| --- | --- | --- | --- | --- |
+| image alone | 84.5% | 94.0% | – | 84.1% |
+| with name | 92.9% | 97.8% | 96.4% | 93.1% |
+| with points | 88.5% | 96.3% | 96.3% | 88.8% |
+| with color | 86.6% | 95.0% | 95.0% | 86.4% |
+| rule, without color | 93.8% | 98.2% | 97.0% | 93.9% |
+| rule | 94.2% | 98.0% | 96.8% | 93.9% |
+| weighted score, without color | 95.0% | 98.5% | – | 95.5% |
+| weighted score | 95.6% | 98.3% | – | 95.9% |
+| weighted score, every name reading | 95.9% | 98.7% | – | 96.3% |
+
+By scene and flash, top-1 / top-5:
+
+| Split | n | step 1 alone | rule | weighted score | best of #305 alone | rule | weighted score |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| overall | 1745 | 61.5% / 77.5% | 91.9% / 96.0% | 92.8% / 96.6% | 84.5% / 94.0% | 94.2% / 98.0% | 95.6% / 98.3% |
+| scene A | 1001 | 57.4% / 74.2% | 92.5% / 95.6% | 93.3% / 96.4% | 84.3% / 94.0% | 94.8% / 98.1% | 96.3% / 98.6% |
+| scene B | 744 | 66.9% / 82.0% | 91.0% / 96.5% | 92.1% / 96.9% | 84.7% / 94.1% | 93.3% / 97.8% | 94.8% / 98.0% |
+| flash | 348 | 58.1% / 71.8% | 90.5% / 94.8% | 90.8% / 94.8% | 80.2% / 91.1% | 92.2% / 97.1% | 92.8% / 97.4% |
+| no flash | 1397 | 62.4% / 79.0% | 92.2% / 96.3% | 93.3% / 97.1% | 85.5% / 94.8% | 94.6% / 98.2% | 96.4% / 98.6% |
+| scene A, flash | 202 | 54.0% / 69.8% | 91.6% / 95.0% | 92.1% / 95.5% | 82.7% / 93.6% | 94.1% / 97.5% | 94.6% / 98.0% |
+| scene B, flash | 146 | 63.7% / 74.7% | 89.0% / 94.5% | 89.0% / 93.8% | 76.7% / 87.7% | 89.7% / 96.6% | 90.4% / 96.6% |
+| tuning half | 873 | 59.9% / 76.9% | 92.0% / 96.9% | 92.7% / 97.4% | 84.9% / 95.1% | 94.4% / 98.4% | 95.4% / 98.7% |
+| check half | 872 | 63.1% / 78.2% | 91.7% / 95.1% | 92.9% / 95.9% | 84.1% / 93.0% | 93.9% / 97.6% | 95.9% / 97.9% |
+
+A card with the true name under another id (Kidney, Swarm) counts as a miss here. At top-1 it happens 20 times with the rule and 21 with the score on step 1's setup, 27 and 28 on the best one.
+
+**Use of each signal by the rule:**
+
+| Split | points used | name used | color used | no signal | cards left, if any used | true card dropped |
+| --- | --- | --- | --- | --- | --- | --- |
+| overall | 52.8% | 87.2% | 62.2% | 4.9% | 6.2 | 2.0% (35) |
+| scene A | 40.1% | 89.8% | 62.4% | 4.9% | 6.1 | 2.1% (21) |
+| scene B | 70.0% | 83.6% | 62.0% | 5.0% | 6.4 | 1.9% (14) |
+| flash | 56.9% | 85.6% | 61.8% | 5.2% | 6.7 | 1.1% (4) |
+| no flash | 51.8% | 87.5% | 62.3% | 4.9% | 6.1 | 2.2% (31) |
+| tuning half | 51.7% | 87.4% | 62.8% | 4.6% | 5.5 | 1.3% (11) |
+| check half | 54.0% | 86.9% | 61.7% | 5.3% | 7.0 | 2.8% (24) |
+
+**The rule drops the true card** on 35 queries (2.0%): 26 by the name, 7 by color and 2 by points. It sets the name aside 8 times and color 21 times, for contradicting a more trusted signal. The score fixes 26 top-1 misses of the rule on the best setup and breaks none; on step 1's setup it fixes 19 and breaks 3. A rule with a stricter name (threshold 0.7, margin 0.2, among the best on the tuning half with the best setup) reaches 95.0% on the check half there, against 95.9% for the score, but falls to 91.4% with step 1's setup, against 92.9%.
+
+**Color,** added to the other signals: in the rule it fixes 20 top-1 misses and breaks 2 on step 1's setup, and fixes 11 and breaks 4 on the best one, where top-5 falls slightly and the check half gains nothing. In the score it fixes 25 and breaks 2, and fixes 13 and breaks 2.
+
+**By which signals were readable,** top-1 / top-5:
+
+| Readable | n | step 1 alone | weighted score | best of #305 alone | weighted score |
+| --- | --- | --- | --- | --- | --- |
+| name | 1529 | 63.4% / 79.5% | 97.7% / 99.4% | 86.3% / 95.0% | 98.0% / 99.6% |
+| no name | 216 | 47.7% / 63.9% | 58.3% / 77.3% | 71.3% / 87.0% | 79.2% / 89.4% |
+| only name + points + color | 722 | 59.7% / 76.3% | 97.4% / 99.2% | 84.2% / 93.9% | 97.0% / 99.4% |
+| only name + points | 101 | 70.3% / 86.1% | 100.0% / 100.0% | 83.2% / 95.0% | 99.0% / 100.0% |
+| only name + color | 269 | 59.9% / 77.3% | 98.9% / 99.6% | 90.3% / 97.8% | 99.3% / 100.0% |
+| only name | 437 | 70.3% / 84.4% | 96.8% / 99.3% | 88.1% / 95.2% | 98.6% / 99.5% |
+| only points + color | 85 | 42.4% / 61.2% | 67.1% / 91.8% | 72.9% / 90.6% | 87.1% / 96.5% |
+| only points | 14 | 42.9% / 57.1% | 64.3% / 71.4% | 71.4% / 85.7% | 78.6% / 100.0% |
+| only color | 31 | 48.4% / 58.1% | 45.2% / 61.3% | 67.7% / 90.3% | 80.6% / 83.9% |
+| nothing | 86 | 53.5% / 69.8% | 53.5% / 69.8% | 70.9% / 82.6% | 70.9% / 82.6% |
+
+With every signal, the small model passes the large one alone (92.8% against 84.5% at top-1), and stays 2.9 points behind the large one with the same signals (95.6%). Where the name is readable the gap is 0.3 points; where it isn't, it is 20.8 points (58.3% against 79.2%).
+
+**Gallery limited to some sets,** top-1 / top-5, always with the query's own set. The report also has each set alone and Classic plus one expansion:
+
+| Sets | mean cards | step 1 alone | rule | weighted score | best of #305 alone | rule | weighted score |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 126 | 70.2% / 87.1% | 94.6% / 98.2% | 95.0% / 98.3% | 88.9% / 97.3% | 96.5% / 99.1% | 97.0% / 99.3% |
+| 2 | 207 | 68.0% / 85.0% | 93.8% / 97.6% | 94.2% / 97.8% | 87.8% / 96.6% | 96.2% / 99.0% | 96.7% / 99.1% |
+| 3 | 289 | 66.1% / 83.6% | 93.5% / 97.2% | 93.9% / 97.5% | 87.4% / 96.2% | 96.0% / 98.7% | 96.6% / 98.9% |
+| 5 | 464 | 64.9% / 81.0% | 93.1% / 97.0% | 93.6% / 97.1% | 86.8% / 95.5% | 95.7% / 98.5% | 96.4% / 98.7% |
+| 7 | 647 | 63.2% / 79.2% | 92.7% / 96.6% | 93.3% / 96.7% | 85.5% / 95.0% | 95.0% / 98.3% | 96.0% / 98.5% |
+| 10 | 902 | 61.5% / 77.5% | 91.9% / 96.0% | 92.8% / 96.6% | 84.5% / 94.0% | 94.2% / 98.0% | 95.6% / 98.3% |
+
+**Main confusions left:** no pair stands out: the most common ones happen twice. With the score on the best setup, 48 top-1 misses are wrong names. In 42 of them the name was not readable; 18 are between cards of the same set and 30 between cards of the same card type. The two repeated pairs are Summer Nightflower Island taken for Nightflower Island, and Someone's Trash for Twisters. On step 1's setup there are 105 wrong names, 89 of them without a readable name.
+
+**The weights** sit in a flat part of the sweep: with the name between 0.3 and 0.5, points between 0.05 and 0.3, or color between 0.05 and 0.15, one changed at a time, the top-1 moves by under 0.5 points on either half and setup.
+
+Limits:
+
+- **The halves aren't random samples.** The generator alternates light and playmat by photo number, and the halves take every other photo. So within a scene each half has only 2 of the 4 light setups, and in scene B only the check half has a playmat. Flash goes with the light, so its share differs too. A half is a different condition, not a repeat of the other. The choice doesn't depend on that split. In a one-off check, which the script doesn't include, on 1,000 random halves, the weighted score with these weights beat the rule every time, even with the rule's order and name threshold refitted on each half (by 0.7 to 2.0 points of top-1 in 90% of them).
+- Both halves come from the same cards and generator, so neither says anything about real photos, where the weights may need another fit.
+- The thresholds of the points and color readers are the ones chosen for each signal alone. Only the name's were swept in the combination.
+- The best setup of #305 is its best at top-5 for the image alone. Its best top-1 came from the patch mean on the art area (85.4% / 93.9%, against 84.5% / 94.0%), which wasn't tried in the combination.
+- A few constants of the points and color readers were set on all queries (see [their limits](#points-circle-and-frame-color-1)), so the check half isn't fully unseen for them.
+- "Every name reading" was compared on all queries, with the weights chosen without it.
+- Few queries have only points (14) or only color (31) readable, so those rows are rough.
+- The corners are the labelled ones. Corner error affects every signal at once, and isn't measured here.

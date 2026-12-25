@@ -46,6 +46,12 @@ def read_json(path):
         return json.load(f)
 
 
+def older_than_photos(path, data, queries):
+    """Whether results saved per photo are from before the photos: tools/synth writes a new data set under the same
+    names, so the names alone don't show it."""
+    return os.path.getmtime(path) < max(os.path.getmtime(f"{data}/final/{q['image']}") for q in queries)
+
+
 def load_cards():
     cards = [c for f in sorted(glob.glob(f"{ASSETS}/*/cards.json")) for c in read_json(f)]
     return {c["id"]: c for c in cards}
@@ -239,35 +245,47 @@ def similarities(model, data, queries, cards, device, batch, boxes, pools):
     return sims
 
 
-def gallery_sizes(queries, ids, cards, sims):
-    """Accuracy with the gallery limited to some sets, always including the query's own set.
+def galleries(queries, ids, cards):
+    """Galleries limited to some sets, always including the query's own set, as (label, query indexes, mask of those
+    queries x cards).
 
     Each set alone; Classic plus one expansion, for the queries of either; and growing set counts: the query's set
     plus the next sets in the alphabetical order of their folders, wrapping around, up to all of them."""
     sets = list(dict.fromkeys(cards[i]["set"] for i in ids))
     col_set = np.array([cards[i]["set"] for i in ids])
 
-    def accuracy(label, picks):
-        rows, size = [], []
-        for qi, allowed in picks:
-            mask = torch.from_numpy(~np.isin(col_set, list(allowed)))
-            s = sims[qi].clone()
-            s[mask] = -float("inf")
-            rows += score([queries[qi]], ids, cards, s[None])
-            size.append(int((~mask).sum()))
-        return {"gallery": label, "mean cards": round(float(np.mean(size)), 1), **rates(rows)}
+    found = []
+
+    def add(label, picks):
+        # A small data set may have no query for a gallery.
+        if picks:
+            allowed = np.array([np.isin(col_set, list(names)) for _, names in picks])
+            found.append((label, [qi for qi, _ in picks], allowed))
 
     query_set = [cards[q["id"]]["set"] for q in queries]
-    table = [
-        accuracy(f"{s} alone", [(i, {s}) for i, o in enumerate(query_set) if o == s]) for s in sets if s in query_set
-    ]
+    for s in sets:
+        add(f"{s} alone", [(i, {s}) for i, o in enumerate(query_set) if o == s])
     for s in sets:
         if s != "classic":
             picks = [(i, {"classic", s}) for i, o in enumerate(query_set) if o in ("classic", s)]
-            table.append(accuracy(f"classic + {s}", picks))
+            add(f"classic + {s}", picks)
     for k in range(1, len(sets) + 1):
         picks = [(i, {sets[(sets.index(o) + d) % len(sets)] for d in range(k)}) for i, o in enumerate(query_set)]
-        table.append(accuracy(f"{k} sets", picks))
+        add(f"{k} sets", picks)
+    return found
+
+
+def limit_gallery(sims, at, allowed):
+    """The similarities of the queries at the given indexes, with the cards outside their gallery ranked last."""
+    return sims[at].masked_fill(torch.from_numpy(~allowed), -float("inf"))
+
+
+def gallery_sizes(queries, ids, cards, sims):
+    """Accuracy with each of the limited galleries."""
+    table = []
+    for label, at, allowed in galleries(queries, ids, cards):
+        rows = score([queries[i] for i in at], ids, cards, limit_gallery(sims, at, allowed))
+        table.append({"gallery": label, "mean cards": round(float(allowed.sum(1).mean()), 1), **rates(rows)})
     return table
 
 

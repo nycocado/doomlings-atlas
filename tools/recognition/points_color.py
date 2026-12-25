@@ -224,10 +224,6 @@ def read_signals(data, queries, templates):
     return np.array(sims), np.array(patches)
 
 
-def true_in(queries, cards, matches):
-    return matches[np.arange(len(queries)), nr.true_columns(queries, cards)]
-
-
 def judge(readings, truth):
     """Per query: whether there is a reading, and whether it is the true one."""
     read = np.array([r is not None for r in readings])
@@ -279,7 +275,7 @@ def groups(queries, cards):
 
 
 def signal_report(queries, cards, read, right, matches, base, special):
-    kept = true_in(queries, cards, matches)
+    kept = nr.true_in(queries, cards, matches)
     parts = {k: p & base for k, p in nr.splits(queries).items()} | special
     parts["all queries"] = np.ones(len(queries), bool)
     return {k: signal_row(p, read, right, matches, kept) for k, p in parts.items()}
@@ -293,7 +289,7 @@ def sweep(queries, cards, base, truth, images, variants):
     rows = []
     for label, (readings, matches) in variants:
         read, right = judge(readings, truth)
-        kept = true_in(queries, cards, matches)
+        kept = nr.true_in(queries, cards, matches)
         top1 = {s: nr.combine(i, matches).argmax(1).numpy() == true for s, i in images.items()}
         for half, part in (("tuning", tuning), ("check", ~tuning)):
             r = signal_row(part & base, read, right, matches, kept)
@@ -309,12 +305,9 @@ def combined_report(queries, cards, image_sims, signals):
     and at top-5, even when few cards are left. An unreadable signal leaves the whole gallery."""
 
     def outcome(matches):
-        rows = zs.score(queries, list(cards), cards, image_sims if matches is None else nr.combine(image_sims, matches))
-        o = {k: np.array([r[k] == zs.CORRECT for r in rows]) for k in ("top1", "top5")}
-        if matches is None:
-            return o
-        in_reach = true_in(queries, cards, matches) | ~matches.any(1)
-        return {k: v & in_reach for k, v in o.items()}
+        # With matches first, a top-1 hit is always one of them, so only the top 5 has a strict form.
+        o = nr.outcome(queries, cards, image_sims, matches)
+        return {"top1": o["top1"], "top5": o["top5" if matches is None else "top5 strict"]}
 
     results = {"image alone": outcome(None), **{k: outcome(m) for k, m in signals.items()}}
     alone = results["image alone"]["top1"]
