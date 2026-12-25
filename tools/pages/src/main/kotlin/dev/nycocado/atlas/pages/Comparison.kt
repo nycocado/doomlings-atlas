@@ -31,7 +31,7 @@ data class Shot(
                 variant.replace("%", "").replace(Regex("[^A-Za-z0-9]+"), "-"),
                 if (isBefore) "before" else "",
             )
-        return "images/" + parts.filter(String::isNotEmpty).joinToString("-") + ".png"
+        return "images/" + parts.map { it.trim('-') }.filter(String::isNotEmpty).joinToString("-") + ".png"
     }
 }
 
@@ -76,6 +76,13 @@ data class Comparison(
     val pr: Int? = null,
 ) {
     fun change(id: String) = changes.first { it.id == id }
+
+    /** The images of [screen] that exist only before or only after, which no change shows. */
+    fun alone(screen: Screen) =
+        screen.shots.map(shots::get).filter { it.status == Status.NEW || it.status == Status.GONE }
+
+    /** Whether the page has a place for [screen] itself. The others are named where their changes are shown. */
+    fun isShown(screen: Screen) = screen.changes.isNotEmpty() || alone(screen).isNotEmpty()
 }
 
 /** What the file name of a saved image says: `<Preview>Screenshot[_<name of the preview>]_<hash>_<index>.png`. */
@@ -129,11 +136,13 @@ fun compare(
     versions: List<Version>,
     unchanged: List<String> = emptyList(),
 ): Comparison {
+    val names = Names(versions.map { it.afterPath ?: it.beforePath!! } + unchanged)
     val found =
-        versions
-            .map(
-                ::look,
-            ).sortedWith(compareBy(Looked::screen).thenBy(ShotName.byVariant) { it.shot.variant })
+        withOwnFiles(
+            versions
+                .map { look(it, names) }
+                .sortedWith(compareBy(Looked::screen).thenBy(ShotName.byVariant) { it.shot.variant }),
+        )
     val shots = found.map { it.shot }
     val groups = Groups(found).all()
     val homes = homes(groups, shots)
@@ -157,14 +166,44 @@ fun compare(
                 own,
                 changes.filter { it.screen == name }.map { it.id },
                 unchanged
-                    .map(
-                        ShotName::of,
-                    ).filter { it.screen == name }
+                    .map(names::of)
+                    .filter { it.screen == name }
                     .map { it.variant }
                     .sortedWith(ShotName.byVariant),
             )
         }
     return Comparison(shots, changes, screens)
+}
+
+/** The names of saved images, with the file of the test too where two files have a preview with the same name. */
+private class Names(
+    paths: List<String>,
+) {
+    private val repeated =
+        paths
+            .groupBy({ ShotName.of(it).screen }, { it.substringBeforeLast('/') })
+            .filterValues { it.distinct().size > 1 }
+            .keys
+
+    fun of(path: String): ShotName {
+        val name = ShotName.of(path)
+        if (name.screen !in repeated) return name
+        return name.copy(screen = path.substringBeforeLast('/').substringAfterLast('/') + "." + name.screen)
+    }
+}
+
+/** Numbers the variants that only the hash in the name of their files tells apart, or one would replace the other. */
+private fun withOwnFiles(found: List<Looked>): List<Looked> {
+    val taken = mutableSetOf<String>()
+    return found.map { looked ->
+        val shot = looked.shot
+        val own =
+            generateSequence(1) { it + 1 }
+                .map { if (it == 1) shot else shot.copy(variant = "${shot.variant} ($it)".trim()) }
+                .first { listOf(it.file(true), it.file(false)).none(taken::contains) }
+        taken += listOf(own.file(true), own.file(false))
+        Looked(own, looked.differences)
+    }
 }
 
 /** A difference of one image, with what its pixels look like, which tells the same change in two screens. */
@@ -181,9 +220,12 @@ private class Looked(
     val screen get() = shot.screen
 }
 
-private fun look(version: Version): Looked {
+private fun look(
+    version: Version,
+    names: Names,
+): Looked {
     val path = version.afterPath ?: version.beforePath!!
-    val name = ShotName.of(path)
+    val name = names.of(path)
     val before = version.beforePath?.let { Raster.read(version.before()) }
     val after = version.afterPath?.let { Raster.read(version.after()) }
     val same = before != null && after != null && before.size == after.size && before.pixels.contentEquals(after.pixels)
@@ -195,7 +237,7 @@ private fun look(version: Version): Looked {
             same -> Status.SAME
             else -> Status.CHANGED
         }
-    val renamed = version.beforePath?.takeIf { version.afterPath != null && ShotName.of(it) != name }
+    val renamed = version.beforePath?.takeIf { version.afterPath != null && ShotName.of(it) != ShotName.of(path) }
     return Looked(
         Shot(
             name.screen,

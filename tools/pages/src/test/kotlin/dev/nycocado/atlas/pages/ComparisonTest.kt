@@ -190,4 +190,26 @@ class ComparisonTest {
 
         assertEquals(listOf("dark"), comparison.screens.single().unchanged)
     }
+
+    @Test
+    fun previewsWithTheSameNameInTwoFilesAreTwoScreens() {
+        val comparison =
+            compare(
+                listOf(new("CardTestKt/AboutScreenshot$DAY"), new("GameTestKt/AboutScreenshot$DAY")),
+                unchanged = listOf("dir/GameTestKt/AboutScreenshot$NIGHT"),
+            )
+
+        assertEquals(listOf("CardTestKt.About", "GameTestKt.About"), comparison.screens.map { it.name })
+        assertEquals(listOf(emptyList(), listOf("dark")), comparison.screens.map { it.unchanged })
+        assertEquals(2, comparison.shots.distinctBy { it.file(false) }.size)
+    }
+
+    @Test
+    fun variantsThatOnlyTheHashTellsApartHaveAFileEach() {
+        val comparison =
+            compare(listOf(new("AboutScreenshot$DAY"), new("AboutScreenshot_Light_ffffffff_0.png")))
+
+        assertEquals(listOf("About"), comparison.screens.map { it.name })
+        assertEquals(2, comparison.shots.distinctBy { it.file(false) }.size)
+    }
 }

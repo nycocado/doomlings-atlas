@@ -35,7 +35,8 @@ class PageTest {
         blocks: String,
         more: String = "",
     ) = folder.resolve("page.json").writeText(
-        """{"kind": "report", "title": "A title", "commit": "abc1234", "summary": {"title": "The end"}, $more "blocks": [$blocks]}""",
+        """{"kind": "report", "title": "A title", "commit": "abc1234", "summary": {"title": "The end"},
+            ${if ("\"source\"" in more) "" else """"source": {},"""} $more "blocks": [$blocks]}""",
     )
 
     private fun built(): JsonObject {
@@ -222,9 +223,9 @@ class PageTest {
 
         val image = built().at("blocks", 0, "images", 0)
 
-        assertEquals("img/shots-a-light.png", image.text("src"))
+        assertEquals("img/shots/a-light.png", image.text("src"))
         assertEquals("[400,800]", image.at("size").toString())
-        assertTrue(folder.resolve("page/img/shots-a-light.png").isFile)
+        assertTrue(folder.resolve("page/img/shots/a-light.png").isFile)
     }
 
     @Test
@@ -326,5 +327,285 @@ class PageTest {
         page("""{"type": "diagram", "arrows": ["a -> a: again"]}""")
 
         assertContains(problem(), "itself")
+    }
+
+    /** Compares images of 400x800 where [changed] have the same icon in another color, and builds the page. */
+    private fun builtOf(
+        changed: List<String> = emptyList(),
+        new: List<String> = emptyList(),
+        gone: List<String> = emptyList(),
+        same: List<String> = emptyList(),
+        unchanged: List<String> = emptyList(),
+        texts: String = "",
+    ): List<JsonElement> {
+        val versions =
+            changed.map { version("dir/$it", "dir/$it", screen(), screen().fill(Box(100, 500, 40, 40), RED)) } +
+                new.map { version(null, "dir/$it", after = screen()) } +
+                gone.map { version("dir/$it", null, before = screen()) } +
+                same.map { version("dir/$it", "dir/$it", screen(), screen()) }
+        val comparison = compare(versions, unchanged.map { "dir/$it" }).copy(base = "1111111", head = "2222222")
+        save(comparison, versions, folder)
+        page("""{"type": "comparison"}""", """"texts": {$texts},""")
+        return built().at("blocks").jsonArray
+    }
+
+    private fun List<JsonElement>.item(id: String) = single { it.jsonObject.string("source") == id }
+
+    private val large = "FontScale200Screenshot_7a166d08_0.png"
+
+    @Test
+    fun aNewVariantOfAScreenWhoseChangeIsShownElsewhereIsOnThePage() {
+        val blocks =
+            builtOf(
+                changed = listOf("Dock$DAY", "DockLarge$DAY", "Dock_Dark_d19fbf1f_0.png"),
+                new = listOf("DockLarge$large"),
+            )
+
+        val item = blocks.item("DockLarge")
+
+        assertEquals("img/DockLarge-200.png", item.text("blocks", 0, "images", 0, "src"))
+        assertContains(item.at("facts").toString(), "[[1]]")
+    }
+
+    @Test
+    fun variantsThatCameAndWentAreOnThePage() {
+        val blocks =
+            builtOf(
+                new = listOf("Renamed$DAY", "Extra$large"),
+                gone = listOf("Renamed_Day_b29dc7a7_0.png"),
+                same = listOf("Extra$DAY"),
+            )
+
+        assertEquals(
+            listOf("img/Renamed-light.png", "img/Renamed-day-before.png"),
+            blocks
+                .item("Renamed")
+                .at("blocks", 0, "images")
+                .jsonArray
+                .map { it.text("src") },
+        )
+        assertEquals("img/Extra-200.png", blocks.item("Extra").text("blocks", 0, "images", 0, "src"))
+    }
+
+    @Test
+    fun aScreenThatOnlyGainsOrLosesAVariantIsNeitherNewNorGone() {
+        val blocks =
+            builtOf(
+                new = listOf("About$large"),
+                gone = listOf("Notice$large"),
+                unchanged = listOf("About$DAY", "Notice$DAY"),
+            )
+
+        assertEquals(emptyList(), blocks.filter { it.text("type") == "gallery" })
+        assertEquals("Mudou", blocks.item("About").text("chip", "text"))
+        assertEquals("200% · Saiu", blocks.item("Notice").text("blocks", 0, "images", 0, "label"))
+    }
+
+    @Test
+    fun aNewVariantOfAChangedScreenCanHavePoints() {
+        val blocks =
+            builtOf(
+                changed = listOf("About$DAY"),
+                new = listOf("About$large"),
+                texts =
+                    """"About": {"title": "A", "points": [{"text": "Cut", "image": "200%", "at": [9, 9, 50, 50]}]}""",
+            )
+
+        val points = blocks.item("About").at("blocks", 1, "points").jsonArray
+
+        assertEquals("0", points.single().text("image"))
+    }
+
+    @Test
+    fun pointsThatHaveNoImageToBeOnAreAProblem() {
+        val problem =
+            assertFailsWith<Problem> {
+                builtOf(
+                    changed = listOf("About$DAY"),
+                    texts = """"About": {"title": "A", "points": [{"text": "Cut"}]}""",
+                )
+            }
+
+        assertContains(problem.message.orEmpty(), "texts.About.points")
+    }
+
+    @Test
+    fun anImageOfTheComparisonThatIsNowhereOnThePageIsNamed() {
+        val comparison = comparison()
+        val blocks = comparisonBlocks(comparison, Texts(JsonObject(emptyMap())), Words.of("en"))
+        assertEquals(emptyList(), unaccounted(comparison, blocks))
+
+        val table = blocks.filter { it.text("type") == "table" }
+
+        assertEquals(
+            listOf(
+                "images/About-light-before.png",
+                "images/About-light.png",
+                "images/AboutUpdate-light-before.png",
+                "images/AboutUpdate-light.png",
+                "images/Score-light.png",
+                "images/Token-light.png",
+            ),
+            unaccounted(comparison, table).sorted(),
+        )
+    }
+
+    @Test
+    fun aComparisonThatThePageDoesntShowIsAProblem() {
+        comparison()
+        page("""{"type": "text", "text": "Nothing."}""")
+
+        assertContains(problem(), "comparison")
+    }
+
+    @Test
+    fun aComparisonInsideAnItemIsAProblem() {
+        comparison()
+        page("""{"type": "comparison"}, {"type": "item", "title": "A", "blocks": [{"type": "comparison"}]}""")
+
+        assertContains(problem(), "blocks[1].blocks[0]")
+    }
+
+    @Test
+    fun aComparisonWithNothingLeftSaysSo() {
+        save(compare(emptyList()).copy(base = "1111111", head = "2222222"), emptyList(), folder)
+        page("""{"type": "comparison"}""")
+
+        assertEquals(listOf("text"), built().at("blocks").jsonArray.map { it.text("type") })
+    }
+
+    @Test
+    fun aDoubtWithoutWordsIsNamed() {
+        val ids = comparison().changes.map { it.id }
+        page(
+            """{"type": "comparison"}""",
+            """"texts": {"About": {"title": "About"}, "${ids[0]}": {"text": "", "doubt": true}, "${ids[1]}": "Second.",
+                "Score": {"title": "Score", "points": [{"text": ""}]}, "Token": {"title": "Token"}},""",
+        )
+
+        assertEquals(listOf(ids[0], "Score.points[0].text"), build(folder, source).missing)
+    }
+
+    @Test
+    fun bracketsInCodeAreCode() {
+        val line = "if [[ -z \"\$TAG\" ]]; then"
+        page("""{"type": "code", "path": "a.sh", "lines": "1"}""")
+
+        build(folder, Source(source.root, source.url) { _, _ -> "$line\n" })
+
+        assertContains(folder.resolve("page/data.js").readText(), "[[ -z ")
+    }
+
+    @Test
+    fun codeWithoutItsLinesIsAProblem() {
+        val wrong =
+            listOf(""""path": "a/B.kt"""", """"lines": "1-2"""", """"note": "why"""", """"path": "", "lines": """"")
+        for (keys in wrong) {
+            page("""{"type": "code", $keys}""")
+
+            assertContains(problem(), "blocks[0]")
+        }
+    }
+
+    private fun pair(point: String): JsonElement {
+        saveImage("old.png")
+        saveImage("new.png")
+        page(
+            """{"type": "pair", "images": [{"label": "Light", "before": "old.png", "after": "new.png"}],
+                "points": [{"text": "A.", $point}]}""",
+        )
+        return built().at("blocks", 0, "points", 0)
+    }
+
+    @Test
+    fun aPointOnOneSideOfAPairIsNotMarkedOnTheOther() {
+        val after = pair(""""at": [10, 10, 50, 50], "only": "after"""")
+        assertEquals("[[10,10,50,50]] [null]", "${after.at("at")} ${after.at("atBefore")}")
+
+        val before = pair(""""at": [10, 10, 50, 50], "only": "before"""")
+        assertEquals("[null] [[10,10,50,50]]", "${before.at("at")} ${before.at("atBefore")}")
+    }
+
+    @Test
+    fun aPlaceThatMovedIsEnlargedWhereItWas() {
+        val point = pair(""""at": [20, 700, 100, 40], "atBefore": [20, 100, 100, 40], "image": "Light"""")
+
+        assertEquals(cropAround(Box(20, 700, 100, 40), Size(400, 800)).let(::json), point.at("crop", 0))
+        assertEquals(cropAround(Box(20, 100, 100, 40), Size(400, 800)).let(::json), point.at("cropBefore", 0))
+    }
+
+    @Test
+    fun aPointWithFewerPlacesThanImagesIsAProblem() {
+        saveImage("a.png")
+        val images = """{"label": "A", "src": "a.png"}, {"label": "B", "src": "a.png"}"""
+        page("""{"type": "images", "images": [$images], "points": [{"text": "A.", "at": [[1, 1, 9, 9]]}]}""")
+
+        assertContains(problem(), "1 places for 2 images")
+    }
+
+    @Test
+    fun imagesWithSimilarPathsStayApart() {
+        saveImage("light/score.png")
+        saveImage("light-score.png", screen().fill(Box(0, 0, 9, 9), RED))
+        page("""{"type": "gallery", "images": [{"src": "light/score.png"}, {"src": "light-score.png"}]}""")
+        val shown = built().at("blocks", 0, "images").jsonArray.map { it.text("src") }
+        assertEquals(2, shown.distinct().size)
+
+        saveImage("a.png")
+        saveImage("images/a.png", screen().fill(Box(0, 0, 9, 9), RED))
+        page("""{"type": "gallery", "images": [{"src": "a.png"}, {"src": "images/a.png"}]}""")
+        assertContains(problem(), "images/a.png")
+    }
+
+    @Test
+    fun aPageSaysWhatItIsAboutOrThatItIsAboutNothing() {
+        folder.resolve("page.json").writeText(
+            """{"kind": "report", "title": "A", "commit": "abc1234", "summary": {"title": "B"}, "blocks": []}""",
+        )
+        assertContains(build(folder, source).missing.single(), "source")
+
+        page("", """"source": {},""")
+        assertEquals(emptyList(), build(folder, source).missing)
+        assertTrue("source" !in built())
+    }
+
+    @Test
+    fun aMockupIsPublishedWithWhatItWasDrawnFrom() {
+        fun mockup() =
+            page("").also {
+                folder.resolve("page.json").apply { writeText(readText().replace("\"report\"", "\"mockup\"")) }
+            }
+        mockup()
+        assertContains(build(folder, source).missing.single(), "drawing")
+
+        folder.resolve("drawing/fonts").mkdirs()
+        folder.resolve("drawing/mockup.html").writeText("<p>16px</p>")
+        folder.resolve("drawing/fonts/a.ttf").writeText("font")
+        val built = build(folder, source)
+
+        assertEquals(emptyList(), built.missing)
+        assertEquals("<p>16px</p>", folder.resolve("page/drawing/mockup.html").readText())
+        assertContains(built.toPublish, "drawing/fonts/a.ttf")
+    }
+
+    @Test
+    fun aPathOfThisMachineInTheDrawingIsRefused() {
+        page("")
+        folder.resolve("drawing").mkdirs()
+        folder.resolve("drawing/mockup.html").writeText("<img src='${System.getProperty("user.home")}/a.png'>")
+
+        assertContains(problem(), "drawing/mockup.html")
+    }
+
+    @Test
+    fun typeAndSpacingComeFromTheTokens() {
+        page("")
+        build(folder, source)
+
+        val css = folder.resolve("page/tokens.css").readText()
+
+        assertContains(css, "--space-4: 16px;")
+        assertContains(css, "--title-lg: 600 22px/28px var(--font-display);")
+        assertContains(css, "--shadow-sticker: 3px 3px 0 light-dark(#23173b, #d9cfee);")
     }
 }

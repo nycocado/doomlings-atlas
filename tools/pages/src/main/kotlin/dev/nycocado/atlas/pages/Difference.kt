@@ -303,7 +303,10 @@ private class Alignment(
 // What jumping to other rows costs, in equal rows: without it, rows all alike match across half the screen.
 private const val JUMP = 8
 
-/** The best list of rows that are in both images in the same order, as pairs of their positions. */
+/**
+ * The best list of rows that are in both images in the same order, as pairs of their positions. Handwritten because Java
+ * and Kotlin have no diff, and the libraries that do look only for the most equal rows: they don't charge for a jump.
+ */
 private fun commonRows(
     old: LongArray,
     new: LongArray,

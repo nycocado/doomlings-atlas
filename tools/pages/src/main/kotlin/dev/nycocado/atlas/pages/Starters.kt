@@ -11,7 +11,12 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
-/** The data a page starts from, every "" being a text to write. */
+private val NUMBERED = Regex("""(\d+)(?:-(.+))?""")
+
+/**
+ * The data a page starts from, every "" being a text to write. [page] is the number of its ticket or PR, alone or with
+ * something after it that tells it from another page of the same one, or a name when there is no number.
+ */
 fun starter(
     kind: String,
     page: String,
@@ -26,10 +31,13 @@ fun starter(
         put("lang", language)
         put("kind", kind)
         put("title", "")
-        page.toIntOrNull()?.let { number ->
+        NUMBERED.matchEntire(page)?.destructured?.let { (number, rest) ->
             putJsonObject("source") {
                 put("kind", if (kind == "before-after") "PR" else "Ticket")
-                put("number", number)
+                put("number", number.toInt())
+            }
+            if (rest.isNotEmpty()) {
+                put("name", "#$number ${words.kinds.getValue(kind).lowercase()} ${rest.replace('-', ' ')}")
             }
         }
         commit?.let { put("commit", it.take(7)) }

@@ -65,7 +65,7 @@ private val page =
         optional = listOf("lang", "name", "description", "source", "commit", "date", "example", "decision", "texts"),
         parts =
             mapOf(
-                "source" to Keys("kind", "number"),
+                "source" to Keys(optional = listOf("kind", "number")),
                 "summary" to Keys("title", optional = listOf("text", "blocks")),
                 "decision" to Keys(optional = listOf("title", "text", "answer")),
             ),
@@ -76,6 +76,9 @@ private val tones = listOf("bad", "on", "off")
 /** Stops at the first thing in the data of a page that the template wouldn't draw, or not as meant. */
 fun check(data: JsonObject) {
     checkKeys(data, page, "")
+    (data["source"] as? JsonObject)?.takeIf { it.size == 1 }?.let {
+        throw Problem("source: a kind and a number, or {} when the page has none")
+    }
     checkBlocks(data["blocks"], "blocks")
     checkBlocks((data["summary"] as? JsonObject)?.get("blocks"), "summary.blocks")
 }
@@ -89,6 +92,9 @@ private fun checkBlocks(
     list.forEachIndexed { index, block ->
         val place = "$at[$index]"
         val type = ((block as? JsonObject)?.get("type") as? JsonPrimitive)?.content
+        if (type == "comparison" && at != "blocks") {
+            throw Problem("$place: a comparison goes in the page's own blocks, not inside another one")
+        }
         val keys =
             blocks[type] ?: throw Problem("$place: no block of type \"$type\", only ${blocks.keys.joinToString()}")
         block as JsonObject
@@ -96,6 +102,11 @@ private fun checkBlocks(
         checkBlocks(block["blocks"], "$place.blocks")
         checkBlocks(block["beside"], "$place.beside")
         if (type == "table") checkRows(block, place)
+        if (type == "code") checkCode(block, place)
+        (block["points"] as? JsonArray)?.forEachIndexed { i, point ->
+            val only = (point as JsonObject).string("only") ?: return@forEachIndexed
+            if (only !in listOf("before", "after")) throw Problem("$place.points[$i]: only is before or after")
+        }
     }
 }
 
@@ -120,6 +131,21 @@ private fun checkKeys(
             is JsonArray -> value.forEachIndexed { i, it -> if (it is JsonObject) checkKeys(it, inner, "$place[$i]") }
             else -> throw Problem("$place: an object goes here")
         }
+    }
+}
+
+private fun checkCode(
+    code: JsonObject,
+    at: String,
+) {
+    val hasPath = !code.string("path").isNullOrBlank()
+    val hasLines = !code.string("lines").isNullOrBlank()
+    // Lines given with the path they are from need the number of the first one, for the link.
+    val isGiven = (code["code"] as? JsonArray)?.isNotEmpty() == true && (!hasPath || "from" in code)
+    if (if (hasLines) !hasPath || "code" in code else !isGiven) {
+        throw Problem(
+            "$at: write the path of the code and its lines, such as \"75-77\", or the lines themselves in code",
+        )
     }
 }
 

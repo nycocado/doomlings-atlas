@@ -10,7 +10,6 @@ fun report(
     buildString {
         val shots = comparison.shots
         val counts = shots.groupingBy { it.status }.eachCount()
-        val screens = comparison.screens.groupBy { statusOf(it, comparison) }
         appendLine("${comparison.head.take(7)} against ${comparison.base.take(7)}, in $folder")
         appendLine(
             "${shots.size} images: ${Status.entries.filter {
@@ -46,10 +45,17 @@ fun report(
                 last = also
             }
         }
-        val rest = comparison.screens - shown.toSet()
-        val covered = rest.filter { screen -> screen.shots.any { shots[it].status == Status.CHANGED } }
+        val covered =
+            (comparison.screens - shown.toSet())
+                .flatMap { it.shots }
+                .map(shots::get)
+                .filter { it.status == Status.CHANGED }
         if (covered.isNotEmpty()) {
-            appendLine("\nNOTHING OF THEIR OWN: ${covered.joinToString { "${it.name} (${variants(it, comparison)})" }}")
+            appendLine("\nNOTHING OF THEIR OWN: the page only names them, under the change they share")
+            appendLine("Each file has the one before beside it, ending in -before.png")
+            for ((screen, own) in covered.groupBy { it.screen }) {
+                appendLine("$screen: ${own.joinToString { it.file(false) }}")
+            }
         }
         for (status in listOf(Status.NEW, Status.GONE)) {
             val own = comparison.screens.filter { screen -> screen.shots.any { shots[it].status == status } }
@@ -63,8 +69,9 @@ fun report(
                 appendLine("${screen.name}: ${files.joinToString()}")
             }
         }
-        screens[Status.SAME]?.let { same ->
-            appendLine("\nSAME PIXELS, only the file differs: ${same.joinToString { it.name }}")
+        val same = shots.filter { it.status == Status.SAME }
+        if (same.isNotEmpty()) {
+            appendLine("\nSAME PIXELS, only the file differs: ${same.joinToString { it.file(false) }}")
         }
     }.trimEnd()
 
@@ -76,14 +83,6 @@ private val Status.said
             Status.GONE -> "gone"
             Status.SAME -> "with the same pixels"
         }
-
-private fun statusOf(
-    screen: Screen,
-    comparison: Comparison,
-) = screen.shots
-    .map { comparison.shots[it].status }
-    .distinct()
-    .singleOrNull()
 
 private fun variants(
     screen: Screen,

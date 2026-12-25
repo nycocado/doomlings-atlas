@@ -6,17 +6,20 @@ import kotlin.system.exitProcess
 
 private const val USAGE = """tools/pages/pages <command>
 
-  new <kind> <page> [--lang en]        starts a page of a kind: mockup or report
-  compare <PR> [--lang en]             compares the saved images of a PR, open or merged, and starts its page
-  compare <base>..<head> --page <page> the same for two commits
+  new <kind> <ticket> [--lang en]      starts a page of a kind, mockup or report, called <ticket>-<kind>
+  compare <PR> [--lang en]             compares the saved images of a PR, open or merged, and starts its page,
+                                       <PR>-before-after, or goes on with it
+  compare <base>..<head> --page <page> the same for two commits; --page also puts a PR's comparison in another page
   look <page> <image> [x,y,w,h]        enlarges part of an image of the page, or shows it whole
   build <page>                         makes the page from its data
   published <page>                     notes that the page was published, for build to say what differs from it
 
-<page> is the number of the ticket or PR, or a name. Its folder is ${'$'}ATLAS_PAGES/<page>, by default
-~/.cache/atlas-pages/<page>, outside every worktree."""
+<page> is a name such as 321-mockup, so a ticket has one page of each kind. A second one of the same kind takes
+something after the number: new mockup 321-2 starts 321-2-mockup. A page about no ticket has a name in its place.
+The folder of a page is ${'$'}ATLAS_PAGES/<page>, by default ~/.cache/atlas-pages/<page>, outside every worktree."""
 
 fun main(arguments: Array<String>) {
+    // By hand: Java and Kotlin have no parser of arguments, and two options with a value don't earn a library.
     val options =
         arguments
             .toList()
@@ -32,6 +35,7 @@ fun main(arguments: Array<String>) {
     val language = options["--lang"] ?: "pt-BR"
     try {
         (options.keys - setOf("--lang", "--page")).firstOrNull()?.let { throw Problem("no option $it\n\n$USAGE") }
+        arguments.lastOrNull()?.takeIf { it.startsWith("--") }?.let { throw Problem("$it needs a value") }
         when {
             plain.size == 3 && plain[0] == "new" -> new(plain[1], plain[2], repo, language)
             plain.size == 2 && plain[0] == "compare" -> compare(plain[1], options["--page"], repo, language)
@@ -76,7 +80,8 @@ private fun compare(
             ".." in what -> what.split("..").let { (base, head) -> repo.commit(base) to repo.commit(head) }
             else -> throw Problem("$what is neither the number of a PR nor <base>..<head>")
         }
-    val folder = folder(page ?: pr?.toString() ?: throw Problem("say which page this is for with --page"))
+    val name = page ?: pr?.let { pageName("before-after", "$it") }
+    val folder = folder(name ?: throw Problem("say which page this is for with --page"))
     val (versions, unchanged) = repo.savedImages(base, head)
     println(comparePage(folder, versions, unchanged, Commits(base, head, pr), language))
 }
@@ -122,5 +127,5 @@ private fun build(
     )
     println("To publish: " + built.toPublish.joinToString().ifEmpty { "nothing" })
     if (built.toRemove.isNotEmpty()) println("To remove: " + built.toRemove.joinToString())
-    if (built.missing.isNotEmpty()) throw Problem("No text yet: ${built.missing.joinToString()}")
+    if (built.missing.isNotEmpty()) throw Problem("Not written yet: ${built.missing.joinToString()}")
 }
