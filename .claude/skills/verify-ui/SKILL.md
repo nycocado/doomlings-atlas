@@ -53,6 +53,7 @@ The screen check of [docs/agents/review.md](../../../docs/agents/review.md#the-s
 
 3. Look at each capture beside its mockup: what is there, order, sizes, spacing, alignment, colors, type, outline and shadow, tilt. The mockup shows no 200%: there, nothing may be cut off, overlap or be out of reach, following [docs/design.md](../../../docs/design.md).
 4. Report every difference, small ones too: the screen, theme and font scale, what the mockup shows, what the app shows, and both images. Name the states you couldn't reach. Whether a difference may stay isn't yours to decide.
+5. Make the PR's before and after with the [`pages`](../pages/SKILL.md) skill, and return its link with your report.
 
 The language, sample names and the system bars may differ.
 

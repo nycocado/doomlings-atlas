@@ -21,6 +21,7 @@ Doomlings Atlas: unofficial companion app for the Doomlings card game. Where it 
 | Tests, checking a change          | [docs/testing.md](docs/testing.md); the running app only through the `verify-ui` skill                                                        |
 | Build, CI, releases, dependencies | [docs/development.md](docs/development.md)                                                                                                    |
 | Translations                      | Card text through the `translate-cards` skill; [docs/glossary](docs/glossary), [Translations](CONTRIBUTING.md#translations)                   |
+| A page for the maintainer         | The `pages` skill: a before and after, a mockup, a report, or anything easier to judge on a page than in the chat                                            |
 | A structural decision             | [docs/adr](docs/adr) and when to write one: [docs/adr/README.md](docs/adr/README.md)                                                          |
 | Why some code is the way it is    | The PR in its commit subject, `gh pr view <N>`: squash commits have no body, the PR has the why                                               |
 
