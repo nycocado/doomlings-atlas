@@ -23,11 +23,11 @@ import zero_shot as zs
 SEED = 317
 # Corner error, as a share of the card's width.
 SIZES = (0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.1)
-# The tolerated error is the one at which top-5 falls by more than this.
+# A corner error is too large once top-5 falls by more than this.
 MAX_DROP = 0.02
-# The corner error to stay under: the first size at which top-5 falls too far in the tolerance part. That part moves all
-# 4 corners, so a detected card is under it only if its worst corner is.
-TARGET = 0.02
+# The largest size that isn't too large in the tolerance part, and the first one that is. That part moves all 4 corners,
+# so a detected card is within a size only if its worst corner is.
+WITHIN = (0.01, 0.02)
 FOUND_IOU = 0.5
 # Image similarity: one model and summary, on the whole card and on the art area.
 MODEL, POOL, _ = nr.IMAGE_SETUPS["best"]
@@ -324,7 +324,10 @@ def corner_report(queries, found):
             "median error": round(float(np.median(e)), 4) if len(e) else None,
             "p90 error": round(float(np.percentile(e, 90)), 4) if len(e) else None,
             "p90 of the worst corner": round(float(np.percentile(e.max(1), 90)), 4) if len(e) else None,
-            "all corners within the target": round(float((e.max(1) <= TARGET).mean()), 4) if len(e) else None,
+            **{
+                f"all corners within {z:.0%}": round(float((e.max(1) <= z).mean()), 4) if len(e) else None
+                for z in WITHIN
+            },
         }
 
     return {n: row(p) for n, p in nr.splits(queries).items()}
@@ -443,8 +446,10 @@ def main():
     queries, skipped = zs.load_queries(a.data, a.min_visible)
     queries = queries[:: a.every]
     print(f"{len(cards)} card images, {len(queries)} queries, skipped {dict(skipped)}, on {device}")
-    # A run on a subset, or with another seed, keeps its files apart from the full one's.
-    subset = f"-every{a.every}" if a.every > 1 else ""
+    # A run on other queries, or with other options, keeps its files apart from the full one's.
+    subset = f"-every{a.every}" if a.every != 1 else ""
+    if a.min_visible != ap.get_default("min_visible"):
+        subset += f"-visible{a.min_visible:g}"
     result = {"settings": {"queries": len(queries), "model": MODEL, "pool": POOL, "seed": a.seed}}
 
     detections = {}
@@ -452,7 +457,10 @@ def main():
         result["detectors"] = {}
         for name in a.detectors:
             if a.reuse:
-                saved = f"{a.out}/detections-{name}.json"
+                kept = [p for s in {subset, ""} if os.path.exists(p := f"{a.out}/detections-{name}{s}.json")]
+                if not kept:
+                    ap.error(f"{a.out} has no detections of {name}: run without --reuse")
+                saved = max(kept, key=os.path.getmtime)
                 d = zs.read_json(saved)
                 if zs.older_than_photos(saved, a.data, queries):
                     ap.error(f"{saved} is older than the photos: run without --reuse")
@@ -469,7 +477,7 @@ def main():
             result["detectors"][name] = {"seconds per photo": round(d["seconds"], 3), "corners": corners}
             print(name, corners["overall"], flush=True)
             if a.sheet:
-                overlays(a.data, queries, found, f"{a.out}/overlays-{name}.jpg")
+                overlays(a.data, queries, found, f"{a.out}/overlays-{name}{subset}.jpg")
 
     if not a.no_identify:
         model = zs.load_model(MODEL, device)
@@ -510,8 +518,9 @@ def main():
     md = markdown(result)
     print(md)
     name = "-".join([a.part, *detections]) + subset
-    if a.part == "tolerance" and a.seed != SEED:
-        name += f"-seed{a.seed}"
+    if a.part == "tolerance":
+        name += f"-seed{a.seed}" if a.seed != SEED else ""
+        name += "-sizes" if tuple(a.sizes) != SIZES else ""
     if a.no_identify:
         name += "-corners"
     with open(f"{a.out}/{name}.json", "w") as f:

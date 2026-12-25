@@ -138,7 +138,7 @@ for part in tolerance orientation detectors; do
 done
 ```
 
-Options: `--data`, `--out` (default `tools/recognition/out/corners`), `--detectors`, `--reuse` (take the detections an earlier run saved in `--out`; run without it after changing a detector), `--no-identify` (only the corners), `--sheet` (draw detected and labelled corners on some photos, local only), `--sizes` and `--seed` (of the corner error), `--every` (a subset, for a quick try), `--min-visible` and `--batch`. A subset, another seed or `--no-identify` writes files of its own, beside the full report.
+Options: `--data`, `--out` (default `tools/recognition/out/corners`), `--detectors`, `--reuse` (take the detections an earlier run saved in `--out`; run without it after changing a detector), `--no-identify` (only the corners), `--sheet` (draw detected and labelled corners on some photos, local only), `--sizes` and `--seed` (of the corner error), `--every` (a subset, for a quick try), `--min-visible` and `--batch`. A run on other queries, with another seed or other sizes, or with `--no-identify`, writes files of its own beside the full report. `--reuse` takes the newest detections that fit.
 
 ## Lint
 
@@ -455,7 +455,7 @@ The whole card behaves differently: it loses about 2 points of top-5, and 4 to 5
 | flash | 79.6% / 90.2% | 77.3% / 86.8% | 88.5% | 80.2% / 91.1% | 77.9% / 88.8% | 90.8% |
 | no flash | 81.9% / 92.3% | 80.1% / 90.0% | 91.7% | 85.5% / 94.8% | 84.5% / 92.4% | 93.1% |
 
-**Detectors**, finding the main card. The errors are of the found cards. The median and the 90th percentile take every corner by itself. The tolerated error moves all 4 corners, so a card is within it only when its worst corner is. The last column counts those cards at 2%, the size to stay under; within 1%, a size that costs less than 2 points, it is 13.7% for `sam2`, 6.8% for `lines` and 2.1% for `contours`:
+**Detectors**, finding the main card. The errors are of the found cards. The median and the 90th percentile take every corner by itself. The corner error of the test above moves all 4 corners, so a card is within a size only when its worst corner is. The last column counts those cards at 2%, the size to stay under. Within 1%, a size that costs less than 2 points, there are far fewer: overall 13.7% for `sam2`, 6.8% for `lines` and 2.1% for `contours`:
 
 | Detector | Split | found | median error | 90th percentile | worst corner, 90th percentile | all 4 corners within 2% |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -508,5 +508,5 @@ Limits:
 - **The two halves are not alike** (see the limits of the [combined signals](#combined-signals-1)): in scene B the tuning half has only photos without a playmat, and the check half only photos with one.
 - In scene B, SAM 2 mostly misses cards that another card covers: it finds 78.3% of the 161 cards less than 98% visible, and 98.8% of the others. Of the 35 it misses there, 23 have no quadrilateral it accepts, 5 outline the other card, and 7 a shape 1.7 to 3.8 times the card.
 - `lines` takes the lines of the table for the card: in scene B it finds 54.0% on a playmat, 71.8% without one, and 29.1% on the checked cloth. `contours` often stops at the card's inner frame, which is why its error is large.
-- The random error moves each corner on its own, by the same distance. A detector's errors vary in size and can move all corners together, so an equal median doesn't mean equal accuracy. SAM 2's median corner is within the tolerated error, but all 4 corners are on only 45.6% of the cards it finds.
+- The random error moves each corner on its own, by the same distance. A detector's errors vary in size and can move all corners together, so an equal median doesn't mean equal accuracy. SAM 2's median corner is off by 0.9%, but all 4 corners are within 2% on only 45.6% of the cards it finds.
 - A wrong orientation can still give the right card, so the orientation is right less often than it costs top-5.
