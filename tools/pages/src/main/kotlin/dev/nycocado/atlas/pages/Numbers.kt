@@ -15,19 +15,26 @@ private const val TALL_IMAGE = 210
 // Below this size on the page, a number on the corner of a mark would hide what the mark is about.
 private const val SMALL = 44
 
-/** The places a number can have around its mark, the first being the one it has when nothing is under it. */
+/**
+ * The places a number can have around its mark, the first being the one it has when nothing is under it. The
+ * [handicap] of the others is the part of the number that may cover something before the next one is better.
+ */
 private enum class Side(
     val css: String,
     val onCorner: Boolean,
+    val handicap: Double,
 ) {
-    NW("nw", true),
-    NE("ne", true),
-    SW("sw", true),
-    SE("se", true),
-    ABOVE("above", false),
-    RIGHT("right", false),
-    LEFT("left", false),
-    BELOW("below", false),
+    NW("nw", true, 0.0),
+    NE("ne", true, 0.004),
+    SW("sw", true, 0.01),
+    SE("se", true, 0.014),
+    ABOVE("above", false, 0.0),
+    RIGHT("right", false, 0.004),
+    LEFT("left", false, 0.008),
+    BELOW("below", false, 0.01),
+    ;
+
+    val isUnder get() = this == SW || this == SE || this == BELOW
 }
 
 /** A mark on an image, with its place in each version of the image it is on. */
@@ -42,18 +49,27 @@ fun numberPlaces(marks: List<Mark>): List<String> {
         val (image, place) = mark.versions.first()
         val scale = image.width.toDouble() / if (image.width > image.height * 1.2) WIDE_IMAGE else TALL_IMAGE
         val isSmall = minOf(place.width, place.height) / scale < SMALL
-        val others = (marks - mark).flatMap { other -> other.versions.map { it.second } }
+        val others = (marks - mark).flatMap { other -> other.versions.map { (raster, at) -> at.near(scale, raster) } }
         val sides = Side.entries.filter { !(isSmall && it.onCorner) }
         val best =
             sides.minBy { side ->
                 val boxes = mark.versions.map { (raster, at) -> raster to rectangle(side, at, scale) }
-                // Between two places as good as each other, the usual one.
-                boxes.sumOf { (raster, box) -> cost(box, raster, others, taken) } + sides.indexOf(side)
+                boxes.sumOf { (raster, box) ->
+                    // Under its mark and beside the next one, a number reads as the next one's.
+                    val beside = others.sumOf { it.overlap(box) } * if (side.isUnder) 6 else 1
+                    cost(box, raster, taken) + beside + side.handicap * 4 * box.area
+                }
             }
         taken += mark.versions.map { rectangle(best, it.second, scale) }
         best.css
     }
 }
+
+/** The mark with its line and what is too close to it for another number. */
+private fun Box.near(
+    scale: Double,
+    image: Raster,
+) = ((BORDER + AWAY) * scale).toInt().let { grown(it, it, image.size) }
 
 private fun rectangle(
     side: Side,
@@ -84,11 +100,10 @@ private fun rectangle(
     return Box(x, y, px(WIDTH), px(HEIGHT))
 }
 
-/** The pixels of [box] with a line or a letter under them; more for another mark, the edge or a number in [taken]. */
+/** The pixels of [box] with a line or a letter under them; more for the edge or a number in [taken]. */
 private fun cost(
     box: Box,
     image: Raster,
-    others: List<Box>,
     taken: List<Box>,
 ): Int {
     var drawn = 0
@@ -102,7 +117,7 @@ private fun cost(
             }
         }
     }
-    return drawn * 4 + outside + others.sumOf { it.overlap(box) } * 2 + taken.sumOf { it.overlap(box) } * 40
+    return drawn * 4 + outside * 2 + taken.sumOf { it.overlap(box) } * 40
 }
 
 private fun differ(

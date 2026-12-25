@@ -36,7 +36,7 @@ class Repo(
             Json.parseToJsonElement(answer).jsonObject.let { json ->
                 listOf("baseRefOid", "headRefOid").map { json.getValue(it).jsonPrimitive.content }
             }
-        val missing = listOf(base, head).filter { runCatching { git("cat-file", "-e", "$it^{commit}") }.isFailure }
+        val missing = listOf(base, head).filter { runCatching { git("rev-parse", "--verify", "--quiet", "$it^{commit}") }.isFailure }
         if (missing.isNotEmpty()) git("fetch", "--quiet", "origin", *missing.toTypedArray())
         return git("merge-base", base, head).trim() to head
     }

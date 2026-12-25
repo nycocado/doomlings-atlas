@@ -123,7 +123,7 @@ private fun place(difference: Difference): String {
             difference.edge
                 ?.let { ", with ${it.height} px of content coming in or going out at its end" }
                 .orEmpty()
-        return "moved ${difference.by.joinToString("/")} px down, ${said(after!!)}$end"
+        return "moved ${difference.by.joinToString("/") { if (it < 0) "${-it} px up" else "$it px down" }}, ${said(after!!)}$end"
     }
     return when {
         before == null -> "added ${said(after!!)}"

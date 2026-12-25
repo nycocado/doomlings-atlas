@@ -287,4 +287,16 @@ class PageTest {
 
         assertEquals(2, numberPlaces(marks).distinct().size)
     }
+
+    @Test
+    fun aNumberIsNotBetweenItsMarkAndTheOneBelow() {
+        val picture = screen()
+        // A line under the usual place of the second number, as thin as the edge of a card.
+        picture.fill(Box(20, 275, 360, 3), RED)
+        val marks = listOf(Box(30, 100, 340, 160), Box(30, 290, 340, 200), Box(50, 510, 300, 100))
+
+        val places = numberPlaces(marks.map { Mark(listOf(picture to it)) })
+
+        assertContains(listOf("nw", "ne", "above"), places[1])
+    }
 }
