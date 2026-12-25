@@ -102,7 +102,11 @@ fun build(
     site.finish()
     val now = files(folder)
     val before =
-        folder.resolve(PUBLISHED).takeIf(File::isFile)?.let { Json.decodeFromString<Map<String, String>>(it.readText()) }
+        folder
+            .resolve(
+                PUBLISHED,
+            ).takeIf(File::isFile)
+            ?.let { Json.decodeFromString<Map<String, String>>(it.readText()) }
             ?: emptyMap()
     return Built(
         blanks(JsonObject(data - "texts")) + texts.missing,
