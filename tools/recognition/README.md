@@ -52,7 +52,7 @@ Another signal of step 2 (#307), in its own script: `name_reading.py` reads the 
 - **Name matches:** the cards whose name is at most 0.1 (`--margin`) less similar than the best one.
 - **Right name, right id:** the name is right when every best match has the true card's name. The id is right only when the true card is the single best match, which reading alone can't reach for cards that share a name (Kidney, Swarm, the merchants).
 - **Combination:** image similarity ranks only the name matches, or the full gallery when the name is unreadable. In the strict top 5 only name matches count; in the filled one, the other cards follow them, ranked by image similarity.
-- **Tuning:** the reader, scale, threshold and margin were compared on every other query (the tuning half, or a third of it), and the report shows both halves apart.
+- **Tuning:** the reader, scale, threshold and margin were compared on every other query (the tuning half, or a third of it), and the report shows both halves apart. They aren't random samples: the generator alternates light and playmat by photo number, so the halves differ in both.
 
 Gene Pools have no name: they are never a name match, and a Gene Pool query would be skipped (the data set has none).
 
@@ -138,7 +138,9 @@ The same 1,745 queries with EasyOCR at the default options (transformers 5.25.0)
 | flash | 348 | 86.2% | 81.0% | 94.0% | 76.4% | 98.0% |
 | no flash | 1397 | 88.0% | 84.2% | 95.7% | 79.7% | 97.8% |
 
-A readable name leaves 1.65 of the 902 cards on average, 20 at most. With image similarity ranking them, right id:
+A readable name leaves 1.65 of the 902 cards on average, 20 at most. The best setup of #305 means its best at top-5: DINOv2 base, `cls+mean`, art area. The patch mean on the art area had a higher top-1 for the image alone (85.4%) and isn't used here.
+
+With image similarity ranking them, right id:
 
 | Split | step 1 top-1 | top-5 | with name top-1 | top-5 strict | top-5 filled |
 | --- | --- | --- | --- | --- | --- |
@@ -175,7 +177,7 @@ On the tuning half the exact best was 0.55 with step 1 (90.0% against 89.9% at 0
 
 Limits:
 
-- Scene A reads better than scene B because its cards are larger in the photo (median card width 358 px against 285 px): at similar widths both read about the same. The hand rarely covers the name in these synthetic photos. Real players may hold cards differently: only real photos can tell.
+- Scene A reads better than scene B because its cards are larger in the photo (median card width 358 px against 285 px): at similar widths both read about the same. How often a hand covers the name wasn't measured, and real players may hold cards differently: only real photos can tell.
 - In a sample of 24 unreadable names, most were blurred or washed out by glare, and a few were covered by another card. Small cards read worse: 81.0% are readable under 275 px of card width, 95.6% from 375 px.
 - A name that contains another card's name (Super Sneaky and Sneaky, Strange Matter and Strange) ties with it, so it isn't a right name by itself. Image similarity decides between them.
 - The corners are the labelled ones. Corner error moves the name area too, and isn't measured here.
