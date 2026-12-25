@@ -90,8 +90,8 @@ class CheckLabels(unittest.TestCase):
             self.photo(f"c_{1000 + i}", shot="close", playmat=f"mat-{i % 2}")
         code, out = self.check()
         self.assertEqual(code, 1)
-        self.assertIn("C close: every photo has the lighting comfy_cafe", out)
-        self.assertNotIn("every photo has the playmat", out)
+        self.assertIn("C close: only one lighting: comfy_cafe", out)
+        self.assertNotIn("only one playmat", out)
 
     def test_a_table_missing_one_of_its_views_fails(self):
         for k in range(2):

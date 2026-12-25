@@ -174,7 +174,7 @@ def main():
             # A kind needs two real ones. Every kind made so far draws a light and, in part of its photos, a playmat.
             real = [v for v in counts if v != "none"]
             if n >= MANY and len(real) < 2:
-                report(kind, f"every photo has the {field} {real[0]}" if real else f"no photo has a {field}")
+                report(kind, f"only one {field}: {real[0]}" if real else f"no photo has a {field}")
     print(f"{len(labels)} labels, {len(images)} photos, {problems} problems")
     sys.exit(1 if problems else 0)
 

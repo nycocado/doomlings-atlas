@@ -7,7 +7,7 @@ Each round renders a few images of every scene, turns the raw renders into final
 so a run stopped at any point leaves only finished images, plus what it had of the photo it was on, which the next run
 deletes and renders again. Image numbers start at BASE (normal scenes) and VIEWS_BASE (scene C --views tables), clear
 of the small sample batches below them; each scene continues from its first missing number. A Python error inside
-Blender stops the batch, and so does a crash before the first photo of a round. At the end it checks every label with check_labels.py and exits non-zero on a problem.
+Blender stops the batch, and so does a crash before the first photo of a chunk (one scene's run). At the end it checks every label with check_labels.py and exits non-zero on a problem.
 Run with the host Python of .venv.
 """
 
@@ -70,8 +70,9 @@ def unfinished(out, names):
     return bool(raws) and any(label.get("views", len(there)) != len(there) for label in there)
 
 
-def drop_unfinished(out):
-    """Delete what a cut-off run left of a photo or table it didn't finish, so next_chunk gives its number again."""
+def drop_unfinished(out, list_old=True):
+    """Delete what a cut-off run left of a photo or table it didn't finish, so next_chunk gives its number again.
+    `list_old` also prints the tables that can't be checked."""
     found = images(out)
     kept = {n: os.path.exists(f"{out}/labels/{n}.json") for names in found.values() for n in names}
     if not any(kept.values()) and any(os.path.exists(f"{out}/final/{n}.jpg") for n in kept):
@@ -86,7 +87,7 @@ def drop_unfinished(out):
                 for folder, ext in EXT.items():
                     if os.path.exists(p := f"{out}/{folder}/{name}{ext}"):
                         os.remove(p)
-        elif any("_v" in n and (label := read_label(out, n)) and "views" not in label for n in names):
+        elif list_old and any("_v" in n and (label := read_label(out, n)) and "views" not in label for n in names):
             old_tables.append(f"{scene}_{idx}")
     if old_tables:
         print(
@@ -113,21 +114,21 @@ def finish_raws():
             os.remove(f)
 
 
-def run_chunk(cmd, out, scene, start, count):
+def run_chunk(cmd, out, scene, start, count, views=False):
     """Run Blender for images start to start + count - 1: (how many it finished, its output). A Python error always
     stops the batch. Any other crash (GPU driver, memory) stops it only if nothing got finished: otherwise the next
     chunk starts at the photo that failed, and stops there if it fails again."""
     run = subprocess.run(cmd, capture_output=True, text=True)
     script_error = run.returncode in (1, 2)  # bl.py's --python-exit-code and sys.exit, and argparse
     if not script_error:
-        drop_unfinished(out)
+        drop_unfinished(out, list_old=False)  # listed once, when the batch starts
     made = sum(len(n) for (s, i), n in images(out).items() if s == scene.lower() and start <= i < start + count)
     if run.returncode == 0 and made:
         return made, run.stdout
     err = run.stderr
     tail = err[err.rfind("Traceback") :].splitlines() if "Traceback" in err else err.splitlines()[-15:]
     what = (
-        f"Blender {'failed' if script_error else 'crashed'} on {scene} {start}+{count} (exit code {run.returncode}), "
+        f"Blender {'failed' if script_error else 'crashed'} on {scene}{' views' if views else ''} {start}+{count} (exit code {run.returncode}), "
         "the end of its output:\n" + "\n".join(run.stdout.splitlines()[-15:] + tail)
     )
     if script_error or not made:
@@ -167,7 +168,7 @@ def main():
                 str(a.samples),
             ] + (["--views"] if views else [])
             t0 = time.time()
-            done, out = run_chunk(cmd, f"{T}/out", scene, start, count)
+            done, out = run_chunk(cmd, f"{T}/out", scene, start, count, views)
             for line in out.splitlines():
                 if line.startswith(("BLENDER ", "DEVICE ")) and line not in seen:
                     seen.add(line)

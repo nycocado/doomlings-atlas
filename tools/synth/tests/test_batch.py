@@ -141,6 +141,17 @@ pathlib.Path({str(self.out)!r}, "raw/a_%d.png" % (1000 + {finished})).touch()
         self.assertEqual(self.run_chunk(2, "os._exit(139)"), 2)
         self.assertEqual(self.resume("A", 8), (1002, 8))
 
+    def test_the_uncheckable_tables_are_not_listed_again_after_a_chunk(self):
+        self.add("c_5000_v0", "final", "labels")
+        text = io.StringIO()
+        with contextlib.redirect_stdout(text):
+            self.run_chunk(2, "")
+        self.assertNotIn("c_5000", text.getvalue())
+
+    def test_a_crash_on_paired_views_says_so(self):
+        with self.assertRaisesRegex(SystemExit, "C views 5000"):
+            batch.run_chunk([sys.executable, "-c", "import os; os._exit(139)"], self.out, "C", 5000, 1, True)
+
     def test_a_crash_before_any_photo_stops_the_batch(self):
         with self.assertRaisesRegex(SystemExit, "139"):
             self.run_chunk(0, "os._exit(139)")
