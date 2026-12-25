@@ -350,6 +350,9 @@ private class Preparation(
     val numbers = mutableMapOf<String, String>()
     private var last = 0
 
+    /** How many points each item has so far, whatever blocks they are in; null for the points outside every item. */
+    private val lettered = mutableMapOf<Int?, Int>()
+
     fun blocks(list: List<JsonElement>) = JsonArray(list.map { block(it.jsonObject, null) })
 
     private fun block(
@@ -416,7 +419,9 @@ private class Preparation(
         val points =
             block["points"]
                 ?.jsonArray
-                ?.mapIndexed { index, point ->
+                ?.map { point ->
+                    val index = lettered.getOrDefault(item, 0)
+                    lettered[item] = index + 1
                     val id = "${item ?: ""}${letters(index)}"
                     name(point.jsonObject, id)
                     JsonObject(marked(point.jsonObject, images, rasters) + ("id" to JsonPrimitive(id)))

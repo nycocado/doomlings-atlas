@@ -23,7 +23,6 @@ data class Shot(
     val before: Size? = null,
     val after: Size? = null,
 ) {
-    /** Where its image is saved, from the folder of the page. */
     fun file(isBefore: Boolean): String {
         val parts =
             listOf(
@@ -175,21 +174,31 @@ fun compare(
     return Comparison(shots, changes, screens)
 }
 
-/** The names of saved images, with the file of the test too where two files have a preview with the same name. */
+/** The names of saved images, with as much of their folders as tells apart the previews with the same name. */
 private class Names(
     paths: List<String>,
 ) {
-    private val repeated =
-        paths
-            .groupBy({ ShotName.of(it).screen }, { it.substringBeforeLast('/') })
-            .filterValues { it.distinct().size > 1 }
-            .keys
+    /** How many folders, from the last one up, go in the name of each preview: none when only one has it. */
+    private val depths =
+        paths.groupBy({ ShotName.of(it).screen }, { it.substringBeforeLast('/') }).mapValues { (_, all) ->
+            val folders = all.distinct()
+            val deepest = folders.maxOf { it.split('/').size }
+            (0..deepest).first { depth ->
+                depth == deepest ||
+                    folders.distinctBy { last(it, depth) }.size == folders.size
+            }
+        }
 
     fun of(path: String): ShotName {
         val name = ShotName.of(path)
-        if (name.screen !in repeated) return name
-        return name.copy(screen = path.substringBeforeLast('/').substringAfterLast('/') + "." + name.screen)
+        val folders = last(path.substringBeforeLast('/'), depths.getValue(name.screen))
+        return name.copy(screen = (folders + name.screen).joinToString("."))
     }
+
+    private fun last(
+        folder: String,
+        depth: Int,
+    ) = folder.split('/').takeLast(depth)
 }
 
 /** Numbers the variants that only the hash in the name of their files tells apart, or one would replace the other. */
@@ -326,7 +335,6 @@ private class Look(
     }
 }
 
-/** Joins the differences that are one change. */
 private class Groups(
     private val looked: List<Looked>,
 ) {

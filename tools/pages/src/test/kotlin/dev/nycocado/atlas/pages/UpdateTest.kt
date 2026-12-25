@@ -134,4 +134,30 @@ class UpdateTest {
 
         assertFalse("source" in data(pages.resolve("architecture-2026-12-25-report")))
     }
+
+    @Test
+    fun aNameThatStartsWithADateIsNoTicket() {
+        for (name in listOf("2026-12-25-audit", "2026-12-25", "20261225-audit")) {
+            start("report", name)
+
+            val data = data(pages.resolve("$name-report"))
+            assertFalse("source" in data, name)
+            assertFalse("name" in data, name)
+        }
+    }
+
+    @Test
+    fun aSecondPageOfAPullRequestHasATitleOfItsOwn() {
+        fun nameIn(folder: String): String? {
+            val versions = listOf(changed("AboutScreenshot$DAY"))
+            comparePage(pages.resolve(folder), versions, emptyList(), Commits("1111111", "2222222", 350), "en")
+            val data = data(pages.resolve(folder))
+            assertEquals("350", data.getValue("source").jsonObject.string("number"))
+            return data.string("name")
+        }
+
+        assertEquals(null, nameIn("350-before-after"))
+        assertEquals("#350 before and after 2", nameIn("350-2-before-after"))
+        assertEquals("#350 before and after icons", nameIn("icons"))
+    }
 }

@@ -11,7 +11,8 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
-private val NUMBERED = Regex("""(\d+)(?:-(.+))?""")
+// Not 2026-12-25-audit nor 20261225-audit, which start with a date.
+private val NUMBERED = Regex("""(?!\d{4}-\d{2}-\d{2})(\d{1,6})(?:-(.+))?""")
 
 /**
  * The data a page starts from, every "" being a text to write. [page] is the number of its ticket or PR, alone or with

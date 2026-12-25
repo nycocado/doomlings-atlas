@@ -2,21 +2,25 @@ package dev.nycocado.atlas.pages
 
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** The keys something in the data may have, those in [needed] always; [parts] are the keys of what it holds. */
+/**
+ * The keys something in the data may have, those in [needed] always; [parts] are the keys of the objects it holds, and
+ * [lists] those of the objects in its lists, which may be plain text instead when they are [orText].
+ */
 private class Keys(
     vararg val needed: String,
     val optional: List<String> = emptyList(),
     val parts: Map<String, Keys> = emptyMap(),
+    val lists: Map<String, Keys> = emptyMap(),
+    val orText: Boolean = false,
 ) {
     val all get() = needed.toList() + optional
 }
 
-private val image =
-    Keys(optional = listOf("id", "label", "title", "text", "alt", "src", "before", "after", "size", "images"))
+private val imageKeys = listOf("id", "label", "title", "text", "alt", "src", "before", "after", "size")
+private val image = Keys(optional = imageKeys + "images", lists = mapOf("images" to Keys(optional = imageKeys)))
 private val point =
     Keys(
         "text",
@@ -36,21 +40,22 @@ private val blocks =
                 optional = listOf("id", "chip", "source", "tone", "card", "text", "facts", "blocks", "beside"),
                 parts = mapOf("chip" to Keys("text", optional = listOf("tone"))),
             ),
-        "images" to Keys("images", optional = listOf("points"), parts = mapOf("images" to image, "points" to point)),
-        "pair" to Keys("images", optional = listOf("points"), parts = mapOf("images" to image, "points" to point)),
-        "gallery" to Keys("images", optional = listOf("numbered", "cell"), parts = mapOf("images" to image)),
+        "images" to Keys("images", optional = listOf("points"), lists = mapOf("images" to image)),
+        "pair" to Keys("images", optional = listOf("points"), lists = mapOf("images" to image)),
+        "gallery" to Keys("images", optional = listOf("numbered", "cell"), lists = mapOf("images" to image)),
         "code" to Keys(optional = listOf("path", "lines", "code", "from", "note")),
         "table" to Keys("columns", "rows", optional = listOf("title")),
-        "bars" to Keys("bars", parts = mapOf("bars" to Keys("label", "value", optional = listOf("text", "tone")))),
-        "steps" to Keys("steps", parts = mapOf("steps" to Keys("text", optional = listOf("tone")))),
+        "bars" to Keys("bars", lists = mapOf("bars" to Keys("label", "value", optional = listOf("text", "tone")))),
+        "steps" to
+            Keys("steps", lists = mapOf("steps" to Keys("text", optional = listOf("tone"), orText = true))),
         "diagram" to
             Keys(
                 "arrows",
                 optional = listOf("title", "boxes"),
-                parts =
+                lists =
                     mapOf(
                         "boxes" to Keys("id", optional = listOf("text", "note", "tone")),
-                        "arrows" to Keys("from", "to", optional = listOf("text", "tone")),
+                        "arrows" to Keys("from", "to", optional = listOf("text", "tone"), orText = true),
                     ),
             ),
         "comparison" to Keys(),
@@ -79,6 +84,7 @@ fun check(data: JsonObject) {
     (data["source"] as? JsonObject)?.takeIf { it.size == 1 }?.let {
         throw Problem("source: a kind and a number, or {} when the page has none")
     }
+    if ((data["texts"] ?: JsonObject(emptyMap())) !is JsonObject) throw Problem("texts: an object goes here")
     checkBlocks(data["blocks"], "blocks")
     checkBlocks((data["summary"] as? JsonObject)?.get("blocks"), "summary.blocks")
 }
@@ -103,9 +109,37 @@ private fun checkBlocks(
         checkBlocks(block["beside"], "$place.beside")
         if (type == "table") checkRows(block, place)
         if (type == "code") checkCode(block, place)
-        (block["points"] as? JsonArray)?.forEachIndexed { i, point ->
-            val only = (point as JsonObject).string("only") ?: return@forEachIndexed
-            if (only !in listOf("before", "after")) throw Problem("$place.points[$i]: only is before or after")
+        block["points"]?.let { checkPoints(it, "$place.points") }
+    }
+}
+
+fun checkPoints(
+    points: JsonElement,
+    at: String,
+) {
+    checkList(points, point, at)
+    (points as JsonArray).forEachIndexed { index, point ->
+        point as JsonObject
+        if ((point.string("only") ?: "after") !in listOf("before", "after")) {
+            throw Problem("$at[$index]: only is before or after")
+        }
+        if ("image" in point && point.string("image") == null) {
+            throw Problem("$at[$index]: image is the label of an image, or its position from 0")
+        }
+    }
+}
+
+private fun checkList(
+    list: JsonElement,
+    keys: Keys,
+    at: String,
+) {
+    if (list !is JsonArray) throw Problem("$at: a list goes here")
+    list.forEachIndexed { index, it ->
+        when {
+            it is JsonObject -> checkKeys(it, keys, "$at[$index]")
+            !keys.orText -> throw Problem("$at[$index]: an object goes here, not $it")
+            it !is JsonPrimitive || !it.isString -> throw Problem("$at[$index]: text or an object goes here, not $it")
         }
     }
 }
@@ -123,14 +157,16 @@ private fun checkKeys(
     (data["tone"] as? JsonPrimitive)?.content?.let {
         if (it !in tones) throw Problem("$prefix\"$it\" is not a tone, only ${tones.joinToString()}")
     }
-    for ((key, inner) in keys.parts) {
+    for ((key, value) in data) {
         val place = if (at.isEmpty()) key else "$at.$key"
-        when (val value = data[key]) {
-            null, JsonNull -> Unit
-            is JsonObject -> checkKeys(value, inner, place)
-            is JsonArray -> value.forEachIndexed { i, it -> if (it is JsonObject) checkKeys(it, inner, "$place[$i]") }
-            else -> throw Problem("$place: an object goes here")
+        keys.parts[key]?.let {
+            checkKeys(
+                value as? JsonObject ?: throw Problem("$place: an object goes here"),
+                it,
+                place,
+            )
         }
+        keys.lists[key]?.let { checkList(value, it, place) }
     }
 }
 

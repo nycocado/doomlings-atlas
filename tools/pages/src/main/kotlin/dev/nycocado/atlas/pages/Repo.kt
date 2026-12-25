@@ -16,7 +16,6 @@ class Problem(
 class Repo(
     val dir: File,
 ) {
-    /** The address of the repository on GitHub, for the links of a page. */
     val url: String by lazy {
         val remote = git("remote", "get-url", "origin").trim()
         "https://github.com/" + remote.removeSuffix(".git").substringAfter("github.com").trimStart(':', '/')

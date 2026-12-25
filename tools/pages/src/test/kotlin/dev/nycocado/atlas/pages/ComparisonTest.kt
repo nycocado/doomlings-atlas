@@ -205,6 +205,19 @@ class ComparisonTest {
     }
 
     @Test
+    fun foldersWithTheSameNameAreToldApartByTheOnesAroundThem() {
+        val comparison =
+            compare(
+                listOf(new("cards/ScreenTestKt/AboutScreenshot$DAY"), new("game/ScreenTestKt/AboutScreenshot$DAY")),
+            )
+
+        assertEquals(
+            listOf("cards.ScreenTestKt.About", "game.ScreenTestKt.About"),
+            comparison.screens.map { it.name },
+        )
+    }
+
+    @Test
     fun variantsThatOnlyTheHashTellsApartHaveAFileEach() {
         val comparison =
             compare(listOf(new("AboutScreenshot$DAY"), new("AboutScreenshot_Light_ffffffff_0.png")))

@@ -355,7 +355,6 @@ private fun commonRows(
     return List(start) { it to it } + middle + List(tail) { old.size - tail + it to new.size - tail + it }
 }
 
-/** The smallest box around the pixels added to it. */
 private class Bounds {
     private var left = Int.MAX_VALUE
     private var top = Int.MAX_VALUE

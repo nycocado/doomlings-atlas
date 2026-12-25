@@ -15,7 +15,8 @@ private const val USAGE = """tools/pages/pages <command>
   published <page>                     notes that the page was published, for build to say what differs from it
 
 <page> is a name such as 321-mockup, so a ticket has one page of each kind. A second one of the same kind takes
-something after the number: new mockup 321-2 starts 321-2-mockup. A page about no ticket has a name in its place.
+something after the number: new mockup 321-2 starts 321-2-mockup. A page about no ticket has a name in its place,
+which may start with a date: 2026-12-25-audit is not of ticket 2026.
 The folder of a page is ${'$'}ATLAS_PAGES/<page>, by default ~/.cache/atlas-pages/<page>, outside every worktree."""
 
 fun main(arguments: Array<String>) {
@@ -50,7 +51,6 @@ fun main(arguments: Array<String>) {
     }
 }
 
-/** Where all the pages are. */
 private val pages: File by lazy {
     val caches = System.getenv("XDG_CACHE_HOME")?.ifEmpty { null } ?: "${System.getProperty("user.home")}/.cache"
     File(System.getenv("ATLAS_PAGES")?.ifEmpty { null } ?: "$caches/atlas-pages")

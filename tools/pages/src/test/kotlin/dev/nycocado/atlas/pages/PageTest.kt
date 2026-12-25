@@ -411,9 +411,76 @@ class PageTest {
                     """"About": {"title": "A", "points": [{"text": "Cut", "image": "200%", "at": [9, 9, 50, 50]}]}""",
             )
 
-        val points = blocks.item("About").at("blocks", 1, "points").jsonArray
-
+        val item = blocks.item("About")
+        val points = item.at("blocks", 1, "points").jsonArray
         assertEquals("0", points.single().text("image"))
+        assertEquals(listOf("1a"), item.at("blocks", 0, "points").jsonArray.map { it.text("id") })
+        assertEquals(listOf("1b"), points.map { it.text("id") })
+    }
+
+    @Test
+    fun noTwoPointsOfAPageHaveTheSameLetter() {
+        saveImage("a.png")
+        val images = """{"type": "images", "images": [{"src": "a.png"}], "points": [{"text": "x"}, {"text": "y"}]}"""
+        val item = """{"type": "item", "title": "t", "blocks": [$images, $images], "beside": [$images]}"""
+        page("$images, $item, $images, $item")
+
+        val blocks = built().at("blocks")
+
+        fun JsonElement.ids() = at("points").jsonArray.map { it.text("id") }
+        assertEquals(listOf("a", "b"), blocks.at(0).ids())
+        assertEquals(listOf("c", "d"), blocks.at(2).ids())
+        for ((at, number) in listOf(1 to "1", 3 to "2")) {
+            val inside = blocks.at(at, "blocks").jsonArray + blocks.at(at, "beside").jsonArray
+            assertEquals("abcdef".map { "$number$it" }, inside.flatMap { it.ids() })
+        }
+    }
+
+    @Test
+    fun whatIsNotOfTheRightKindIsNamedWithItsPlace() {
+        saveImage("a.png")
+
+        fun problemOf(
+            blocks: String,
+            more: String = "",
+        ): String {
+            page(blocks, more)
+            return problem()
+        }
+
+        fun images(points: String) = """{"type": "images", "images": [{"src": "a.png"}], "points": $points}"""
+        assertContains(problemOf(images("""["Cut"]""")), "blocks[0].points[0]: an object goes here")
+        assertContains(problemOf(images(""""Cut"""")), "blocks[0].points: a list goes here")
+        assertContains(problemOf(images("""{"text": "Cut"}""")), "blocks[0].points: a list goes here")
+        assertContains(
+            problemOf(images("""[{"text": "Cut", "image": [0]}]""")),
+            "blocks[0].points[0]: image is the label",
+        )
+        assertContains(
+            problemOf("""{"type": "gallery", "images": ["a.png"]}"""),
+            "blocks[0].images[0]: an object goes here",
+        )
+        assertContains(
+            problemOf("""{"type": "gallery", "images": [{"src": "a.png", "images": ["a.png"]}]}"""),
+            "blocks[0].images[0].images[0]: an object goes here",
+        )
+        assertContains(
+            problemOf("""{"type": "diagram", "arrows": ["a -> b"], "boxes": ["a"]}"""),
+            "blocks[0].boxes[0]: an object goes here",
+        )
+        assertContains(problemOf("", """"texts": "Cut","""), "texts: an object goes here")
+    }
+
+    @Test
+    fun aPointOfAScreenWrittenAsPlainTextIsNamedWithItsPlace() {
+        for ((points, place) in listOf("""["Cut"]""" to "points[0]: an object", """"Cut"""" to "points: a list")) {
+            val problem =
+                assertFailsWith<Problem> {
+                    builtOf(new = listOf("About$DAY"), texts = """"About": {"title": "A", "points": $points}""")
+                }
+
+            assertContains(problem.message.orEmpty(), "texts.About.$place goes here")
+        }
     }
 
     @Test

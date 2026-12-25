@@ -6,7 +6,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
 
-/** The two commits of a comparison, and the PR they are of, if any. */
 class Commits(
     val base: String,
     val head: String,
@@ -27,7 +26,6 @@ fun pageName(
     page: String,
 ) = "$page-$kind"
 
-/** Starts a page of a [kind] in a folder of [pages], and says how to go on. */
 fun startPage(
     kind: String,
     page: String,
@@ -70,7 +68,7 @@ fun comparePage(
         if (data.isFile) {
             readData(data)
         } else {
-            starter("before-after", commits.pr?.toString() ?: folder.name.removeSuffix("-before-after"), null, language)
+            starter("before-after", comparedPage(folder.name.removeSuffix("-before-after"), commits.pr), null, language)
         }
     val written = withTexts(given, comparison)
     val images = old?.let { images(folder, it) }
@@ -79,6 +77,12 @@ fun comparePage(
     val said = if (versions.isEmpty()) nothing else report(comparison, folder)
     return if (old == null) said else said + "\n\n" + since(old, comparison, images.orEmpty(), folder)
 }
+
+/** The [page] a comparison starts, as [starter] reads it: a page of its [pr], whatever the name of the folder. */
+private fun comparedPage(
+    page: String,
+    pr: Int?,
+) = if (pr == null || page == "$pr" || page.startsWith("$pr-")) page else "$pr-$page"
 
 /** The images a comparison left in [folder], by file, each with the hash of its bytes. */
 private fun images(

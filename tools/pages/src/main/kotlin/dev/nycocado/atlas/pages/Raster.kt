@@ -4,7 +4,6 @@ import kotlinx.serialization.Serializable
 import java.awt.image.BufferedImage
 import javax.imageio.ImageIO
 
-/** A rectangle in the pixels of an image. */
 @Serializable
 data class Box(
     val x: Int,
@@ -43,7 +42,6 @@ data class Box(
         return if (across > 0 && along > 0) across * along else 0
     }
 
-    /** Whether each side is at most [by] pixels away from the same side of [other]. */
     fun near(
         other: Box,
         by: Int,
@@ -68,7 +66,6 @@ data class Size(
     val height: Int,
 )
 
-/** The pixels of an image, row by row. */
 class Raster(
     val width: Int,
     val height: Int,
@@ -83,7 +80,6 @@ class Raster(
         counts.maxByOrNull { it.value }?.key ?: 0
     }
 
-    /** The color at a place, or null outside the image. */
     fun at(
         x: Int,
         y: Int,

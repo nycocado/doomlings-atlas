@@ -30,7 +30,10 @@ class Texts(
         }
         if (screen.string("title").isNullOrBlank()) missing += "$name.title"
         if (screen.string("text")?.isBlank() == true) missing += "$name.text"
-        screen["points"]?.let { missing += blanks(it, "$name.points") }
+        screen["points"]?.let {
+            checkPoints(it, "texts.$name.points")
+            missing += blanks(it, "$name.points")
+        }
         return screen
     }
 
