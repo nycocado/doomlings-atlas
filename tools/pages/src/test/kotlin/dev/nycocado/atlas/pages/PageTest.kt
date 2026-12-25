@@ -265,6 +265,13 @@ class PageTest {
     }
 
     @Test
+    fun anImageWithoutItsFileYetIsSaidSo() {
+        page("""{"type": "gallery", "images": [{"src": ""}]}""")
+
+        assertContains(problem(), "an image has no file yet")
+    }
+
+    @Test
     fun aPathOfThisMachineIsRefused() {
         page("""{"type": "text", "text": "See ${System.getProperty("user.home")}/notes"}""")
 
