@@ -154,13 +154,13 @@ def frame_votes(patches, styles, gray=GRAY):
     Light: beside a white line, colors are divided by the line's own color in the photo, so warm, cold or flash light
     cancels out. A gold line can't serve as white: there the raw colors count, with a wider margin for gray."""
     flat = patches.reshape(-1, *patches.shape[-2:])
-    match = np.array(
-        [
-            [cv2.matchTemplate(p[None], s[None, FRAME_SHIFT:-FRAME_SHIFT], cv2.TM_CCOEFF_NORMED).max() for s in styles]
-            for p in luma(flat)
-        ]
-    )
-    line_at = styles[:, FRAME_SHIFT:-FRAME_SHIFT].argmax(1)[match.argmax(1)] + FRAME_SHIFT
+    inner = styles[:, FRAME_SHIFT:-FRAME_SHIFT]
+    # Patches x styles x shifts.
+    fits = np.array([[cv2.matchTemplate(p[None], s[None], cv2.TM_CCOEFF_NORMED)[0] for s in inner] for p in luma(flat)])
+    match = fits.max(2)
+    style = match.argmax(1)
+    # The line is the brightest column of the style, at the shift where the style fits best.
+    line_at = inner.argmax(1)[style] + fits[np.arange(len(flat)), style].argmax(1)
     near = np.clip(line_at[:, None] + np.arange(-1, 2), 0, flat.shape[1] - 1)
     line = np.maximum(np.take_along_axis(flat, near[..., None], 1).astype(np.float32).mean(1), 1)
     gold = 1 - line.min(1) / line.max(1) >= GOLD_LINE
