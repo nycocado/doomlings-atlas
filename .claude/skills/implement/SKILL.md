@@ -12,9 +12,9 @@ You are the **orchestrator**: subagents build and review; you hand out the work,
 Read the ticket with its comments, its spec and what blocks it (`gh issue view <N> --json blockedBy,parent`). Then:
 
 - **No `ready-for-agent` label:** stop and tell the maintainer.
-- **An open question:** ask it, as [AGENTS.md][asking] says, and keep out of the brief only what depends on it. If all of the ticket does, stop until it is answered.
+- **An open question,** listed under Open questions or found by you: ask it, as [AGENTS.md][asking] says, and keep out of the brief only what depends on it. If all of the ticket does, stop until it is answered.
 - **A blocker still open:** if it has a PR, this ticket stacks on it ([Several Tickets](#several-tickets)). If not, stop and say which ticket comes first.
-- **It needs an approved mockup, by step 4 of the Workflow in `AGENTS.md`, and links none:** [make the mockup](#a-mockup-first) before anything that depends on it.
+- **It needs an approved mockup, by step 4 of the Workflow in `AGENTS.md`, and its Approved mockup is missing or empty:** [make the mockup](#a-mockup-first) before anything that depends on it.
 - **The ticket already has a PR:** continue that PR from the step it is in.
 
 Choose who builds it:
@@ -31,7 +31,7 @@ Tell the maintainer the plan: the ticket, who builds it (model, effort, worktree
 
 1. Start an Opus subagent, at high effort and in a worktree, to draw it with the `prototype` skill (its `UI.md`), up to the captures.
 2. Show the maintainer the captures and ask for approval. What they want changed goes back to the same subagent. Wait for their answer: it is the only thing that lets the UI be built.
-3. Have the subagent push the approved version, and link it in the ticket's Notes with `gh issue edit`, keeping the rest of the body as it is.
+3. Have the subagent push the approved version, and link it under Approved mockup in the ticket with `gh issue edit`, keeping the rest of the body as it is.
 
 What doesn't depend on the mockup, such as logic in `shared`, can be handed over meanwhile.
 

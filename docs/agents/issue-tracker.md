@@ -18,7 +18,7 @@ Before a spec is split into tickets, whoever writes it settles its architecture:
 
 1. Run the [`spec-architecture`](../../.claude/agents/spec-architecture.md) agent with the spec's number, or the draft's text. It is read-only and says who owns the state, which modules change, what later work needs and what to refactor first.
 2. Check its evidence, then show the maintainer the result with its open questions. Publish nothing before they agree.
-3. Put the part written for it in the spec's Notes.
+3. Put the part written for it in the spec's Notes, and the questions still open in its Open questions.
 4. What has to be refactored first becomes the spec's first ticket, and blocks the tickets that need it. #309 is an example of such a ticket, found too late: half of its spec was already built.
 
 A spec that adds no state and no modules skips this, and its Notes say so. `/improve-codebase-architecture` is another thing: it runs between specs, on what was built.

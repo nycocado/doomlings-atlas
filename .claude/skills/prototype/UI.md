@@ -42,6 +42,6 @@ A subagent stops before this step: it returns the paths of the captures and what
 ## 5. Keep It
 
 1. Commit the page and the captures of the approved version, and push the branch. It never gets a PR, is never merged and is never deleted.
-2. Link the folder in the ticket's Notes, as "Approved mockup", by commit and not by branch, so later changes don't alter what was approved: `https://github.com/nycocado/doomlings-atlas/tree/<commit>/assets/doomlings/mockups/<ticket>`.
+2. Link the folder under Approved mockup in the ticket, by commit and not by branch, so later changes don't alter what was approved: `https://github.com/nycocado/doomlings-atlas/tree/<commit>/assets/doomlings/mockups/<ticket>`.
 
 A mockup approved for several tickets of a spec has one branch, named after the spec, and a link in each ticket.
