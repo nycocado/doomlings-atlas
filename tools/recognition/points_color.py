@@ -309,12 +309,9 @@ def combined_report(queries, cards, image_sims, signals):
     and at top-5, even when few cards are left. An unreadable signal leaves the whole gallery."""
 
     def outcome(matches):
-        rows = zs.score(queries, list(cards), cards, image_sims if matches is None else nr.combine(image_sims, matches))
-        o = {k: np.array([r[k] == zs.CORRECT for r in rows]) for k in ("top1", "top5")}
-        if matches is None:
-            return o
-        in_reach = true_in(queries, cards, matches) | ~matches.any(1)
-        return {k: v & in_reach for k, v in o.items()}
+        # With matches first, a top-1 hit is always one of them, so only the top 5 has a strict form.
+        o = nr.outcome(queries, cards, image_sims, matches)
+        return {"top1": o["top1"], "top5": o["top5" if matches is None else "top5 strict"]}
 
     results = {"image alone": outcome(None), **{k: outcome(m) for k, m in signals.items()}}
     alone = results["image alone"]["top1"]

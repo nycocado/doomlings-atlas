@@ -260,46 +260,39 @@ def name_report(queries, cards, sims, threshold, margin):
     }
 
 
+def outcome(queries, cards, image_sims, matches=None):
+    """Per query, as masks: right id and right name at top-1 and top-5, with the matches of a signal, if any, ahead of
+    the other cards. In 'top5 strict' only matches count when there are any; in 'top5' the other cards follow them."""
+    rows = zs.score(queries, list(cards), cards, image_sims if matches is None else combine(image_sims, matches))
+    o = {}
+    for k in ("top1", "top5"):
+        judged = np.array([r[k] for r in rows])
+        o[k], o[k + " right name"] = judged == zs.CORRECT, judged != zs.WRONG
+    if matches is not None:
+        # Matches come first, so a true card in the top 5 stays in the strict one exactly when it is a match.
+        in_reach = matches[np.arange(len(queries)), true_columns(queries, cards)] | ~matches.any(1)
+        o["top5 strict"] = o["top5"] & in_reach
+    return o
+
+
 def combined_report(queries, cards, image_sims, sims, threshold, margin):
-    """Image similarity alone against image similarity ranking the name matches. In 'strict' top-5 only name matches
-    count when the name is readable; in 'top5' the other cards follow them, ranked by image similarity."""
-    ids = list(cards)
-    true = true_columns(queries, cards)
+    """Image similarity alone against image similarity ranking the name matches."""
     parts = splits(queries)
 
-    def outcome(s):
-        rows = zs.score(queries, ids, cards, s)
-        return {k: np.array([r[k] for r in rows]) for k in ("top1", "top5")}
+    def row(part, o):
+        return {"n": int(part.sum()), **{k: share(v, part) for k, v in o.items()}}
 
-    def row(part, o, strict=None):
-        r = {"n": int(part.sum())}
-        for k in ("top1", "top5"):
-            r[k] = share(o[k] == zs.CORRECT, part)
-            r[k + " right name"] = share(o[k] != zs.WRONG, part)
-        if strict is not None:
-            r["top5 strict"] = share(strict, part)
-        return r
-
-    def with_names(t, m):
-        matches = name_matches(sims, t, m)
-        o = outcome(combine(image_sims, matches))
-        # Name matches come first, so a true card in the top 5 stays in the strict one exactly when it is a match.
-        allowed = matches[np.arange(len(queries)), true] | ~matches.any(1)
-        return o, (o["top5"] == zs.CORRECT) & allowed
-
-    alone = outcome(image_sims)
-    both, strict = with_names(threshold, margin)
+    alone = outcome(queries, cards, image_sims)
+    both = outcome(queries, cards, image_sims, name_matches(sims, threshold, margin))
     sweep = []
     for t in SWEEP_THRESHOLDS:
         for m in SWEEP_MARGINS:
-            o, s = with_names(t, m)
-            sweep.append(
-                {"threshold": t, "margin": m, **{h: row(parts[h], o, s) for h in ("tuning half", "check half")}}
-            )
+            o = outcome(queries, cards, image_sims, name_matches(sims, t, m))
+            sweep.append({"threshold": t, "margin": m, **{h: row(parts[h], o) for h in ("tuning half", "check half")}})
     return {
-        "splits": {k: {"image alone": row(p, alone), "with name": row(p, both, strict)} for k, p in parts.items()},
-        "fixed by name": int(((alone["top1"] != zs.CORRECT) & (both["top1"] == zs.CORRECT)).sum()),
-        "broken by name": int(((alone["top1"] == zs.CORRECT) & (both["top1"] != zs.CORRECT)).sum()),
+        "splits": {k: {"image alone": row(p, alone), "with name": row(p, both)} for k, p in parts.items()},
+        "fixed by name": int((~alone["top1"] & both["top1"]).sum()),
+        "broken by name": int((alone["top1"] & ~both["top1"]).sum()),
         "sweep": sweep,
     }
 

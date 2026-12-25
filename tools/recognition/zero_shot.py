@@ -239,35 +239,39 @@ def similarities(model, data, queries, cards, device, batch, boxes, pools):
     return sims
 
 
-def gallery_sizes(queries, ids, cards, sims):
-    """Accuracy with the gallery limited to some sets, always including the query's own set.
+def galleries(queries, ids, cards):
+    """Galleries limited to some sets, always including the query's own set, as (label, query indexes, mask of those
+    queries x cards).
 
     Each set alone; Classic plus one expansion, for the queries of either; and growing set counts: the query's set
     plus the next sets in the alphabetical order of their folders, wrapping around, up to all of them."""
     sets = list(dict.fromkeys(cards[i]["set"] for i in ids))
     col_set = np.array([cards[i]["set"] for i in ids])
 
-    def accuracy(label, picks):
-        rows, size = [], []
-        for qi, allowed in picks:
-            mask = torch.from_numpy(~np.isin(col_set, list(allowed)))
-            s = sims[qi].clone()
-            s[mask] = -float("inf")
-            rows += score([queries[qi]], ids, cards, s[None])
-            size.append(int((~mask).sum()))
-        return {"gallery": label, "mean cards": round(float(np.mean(size)), 1), **rates(rows)}
+    def gallery(label, picks):
+        return label, [qi for qi, _ in picks], np.array([np.isin(col_set, list(allowed)) for _, allowed in picks])
 
     query_set = [cards[q["id"]]["set"] for q in queries]
-    table = [
-        accuracy(f"{s} alone", [(i, {s}) for i, o in enumerate(query_set) if o == s]) for s in sets if s in query_set
+    found = [
+        gallery(f"{s} alone", [(i, {s}) for i, o in enumerate(query_set) if o == s]) for s in sets if s in query_set
     ]
     for s in sets:
         if s != "classic":
             picks = [(i, {"classic", s}) for i, o in enumerate(query_set) if o in ("classic", s)]
-            table.append(accuracy(f"classic + {s}", picks))
+            found.append(gallery(f"classic + {s}", picks))
     for k in range(1, len(sets) + 1):
         picks = [(i, {sets[(sets.index(o) + d) % len(sets)] for d in range(k)}) for i, o in enumerate(query_set)]
-        table.append(accuracy(f"{k} sets", picks))
+        found.append(gallery(f"{k} sets", picks))
+    return found
+
+
+def gallery_sizes(queries, ids, cards, sims):
+    """Accuracy with each of the limited galleries."""
+    table = []
+    for label, at, allowed in galleries(queries, ids, cards):
+        limited = sims[at].masked_fill(torch.from_numpy(~allowed), -float("inf"))
+        rows = score([queries[i] for i in at], ids, cards, limited)
+        table.append({"gallery": label, "mean cards": round(float(allowed.sum(1).mean()), 1), **rates(rows)})
     return table
 
 
