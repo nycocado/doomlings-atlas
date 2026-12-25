@@ -29,7 +29,17 @@ body:
       label: Out of scope
       description: Only what a builder would be tempted to do too.
   - type: textarea
+    id: open-questions
+    attributes:
+      label: Open questions
+      description: What the maintainer still has to decide, one per line. Only what depends on a question waits for its answer.
+  - type: input
+    id: approved-mockup
+    attributes:
+      label: Approved mockup
+      description: For a ticket that adds a screen or changes how one looks, the link of the artifact with the mockup the maintainer approved, which only they can open, and the date of approval. Empty while there is none.
+  - type: textarea
     id: notes
     attributes:
       label: Notes
-      description: Implementation decisions (modules, ADRs that apply; no file paths or code, they go stale) and open questions. Card data is never guessed.
+      description: Implementation decisions (modules, ADRs that apply; no file paths or code, they go stale). In a spec, also what was settled about the architecture before splitting it (who owns the state, which modules change, what later work needs, what to refactor first), or that it adds no state or modules. Card data is never guessed.
