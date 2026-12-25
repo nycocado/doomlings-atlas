@@ -86,7 +86,7 @@ Steps ahead, each settled before the next starts ([#300](https://github.com/nyco
 2. ADR on recognition: pipeline, models, on-device runtime and licenses.
 3. Compendium search by image.
 4. A release with it, before any test on real cards: players' reports tell whether it works.
-5. Photos sent by players to improve the scanner, entirely voluntary, after an ADR on how.
+5. Photos sent by players to show what has to change in the scanner, entirely voluntary, after an ADR on how.
 6. Table scoring from a photo, after Manual Scoring.
 
 Our own real photos are measured whenever they can be taken, and no step waits for them.
