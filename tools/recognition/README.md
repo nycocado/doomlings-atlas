@@ -151,7 +151,7 @@ ruff check . && ruff format --check .   # ruff format . applies the format
 
 ## Results
 
-These are identification numbers on synthetic photos with perfect labelled corners, not a claim about how well the scanner works: that is measured on real photos only ([ADR 0014](../../docs/adr/0014-synthetic-training-data-from-blender.md)). What they mean for the pipeline is for the recognition ADR of step 2 (#300) to conclude.
+These are identification numbers on synthetic photos, with perfect labelled corners except in [Corner Error and Corner Detection](#corner-error-and-corner-detection-1), not a claim about how well the scanner works: that is measured on real photos only ([ADR 0014](../../docs/adr/0014-synthetic-training-data-from-blender.md)). What they mean for the pipeline is for the recognition ADR of step 2 (#300) to conclude.
 
 1,745 queries (1,001 A, 744 B), RTX 4060 Laptop, about 40 s per model, peak RSS 1.7 GB.
 
@@ -441,7 +441,7 @@ The same 1,745 queries, DINOv2 base with `cls+mean`. Each cell is top-1 / top-5.
 
 **The tolerated error is between 1% and 2% of the card's width.** On the art area, the better setup, top-5 falls by 1.4 points at 1% and 2.6 at 2%, the first size over 2 points. Two more draws of the random error (`--seed 318` and `319`) agree: 0.4 and 1.4 points at 1%, 2.5 and 2.2 at 2%. By scene, over the 3 draws, 2% costs 2.8 points in scene A and 1.9 in scene B, which passes 2 points at 3%.
 
-The whole card behaves differently: it loses about 2 points of top-5, and 4 to 5 of top-1, as soon as the corners move at all, then stays almost flat up to 10%. The size at which it passes 2 points changes with the draw, so it gives no target. A check on a quarter of the queries points to the strip of background that enters the crop: corners 1% too far out cost 2.7 points of top-5, and corners 3% too far in gained 2.7 over the exact ones.
+The whole card behaves differently: it loses about 2 points of top-5, and 4 to 5 of top-1, as soon as the corners move at all, then stays almost flat up to 10%. The size at which it passes 2 points changes with the draw, so it gives no target. A check on a quarter of the queries points to the strip of background that enters the crop: the card's outline enlarged by 1% around its center cost 2.7 points of top-5, and shrunk by 3% gained 2.7 over the exact one.
 
 **Unknown orientation**, with the labelled corners:
 
@@ -453,31 +453,31 @@ The whole card behaves differently: it loses about 2 points of top-5, and 4 to 5
 | flash | 79.6% / 90.2% | 77.3% / 86.8% | 88.5% | 80.2% / 91.1% | 77.9% / 88.8% | 90.8% |
 | no flash | 81.9% / 92.3% | 80.1% / 90.0% | 91.7% | 85.5% / 94.8% | 84.5% / 92.4% | 93.1% |
 
-**Detectors**, finding the main card. The errors are of the found cards:
+**Detectors**, finding the main card. The errors are of the found cards. The median and the 90th percentile take every corner by itself. The tolerated error moves all 4 corners, so a card is within it only when its worst corner is, which the last column counts:
 
-| Detector | Split | found | median error | 90th percentile |
-| --- | --- | --- | --- | --- |
-| `contours` | overall | 67.2% | 7.2% | 26.1% |
-| `contours` | scene A | 62.2% | 10.9% | 27.8% |
-| `contours` | scene B | 73.9% | 4.4% | 24.4% |
-| `contours` | flash | 63.8% | 8.2% | 28.8% |
-| `contours` | no flash | 68.1% | 7.1% | 25.7% |
-| `contours` | tuning half | 69.9% | 6.2% | 25.9% |
-| `contours` | check half | 64.6% | 8.7% | 26.4% |
-| `lines` | overall | 76.6% | 1.4% | 28.3% |
-| `lines` | scene A | 86.8% | 1.4% | 27.6% |
-| `lines` | scene B | 62.9% | 1.3% | 29.4% |
-| `lines` | flash | 76.7% | 1.3% | 29.7% |
-| `lines` | no flash | 76.6% | 1.4% | 27.4% |
-| `lines` | tuning half | 79.1% | 1.3% | 23.0% |
-| `lines` | check half | 74.1% | 1.5% | 32.9% |
-| `sam2` | overall | 97.2% | 0.9% | 4.7% |
-| `sam2` | scene A | 99.4% | 0.8% | 4.7% |
-| `sam2` | scene B | 94.3% | 1.0% | 4.6% |
-| `sam2` | flash | 97.4% | 0.8% | 4.3% |
-| `sam2` | no flash | 97.2% | 0.9% | 4.8% |
-| `sam2` | tuning half | 97.7% | 0.8% | 3.8% |
-| `sam2` | check half | 96.8% | 0.9% | 5.5% |
+| Detector | Split | found | median error | 90th percentile | worst corner, 90th percentile | all 4 corners within 2% |
+| --- | --- | --- | --- | --- | --- | --- |
+| `contours` | overall | 67.2% | 7.2% | 26.1% | 37.7% | 6.7% |
+| `contours` | scene A | 62.2% | 10.9% | 27.8% | 39.5% | 5.9% |
+| `contours` | scene B | 73.9% | 4.4% | 24.4% | 35.9% | 7.6% |
+| `contours` | flash | 63.8% | 8.2% | 28.8% | 41.9% | 9.0% |
+| `contours` | no flash | 68.1% | 7.1% | 25.7% | 36.9% | 6.2% |
+| `contours` | tuning half | 69.9% | 6.2% | 25.9% | 37.8% | 7.4% |
+| `contours` | check half | 64.6% | 8.7% | 26.4% | 37.1% | 6.0% |
+| `lines` | overall | 76.6% | 1.4% | 28.3% | 43.8% | 36.8% |
+| `lines` | scene A | 86.8% | 1.4% | 27.6% | 42.5% | 34.4% |
+| `lines` | scene B | 62.9% | 1.3% | 29.4% | 47.0% | 41.2% |
+| `lines` | flash | 76.7% | 1.3% | 29.7% | 42.6% | 38.6% |
+| `lines` | no flash | 76.6% | 1.4% | 27.4% | 44.5% | 36.4% |
+| `lines` | tuning half | 79.1% | 1.3% | 23.0% | 41.2% | 38.6% |
+| `lines` | check half | 74.1% | 1.5% | 32.9% | 48.6% | 34.8% |
+| `sam2` | overall | 97.2% | 0.9% | 4.7% | 15.2% | 45.6% |
+| `sam2` | scene A | 99.4% | 0.8% | 4.7% | 14.7% | 45.1% |
+| `sam2` | scene B | 94.3% | 1.0% | 4.6% | 15.9% | 46.2% |
+| `sam2` | flash | 97.4% | 0.8% | 4.3% | 15.7% | 45.4% |
+| `sam2` | no flash | 97.2% | 0.9% | 4.8% | 15.1% | 45.6% |
+| `sam2` | tuning half | 97.7% | 0.8% | 3.8% | 12.3% | 52.9% |
+| `sam2` | check half | 96.8% | 0.9% | 5.5% | 17.4% | 38.1% |
 
 From photo to card, orientation unknown, a card not found counted as wrong. "Labelled" is the same with the labelled corners:
 
@@ -504,7 +504,7 @@ Limits:
 
 - **The main card is always near the center** of these photos: its center is at most 7% of the photo's sides away. All three detectors rely on that, and the ranges of size and distance they accept were set around what these photos show. Real photos may be framed differently.
 - **The two halves are not alike** (see the limits of the [combined signals](#combined-signals-1)): in scene B the tuning half has only photos without a playmat, and the check half only photos with one.
-- In scene B, SAM 2 mostly misses cards that another card covers: it finds 78.3% of the 161 cards less than 98% visible, and 98.8% of the others. It then follows the visible part, or takes both cards as one.
-- `lines` takes the lines of the table for the card: in scene B it finds 54.0% on a playmat, 71.8% without one, and 29.1% on the checked cloth. `contours` often stops at the card's inner frame, which is why its error is large, and a hand breaks its contours.
-- The random error moves each corner on its own, by the same distance. A detector's errors vary in size and can move all corners together, so an equal median doesn't mean equal accuracy: SAM 2's median is within the tolerated error, its 90th percentile is not, and it loses more than the median suggests.
+- In scene B, SAM 2 mostly misses cards that another card covers: it finds 78.3% of the 161 cards less than 98% visible, and 98.8% of the others. Of the 35 it misses there, 23 have no quadrilateral it accepts, 5 outline the other card, and 7 a shape 1.7 to 3.8 times the card.
+- `lines` takes the lines of the table for the card: in scene B it finds 54.0% on a playmat, 71.8% without one, and 29.1% on the checked cloth. `contours` often stops at the card's inner frame, which is why its error is large.
+- The random error moves each corner on its own, by the same distance. A detector's errors vary in size and can move all corners together, so an equal median doesn't mean equal accuracy. SAM 2's median corner is within the tolerated error, but all 4 corners are on only 45.6% of the cards it finds.
 - A wrong orientation can still give the right card, so the orientation is right less often than it costs top-5.

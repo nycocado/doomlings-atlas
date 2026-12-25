@@ -82,10 +82,13 @@ def straighten(img, corners, scale=1):
     return cv2.warpPerspective(img, m, (w, h), flags=cv2.INTER_LINEAR)
 
 
+def load_photo(data, query):
+    return cv2.cvtColor(cv2.imread(f"{data}/final/{query['image']}"), cv2.COLOR_BGR2RGB)
+
+
 def query_photo(data, query, scale=1):
     """The straightened main card of a query's photo, as RGB."""
-    bgr = straighten(cv2.imread(f"{data}/final/{query['image']}"), query["corners"], scale)
-    return cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+    return straighten(load_photo(data, query), query["corners"], scale)
 
 
 def card_art(card):

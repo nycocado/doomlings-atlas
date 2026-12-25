@@ -25,9 +25,12 @@ SEED = 317
 SIZES = (0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.1)
 # The tolerated error is the one at which top-5 falls by more than this.
 MAX_DROP = 0.02
+# The corner error the tolerance part arrives at. It moves all 4 corners, so a detected card is within it only if its
+# worst corner is.
+TOLERATED = 0.02
 FOUND_IOU = 0.5
 # Image similarity: one model and summary, on the whole card and on the art area.
-MODEL, POOL = "dinov2-base", "cls+mean"
+MODEL, POOL, _ = nr.IMAGE_SETUPS["best"]
 SETUPS = ("whole card", "art area")
 SAM2 = ("facebook/sam2.1-hiera-tiny", "de431c4043854a71d8101e17995dfe596bf101a5")
 
@@ -223,15 +226,11 @@ DETECTORS = {
 }
 
 
-def load_photo(data, query):
-    return cv2.cvtColor(cv2.imread(f"{data}/final/{query['image']}"), cv2.COLOR_BGR2RGB)
-
-
 def photos(data, queries, chunk=16):
     """Every query's photo, decoded once, a few at a time in threads: all of them don't fit in memory."""
     with ThreadPoolExecutor() as pool:
         for part in zs.batched(queries, chunk):
-            yield from pool.map(lambda q: load_photo(data, q), part)
+            yield from pool.map(lambda q: zs.load_photo(data, q), part)
 
 
 def detect_all(name, data, queries, device):
@@ -265,7 +264,6 @@ def identify(model, galleries, data, queries, corners, device, batch):
     corners has the same number of corner sets for each query."""
     sims = {s: [] for s in galleries}
     n_sets, done = len(corners[0]), 0
-    # As many photos at a time as fill a batch with their corner sets.
     for chunk in zs.batched(zip(photos(data, queries), corners), max(1, batch // n_sets)):
         crops = [zs.straighten(photo, c) for photo, sets in chunk for c in sets]
         for s, gallery in galleries.items():
@@ -299,7 +297,7 @@ def tolerance_report(queries, cards, sims, sizes):
             for k in at[0]
         }
         r["top5 falls at"] = {
-            n: next((z for z, x in row.items() if next(iter(row.values())) - x > MAX_DROP), None)
+            n: next((z for z, x in row.items() if x is not None and next(iter(row.values())) - x > MAX_DROP), None)
             for n, row in r["top5"].items()
         }
         result[setup] = r
@@ -323,6 +321,7 @@ def corner_report(queries, found):
             "median error": round(float(np.median(e)), 4) if len(e) else None,
             "p90 error": round(float(np.percentile(e, 90)), 4) if len(e) else None,
             "p90 of the worst corner": round(float(np.percentile(e.max(1), 90)), 4) if len(e) else None,
+            "all corners tolerated": round(float((e.max(1) <= TOLERATED).mean()), 4) if len(e) else None,
         }
 
     return {n: row(p) for n, p in nr.splits(queries).items()}
@@ -382,7 +381,7 @@ def overlays(data, queries, found, path, n=12):
             pick = rng.permutation(np.flatnonzero(part))[:n]
             tiles = [np.zeros((400, 400, 3), np.uint8)] * n
             for t, i in enumerate(pick):
-                photo = load_photo(data, queries[i])
+                photo = zs.load_photo(data, queries[i])
                 label = np.asarray(queries[i]["corners"])
                 for quad, color in ((label, (0, 255, 0)), (found[i], (255, 0, 0))):
                     if quad is not None:
@@ -433,6 +432,8 @@ def main():
     ap.add_argument("--min-visible", type=float, default=0.5, help="skip main cards less visible than this")
     ap.add_argument("--batch", type=int, default=64)
     a = ap.parse_args()
+    if a.no_identify and a.part != "detectors":
+        ap.error(f"--no-identify leaves nothing to measure in {a.part}")
     device = "cuda" if torch.cuda.is_available() else "cpu"
     os.makedirs(a.out, exist_ok=True)
     cards = zs.load_cards()
@@ -448,6 +449,8 @@ def main():
             saved = f"{a.out}/detections-{name}.json"
             if a.reuse:
                 d = zs.read_json(saved)
+                if missing := sum(q["image"] not in d["corners"] for q in queries):
+                    ap.error(f"{saved} has no detection of {missing} queries: run without --reuse")
             else:
                 found, seconds = detect_all(name, a.data, queries, device)
                 d = {"seconds": seconds, "corners": {q["image"]: f for q, f in zip(queries, found)}}
@@ -482,7 +485,9 @@ def main():
             for name, found in detections.items():
                 # Only photos with a detection are identified; the rest are wrong whatever their similarities.
                 some = [i for i, f in enumerate(found) if f is not None]
-                part = identify(
+                if not some:
+                    continue
+                identified = identify(
                     model,
                     galleries,
                     a.data,
@@ -491,8 +496,8 @@ def main():
                     device,
                     a.batch,
                 )
-                sims = {s: torch.zeros(4, len(queries), len(cards)) for s in part}
-                for s, x in part.items():
+                sims = {s: torch.zeros(4, len(queries), len(cards)) for s in identified}
+                for s, x in identified.items():
                     sims[s][:, some] = x
                 result["detectors"][name]["end to end"] = end_to_end_report(queries, cards, sims, found)
     md = markdown(result)
