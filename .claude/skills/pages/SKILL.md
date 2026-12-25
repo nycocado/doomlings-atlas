@@ -23,11 +23,13 @@ Nothing of a page goes into the repo.
 ## 1. Start
 
 - **The before and after of a PR:** `compare <PR>`, open or merged, makes `<PR>-before-after`. It compares the saved images of the screenshot tests and lists every change, then starts `page.json` with an empty text for each.
-- **A mockup or a report:** `new mockup <ticket>` or `new report <ticket>`. A page about no ticket takes a name in its place, and `"source": {}`.
+- **A mockup or a report:** `new mockup <ticket>` or `new report <ticket>`. For a mockup, look at the ticket's Approved mockup first (below). A page about no ticket takes a name in its place, and `"source": {}`; a name that starts with a date, such as `2026-12-25-audit`, is not taken for a ticket.
 - **A second page of the same kind:** put something after the number. `new mockup 321-2` makes `321-2-mockup`, still a page of #321.
 - **Anything else:** start from the closest of the three. A kind is only a starting set of blocks: any page combines any of them ([BLOCKS.md](BLOCKS.md)), including a comparison inside a report.
 
-If the page is already there, go on with it when it is the one you were asked for: it is published at the same address. **An approved mockup is frozen:** leave its folder and its artifact as they are, and start a second one ([prototype](../prototype/UI.md#5-keep-it)).
+If the page is already there, go on with it when it is the one you were asked for: it is published at the same address.
+
+**An approved mockup never changes.** Before starting or publishing a mockup, read Approved mockup in the ticket (`gh issue view <ticket>`): the folder may be gone, so the command can't tell. If it links an artifact, never publish to that one, whatever its title, and leave its folder as it is. The new design is `<ticket>-2`, or the first number after it that no mockup of the ticket has, in `~/.cache/atlas-pages` or in `list_artifacts` ([prototype](../prototype/UI.md#5-keep-it)).
 
 ## 2. Look
 
@@ -65,8 +67,10 @@ A comparison needs no capture: you have already seen its images.
 
 Each page is a private artifact of its own:
 
-1. **Find it first:** `list_artifacts` of the `claude-artifacts` tools with `query: "#<number>"`, which lists every page of the ticket. If one has the title of this page, publish to that one, with its `slug` and version, so the address stays the same.
-   Otherwise create it, with the title `build` gave the page (`<title>` of `page/index.html`, such as "#298 antes e depois" or "#321 mockup 2").
+1. **Find where it goes.**
+   - **For a mockup, read Approved mockup in the ticket first.** The artifact it links is never published to, even when its title is the one of this page. If you drew a new design under that title, start `new mockup <ticket>-2` ([which number](#1-start)), move the drawing, the captures and the texts there, keeping the `name` the new `page.json` starts with, and build it.
+   - `list_artifacts` of the `claude-artifacts` tools with `query: "#<number>"` lists every page of the ticket. If one has the title of this page, and isn't an approved mockup, publish to that one, with its `slug` and version, so the address stays the same.
+   - If none has, create it, with the title `build` gave the page (`<title>` of `page/index.html`, such as "#298 antes e depois" or "#321 mockup 2").
 2. `publish_files` with the files `build` lists under "To publish", which differ from the last publication, each with its path in `page/` as `as`, and those under "To remove" as `remove`. When `build` lists every file for a page that already exists, the folder is new: add `mode: "replace"`.
 3. Run `published <page>`, so the next `build` knows what is up.
 4. Check with `get_artifact` that `read` is `owner`. Never share it.

@@ -21,7 +21,7 @@ Where the mockup leaves `docs/design.md`, say so when you show it. If it is appr
 
 ## 3. Capture It
 
-Start the page with `tools/pages/pages new mockup <ticket>`, and work in the folder it makes, `~/.cache/atlas-pages/<ticket>-mockup/`: a worktree may be removed with everything git doesn't see in it, and nothing of a mockup goes into the repo. If the ticket already has a mockup, the command says what to do.
+Read Approved mockup in the ticket. If it is empty, start the page with `tools/pages/pages new mockup <ticket>`; if it links an artifact, that design never changes, and yours is a new page, `new mockup <ticket>-2` ([which number](../pages/SKILL.md#1-start)). Work in the folder the command makes, such as `~/.cache/atlas-pages/<ticket>-mockup/`: a worktree may be removed with everything git doesn't see in it, and nothing of a mockup goes into the repo. If the folder is already there, the command says what to do.
 
 Draw in its `drawing/`: `mockup.html`, with its styles and the fonts and art it uses copied beside it, all by relative path. That folder is published with the page, so that whoever builds the screen reads exact sizes and colors there instead of measuring the captures. From inside it:
 
@@ -48,7 +48,7 @@ A subagent stops before asking: it returns the link and what differs, and the se
 
 Once the maintainer has chosen, leave only the approved version in `page.json` and in `drawing/`, in all its states, build, and publish to the same artifact, removing the files `build` says to remove: whoever builds or checks the screens must find one design there. If there was a single version and it was approved as it was, publish nothing.
 
-Then put the artifact's link and the date under Approved mockup in the ticket, or in each ticket it covers. The artifact doesn't change after that: a later design is a new one, and the ticket's link changes when that one is approved.
+Then put the artifact's link and the date under Approved mockup in the ticket, or in each ticket it covers. Nothing is published to that artifact after that, even when its folder is gone: a later design is a page and an artifact of its own, `<ticket>-2`, and the ticket's link changes when that one is approved.
 
 To get the approved mockup back, always start from that link, never from the folder it was made in, which may be gone or hold something newer: `list_files`, then `read_file` with `paths`, which saves the files as they were published. One call takes 32 files and 4 MB at most.
 
