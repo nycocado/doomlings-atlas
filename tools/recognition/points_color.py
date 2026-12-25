@@ -16,6 +16,7 @@ import numpy as np
 import torch
 
 import name_reading as nr
+import photo_set as ps
 import zero_shot as zs
 
 # The points circle on every trait (tools/synth/LABELS.md): center in card UV, radius in card widths.
@@ -363,14 +364,15 @@ def main():
     device = "cuda" if torch.cuda.is_available() else "cpu"
     os.makedirs(a.out, exist_ok=True)
     cards = zs.load_cards()
-    queries, skipped = zs.load_queries(a.data, a.min_visible)
+    queries, skipped = ps.load_queries(a.data, a.min_visible)
     print(f"{len(cards)} card images, {len(queries)} queries, skipped {dict(skipped)}, on {device}")
     templates, styles = points_templates(cards), frame_styles(cards)
     values = list(templates)
-    t0 = time.time()
+    hashes = ps.photo_hashes(a.data, queries)
+    t0 = time.perf_counter()
     sims, patches = read_signals(a.data, queries, templates)
     match, votes = frame_votes(patches, styles, a.gray)
-    seconds = round(time.time() - t0, 1)
+    seconds = round(time.perf_counter() - t0, 1)
     print(f"points and color: {seconds} s")
 
     def points(threshold=a.points_threshold, margin=a.points_margin):
@@ -422,10 +424,8 @@ def main():
     }
     md = markdown(result)
     print(md)
-    with open(f"{a.out}/readings.json", "w") as f:
-        json.dump(
-            {q["image"]: {"points": p, "color": c} for q, p, c in zip(queries, points_read, color_read)}, f, indent=1
-        )
+    readings = [{"points": p, "color": c} for p, c in zip(points_read, color_read)]
+    ps.save_results(f"{a.out}/readings.json", hashes, readings)
     with open(f"{a.out}/report.json", "w") as f:
         json.dump(result, f, indent=1)
     with open(f"{a.out}/report.md", "w") as f:

@@ -1,6 +1,5 @@
+-r requirements-test.txt
 easyocr==1.7.2
-numpy==2.4.6
-opencv-python-headless==5.1.0.95
 pillow==13.0.0
 rapidfuzz==4.0.1
 tesserocr==2.13.0

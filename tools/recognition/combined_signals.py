@@ -14,6 +14,7 @@ import numpy as np
 import torch
 
 import name_reading as nr
+import photo_set as ps
 import points_color as pc
 import zero_shot as zs
 
@@ -270,20 +271,15 @@ def main():
     device = "cuda" if torch.cuda.is_available() else "cpu"
     os.makedirs(a.out, exist_ok=True)
     cards = zs.load_cards()
-    queries, skipped = zs.load_queries(a.data, a.min_visible)
+    queries, skipped = ps.load_queries(a.data, a.min_visible)
     print(f"{len(cards)} card images, {len(queries)} queries, skipped {dict(skipped)}, on {device}")
     if a.readings:
-        saved = zs.read_json(a.readings)
-        if missing := [q["image"] for q in queries if q["image"] not in saved]:
-            ap.error(f"{a.readings} has no reading of {len(missing)} queries, such as {missing[0]}")
-        if zs.older_than_photos(a.readings, a.data, queries):
-            ap.error(f"{a.readings} is older than the photos: run name_reading.py again")
-        readings = [saved[q["image"]] for q in queries]
+        readings, _ = ps.load_results(a.readings, a.data, queries)
     else:
+        hashes = ps.photo_hashes(a.data, queries)
         read = nr.load_reader("easyocr", device)
         readings = nr.read_names(read, a.data, queries, nr.name_areas(read, cards))
-        with open(f"{a.out}/readings-easyocr.json", "w") as f:
-            json.dump({q["image"]: r for q, r in zip(queries, readings)}, f, indent=1)
+        ps.save_results(f"{a.out}/readings-easyocr.json", hashes, readings)
     name_sims = nr.name_similarities(readings, cards)
     templates = pc.points_templates(cards)
     points_sims, patches = pc.read_signals(a.data, queries, templates)

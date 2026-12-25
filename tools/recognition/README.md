@@ -30,6 +30,8 @@ systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
 
 Options: `--data` (default `tools/synth/out`), `--out` (default `tools/recognition/out`), `--models`, `--min-visible`, `--batch`, and `--sheet` for a contact sheet of failures (straightened photo, prediction, true card). Everything in `out/` stays local: it holds card art.
 
+What every script shares about the photos is in `photo_set.py`. Saved readings and detections keep the SHA-256 of each photo they came from. The times in the reports leave out loading the model or reader. The image summaries of one model come from the same pass, so its time counts in each of them.
+
 ## Variations
 
 Step 2 (#305) adds options for cheap variations, still without training, on the same queries:
@@ -114,7 +116,7 @@ systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
   ~/.cache/atlas-recognition/venv/bin/python tools/recognition/combined_signals.py
 ```
 
-Options: `--data`, `--out` (default `tools/recognition/out/combined`), `--images` (default both setups), `--readings` (a `readings-<reader>.json` of `name_reading.py` on the same photos, instead of running EasyOCR), `--min-visible` and `--batch`. It writes the report, and the readings when it runs the reader.
+Options: `--data`, `--out` (default `tools/recognition/out/combined`), `--images` (default both setups), `--readings` (a `readings-<reader>.json` of `name_reading.py`, instead of running EasyOCR; refused if it came from other photos), `--min-visible` and `--batch`. It writes the report, and the readings when it runs the reader.
 
 ## Corner Error and Corner Detection
 
@@ -138,14 +140,15 @@ for part in tolerance orientation detectors; do
 done
 ```
 
-Options: `--data`, `--out` (default `tools/recognition/out/corners`), `--detectors`, `--reuse` (take the detections an earlier run saved in `--out`; run without it after changing a detector), `--no-identify` (only the corners), `--sheet` (draw detected and labelled corners on some photos, local only), `--sizes` and `--seed` (of the corner error), `--every` (a subset, for a quick try), `--min-visible` and `--batch`. A run writes over the files of the last one in `--out`, so give another `--out` to a run with other options or on other data.
+Options: `--data`, `--out` (default `tools/recognition/out/corners`), `--detectors`, `--reuse` (take the detections an earlier run saved in `--out`, refused if they came from other photos; run without it after changing a detector), `--no-identify` (only the corners), `--sheet` (draw detected and labelled corners on some photos, local only), `--sizes` and `--seed` (of the corner error), `--every` (a subset, for a quick try), `--min-visible` and `--batch`. A run writes over the files of the last one in `--out`, so give another `--out` to a run with other options or on other data.
 
-## Lint
+## Lint and Tests
 
-CI checks the scripts with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. From `tools/recognition`:
+CI runs the tests of `photo_set.py`, which need only the packages of `requirements-test.txt`, and checks the scripts with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. From `tools/recognition`:
 
 ```sh
-pip install -r requirements-lint.txt
+pip install -r requirements-lint.txt -r requirements-test.txt
+python -m unittest discover -s tests
 ruff check . && ruff format --check .   # ruff format . applies the format
 ```
 

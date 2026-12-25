@@ -18,6 +18,7 @@ import numpy as np
 import torch
 
 import name_reading as nr
+import photo_set as ps
 import zero_shot as zs
 
 SEED = 317
@@ -227,10 +228,11 @@ DETECTORS = {
 
 
 def photos(data, queries, chunk=16):
-    """Every query's photo, decoded once, a few at a time in threads: all of them don't fit in memory."""
+    """Every query's photo, decoded once, a few at a time in threads: all of them don't fit in memory. No thread is
+    still decoding when a photo is handed out, or it would slow down the detector being timed."""
     with ThreadPoolExecutor() as pool:
         for part in zs.batched(queries, chunk):
-            yield from pool.map(lambda q: zs.load_photo(data, q), part)
+            yield from list(pool.map(lambda q: ps.load_photo(data, q), part))
 
 
 def detect_all(name, data, queries, device):
@@ -387,7 +389,7 @@ def overlays(data, queries, found, path, n=12):
             pick = rng.permutation(np.flatnonzero(part))[:n]
             tiles = [np.zeros((400, 400, 3), np.uint8)] * n
             for t, i in enumerate(pick):
-                photo = zs.load_photo(data, queries[i])
+                photo = ps.load_photo(data, queries[i])
                 label = np.asarray(queries[i]["corners"])
                 for quad, color in ((label, (0, 255, 0)), (found[i], (255, 0, 0))):
                     if quad is not None:
@@ -443,7 +445,7 @@ def main():
     device = "cuda" if torch.cuda.is_available() else "cpu"
     os.makedirs(a.out, exist_ok=True)
     cards = zs.load_cards()
-    queries, skipped = zs.load_queries(a.data, a.min_visible)
+    queries, skipped = ps.load_queries(a.data, a.min_visible)
     queries = queries[:: a.every]
     print(f"{len(cards)} card images, {len(queries)} queries, skipped {dict(skipped)}, on {device}")
     result = {"settings": {"queries": len(queries), "model": MODEL, "pool": POOL, "seed": a.seed}}
@@ -454,20 +456,15 @@ def main():
         for name in a.detectors:
             saved = f"{a.out}/detections-{name}.json"
             if a.reuse:
-                d = zs.read_json(saved)
-                if zs.older_than_photos(saved, a.data, queries):
-                    ap.error(f"{saved} is older than the photos: run without --reuse")
-                if missing := sum(q["image"] not in d["corners"] for q in queries):
-                    ap.error(f"{saved} has no detection of {missing} queries: run without --reuse")
+                found, extra = ps.load_results(saved, a.data, queries)
+                seconds = extra["seconds"]
             else:
+                hashes = ps.photo_hashes(a.data, queries)
                 found, seconds = detect_all(name, a.data, queries, device)
-                d = {"seconds": seconds, "corners": {q["image"]: f for q, f in zip(queries, found)}}
-                with open(saved, "w") as f:
-                    json.dump(d, f)
-            found = [d["corners"][q["image"]] for q in queries]
+                ps.save_results(saved, hashes, found, seconds=seconds)
             detections[name] = found
             corners = corner_report(queries, found)
-            result["detectors"][name] = {"seconds per photo": round(d["seconds"], 3), "corners": corners}
+            result["detectors"][name] = {"seconds per photo": round(seconds, 3), "corners": corners}
             print(name, corners["overall"], flush=True)
             if a.sheet:
                 overlays(a.data, queries, found, f"{a.out}/overlays-{name}.jpg")

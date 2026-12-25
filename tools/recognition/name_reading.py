@@ -18,6 +18,7 @@ from PIL import Image
 from rapidfuzz import process
 from rapidfuzz.distance import Levenshtein
 
+import photo_set as ps
 import zero_shot as zs
 
 # Name area measurement (name_areas): the names are in the top 40% of every card, a line of text belongs to the name
@@ -363,7 +364,7 @@ def main():
     device = "cuda" if torch.cuda.is_available() else "cpu"
     os.makedirs(a.out, exist_ok=True)
     cards = zs.load_cards()
-    queries, skipped = zs.load_queries(a.data, a.min_visible)
+    queries, skipped = ps.load_queries(a.data, a.min_visible)
     # The query of a card without a name cannot be judged by name.
     named = [q for q in queries if "name" in cards[q["id"]]]
     skipped["no name"] = len(queries) - len(named)
@@ -375,18 +376,19 @@ def main():
     settings = {"scale": a.scale, "threshold": a.threshold, "margin": a.margin, "queries": len(queries)}
     result = {"settings": settings, "skipped": dict(skipped), "name_areas": areas, "readers": {}}
     images = {s: image_similarities(s, a.data, queries, cards, device, a.batch) for s in a.images}
+    hashes = ps.photo_hashes(a.data, queries)
     for reader in a.readers:
-        t0 = time.time()
-        readings = read_names(load_reader(reader, device), a.data, queries, areas, a.scale)
-        seconds = round(time.time() - t0, 1)
+        read = load_reader(reader, device)
+        t0 = time.perf_counter()
+        readings = read_names(read, a.data, queries, areas, a.scale)
+        seconds = round(time.perf_counter() - t0, 1)
         sims = name_similarities(readings, cards)
         result["readers"][reader] = {
             "seconds": seconds,
             "name": name_report(queries, cards, sims, a.threshold, a.margin),
             "combined": {s: combined_report(queries, cards, i, sims, a.threshold, a.margin) for s, i in images.items()},
         }
-        with open(f"{a.out}/readings-{reader}.json", "w") as f:
-            json.dump({q["image"]: r for q, r in zip(queries, readings)}, f, indent=1)
+        ps.save_results(f"{a.out}/readings-{reader}.json", hashes, readings)
         print(f"{reader}: {seconds} s")
     md = markdown(result)
     print(md)
