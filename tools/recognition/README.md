@@ -276,7 +276,7 @@ With step 1's setup, both signals fix 230 top-1 misses and break 11 hits. With t
 - **Frame threshold and patches matter most.** Too low, Ages and other cards without a frame get a color, and with the best setup the signal hurts (83.5% against 84.1% with images alone on this half). With 3 patches instead of 5 it hurts too (83.7%).
 - **Little effect:** a points margin from 0 to 0.06, a share from 0.6 to 0.9 and a gray limit from 0.15 to 0.3 move the top-1 by under 0.6 points.
 - **`--exact`** leaves 111 cards instead of 134, but drops the true card 24 times instead of 15: better with step 1 (68.8%), worse with the best setup (85.1%).
-- **Color dropped more on the check half** (15) than on the tuning half (7), at the same settings: take its drop rate as closer to 2% than to 1%.
+- **Color dropped more on the check half** (15) than on the tuning half (7), at the same settings. The halves have different light (see the limits of the [combined signals](#combined-signals-1)): most drops are in `aft_lounge` photos, which scene A has only in the check half.
 
 **The white line pays off:** without it (raw colors everywhere, the same gray limit as beside a gold line) color drops 31 traits instead of 16.
 
@@ -384,7 +384,8 @@ With every signal, the small model passes the large one alone (92.8% against 84.
 
 Limits:
 
-- The halves share the same cards, light setups and generator, so the check half says nothing about real photos, where the weights may need another fit.
+- **The halves aren't random samples.** The generator alternates light and playmat by photo number, and the halves take every other photo. So within a scene each half has only 2 of the 4 light setups, and in scene B only the check half has a playmat. A half is a different condition, not a repeat of the other. The choice doesn't depend on that split: on 1,000 random halves, the weighted score with these weights beat the rule every time, even with the rule's order and name threshold refitted on each half (by 0.7 to 2.0 points of top-1 in 90% of them).
+- Both halves come from the same cards and generator, so neither says anything about real photos, where the weights may need another fit.
 - The thresholds of the points and color readers are the ones chosen for each signal alone. Only the name's were swept in the combination.
 - The best setup of #305 is its best at top-5 for the image alone. Its best top-1 came from the patch mean on the art area (85.4% / 93.9%, against 84.5% / 94.0%), which wasn't tried in the combination.
 - A few constants of the points and color readers were set on all queries (see [their limits](#points-circle-and-frame-color-1)), so the check half isn't fully unseen for them.

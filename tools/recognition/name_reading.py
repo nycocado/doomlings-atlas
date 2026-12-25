@@ -174,7 +174,8 @@ def combine(image_sims, matches):
 
 
 def tuning_half(queries):
-    """Every other query: the threshold and margin are chosen on these, and checked on the rest."""
+    """Every other query: the threshold and margin are chosen on these, and checked on the rest. tools/synth alternates
+    light and playmat by photo number, so the halves differ in both: they are not random samples."""
     return np.arange(len(queries)) % 2 == 0
 
 
