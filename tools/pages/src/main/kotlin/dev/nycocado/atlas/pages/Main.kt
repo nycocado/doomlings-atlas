@@ -1,10 +1,5 @@
 package dev.nycocado.atlas.pages
 
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonObject
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.system.exitProcess
@@ -38,7 +33,7 @@ fun main(arguments: Array<String>) {
     try {
         (options.keys - setOf("--lang", "--page")).firstOrNull()?.let { throw Problem("no option $it\n\n$USAGE") }
         when {
-            plain.size == 3 && plain[0] == "new" -> new(plain[1], folder(plain[2]), repo, language)
+            plain.size == 3 && plain[0] == "new" -> new(plain[1], plain[2], repo, language)
             plain.size == 2 && plain[0] == "compare" -> compare(plain[1], options["--page"], repo, language)
             plain.size in 3..4 && plain[0] == "look" -> look(folder(plain[1]), plain[2], plain.getOrNull(3))
             plain.size == 2 && plain[0] == "build" -> build(folder(plain[1]), repo)
@@ -51,22 +46,21 @@ fun main(arguments: Array<String>) {
     }
 }
 
-private fun folder(page: String): File {
-    if (!Regex("[A-Za-z0-9][A-Za-z0-9._-]*").matches(page)) throw Problem("\"$page\" can't be the name of a page")
+/** Where all the pages are. */
+private val pages: File by lazy {
     val caches = System.getenv("XDG_CACHE_HOME")?.ifEmpty { null } ?: "${System.getProperty("user.home")}/.cache"
-    return File(System.getenv("ATLAS_PAGES")?.ifEmpty { null } ?: "$caches/atlas-pages", page)
+    File(System.getenv("ATLAS_PAGES")?.ifEmpty { null } ?: "$caches/atlas-pages")
 }
+
+private fun folder(page: String) = pageFolder(pages, page)
 
 private fun new(
     kind: String,
-    folder: File,
+    page: String,
     repo: Repo,
     language: String,
 ) {
-    val data = folder.resolve(DATA)
-    if (data.exists()) throw Problem("$data is already there: go on with it")
-    write(data, starter(kind, folder.name, repo.commit("HEAD"), language))
-    println("Write the page in $data, with its images beside it.")
+    println(startPage(kind, page, pages, repo.commit("HEAD"), language))
 }
 
 private fun compare(
@@ -83,60 +77,8 @@ private fun compare(
             else -> throw Problem("$what is neither the number of a PR nor <base>..<head>")
         }
     val folder = folder(page ?: pr?.toString() ?: throw Problem("say which page this is for with --page"))
-    val old = folder.resolve(COMPARISON).takeIf(File::isFile)?.let { decodeComparison(it.readText()) }
     val (versions, unchanged) = repo.savedImages(base, head)
-    if (versions.isEmpty()) {
-        println("No saved image differs between ${base.take(7)} and ${head.take(7)}.")
-        return
-    }
-    val stale = old?.let { staleImages(folder, it) }.orEmpty()
-    val comparison = compare(versions, unchanged).copy(base = base, head = head, pr = pr)
-    save(comparison, versions, folder)
-    val data = folder.resolve(DATA)
-    val given =
-        if (data.isFile) {
-            Json
-                .parseToJsonElement(
-                    data.readText(),
-                ).jsonObject
-        } else {
-            starter("before-after", folder.name, null, language)
-        }
-    write(data, withTexts(given, comparison))
-    println(report(comparison, folder))
-    if (old != null) println("\n" + since(old, comparison, stale, folder))
-}
-
-/** The bytes of the images of the last comparison, which this one is about to replace, by screen. */
-private fun staleImages(
-    folder: File,
-    old: Comparison,
-) = old.shots.filter { it.status == Status.NEW }.associate { shot ->
-    shot.path to
-        folder
-            .resolve(shot.file(false))
-            .takeIf(File::isFile)
-            ?.readBytes()
-            .contentHashCode()
-}
-
-private fun since(
-    old: Comparison,
-    new: Comparison,
-    images: Map<String, Int>,
-    folder: File,
-): String {
-    val ids = old.changes.map { it.id }.toSet()
-    val gone = ids - new.changes.map { it.id }.toSet()
-    val redrawn =
-        new.shots.filter {
-            it.status == Status.NEW &&
-                images[it.path] != folder.resolve(it.file(false)).readBytes().contentHashCode()
-        }
-    val look = new.changes.map { it.id }.filterNot(ids::contains) + redrawn.map { it.file(false) }
-    return "Since the last comparison, at ${old.head.take(7)}:\n" +
-        "  to look at: ${look.joinToString().ifEmpty { "nothing" }}\n" +
-        "  gone, with their texts to move or remove: ${gone.joinToString().ifEmpty { "nothing" }}"
+    println(comparePage(folder, versions, unchanged, Commits(base, head, pr), language))
 }
 
 private fun look(
@@ -181,37 +123,4 @@ private fun build(
     println("To publish: " + built.toPublish.joinToString().ifEmpty { "nothing" })
     if (built.toRemove.isNotEmpty()) println("To remove: " + built.toRemove.joinToString())
     if (built.missing.isNotEmpty()) throw Problem("No text yet: ${built.missing.joinToString()}")
-}
-
-private val pretty =
-    Json {
-        prettyPrint = true
-        prettyPrintIndent = "  "
-    }
-
-private fun write(
-    file: File,
-    data: JsonObject,
-) {
-    file.parentFile.mkdirs()
-    file.writeText(pretty.encodeToString(JsonElement.serializer(), data) + "\n")
-}
-
-/** The data with an empty text for each change and each screen that has none. */
-private fun withTexts(
-    data: JsonObject,
-    comparison: Comparison,
-): JsonObject {
-    val texts = data["texts"]?.jsonObject ?: JsonObject(emptyMap())
-    val known = texts.keys.flatMap { it.split(" ") }.toSet()
-    val empty = JsonPrimitive("")
-    val wanted =
-        comparison.screens.flatMap { screen ->
-            val statuses = screen.shots.map { comparison.shots[it].status }.toSet()
-            val isShown = screen.changes.isNotEmpty() || statuses == setOf(Status.NEW) || statuses == setOf(Status.GONE)
-            val own = if (isShown) listOf(screen.name to JsonObject(mapOf("title" to empty))) else emptyList()
-            // A move has a text of its own already.
-            own + screen.changes.filter { comparison.change(it).kind == Difference.Kind.CHANGED }.map { it to empty }
-        }
-    return JsonObject(data + ("texts" to JsonObject(texts + wanted.filterNot { it.first in known })))
 }
