@@ -1,0 +1,5 @@
+#!/bin/sh
+# Builds the commands if they changed, then runs them: tools/pages/pages <command>, listed without arguments.
+root=$(cd "$(dirname "$0")/../.." && pwd) || exit 1
+"$root/gradlew" -p "$root" -q --configure-on-demand :pages:installDist || exit 1
+PAGES_REPO="$root" exec "$root/tools/pages/build/install/pages/bin/pages" "$@"
