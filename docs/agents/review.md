@@ -8,7 +8,7 @@ Once the draft PR is open, both run in parallel, by agents that didn't write it:
 
 | Review                                                                   | Looks for                                                                                                             |
 | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| `/code-review high <PR>`, built into Claude Code, from a session on Opus | Bugs and broken rules                                                                                                 |
+| `/code-review high <PR>`, built into Claude Code, from Opus              | Bugs and broken rules                                                                                                 |
 | The `ticket-review` agent, given the PR number                           | Whether the PR does everything the ticket asks, changes nothing else, and really has what the implementer says it has |
 
 A PR that only changes text gets `ticket-review` alone. Text is documentation, instructions for agents and code comments. Interface strings, card data and translations ship in the app, so they get both reviews.

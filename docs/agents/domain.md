@@ -1,6 +1,6 @@
 # Domain Docs
 
-How the engineering skills read this repo's domain documentation. It is a single-context repo.
+How agents and skills read this repo's domain documentation. It is a single-context repo.
 
 ## Before Exploring, Read These
 
