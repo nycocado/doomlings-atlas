@@ -248,29 +248,37 @@ def galleries(queries, ids, cards):
     sets = list(dict.fromkeys(cards[i]["set"] for i in ids))
     col_set = np.array([cards[i]["set"] for i in ids])
 
-    def gallery(label, picks):
-        return label, [qi for qi, _ in picks], np.array([np.isin(col_set, list(allowed)) for _, allowed in picks])
+    found = []
+
+    def add(label, picks):
+        # A small data set may have no query for a gallery.
+        if picks:
+            allowed = np.array([np.isin(col_set, list(names)) for _, names in picks])
+            found.append((label, [qi for qi, _ in picks], allowed))
 
     query_set = [cards[q["id"]]["set"] for q in queries]
-    found = [
-        gallery(f"{s} alone", [(i, {s}) for i, o in enumerate(query_set) if o == s]) for s in sets if s in query_set
-    ]
+    for s in sets:
+        add(f"{s} alone", [(i, {s}) for i, o in enumerate(query_set) if o == s])
     for s in sets:
         if s != "classic":
             picks = [(i, {"classic", s}) for i, o in enumerate(query_set) if o in ("classic", s)]
-            found.append(gallery(f"classic + {s}", picks))
+            add(f"classic + {s}", picks)
     for k in range(1, len(sets) + 1):
         picks = [(i, {sets[(sets.index(o) + d) % len(sets)] for d in range(k)}) for i, o in enumerate(query_set)]
-        found.append(gallery(f"{k} sets", picks))
+        add(f"{k} sets", picks)
     return found
+
+
+def limit_gallery(sims, at, allowed):
+    """The similarities of the queries at the given indexes, with the cards outside their gallery ranked last."""
+    return sims[at].masked_fill(torch.from_numpy(~allowed), -float("inf"))
 
 
 def gallery_sizes(queries, ids, cards, sims):
     """Accuracy with each of the limited galleries."""
     table = []
     for label, at, allowed in galleries(queries, ids, cards):
-        limited = sims[at].masked_fill(torch.from_numpy(~allowed), -float("inf"))
-        rows = score([queries[i] for i in at], ids, cards, limited)
+        rows = score([queries[i] for i in at], ids, cards, limit_gallery(sims, at, allowed))
         table.append({"gallery": label, "mean cards": round(float(allowed.sum(1).mean()), 1), **rates(rows)})
     return table
 

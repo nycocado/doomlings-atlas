@@ -302,9 +302,9 @@ The same 1,745 queries at the default options. Right id, over all queries; the l
 | with color | 67.7% | 84.5% | 84.5% | 68.1% |
 | rule, without color | 90.8% | 95.2% | 94.5% | 91.1% |
 | rule | 91.9% | 95.9% | 95.2% | 91.7% |
-| score, without color | 91.5% | 95.8% | – | 92.1% |
-| score | 92.8% | 96.6% | – | 92.9% |
-| score, every name reading | 93.5% | 97.1% | – | 93.7% |
+| weighted score, without color | 91.5% | 95.8% | – | 92.1% |
+| weighted score | 92.8% | 96.6% | – | 92.9% |
+| weighted score, every name reading | 93.5% | 97.1% | – | 93.7% |
 
 | Best setup of #305 (DINOv2 base) | top-1 | top-5 | top-5 strict | top-1, check half |
 | --- | --- | --- | --- | --- |
@@ -314,13 +314,13 @@ The same 1,745 queries at the default options. Right id, over all queries; the l
 | with color | 86.5% | 95.0% | 95.0% | 86.0% |
 | rule, without color | 93.8% | 98.2% | 97.0% | 93.9% |
 | rule | 94.2% | 98.0% | 96.8% | 93.9% |
-| score, without color | 95.0% | 98.5% | – | 95.5% |
-| score | 95.6% | 98.3% | – | 95.9% |
-| score, every name reading | 95.9% | 98.7% | – | 96.3% |
+| weighted score, without color | 95.0% | 98.5% | – | 95.5% |
+| weighted score | 95.6% | 98.3% | – | 95.9% |
+| weighted score, every name reading | 95.9% | 98.7% | – | 96.3% |
 
 By scene and flash, top-1 / top-5:
 
-| Split | n | step 1 alone | rule | score | best of #305 alone | rule | score |
+| Split | n | step 1 alone | rule | weighted score | best of #305 alone | rule | weighted score |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | overall | 1745 | 61.5% / 77.5% | 91.9% / 95.9% | 92.8% / 96.6% | 84.5% / 94.0% | 94.2% / 98.0% | 95.6% / 98.3% |
 | scene A | 1001 | 57.4% / 74.2% | 92.5% / 95.6% | 93.3% / 96.4% | 84.3% / 94.0% | 94.8% / 98.1% | 96.3% / 98.6% |
@@ -352,7 +352,7 @@ A card with the true name under another id (Kidney, Swarm) counts as a miss here
 
 **By which signals were readable,** top-1 / top-5:
 
-| Readable | n | step 1 alone | score | best of #305 alone | score |
+| Readable | n | step 1 alone | weighted score | best of #305 alone | weighted score |
 | --- | --- | --- | --- | --- | --- |
 | name | 1529 | 63.4% / 79.5% | 97.7% / 99.4% | 86.3% / 95.0% | 98.0% / 99.6% |
 | no name | 216 | 47.7% / 63.9% | 58.3% / 76.8% | 71.3% / 87.0% | 79.2% / 89.3% |
@@ -369,7 +369,7 @@ With every signal, the small model passes the large one alone (92.8% against 84.
 
 **Gallery limited to some sets,** top-1 / top-5, always with the query's own set. The report also has each set alone and Classic plus one expansion:
 
-| Sets | mean cards | step 1 alone | rule | score | best of #305 alone | rule | score |
+| Sets | mean cards | step 1 alone | rule | weighted score | best of #305 alone | rule | weighted score |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 126 | 70.2% / 87.1% | 94.4% / 98.0% | 94.8% / 98.2% | 88.9% / 97.3% | 96.5% / 99.1% | 97.0% / 99.3% |
 | 2 | 207 | 68.0% / 85.0% | 93.6% / 97.5% | 94.1% / 97.7% | 87.8% / 96.6% | 96.2% / 99.0% | 96.7% / 99.1% |
@@ -386,6 +386,8 @@ Limits:
 
 - The halves share the same cards, light setups and generator, so the check half says nothing about real photos, where the weights may need another fit.
 - The thresholds of the points and color readers are the ones chosen for each signal alone. Only the name's were swept in the combination.
+- The best setup of #305 is its best at top-5 for the image alone. Its best top-1 came from the patch mean on the art area (85.4% / 93.9%, against 84.5% / 94.0%), which wasn't tried in the combination.
+- A few constants of the points and color readers were set on all queries (see [their limits](#points-circle-and-frame-color-1)), so the check half isn't fully unseen for them.
 - "Every name reading" was compared on all queries, with the weights chosen without it.
 - Few queries have only points (15) or only color (31) readable, so those rows are rough.
 - The corners are the labelled ones. Corner error affects every signal at once, and isn't measured here.

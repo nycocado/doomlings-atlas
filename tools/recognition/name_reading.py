@@ -201,6 +201,11 @@ def true_columns(queries, cards):
     return np.array([column[q["id"]] for q in queries])
 
 
+def true_in(queries, cards, matches):
+    """Which queries have their true card among the matches. Only for scoring."""
+    return matches[np.arange(len(queries)), true_columns(queries, cards)]
+
+
 def judge(queries, cards, sims):
     """Per query, for the best match by name alone: its similarity, right name, and right id. Several cards can share
     the best similarity: the name is right only if they all have the true name, the id only if the true card is alone."""
@@ -270,7 +275,7 @@ def outcome(queries, cards, image_sims, matches=None):
         o[k], o[k + " right name"] = judged == zs.CORRECT, judged != zs.WRONG
     if matches is not None:
         # Matches come first, so a true card in the top 5 stays in the strict one exactly when it is a match.
-        in_reach = matches[np.arange(len(queries)), true_columns(queries, cards)] | ~matches.any(1)
+        in_reach = true_in(queries, cards, matches) | ~matches.any(1)
         o["top5 strict"] = o["top5"] & in_reach
     return o
 

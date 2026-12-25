@@ -68,9 +68,9 @@ def outcomes(queries, cards, image_sims, name_sims, matches):
         "color": by_rule("color"),
         "rule without color": by_rule(*(s for s in ORDER if s != "color")),
         "rule": by_rule(*ORDER),
-        "score without color": by_score({**WEIGHTS, "color": 0}),
-        "score": by_score(),
-        "score, every name reading": by_score(every_name=True),
+        "weighted score without color": by_score({**WEIGHTS, "color": 0}),
+        "weighted score": by_score(),
+        "weighted score, every name reading": by_score(every_name=True),
     }
 
 
@@ -96,12 +96,12 @@ def changes(o, before):
 def usage_report(queries, cards, matches):
     """How often the rule uses each signal, and how often it drops the true card, by which signal."""
     left, used = narrow(matches)
-    dropped = ~pc.true_in(queries, cards, left)
+    dropped = ~nr.true_in(queries, cards, left)
     parts = nr.splits(queries)
     report = {}
     for signal in ORDER:
         readable = matches[signal].any(1)
-        wrong = used[signal] & ~pc.true_in(queries, cards, matches[signal])
+        wrong = used[signal] & ~nr.true_in(queries, cards, matches[signal])
         report[signal] = {
             k: {
                 "n": int(p.sum()),
@@ -117,7 +117,9 @@ def usage_report(queries, cards, matches):
         k: {
             "n": int(p.sum()),
             **{f"{c} used": nr.share(count == c, p) for c in range(len(ORDER) + 1)},
-            "cards left if any used": round(float(left.sum(1)[p & (count > 0)].mean()), 1),
+            "cards left if any used": round(float(size.mean()), 1)
+            if len(size := left.sum(1)[p & (count > 0)])
+            else None,
             "true card dropped": int((p & dropped).sum()),
             "true card dropped, share": nr.share(dropped, p),
         }
@@ -136,8 +138,8 @@ def readable_parts(matches):
     return parts
 
 
-def misses(queries, cards, sims, matches):
-    """The most common confusions, and what the top-1 misses have in common."""
+def wrong_names(queries, cards, sims, matches):
+    """The top-1 cards with another name than the true card's: what they have in common, and the most common ones."""
     rows = zs.score(queries, list(cards), cards, sims)
     wrong = [(i, cards[r["query"]["id"]], cards[r["pred"]]) for i, r in enumerate(rows) if r["top1"] == zs.WRONG]
     readable = matches["name"].any(1)
@@ -157,13 +159,13 @@ def gallery_report(queries, cards, image_sims, name_sims, matches):
     for label, at, allowed in zs.galleries(queries, list(cards), cards):
         names = name_sims[at] * allowed
         inside = {"name": nr.name_matches(names), **{s: matches[s][at] & allowed for s in ("points", "color")}}
-        images = image_sims[at].masked_fill(torch.from_numpy(~allowed), -float("inf"))
+        images = zs.limit_gallery(image_sims, at, allowed)
         some = [queries[i] for i in at]
         row = {"mean cards": round(float(allowed.sum(1).mean()), 1), "n": len(at)}
         for way, o in {
             "image": nr.outcome(some, cards, images),
             "rule": nr.outcome(some, cards, images, narrow(inside)[0]),
-            "score": nr.outcome(some, cards, weighted(images, names, inside)),
+            "weighted score": nr.outcome(some, cards, weighted(images, names, inside)),
         }.items():
             row |= {
                 f"{way} top-1": round(float(o["top1"].mean()), 4),
@@ -192,7 +194,7 @@ def sweeps(queries, cards, images, name_sims, matches):
         "Rule, name threshold and margin": [
             (f"{t}, {m}", rule_row({**matches, "name": nr.name_matches(name_sims, t, m)})) for t, m in SWEEP_NAME
         ],
-        "Score, one weight changed": [
+        "Weighted score, one weight changed": [
             (f"{s} {w}", row(lambda i, s=s, w=w: weighted(i, name_sims, matches, {**WEIGHTS, s: w})))
             for s, tried in SWEEP_WEIGHTS.items()
             for w in tried
@@ -207,25 +209,25 @@ def setup_report(queries, cards, image_sims, name_sims, matches):
         "splits": {way: {k: accuracy_row(o, p) for k, p in nr.splits(queries).items()} for way, o in found.items()},
         "changes": {
             "rule, against image alone": changes(found["rule"], found["image alone"]),
-            "score, against image alone": changes(found["score"], found["image alone"]),
-            "score, against rule": changes(found["score"], found["rule"]),
+            "weighted score, against image alone": changes(found["weighted score"], found["image alone"]),
+            "weighted score, against rule": changes(found["weighted score"], found["rule"]),
             "color in the rule": changes(found["rule"], found["rule without color"]),
-            "color in the score": changes(found["score"], found["score without color"]),
+            "color in the weighted score": changes(found["weighted score"], found["weighted score without color"]),
         },
         "readable": {
             k: {
                 "n": int(p.sum()),
                 **{
                     f"{w} {t}": nr.share(found[w][t], p)
-                    for w in ("image alone", "rule", "score")
+                    for w in ("image alone", "rule", "weighted score")
                     for t in ("top1", "top5")
                 },
             }
             for k, p in readable_parts(matches).items()
         },
-        "misses": {
-            "rule": misses(queries, cards, rule_sims, matches),
-            "score": misses(queries, cards, weighted(image_sims, name_sims, matches), matches),
+        "wrong names": {
+            "rule": wrong_names(queries, cards, rule_sims, matches),
+            "weighted score": wrong_names(queries, cards, weighted(image_sims, name_sims, matches), matches),
         },
         "galleries": gallery_report(queries, cards, image_sims, name_sims, matches),
     }
@@ -241,9 +243,9 @@ def markdown(result):
             lines += nr.table(list(rows.items()), way)
         lines += nr.table(list(r["changes"].items()), "Change")
         lines += nr.table(list(r["readable"].items()), "Readable")
-        for way, m in r["misses"].items():
+        for way, m in r["wrong names"].items():
             counts = ", ".join(f"{k}: {v}" for k, v in m.items() if k != "confusions")
-            lines += [f"Top-1 misses of the {way}: {counts}. Most common (true -> predicted):\n"]
+            lines += [f"Wrong names at top-1 with the {way}: {counts}. Most common (true -> predicted):\n"]
             lines += [*(f"- {c['true']} -> {c['pred']}: {c['count']}" for c in m["confusions"]), ""]
         lines += nr.table(r["galleries"], "Gallery")
     for name, rows in result["sweeps"].items():

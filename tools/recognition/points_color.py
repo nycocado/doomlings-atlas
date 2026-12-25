@@ -224,10 +224,6 @@ def read_signals(data, queries, templates):
     return np.array(sims), np.array(patches)
 
 
-def true_in(queries, cards, matches):
-    return matches[np.arange(len(queries)), nr.true_columns(queries, cards)]
-
-
 def judge(readings, truth):
     """Per query: whether there is a reading, and whether it is the true one."""
     read = np.array([r is not None for r in readings])
@@ -279,7 +275,7 @@ def groups(queries, cards):
 
 
 def signal_report(queries, cards, read, right, matches, base, special):
-    kept = true_in(queries, cards, matches)
+    kept = nr.true_in(queries, cards, matches)
     parts = {k: p & base for k, p in nr.splits(queries).items()} | special
     parts["all queries"] = np.ones(len(queries), bool)
     return {k: signal_row(p, read, right, matches, kept) for k, p in parts.items()}
@@ -293,7 +289,7 @@ def sweep(queries, cards, base, truth, images, variants):
     rows = []
     for label, (readings, matches) in variants:
         read, right = judge(readings, truth)
-        kept = true_in(queries, cards, matches)
+        kept = nr.true_in(queries, cards, matches)
         top1 = {s: nr.combine(i, matches).argmax(1).numpy() == true for s, i in images.items()}
         for half, part in (("tuning", tuning), ("check", ~tuning)):
             r = signal_row(part & base, read, right, matches, kept)
