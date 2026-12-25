@@ -57,7 +57,7 @@ A security vulnerability never goes in an issue: report it privately as [SECURIT
 
 Work on the app starts from an issue that says what "done" means.
 
-- A **ticket** is an issue that becomes one PR. It uses the Ticket form: the problem, the decided behavior, acceptance criteria with the test that must fail first, and when needed what is out of scope and notes.
+- A **ticket** is an issue that becomes one PR. It uses the Ticket form: the problem, the decided behavior, acceptance criteria with the test that must fail first, and when needed what is out of scope, open questions, the approved mockup and notes.
 - A **spec** is the parent issue of the tickets that share its decisions, as many as the work needs. It uses the same form; each of its tickets is a sub-issue whose problem says "Part of #N", whose behavior covers only its own slice, and which becomes its own PR. Most work is a single ticket.
 - New issues get `needs-triage`. The maintainer reads them and labels each one: `needs-info` (waiting on the author), `ready-for-agent` (an approved ticket or spec that an AI agent may build), `ready-for-human` (needs a person) or `wontfix`.
 - Each [ROADMAP.md](ROADMAP.md) phase is a milestone, holding the issues of that phase.
@@ -68,7 +68,7 @@ Work on the app starts from an issue that says what "done" means.
 1. For anything beyond a small fix, open or comment on an issue first so we agree on the approach.
 2. Fork the repo and create a branch from `main`.
 3. Keep the PR focused on one change, with a title in the [commit format](#commits) (CI checks it).
-4. Open the PR describing what changed, why and how you tested it, and link the issue (`Closes #123`).
+4. Fill in the [PR template](.github/pull_request_template.md), following the writing rules at its top, and link the issue (`Closes #123`).
 
 CI checks formatting, lint and tests and tells you if anything needs fixing. The maintainer squash-merges the PR once CI passes.
 

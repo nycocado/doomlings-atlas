@@ -1,15 +1,6 @@
 {
   "env": {
-    "PONYTAIL_DEFAULT_MODE": "off",
-    "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet"
-  },
-  "extraKnownMarketplaces": {
-    "mattpocock": {
-      "source": { "source": "github", "repo": "mattpocock/skills" }
-    }
-  },
-  "enabledPlugins": {
-    "mattpocock-skills@mattpocock": true
+    "PONYTAIL_DEFAULT_MODE": "off"
   },
   "hooks": {
     "SessionStart": [
