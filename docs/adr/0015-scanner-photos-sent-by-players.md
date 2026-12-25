@@ -11,10 +11,10 @@ The card scanner will be released before anyone measures it on real cards ([#300
 
 - **Only players who accept it send anything.** It is off until then, the app works the same without it, and it can be turned off at any time. Once accepted, it sends by itself, with no question at each photo.
 - **The player picks what goes,** in the same question, with nothing picked beforehand: the whole photo, which the text says helps the most; only the card, cut out and straightened; or only the result, without a photo. All three carry what the scanner answered, the card the player picked and the app's version.
-- **It is used only to find out what the scanner gets wrong and to train it, in this open source project.** It is never published, sold, handed to others or used for anything else, and never enters the repository. The question says so in plain words, in every app language.
-- **It goes to a Supabase project that holds nothing else.** There is no account, and the app can only add to it, never read from it.
+- **The photos and results are used only to measure, correct and train the scanner of this open source project.** They are never published, sold, handed to others or used for anything else, and never enter the repository. The question says so in plain words, in every app language, and also says that Supabase stores them for us and that a model trained with them is public with the app.
+- **It goes to a Supabase project that holds nothing else.** There is no account, and the app can't read from it. Each sending carries a random code that only the device keeps, so the player can have what they sent deleted without saying who they are.
 - **A photo is deleted 6 months after it was sent,** along with any copy taken out for analysis or training. The result stays, without the photo.
-- Everything else stays as ADR 0002 says: recognition runs on the device, no accounts, and card data and images embedded.
+- Everything else stays as ADRs 0002 and 0012 say: recognition runs on the device, no accounts, and card data and images embedded.
 
 ## Alternatives Considered
 
@@ -25,9 +25,12 @@ The card scanner will be released before anyone measures it on real cards ([#300
 
 ## Consequences
 
-- The project handles personal data for the first time: a photo can show people, children included, and each sending shows the device's IP address to Supabase. It needs a privacy notice, and a way for a player to have what they sent deleted, before the release that includes it.
-- Whoever accepts must also know that Supabase stores the data for us, and that a model trained with the photos ships in the app, though the photos never do.
+- The project handles personal data for the first time: a photo can show people, children included, and each sending shows the device's IP address to Supabase. It needs a privacy notice before the release that includes it.
+- The promise covers the photos and results, not what a model learned from them: once it is out with the app, others can take it and use it.
+- A player who uninstalls the app loses the codes, and with them the way to have earlier photos deleted. The 6 months still apply.
+- Deleting on time can't depend on the project being awake, nor forget the copies on the maintainer's computer: both need a check of their own.
 - The key that lets the app send is inside the app, so anyone can send anything: what is accepted has a size limit, and nothing is trusted before someone looks at it.
 - The free plan stores 1 GB, takes files of up to 50 MB and pauses a project after a week of low activity ([limits](https://supabase.com/pricing), [pausing](https://supabase.com/docs/guides/platform/free-project-pausing)). Photos are shrunk before sending, and a failed sending never disturbs the player.
+- Once accepted, this amends ADR 0002 (no backend, no personal data leaving the device) and ADR 0012 (the network only for updates).
 - No new permission: the update check already has `INTERNET`.
 - These are the first real photos in any number, so they can also measure the scanner ([ADR 0014](0014-synthetic-training-data-from-blender.md)).

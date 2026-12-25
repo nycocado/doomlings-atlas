@@ -17,7 +17,7 @@ The card scanner (phase 5 of the [ROADMAP](../../ROADMAP.md)) needs labeled phot
 
 ## Alternatives Considered
 
-- **Real photos annotated by hand:** the closest to what the scanner will see. Rejected as the training source: too few photos, slow to label and inexact labels; kept for evaluation.
+- **Real photos annotated by hand as the main source:** the closest to what the scanner will see. Rejected: too few photos, slow to label and inexact labels. The ones players send can only add to the synthetic ones.
 - **2D compositing and augmentation of card scans onto backgrounds:** simple and fast. Rejected: no shadows between stacked cards, no gloss highlights, no bent cards or hands covering them, which are what makes real photos hard.
 - **Public datasets:** none exists for Doomlings, and generic playing card datasets don't have its cards or its trait piles.
 
