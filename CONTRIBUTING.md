@@ -68,7 +68,7 @@ Work on the app starts from an issue that says what "done" means.
 1. For anything beyond a small fix, open or comment on an issue first so we agree on the approach.
 2. Fork the repo and create a branch from `main`.
 3. Keep the PR focused on one change, with a title in the [commit format](#commits) (CI checks it).
-4. Open the PR describing what changed, why and how you tested it, and link the issue (`Closes #123`).
+4. Fill in the [PR template](.github/pull_request_template.md), following the writing rules at its top, and link the issue (`Closes #123`).
 
 CI checks formatting, lint and tests and tells you if anything needs fixing. The maintainer squash-merges the PR once CI passes.
 
