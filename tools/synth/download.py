@@ -18,7 +18,10 @@ import zipfile
 
 T = os.path.dirname(os.path.abspath(__file__))
 DL = f"{T}/dl"
-MPFB_EXT = f"{T}/blender_user/extensions/user_default/mpfb"
+MPFB_VERSION = "2.0.18"
+# Written once Blender has installed it, so a cut-off install is done again. Outside the extension's folder, which
+# Blender replaces.
+MPFB_DONE = f"{T}/blender_user/.mpfb-{MPFB_VERSION}.done"
 MPFB_DATA = f"{T}/blender_user/extensions/.user/user_default/mpfb/data"
 API = "https://api.polyhaven.com/files/"
 CC0 = "CC0-1.0"
@@ -140,7 +143,7 @@ def pack_url(p):
 def mpfb():
     z = f"{DL}/mpfb/mpfb.zip"
     fetch(MPFB_URL, z, sha256=MPFB_SHA256)
-    if not os.path.isdir(MPFB_EXT):
+    if not os.path.exists(MPFB_DONE):
         subprocess.run(
             [
                 sys.executable,
@@ -155,6 +158,7 @@ def mpfb():
             ],
             check=True,
         )
+        open(MPFB_DONE, "w").close()
 
 
 def pack(p):
@@ -201,7 +205,7 @@ def main():
     for x in MODELS:
         step(x, model, x)
     if not a.skip_mpfb:
-        print("MPFB 2.0.18 extension")
+        print(f"MPFB {MPFB_VERSION} extension")
         step("mpfb", mpfb)
         print("MakeHuman asset packs")
         for p in PACKS:

@@ -536,7 +536,7 @@ EXTRA = [  # name, builder, weight, at most per table
 def arm(rng, seat, sc, cams, lift_at):
     """Another player's forearm and hand resting on the table at `seat`, sleeve or bare, solved with mh_hand's
     rig in the seat's frame (person at -Y facing +Y) and moved into place. None if it would show the cut
-    shoulder in any of `cams` or shows in none of them."""
+    shoulder in any of `cams` or shows in none of them; the caller removes what a failed arm leaves in the scene."""
     import mh_hand as mh
 
     M = seat_matrix(seat)
@@ -576,8 +576,6 @@ def arm(rng, seat, sc, cams, lift_at):
     Hfull = Matrix.Translation(Wt - t) @ Rot.to_4x4() @ Matrix.Translation(-W0)
     res = mh._arm(R, Hfull, Sh.z, Vector((0, 0, 50)), t, rng)
     if res is None:
-        bpy.data.objects.remove(base)
-        bpy.data.objects.remove(rig)
         return None
     _, Darm, _ = res
     E = Darm["lowerarm01.R"] @ R.head["lowerarm01.R"] + t
@@ -656,15 +654,19 @@ def dress(T, h, rng, sc, cam, traits, pools, others, keep, mat_name):
     h_principled = h.principled
     placed = []
     blocked = [cl.as_poly(k) for k in keep]
-    mat_polys = []
+    areas = []  # every player's place and the central one, with or without a mat
+    laid = []  # (footprint, height) of the mats really there
+    own = sc.objects.get("mat")
     names = [m for m in h.MATS if m != mat_name]
     rng.shuffle(names)
     for spec in T["mats"]:
         poly = cl.hull(cl.rect(spec["c"], MAT_W / 2, MAT_H / 2, spec["a"]))
         if spec.get("owner") == 0:
-            mat_polys.append((poly, 0.0))
+            areas.append(poly)
+            if own:
+                laid.append((poly_of(own), 0.0))
             continue
-        z = MAT_T * sum(1 for p, _ in mat_polys if cl.overlap(poly, p, gap=0))
+        z = MAT_T * sum(1 for p, _ in laid if cl.overlap(poly, p, gap=0))
         if spec["kind"] == "central":
             o = h.playmat("central", rng)
             o.name = "central_mat"
@@ -672,7 +674,7 @@ def dress(T, h, rng, sc, cam, traits, pools, others, keep, mat_name):
             o = h.playmat(names.pop(), rng)
             o.name = "omat"
         o.matrix_world = Matrix.Translation((*spec["c"], MAT_T / 2 + z)) @ Matrix.Rotation(spec["a"], 4, "Z")
-        mat_polys.append((poly, z))
+        areas.append(poly)
         before = len(placed)
         if spec["kind"] == "central":
             placed += fill_central(h, o, rng, traits, others)
@@ -681,19 +683,21 @@ def dress(T, h, rng, sc, cam, traits, pools, others, keep, mat_name):
                 h, o, rng, traits, pools, spec["owner"], inverted=rng.random() < 0.15, overflow=rng.random() < 0.3
             )
         if T["no_mats"]:
-            drop = MAT_T + z
-            for c in [p[0] for p in placed[before:]] + [d for d in bpy.data.objects if d.get("central_pile")]:
-                c.location.z -= drop
+            piles = [d for d in bpy.data.objects if d.get("central_pile")] if spec["kind"] == "central" else []
+            for c in [p[0] for p in placed[before:]] + piles:
+                c.location.z -= MAT_T + z
             bpy.data.objects.remove(o)
+        else:
+            laid.append((poly, z))
     bpy.context.view_layer.update()
-    blocked += [p for p, _ in mat_polys] + [poly_of(o) for o, _, _ in placed]
+    blocked += areas + [poly_of(o) for o, _, _ in placed]
     x0, x1, y0, y1 = T["rect"]
 
     def on_table(poly, margin=0.01):
         return all(x0 + margin < x < x1 - margin and y0 + margin < y < y1 - margin for x, y in poly)
 
     def height_at(x, y):
-        return max([z + MAT_T for p, z in mat_polys if inside((x, y), p)] + [0.0])
+        return max([z + MAT_T for p, z in laid if inside((x, y), p)] + [0.0])
 
     # Strays: a face-up card or a small face-down hand put down, beside some mat.
     players = [m for m in T["mats"] if m["kind"] == "player"]
@@ -750,11 +754,15 @@ def dress(T, h, rng, sc, cam, traits, pools, others, keep, mat_name):
     for seat in seats:
         if want <= 0:
             break
+        before = {o.name for o in bpy.data.objects}
         try:
             objs = arm(rng, seat, sc, cams, lambda x, y: height_at(x, y) + (0.003 if height_at(x, y) else 0.0))
         except Exception as e:  # never lose an image over a background arm
             print("NO ARM", e)
             objs = None
+        if not objs:  # whatever it had built by then: a body, a rig, an arm not yet moved to its seat
+            for o in [o for o in bpy.data.objects if o.name not in before]:
+                bpy.data.objects.remove(o)
         if objs:
             arm_names += [o.name for o in objs]
             blocked.append(cl.footprint(objs))
@@ -789,7 +797,7 @@ def dress(T, h, rng, sc, cam, traits, pools, others, keep, mat_name):
             # small flat things (tokens) may lie on a mat, never on a card
             obstacles = blocked
             if small:
-                obstacles = [b for b in blocked if not any(b is p for p, _ in mat_polys)]
+                obstacles = [b for b in blocked if not any(b is p for p in areas)]
             if any(cl.overlap(fp, b) for b in obstacles):
                 continue
             cl.move(objs, x, y, height_at(x, y) if small else 0.0, a)
