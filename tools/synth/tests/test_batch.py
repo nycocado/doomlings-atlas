@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import sys
 import tempfile
@@ -9,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
 import batch  # noqa: E402
 
 
-class Resume(unittest.TestCase):
+class Folders(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -26,6 +28,11 @@ class Resume(unittest.TestCase):
         batch.drop_unfinished(self.out)
         return batch.next_chunk(self.out, scene, count, views)
 
+    def names(self, folder):
+        return sorted(p.stem for p in (self.out / folder).iterdir())
+
+
+class Resume(Folders):
     def test_a_new_batch_starts_past_the_samples(self):
         self.add("a_003", "final", "labels")
         self.assertEqual(self.resume("A", 8), (1000, 8))
@@ -49,9 +56,48 @@ class Resume(unittest.TestCase):
         self.assertEqual(self.resume("B", 6), (1000, 6))
         self.assertFalse((self.out / "final/b_1000.jpg").exists())
 
-    def test_a_label_without_its_photo_is_rendered_again(self):
+    def test_finished_photos_missing_a_file_are_kept(self):
         self.add("b_1000", "labels")
-        self.assertEqual(self.resume("B", 6), (1000, 6))
+        self.add("b_1001", "final")
+        self.assertEqual(self.resume("B", 6), (1002, 6))
+        self.assertEqual((self.names("labels"), self.names("final")), (["b_1000"], ["b_1001"]))
+
+    def test_a_finished_table_missing_a_file_is_kept(self):
+        for k in range(3):
+            self.add(f"c_5000_v{k}", "final", "labels", views=3)
+        (self.out / "labels/c_5000_v1.json").unlink()
+        self.assertEqual(self.resume("C", 1, views=True), (5001, 1))
+        self.assertEqual(len(self.names("final")), 3)
+
+    def test_refuses_to_start_when_every_label_is_gone(self):
+        self.add("a_1000", "final")
+        for _ in range(2):  # with an empty labels folder, then without one
+            with self.assertRaisesRegex(SystemExit, "no labels"):
+                self.resume("A", 8)
+            if (self.out / "labels").exists():
+                (self.out / "labels").rmdir()
+        self.assertEqual(self.names("final"), ["a_1000"])
+
+    def test_refuses_to_start_when_a_label_cannot_be_read(self):
+        self.add("a_1000", "final", "labels")
+        self.add("a_1001", "final")
+        (self.out / "labels/a_1001.json").mkdir()  # reading it is an OSError on every OS, and for root too
+        with self.assertRaisesRegex(SystemExit, "a_1001"):
+            self.resume("A", 8)
+        self.assertEqual(self.names("final"), ["a_1000", "a_1001"])
+
+    def test_a_table_cut_off_between_two_views_is_rendered_again_whole(self):
+        for k in range(2):
+            self.add(f"c_5000_v{k}", "raw", "labels", views=3)
+        self.assertEqual(self.resume("C", 1, views=True), (5000, 1))
+        self.assertEqual(self.names("raw") + self.names("labels"), [])
+
+    def test_an_old_table_without_the_views_field_is_kept_and_reported(self):
+        self.add("c_5000_v0", "final", "labels")
+        text = io.StringIO()
+        with contextlib.redirect_stdout(text):
+            self.assertEqual(self.resume("C", 1, views=True), (5001, 1))
+        self.assertIn("can't tell whether every view is there: c_5000", text.getvalue())
 
     def test_a_table_with_a_view_missing_is_rendered_again_whole(self):
         for k in range(3):
@@ -71,6 +117,33 @@ class Resume(unittest.TestCase):
         self.add("a_003", "raw")
         self.resume("A", 8)
         self.assertTrue((self.out / "raw/a_003.png").exists())
+
+
+class Chunk(Folders):
+    """run_chunk with a stand-in for Blender that finishes some photos and then exits its own way."""
+
+    def run_chunk(self, finished, end):
+        code = f"""
+import os, pathlib, sys
+for i in range({finished}):
+    for f in ("raw/a_%d.png", "labels/a_%d.json"):
+        pathlib.Path({str(self.out)!r}, f % (1000 + i)).write_text("{{}}")
+pathlib.Path({str(self.out)!r}, "raw/a_%d.png" % (1000 + {finished})).touch()
+{end}
+"""
+        return batch.run_chunk([sys.executable, "-c", code], self.out, "A", 1000, 8)[0]
+
+    def test_a_python_error_stops_the_batch_with_its_traceback(self):
+        with self.assertRaisesRegex(SystemExit, "(?s)Traceback.*forced"):
+            self.run_chunk(2, "raise RuntimeError('forced')")
+
+    def test_a_crash_after_some_photos_goes_on(self):
+        self.assertEqual(self.run_chunk(2, "os._exit(139)"), 2)
+        self.assertEqual(self.resume("A", 8), (1002, 8))
+
+    def test_a_crash_before_any_photo_stops_the_batch(self):
+        with self.assertRaisesRegex(SystemExit, "139"):
+            self.run_chunk(0, "os._exit(139)")
 
 
 if __name__ == "__main__":

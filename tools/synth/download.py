@@ -19,6 +19,7 @@ import zipfile
 T = os.path.dirname(os.path.abspath(__file__))
 DL = f"{T}/dl"
 MPFB_VERSION = "2.0.18"
+MPFB_EXT = f"{T}/blender_user/extensions/user_default/mpfb"
 # Written once Blender has installed it, so a cut-off install is done again. Outside the extension's folder, which
 # Blender replaces.
 MPFB_DONE = f"{T}/blender_user/.mpfb-{MPFB_VERSION}.done"
@@ -143,7 +144,7 @@ def pack_url(p):
 def mpfb():
     z = f"{DL}/mpfb/mpfb.zip"
     fetch(MPFB_URL, z, sha256=MPFB_SHA256)
-    if not os.path.exists(MPFB_DONE):
+    if not (os.path.exists(MPFB_DONE) and os.path.isdir(MPFB_EXT)):
         subprocess.run(
             [
                 sys.executable,

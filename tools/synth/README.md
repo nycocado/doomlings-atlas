@@ -86,7 +86,7 @@ python3 scripts/bl.py -P scripts/scene.py -- --scene A --start 0 --count 12 --sa
 .venv/bin/python scripts/batch.py --hours 2
 ```
 
-Each round renders a few images of every scene (8 of A, 6 of B, 4 of C and 1 table of C with `--views`), turns the raw renders into phone photos and deletes the raws, so a run stopped at any point loses only what it was rendering. To resume, run it again: leftover raws from a cut-off run are finished, what is left of a photo, a label or a `--views` table cut off halfway is deleted and rendered again, and each scene continues from its first missing number, from 1000 (5000 for `--views` tables), clear of the small sample batches below them. An error inside Blender stops the batch with the end of its output. At the end it runs the label check and exits non-zero if it finds a problem.
+Each round renders a few images of every scene (8 of A, 6 of B, 4 of C and 1 table of C with `--views`), turns the raw renders into phone photos and deletes the raws, so a run stopped at any point loses only what it was rendering. To resume, run it again: leftover raws from a cut-off run are finished, what is left of a photo, a label or a `--views` table cut off halfway is deleted and rendered again (a finished photo that lost its label is kept, and the label check reports it), and each scene continues from its first missing number, from 1000 (5000 for `--views` tables), clear of the small sample batches below them. A Python error inside Blender stops the batch with its traceback. Any other crash of Blender stops it only if that round finished no photo of the scene; otherwise it is logged and the batch goes on from the photo that failed. The batch refuses to start when the photos are there without any label, or when a label can't be read. At the end it runs the label check and exits non-zero if it finds a problem.
 
 ### Checking the Labels
 
@@ -94,7 +94,7 @@ Each round renders a few images of every scene (8 of A, 6 of B, 4 of C and 1 tab
 python3 scripts/check_labels.py
 ```
 
-It reads every label in `out/labels` and prints one line per problem, then a summary, and exits non-zero on any problem: a card without exactly 4 corners, a visible points circle whose center is outside the image (a circle of a card partly out of frame is not visible, so it may be outside), an image size other than 1500 × 2000 or 2000 × 1500, a label without its photo in `out/final`, a photo without a label, a `--views` table with a view missing, and two loose cards of scene B that overlap at the same height (or without a `height_mm`, as in photos from before it existed). It also prints how often each light and playmat appears by kind of photo (scene and shot), and a kind with 30 photos or more and a single light or playmat is a problem. `--root` points it at another folder holding an `out/`. CI runs it after the scene B render.
+It reads every label in `out/labels` and prints one line per problem, then a summary, and exits non-zero on any problem: a card without exactly 4 corners, a visible points circle whose center is outside the image (a circle of a card partly out of frame is not visible, so it may be outside), an image size other than 1500 × 2000 or 2000 × 1500, a label without its photo in `out/final`, a photo without a label, a `--views` table with a view missing, and two loose cards of scene B that overlap at the same height (or without a `height_mm`, as in photos from before it existed). It also prints how often each light and playmat appears by kind of photo (scene and shot), and a kind with 30 photos or more and fewer than two lights or two playmats is a problem. Tables from before the `views` field are listed, since nothing tells whether all their views are there. `--root` points it at another folder holding an `out/`. CI runs it after the scene B render.
 
 ## Lint and Tests
 
@@ -157,7 +157,7 @@ python3 scripts/bl.py -P scripts/scene.py -- --scene C --views --start 0 --count
 
 ### B: a Card on the Table
 
-- **Scene:** one card on the mat or the table, with another, different card nearby and the draw pile; the game around it. The mat is under them in half the photos, never on a table without mats.
+- **Scene:** one card on the mat or the table, with another, different card nearby and the draw pile; the game around it. The mat is under them in about 44% of the photos: half of those on tables with mats, never on a table without them.
 - **Overlaps:** the two cards may overlap, one lying on top of the other, either one; the draw pile lies on top of whatever it overlaps.
 - **Camera:** 22 to 38 cm away, tilted 0 to 40°.
 

@@ -100,6 +100,19 @@ class CheckLabels(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("c_5000: 2 of its 3 views", out)
 
+    def test_a_table_without_the_views_field_is_reported_as_uncheckable(self):
+        self.photo("c_5000_v0", group="c_5000")
+        code, out = self.check()
+        self.assertEqual(code, 0, out)
+        self.assertIn("can't tell whether every view is there: c_5000", out)
+
+    def test_a_kind_with_many_photos_and_no_playmat_fails(self):
+        for i in range(30):
+            self.photo(f"b_{1000 + i}", lighting=f"light-{i % 2}")
+        code, out = self.check()
+        self.assertEqual(code, 1)
+        self.assertIn("B card: no photo has a playmat", out)
+
 
 if __name__ == "__main__":
     unittest.main()

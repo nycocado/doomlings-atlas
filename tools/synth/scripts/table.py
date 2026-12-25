@@ -572,6 +572,8 @@ def arm(rng, seat, sc, cams, lift_at):
         D.update(mh._finger(R, f, rng.uniform(5, 20), rng.uniform(10, 30), rng.uniform(5, 15)))
     W0 = R.head["wrist.R"]
     pts = [Rot @ (p - W0) for p in mh._pts(R, {n: D.get(n, Matrix.Identity(4)) for n in mh.HAND}, mh.HAND)]
+    # The drawn skin ends 5 to 9 mm above the lowest of these points (measured on 67 hands), so a hand clears every pile
+    # (3.4 mm at most) even straight on the table.
     Wt.z = lift + 0.001 - min(p.z for p in pts)
     Hfull = Matrix.Translation(Wt - t) @ Rot.to_4x4() @ Matrix.Translation(-W0)
     res = mh._arm(R, Hfull, Sh.z, Vector((0, 0, 50)), t, rng)

@@ -20,7 +20,7 @@ SIZES = {(1500, 2000), (2000, 1500)}
 CARD_T_MM = 0.3  # a card's thickness: two cards that overlap are at least this far apart in height
 # Share of a card under which an overlap is only the labels' square corners: the printed ones are rounded.
 MIN_OVERLAP = 0.001
-# From this many photos on, a kind with a single light or playmat is no accident: they are tied together.
+# From this many photos on, a kind with fewer than two lights or playmats is no accident.
 MANY = 30
 
 
@@ -155,23 +155,26 @@ def main():
         if isinstance(label, dict):
             for field, counts in kinds[kind_of(label)].items():
                 counts[label.get(field) or "none"] += 1
-            if "views" in label:
-                tables[label.get("group")].append(label["views"])
+            if label.get("group"):
+                tables[label["group"]].append(label.get("views"))
+    old_tables = sorted(group for group, views in tables.items() if None in views)
+    if old_tables:
+        print("made before the views field, can't tell whether every view is there: " + ", ".join(old_tables))
     for group, views in sorted(tables.items()):
-        if len(views) != views[0]:
+        if None not in views and len(views) != views[0]:
             report(group, f"{len(views)} of its {views[0]} views")
     named = {f[: -len(".json")] + ".jpg" for f in labels}
     for img in sorted(images - named):
         report(f"final/{img}", "no label")
     for kind, fields in sorted(kinds.items()):
-        n = fields["lighting"].total()
+        n = sum(fields["lighting"].values())
         print(f"{kind} ({n} photo{'' if n == 1 else 's'})")
         for field, counts in fields.items():
             print(f"  {field}: " + ", ".join(f"{v} {k}" for v, k in counts.most_common()))
-            # Without a mat is not a playmat: a kind needs two real ones.
+            # A kind needs two real ones. Every kind made so far draws a light and, in part of its photos, a playmat.
             real = [v for v in counts if v != "none"]
-            if n >= MANY and len(real) == 1:
-                report(kind, f"every photo has the {field} {real[0]}")
+            if n >= MANY and len(real) < 2:
+                report(kind, f"every photo has the {field} {real[0]}" if real else f"no photo has a {field}")
     print(f"{len(labels)} labels, {len(images)} photos, {problems} problems")
     sys.exit(1 if problems else 0)
 

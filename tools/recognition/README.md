@@ -52,7 +52,7 @@ Another signal of step 2 (#307), in its own script: `name_reading.py` reads the 
 - **Name matches:** the cards whose name is at most 0.1 (`--margin`) less similar than the best one.
 - **Right name, right id:** the name is right when every best match has the true card's name. The id is right only when the true card is the single best match, which reading alone can't reach for cards that share a name (Kidney, Swarm, the merchants).
 - **Combination:** image similarity ranks only the name matches, or the full gallery when the name is unreadable. In the strict top 5 only name matches count; in the filled one, the other cards follow them, ranked by image similarity.
-- **Tuning:** the reader, scale, threshold and margin were compared on every other query (the tuning half, or a third of it), and the report shows both halves apart. They aren't random samples: the generator alternates light and playmat by photo number, so the halves differ in both.
+- **Tuning:** the reader, scale, threshold and margin were compared on every other query (the tuning half, or a third of it), and the report shows both halves apart. They aren't random samples: in the photos behind these results, light and playmat alternate by photo number, so the halves differ in both. In photos made since #341 they don't.
 
 Gene Pools have no name: they are never a name match, and a Gene Pool query would be skipped (the data set has none).
 
@@ -312,7 +312,7 @@ Limits:
 - **Few cards for some values:** with the query's own card left out of its template, 18 of the 1,745 readings change: 13 negative values lose their minus sign, and 17 isn't read, since it then has no template. A new card with a rare value would read worse than this table says.
 - **One circle fits no template:** Opposable Thumbs has a "?" (`points: null` too). In one of its photos it was read as a 2, which drops it.
 - **Legends of Enderas frames** vary a lot: 94 of the 152 unreadable traits are from that set, which has 155 of the 1,253 queries.
-- **A few circles labelled visible are not:** of the 20 unread ones, 8 are mostly or fully covered by another card in scene B, although `points_circle.visible` is true. The labels, not the reader, are wrong there: the generator lays both cards of scene B at the same height, so where they overlap the render may show one on top while the label counts both as visible. The corners are right.
+- **A few circles labelled visible are not:** of the 20 unread ones, 8 are mostly or fully covered by another card in scene B, although `points_circle.visible` is true. The labels, not the reader, are wrong there: the photos behind these results have both cards of scene B at the same height, so where they overlap the render may show one on top while the label counts both as visible. The corners are right. In photos made since #341 one card lies on the other.
 - **Fixed constants:** the frame hues, the gray and gold limits, and the number box (its size, shift, shade blur and color channel) were set while looking at all queries, not only the tuning half. Points thresholds from 0.4 to 0.8 were also seen on all queries before the tuning half chose one.
 - The corners are the labelled ones. Corner error moves the circle and the frame lines too, and isn't measured here.
 
@@ -410,7 +410,7 @@ With every signal, the small model passes the large one alone (92.8% against 84.
 
 Limits:
 
-- **The halves aren't random samples.** The generator alternates light and playmat by photo number, and the halves take every other photo. So within a scene each half has only 2 of the 4 light setups, and in scene B only the check half has a playmat. Flash goes with the light, so its share differs too. A half is a different condition, not a repeat of the other. The choice doesn't depend on that split. In a one-off check, which the script doesn't include, on 1,000 random halves, the weighted score with these weights beat the rule every time, even with the rule's order and name threshold refitted on each half (by 0.7 to 2.0 points of top-1 in 90% of them).
+- **The halves aren't random samples.** In the photos behind these results, light and playmat alternate by photo number (not in those made since #341), and the halves take every other photo. So within a scene each half has only 2 of the 4 light setups, and in scene B only the check half has a playmat. Flash goes with the light, so its share differs too. A half is a different condition, not a repeat of the other. The choice doesn't depend on that split. In a one-off check, which the script doesn't include, on 1,000 random halves, the weighted score with these weights beat the rule every time, even with the rule's order and name threshold refitted on each half (by 0.7 to 2.0 points of top-1 in 90% of them).
 - Both halves come from the same cards and generator, so neither says anything about real photos, where the weights may need another fit.
 - The thresholds of the points and color readers are the ones chosen for each signal alone. Only the name's were swept in the combination.
 - The best setup of #305 is its best at top-5 for the image alone. Its best top-1 came from the patch mean on the art area (85.4% / 93.9%, against 84.5% / 94.0%), which wasn't tried in the combination.
