@@ -114,7 +114,7 @@ systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
   ~/.cache/atlas-recognition/venv/bin/python tools/recognition/combined_signals.py
 ```
 
-Options: `--data`, `--out` (default `tools/recognition/out/combined`), `--images` (default both setups), `--readings` (a `readings-<reader>.json` of `name_reading.py`, instead of running EasyOCR), `--min-visible` and `--batch`. It writes the report, and the readings when it runs the reader.
+Options: `--data`, `--out` (default `tools/recognition/out/combined`), `--images` (default both setups), `--readings` (a `readings-<reader>.json` of `name_reading.py` on the same photos, instead of running EasyOCR), `--min-visible` and `--batch`. It writes the report, and the readings when it runs the reader.
 
 ## Lint
 
@@ -326,10 +326,10 @@ By scene and flash, top-1 / top-5:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | overall | 1745 | 61.5% / 77.5% | 91.9% / 96.0% | 92.8% / 96.6% | 84.5% / 94.0% | 94.2% / 98.0% | 95.6% / 98.3% |
 | scene A | 1001 | 57.4% / 74.2% | 92.5% / 95.6% | 93.3% / 96.4% | 84.3% / 94.0% | 94.8% / 98.1% | 96.3% / 98.6% |
-| scene B | 744 | 66.9% / 82.0% | 91.0% / 96.5% | 92.1% / 96.9% | 84.7% / 94.1% | 93.3% / 97.9% | 94.8% / 98.0% |
+| scene B | 744 | 66.9% / 82.0% | 91.0% / 96.5% | 92.1% / 96.9% | 84.7% / 94.1% | 93.3% / 97.8% | 94.8% / 98.0% |
 | flash | 348 | 58.1% / 71.8% | 90.5% / 94.8% | 90.8% / 94.8% | 80.2% / 91.1% | 92.2% / 97.1% | 92.8% / 97.4% |
 | no flash | 1397 | 62.4% / 79.0% | 92.2% / 96.3% | 93.3% / 97.1% | 85.5% / 94.8% | 94.6% / 98.2% | 96.4% / 98.6% |
-| scene A, flash | 202 | 54.0% / 69.8% | 91.6% / 95.0% | 92.1% / 95.5% | 82.7% / 93.6% | 94.1% / 97.5% | 94.5% / 98.0% |
+| scene A, flash | 202 | 54.0% / 69.8% | 91.6% / 95.0% | 92.1% / 95.5% | 82.7% / 93.6% | 94.1% / 97.5% | 94.6% / 98.0% |
 | scene B, flash | 146 | 63.7% / 74.7% | 89.0% / 94.5% | 89.0% / 93.8% | 76.7% / 87.7% | 89.7% / 96.6% | 90.4% / 96.6% |
 | tuning half | 873 | 59.9% / 76.9% | 92.0% / 96.9% | 92.7% / 97.4% | 84.9% / 95.1% | 94.4% / 98.4% | 95.4% / 98.7% |
 | check half | 872 | 63.1% / 78.2% | 91.7% / 95.1% | 92.9% / 95.9% | 84.1% / 93.0% | 93.9% / 97.6% | 95.9% / 97.9% |
@@ -357,14 +357,14 @@ A card with the true name under another id (Kidney, Swarm) counts as a miss here
 | Readable | n | step 1 alone | weighted score | best of #305 alone | weighted score |
 | --- | --- | --- | --- | --- | --- |
 | name | 1529 | 63.4% / 79.5% | 97.7% / 99.4% | 86.3% / 95.0% | 98.0% / 99.6% |
-| no name | 216 | 47.7% / 63.9% | 58.3% / 77.3% | 71.3% / 87.0% | 79.2% / 89.3% |
+| no name | 216 | 47.7% / 63.9% | 58.3% / 77.3% | 71.3% / 87.0% | 79.2% / 89.4% |
 | only name + points + color | 722 | 59.7% / 76.3% | 97.4% / 99.2% | 84.2% / 93.9% | 97.0% / 99.4% |
 | only name + points | 101 | 70.3% / 86.1% | 100.0% / 100.0% | 83.2% / 95.0% | 99.0% / 100.0% |
 | only name + color | 269 | 59.9% / 77.3% | 98.9% / 99.6% | 90.3% / 97.8% | 99.3% / 100.0% |
-| only name | 437 | 70.2% / 84.4% | 96.8% / 99.3% | 88.1% / 95.2% | 98.6% / 99.5% |
+| only name | 437 | 70.3% / 84.4% | 96.8% / 99.3% | 88.1% / 95.2% | 98.6% / 99.5% |
 | only points + color | 85 | 42.4% / 61.2% | 67.1% / 91.8% | 72.9% / 90.6% | 87.1% / 96.5% |
 | only points | 14 | 42.9% / 57.1% | 64.3% / 71.4% | 71.4% / 85.7% | 78.6% / 100.0% |
-| only color | 31 | 48.4% / 58.1% | 45.2% / 61.3% | 67.7% / 90.3% | 80.7% / 83.9% |
+| only color | 31 | 48.4% / 58.1% | 45.2% / 61.3% | 67.7% / 90.3% | 80.6% / 83.9% |
 | nothing | 86 | 53.5% / 69.8% | 53.5% / 69.8% | 70.9% / 82.6% | 70.9% / 82.6% |
 
 With every signal, the small model passes the large one alone (92.8% against 84.5% at top-1), and stays 2.9 points behind the large one with the same signals (95.6%). Where the name is readable the gap is 0.3 points; where it isn't, it is 20.8 points (58.3% against 79.2%).
@@ -386,7 +386,7 @@ With every signal, the small model passes the large one alone (92.8% against 84.
 
 Limits:
 
-- **The halves aren't random samples.** The generator alternates light and playmat by photo number, and the halves take every other photo. So within a scene each half has only 2 of the 4 light setups, and in scene B only the check half has a playmat. A half is a different condition, not a repeat of the other. The choice doesn't depend on that split: on 1,000 random halves, the weighted score with these weights beat the rule every time, even with the rule's order and name threshold refitted on each half (by 0.7 to 2.0 points of top-1 in 90% of them).
+- **The halves aren't random samples.** The generator alternates light and playmat by photo number, and the halves take every other photo. So within a scene each half has only 2 of the 4 light setups, and in scene B only the check half has a playmat. Flash goes with the light, so its share differs too. A half is a different condition, not a repeat of the other. The choice doesn't depend on that split. In a one-off check, which the script doesn't include, on 1,000 random halves, the weighted score with these weights beat the rule every time, even with the rule's order and name threshold refitted on each half (by 0.7 to 2.0 points of top-1 in 90% of them).
 - Both halves come from the same cards and generator, so neither says anything about real photos, where the weights may need another fit.
 - The thresholds of the points and color readers are the ones chosen for each signal alone. Only the name's were swept in the combination.
 - The best setup of #305 is its best at top-5 for the image alone. Its best top-1 came from the patch mean on the art area (85.4% / 93.9%, against 84.5% / 94.0%), which wasn't tried in the combination.
