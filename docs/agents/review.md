@@ -29,7 +29,8 @@ What the maintainer asks for after the review ended is a new range, with a look 
 
 ## In the PR's Body
 
-- **Review:** each finding and what was done about it (fixed, or why not), any extra look, and what couldn't be checked, such as what only a device can confirm.
-- **Decisions:** what the agent decided without asking, and why.
+The "Review" section of the [PR template](../../.github/pull_request_template.md) shows the final state only, updated after each look:
 
-A person's PR can leave both out.
+- which reviews ran, any extra look included, and the last commit reviewed;
+- how many findings there were in total. The fixed ones only count here; one that stays unfixed is named, with its reason;
+- what couldn't be checked, such as what only a device can confirm.
