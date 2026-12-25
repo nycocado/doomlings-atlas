@@ -167,11 +167,6 @@ def gallery_images(cards, box=None):
         yield to_tensor(card_art(c), box)
 
 
-def query_images(data, queries, box=None):
-    for q in queries:
-        yield to_tensor(query_photo(data, q), box)
-
-
 def load_model(name, device):
     if name in DINOV2:
         from transformers import AutoModel
@@ -223,20 +218,38 @@ def summaries(e, pools):
     return {p: torch.nn.functional.normalize(parts[p], dim=1) for p in pools}
 
 
-def similarities(model, data, queries, cards, device, batch, boxes, pools):
-    """Cosine similarity of every query to every card image, per pool (None: the model's only embedding). With art
-    boxes the query's card type is unknown, so the query is cropped with each type's box and compared to that type's
-    card images, cropped the same way; without them, one group holds every card, uncropped."""
+def gallery_embeddings(model, cards, device, batch, boxes, pools):
+    """The embedded card images, as (columns, box, embeddings per pool). With art boxes the query's card type is
+    unknown, so each type is a group of its own, cropped with its box, and every query is cropped the same way to be
+    compared to it; without them, one group holds every card, uncropped."""
     ids = list(cards)
-    sims = {p: torch.empty(len(queries), len(ids)) for p in pools}
+    groups = []
     for card_type, box in (boxes or {None: None}).items():
         cols = [i for i, k in enumerate(ids) if card_type in (None, cards[k]["type"])]
         g = embed(model, gallery_images([cards[ids[i]] for i in cols], box), device, batch)
-        q = embed(model, query_images(data, queries, box), device, batch)
-        gs, qs = ({None: e} if pools == [None] else summaries(e, pools) for e in (g, q))
+        groups.append((cols, box, {None: g} if pools == [None] else summaries(g, pools)))
+    return groups
+
+
+def crop_similarities(model, crops, gallery, device, batch, pools):
+    """Cosine similarity of every straightened crop to every card image, per pool (None: the model's only one)."""
+    sims = {p: torch.empty(len(crops), sum(len(cols) for cols, _, _ in gallery)) for p in pools}
+    for cols, box, gs in gallery:
+        q = embed(model, (to_tensor(c, box) for c in crops), device, batch)
+        qs = {None: q} if pools == [None] else summaries(q, pools)
         for p in pools:
             sims[p][:, cols] = qs[p] @ gs[p].T
     return sims
+
+
+def similarities(model, data, queries, cards, device, batch, boxes, pools):
+    """Cosine similarity of every query, straightened with its labelled corners, to every card image, per pool."""
+    gallery = gallery_embeddings(model, cards, device, batch, boxes, pools)
+    parts = [
+        crop_similarities(model, [query_photo(data, q) for q in chunk], gallery, device, batch, pools)
+        for chunk in batched(queries, batch)
+    ]
+    return {p: torch.cat([s[p] for s in parts]) for p in pools}
 
 
 def galleries(queries, ids, cards):

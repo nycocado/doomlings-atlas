@@ -116,6 +116,30 @@ systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
 
 Options: `--data`, `--out` (default `tools/recognition/out/combined`), `--images` (default both setups), `--readings` (a `readings-<reader>.json` of `name_reading.py`, instead of running EasyOCR), `--min-visible` and `--batch`. It writes the report, and the readings when it runs the reader.
 
+## Corner Error and Corner Detection
+
+Another test of step 2 (#317), in its own script: `corner_detection.py` measures what identification loses without the labelled corners. It uses the same queries, with DINOv2 base and `cls+mean`, on the whole card and on the art area (`--art`).
+
+- **Corner error** (`tolerance`): each labelled corner moves by a random error before the card is straightened. At size *s*, every corner moves by exactly *s* times the card's width (the mean of its top and bottom edges in the photo), in a direction of its own, all angles equally likely. The seed is fixed, and the directions are the same at every size.
+- **Unknown orientation** (`orientation`): a detector finds 4 corners but not which one is the top left. The card is straightened in the 4 possible orders, and the one with the highest similarity to any card image counts. This part measures the cost with the labelled corners.
+- **Detectors** (`detectors`): each one gets the photo alone, never a label.
+  - `contours`: Canny edges, the contours around them, and a quadrilateral around each contour (OpenCV, Apache-2.0).
+  - `lines`: Canny edges, straight Hough lines, and every quadrilateral that 4 of them make (OpenCV). A line goes on under a finger, which breaks a contour.
+  - `sam2`: SAM 2.1 tiny (`facebook/sam2.1-hiera-tiny` at a pinned revision, Apache-2.0, loaded by transformers, Apache-2.0), asked for the object at 5 points around the photo's center, with a quadrilateral around each mask.
+- **Main card:** a quadrilateral must have the size and shape of a card in perspective. `contours` and `sam2` take the largest one that covers the photo's center. `lines` looks for lines around the center and takes the quadrilateral with most of its outline on edges, plus a bonus for size.
+- **Found:** an IoU of at least 0.5 with the labelled quadrilateral. A card not found counts as wrong in top-1 and top-5.
+- **Detector error:** the distance from each corner to its labelled one, as a share of the card's width, over all 4 corners of the found cards. It uses the best of the 4 orders, since the detector doesn't know the top left.
+- **Tuning:** thresholds and the main card rule were compared on half of the tuning half.
+
+```sh
+for part in tolerance orientation detectors; do
+  systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
+    ~/.cache/atlas-recognition/venv/bin/python tools/recognition/corner_detection.py $part
+done
+```
+
+Options: `--data`, `--out` (default `tools/recognition/out/corners`), `--detectors`, `--reuse` (take the detections an earlier run saved in `--out`; run without it after changing a detector), `--no-identify` (only the corners), `--sheet` (draw detected and labelled corners on some photos, local only), `--sizes` and `--seed` (of the corner error), `--every` (a subset, for a quick try), `--min-visible` and `--batch`.
+
 ## Lint
 
 CI checks the scripts with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. From `tools/recognition`:
@@ -392,3 +416,95 @@ Limits:
 - "Every name reading" was compared on all queries, with the weights chosen without it.
 - Few queries have only points (15) or only color (31) readable, so those rows are rough.
 - The corners are the labelled ones. Corner error affects every signal at once, and isn't measured here.
+
+### Corner Error and Corner Detection
+
+The same 1,745 queries, DINOv2 base with `cls+mean`. Each cell is top-1 / top-5.
+
+**Corner error**, by size, as a share of the card's width (3.3 px for 1% of a median card):
+
+| whole card | 0% | 1% | 2% | 3% | 4% | 5% | 6% | 8% | 10% |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| overall | 81.4% / 91.9% | 77.2% / 89.9% | 76.2% / 89.8% | 77.6% / 90.4% | 78.3% / 91.3% | 78.3% / 91.3% | 77.9% / 90.8% | 76.8% / 90.7% | 76.7% / 89.9% |
+| scene A | 80.2% / 92.2% | 76.5% / 89.6% | 76.4% / 89.9% | 77.8% / 90.7% | 78.6% / 91.8% | 78.4% / 92.1% | 78.6% / 91.5% | 78.3% / 91.3% | 78.8% / 91.5% |
+| scene B | 83.1% / 91.4% | 78.2% / 90.3% | 75.9% / 89.6% | 77.4% / 89.9% | 77.8% / 90.7% | 78.1% / 90.2% | 77.0% / 89.9% | 74.7% / 89.8% | 73.8% / 87.8% |
+| flash | 79.6% / 90.2% | 74.7% / 88.2% | 75.6% / 88.5% | 73.9% / 89.1% | 75.6% / 89.4% | 75.6% / 90.5% | 75.0% / 89.7% | 71.3% / 88.5% | 73.6% / 87.9% |
+| no flash | 81.9% / 92.3% | 77.9% / 90.3% | 76.4% / 90.1% | 78.6% / 90.7% | 79.0% / 91.8% | 79.0% / 91.5% | 78.7% / 91.1% | 78.2% / 91.2% | 77.5% / 90.4% |
+
+| art area | 0% | 1% | 2% | 3% | 4% | 5% | 6% | 8% | 10% |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| overall | 84.5% / 94.0% | 82.3% / 92.6% | 79.5% / 91.5% | 77.5% / 90.3% | 75.4% / 89.4% | 74.2% / 88.9% | 72.8% / 88.1% | 69.6% / 85.9% | 66.4% / 83.7% |
+| scene A | 84.3% / 94.0% | 81.5% / 92.4% | 78.0% / 90.3% | 76.9% / 89.5% | 74.4% / 88.6% | 74.4% / 88.7% | 73.0% / 88.5% | 69.3% / 86.5% | 66.0% / 83.8% |
+| scene B | 84.7% / 94.1% | 83.5% / 92.9% | 81.5% / 93.0% | 78.2% / 91.4% | 76.6% / 90.5% | 73.8% / 89.2% | 72.6% / 87.5% | 69.9% / 85.1% | 66.8% / 83.6% |
+| flash | 80.2% / 91.1% | 78.7% / 90.2% | 74.4% / 87.9% | 73.9% / 86.8% | 72.1% / 87.9% | 70.4% / 87.1% | 69.0% / 87.1% | 65.5% / 82.8% | 61.5% / 81.3% |
+| no flash | 85.5% / 94.8% | 83.2% / 93.2% | 80.7% / 92.3% | 78.4% / 91.2% | 76.2% / 89.8% | 75.1% / 89.4% | 73.8% / 88.3% | 70.6% / 86.7% | 67.6% / 84.3% |
+
+**The tolerated error is between 1% and 2% of the card's width.** On the art area, the better setup, top-5 falls by 1.4 points at 1% and 2.6 at 2%, the first size over 2 points. Two more draws of the random error (`--seed 318` and `319`) agree: 0.4 and 1.4 points at 1%, 2.5 and 2.2 at 2%. By scene, over the 3 draws, 2% costs 2.8 points in scene A and 1.9 in scene B, which passes 2 points at 3%.
+
+The whole card behaves differently: it loses about 2 points of top-5, and 4 to 5 of top-1, as soon as the corners move at all, then stays almost flat up to 10%. The size at which it passes 2 points changes with the draw, so it gives no target. A check on a quarter of the queries points to the strip of background that enters the crop: corners 1% too far out cost 2.7 points of top-5, and corners 3% too far in gained 2.7 over the exact ones.
+
+**Unknown orientation**, with the labelled corners:
+
+| Split | whole card, known | unknown | right orientation | art area, known | unknown | right orientation |
+| --- | --- | --- | --- | --- | --- | --- |
+| overall | 81.4% / 91.9% | 79.5% / 89.3% | 91.1% | 84.5% / 94.0% | 83.2% / 91.7% | 92.7% |
+| scene A | 80.2% / 92.2% | 79.3% / 90.4% | 93.4% | 84.3% / 94.0% | 82.6% / 91.6% | 92.6% |
+| scene B | 83.1% / 91.4% | 79.8% / 87.9% | 87.9% | 84.7% / 94.1% | 83.9% / 91.8% | 92.7% |
+| flash | 79.6% / 90.2% | 77.3% / 86.8% | 88.5% | 80.2% / 91.1% | 77.9% / 88.8% | 90.8% |
+| no flash | 81.9% / 92.3% | 80.1% / 90.0% | 91.7% | 85.5% / 94.8% | 84.5% / 92.4% | 93.1% |
+
+**Detectors**, finding the main card. The errors are of the found cards:
+
+| Detector | Split | found | median error | 90th percentile |
+| --- | --- | --- | --- | --- |
+| `contours` | overall | 67.2% | 7.2% | 26.1% |
+| `contours` | scene A | 62.2% | 10.9% | 27.8% |
+| `contours` | scene B | 73.9% | 4.4% | 24.4% |
+| `contours` | flash | 63.8% | 8.2% | 28.8% |
+| `contours` | no flash | 68.1% | 7.1% | 25.7% |
+| `contours` | tuning half | 69.9% | 6.2% | 25.9% |
+| `contours` | check half | 64.6% | 8.7% | 26.4% |
+| `lines` | overall | 76.6% | 1.4% | 28.3% |
+| `lines` | scene A | 86.8% | 1.4% | 27.6% |
+| `lines` | scene B | 62.9% | 1.3% | 29.4% |
+| `lines` | flash | 76.7% | 1.3% | 29.7% |
+| `lines` | no flash | 76.6% | 1.4% | 27.4% |
+| `lines` | tuning half | 79.1% | 1.3% | 23.0% |
+| `lines` | check half | 74.1% | 1.5% | 32.9% |
+| `sam2` | overall | 97.2% | 0.9% | 4.7% |
+| `sam2` | scene A | 99.4% | 0.8% | 4.7% |
+| `sam2` | scene B | 94.3% | 1.0% | 4.6% |
+| `sam2` | flash | 97.4% | 0.8% | 4.3% |
+| `sam2` | no flash | 97.2% | 0.9% | 4.8% |
+| `sam2` | tuning half | 97.7% | 0.8% | 3.8% |
+| `sam2` | check half | 96.8% | 0.9% | 5.5% |
+
+From photo to card, orientation unknown, a card not found counted as wrong. "Labelled" is the same with the labelled corners:
+
+| Setup | Split | labelled | `contours` | `lines` | `sam2` | `sam2`, of the found |
+| --- | --- | --- | --- | --- | --- | --- |
+| whole card | overall | 79.5% / 89.3% | 47.7% / 57.0% | 56.6% / 65.3% | 72.2% / 84.0% | 74.2% / 86.3% |
+| whole card | scene A | 79.3% / 90.4% | 44.6% / 52.8% | 64.5% / 74.4% | 74.8% / 87.3% | 75.3% / 87.8% |
+| whole card | scene B | 79.8% / 87.9% | 51.9% / 62.5% | 45.8% / 53.1% | 68.7% / 79.4% | 72.8% / 84.2% |
+| whole card | flash | 77.3% / 86.8% | 41.7% / 51.1% | 55.2% / 64.1% | 68.7% / 82.8% | 70.5% / 85.0% |
+| whole card | no flash | 80.1% / 90.0% | 49.2% / 58.4% | 56.9% / 65.6% | 73.1% / 84.2% | 75.2% / 86.7% |
+| whole card | tuning half | 80.2% / 90.4% | 49.5% / 59.5% | 59.7% / 68.4% | 71.7% / 85.2% | 73.4% / 87.2% |
+| whole card | check half | 78.9% / 88.3% | 45.9% / 54.5% | 53.4% / 62.3% | 72.7% / 82.7% | 75.1% / 85.4% |
+| art area | overall | 83.2% / 91.7% | 43.3% / 53.5% | 52.5% / 61.8% | 73.5% / 85.3% | 75.6% / 87.7% |
+| art area | scene A | 82.6% / 91.6% | 38.6% / 48.9% | 58.5% / 68.7% | 74.7% / 86.9% | 75.2% / 87.4% |
+| art area | scene B | 83.9% / 91.8% | 49.7% / 59.7% | 44.5% / 52.5% | 71.9% / 83.2% | 76.2% / 88.2% |
+| art area | flash | 77.9% / 88.8% | 37.6% / 48.6% | 49.1% / 58.6% | 67.0% / 81.6% | 68.7% / 83.8% |
+| art area | no flash | 84.5% / 92.4% | 44.7% / 54.8% | 53.4% / 62.6% | 75.2% / 86.3% | 77.3% / 88.7% |
+| art area | tuning half | 84.2% / 93.2% | 44.4% / 56.2% | 56.5% / 66.1% | 76.5% / 87.4% | 78.3% / 89.5% |
+| art area | check half | 82.1% / 90.1% | 42.2% / 50.8% | 48.6% / 57.6% | 70.5% / 83.3% | 72.9% / 86.0% |
+
+SAM 2 takes 0.14 s per photo on the same GPU, busy with other work at the time; `contours` takes 0.09 s and `lines` 0.04 s on the CPU.
+
+Limits:
+
+- **The main card is always near the center** of these photos: its center is at most 7% of the photo's sides away. All three detectors rely on that, and the ranges of size and distance they accept were set around what these photos show. Real photos may be framed differently.
+- **The two halves are not alike** (see the limits of the [combined signals](#combined-signals-1)): in scene B the tuning half has only photos without a playmat, and the check half only photos with one.
+- In scene B, SAM 2 mostly misses cards that another card covers: it finds 78.3% of the 161 cards less than 98% visible, and 98.8% of the others. It then follows the visible part, or takes both cards as one.
+- `lines` takes the lines of the table for the card: in scene B it finds 54.0% on a playmat, 71.8% without one, and 29.1% on the checked cloth. `contours` often stops at the card's inner frame, which is why its error is large, and a hand breaks its contours.
+- The random error moves each corner on its own, by the same distance. A detector's errors vary in size and can move all corners together, so an equal median doesn't mean equal accuracy: SAM 2's median is within the tolerated error, its 90th percentile is not, and it loses more than the median suggests.
+- A wrong orientation can still give the right card, so the orientation is right less often than it costs top-5.
