@@ -73,6 +73,7 @@ import dev.nycocado.atlas.scoring.StepsHeaderPreview
 import dev.nycocado.atlas.ui.component.CardStackPreview
 import dev.nycocado.atlas.ui.component.CardThumbPreview
 import dev.nycocado.atlas.ui.component.DockPreview
+import dev.nycocado.atlas.ui.component.DockScoreDisabledPreview
 import dev.nycocado.atlas.ui.component.GenePoolChoicesPreview
 import dev.nycocado.atlas.ui.component.NoCreatures
 import dev.nycocado.atlas.ui.component.PlayerDiscsPreview
@@ -108,6 +109,11 @@ fun CardStackScreenshot() = CardStackPreview()
 @PreviewLightDark
 @Composable
 fun DockScreenshot() = DockPreview()
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun DockScoreDisabledScreenshot() = DockScoreDisabledPreview()
 
 @PreviewTest
 @PreviewLightDark

@@ -77,12 +77,12 @@ private fun Modifier.sharedDock(): Modifier {
 }
 
 // The rail (vertical) shows icons only; labels go to semantics. highlight is where the highlight sits, as the position
-// of a tab (0 on Cards, 1 on Score), between them while it slides.
+// of a tab (0 on Cards, 1 on Score), between them while it slides. onScoreClick is null while the Score tab is disabled.
 @Composable
 fun Dock(
     highlight: Float,
     onCardsClick: () -> Unit,
-    onScoreClick: () -> Unit,
+    onScoreClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     vertical: Boolean = false,
 ) {
@@ -214,7 +214,7 @@ private fun DockItems(
 }
 
 // selected runs from 0 to 1 as the highlight arrives: the icon takes the highlight's ink and, on the bar, the label
-// opens beside it. A destination without a screen yet has no onClick.
+// opens beside it. A destination without a screen yet, or with its feature flag off, has no onClick.
 @Composable
 private fun DockItem(
     destination: Destination,
@@ -304,5 +304,19 @@ internal fun DockPreview() =
             }
             Dock(0f, {}, {}, vertical = true)
             Dock(1f, {}, {}, vertical = true)
+        }
+    }
+
+// The Score tab with its feature flag off, as release builds show it.
+@PreviewLightDark
+@Composable
+internal fun DockScoreDisabledPreview() =
+    AtlasTheme {
+        Row(
+            Modifier.background(AtlasTheme.colors.surface).padding(Space.s4),
+            horizontalArrangement = Arrangement.spacedBy(Space.s4),
+        ) {
+            Dock(0f, {}, null, Modifier.weight(1f))
+            Dock(0f, {}, null, vertical = true)
         }
     }

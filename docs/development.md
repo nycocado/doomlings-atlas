@@ -25,6 +25,17 @@ How to build the app and how the code is kept consistent. Most of it runs in CI,
 - PRs are **squash-merged**, with the PR title plus ` (#N)` as the subject and an empty body. One PR is one commit on `main`: every commit there passed CI, so `git bisect` and reverting a change work commit by commit; the changelog gets one line per PR; and the working commits of a branch, often noisy when an agent writes them, stay out of `main`. The why of a change lives in its PR: `gh pr view <N>`.
 - A ruleset on `main` enforces it: changes arrive only by a squash-merged PR whose CI jobs `pr-title`, `no-ai-attribution`, `check` and `release-apk` pass, and nobody can force push or delete it. The maintainer can bypass the checks only when merging a PR (`gh pr merge --admin`), never by pushing.
 
+## Unfinished Features
+
+`main` can be released at any time, also while it holds a feature that stops halfway. Such a feature gets a flag in `FeatureFlags`, set per build type:
+
+- **When:** only while the feature is unfinished on `main`. A finished feature has no flag and no condition around it.
+- **What each build shows:** `FeatureFlagsModule` turns the flag on in debug builds (`app/src/debug`), so whoever works on the app sees the feature, and off in release builds (`app/src/release`), so players don't. A UI test replaces the module to check the app with the flag off. The unit tests run only on the debug build, so check what the release build ships by running it (the `verify-ui` skill).
+- **Until when:** the PR that finishes the feature removes its flag.
+- **In a release:** the changelog still lists the commits of a hidden feature, so the release's summary says it isn't out yet.
+
+The only flag now is `score`, for the dock's Score tab; [#274](https://github.com/nycocado/doomlings-atlas/issues/274) removes it.
+
 ## CI
 
 - Every PR and push to `main` runs the CI workflow: Gradle wrapper validation, `spotlessCheck`, `lint`, unit tests, the permission and glossary checks, the screenshot tests, a debug build and, in its own job, the unsigned release build, the only one that runs R8 and resource shrinking.

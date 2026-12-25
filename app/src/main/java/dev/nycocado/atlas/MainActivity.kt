@@ -10,9 +10,12 @@ import androidx.activity.viewModels
 import dagger.hilt.android.AndroidEntryPoint
 import dev.nycocado.atlas.compendium.CompendiumViewModel
 import dev.nycocado.atlas.ui.theme.AtlasTheme
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject lateinit var flags: FeatureFlags
+
     private val viewModel: CompendiumViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -21,7 +24,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT))
         viewModel.refreshDeviceLanguage()
         setContent {
-            AtlasTheme { AtlasApp() }
+            AtlasTheme { AtlasApp(flags) }
         }
     }
 }
