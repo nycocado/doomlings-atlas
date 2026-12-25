@@ -37,7 +37,7 @@ body:
     id: approved-mockup
     attributes:
       label: Approved mockup
-      description: For a ticket that adds a screen or changes how one looks, the mockup the maintainer approved. Empty while there is none.
+      description: For a ticket that adds a screen or changes how one looks, the link of the artifact with the mockup the maintainer approved, which only they can open, and the date of approval. Empty while there is none.
   - type: textarea
     id: notes
     attributes:

@@ -43,7 +43,7 @@ Read the PNG to see the screen; `android layout` gives the UI tree with bounds f
 
 The screen check of [docs/agents/review.md](../../../docs/agents/review.md#the-screen-check). You didn't build these screens, and you change no code.
 
-1. Build the PR's last commit in a worktree of your own, and open the mockup the ticket links (`/usr/bin/git fetch origin <commit>`, then `/usr/bin/git show <commit>:<path>` for each image). Without a mockup, compare with what that section says; for a screen as it is on the PR's base, build and capture the base too.
+1. Build the PR's last commit in a worktree of your own, and get the captures from the artifact under Approved mockup in the ticket ([how](../prototype/UI.md#5-keep-it)). If you don't have the artifact tools, ask the session that started you for the files: never compare from memory or skip the check. If the ticket needed no mockup, compare with what that section says; for a screen as it is on the PR's base, build and capture the base too.
 2. Bring the app to each state the mockup shows, with the same content where you can, and capture it in both themes and at 200% font scale:
 
    ```sh

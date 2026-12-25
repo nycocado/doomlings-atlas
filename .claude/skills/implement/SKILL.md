@@ -29,9 +29,9 @@ Tell the maintainer the plan: the ticket, who builds it (model, effort, worktree
 
 ### A Mockup First
 
-1. Start an Opus subagent, at high effort and in a worktree, to draw it with the `prototype` skill (its `UI.md`), up to the captures.
-2. Show the maintainer the captures and ask for approval. What they want changed goes back to the same subagent. Wait for their answer: it is the only thing that lets the UI be built.
-3. Have the subagent push the approved version, and link it under Approved mockup in the ticket with `gh issue edit`, keeping the rest of the body as it is.
+1. Start an Opus subagent, at high effort and in a worktree, to draw it with the `prototype` skill (its `UI.md`), up to the private artifact.
+2. Give the maintainer the artifact's link, which shows the captures, and ask for approval. What they want changed goes back to the same subagent. Wait for their answer: it is the only thing that lets the UI be built.
+3. Put the link and the date of approval under Approved mockup in the ticket with `gh issue edit`, keeping the rest of the body as it is. Nothing is pushed.
 
 What doesn't depend on the mockup, such as logic in `shared`, can be handed over meanwhile.
 
@@ -42,7 +42,7 @@ Start one subagent per ticket with the Agent tool: `model: "opus"`, `effort: "lo
 - the ticket and spec numbers, to read first;
 - its job: it is the implementer, and follows steps 3 to 6 of the Workflow in `AGENTS.md` up to a draft PR, using the `tdd` skill for logic. The reviews and marking the PR ready are yours;
 - the branch to start from, after a fetch: `origin/main`, or the branch of the ticket below it, which is then the PR's base;
-- for UI, the approved mockup, which the screens must match;
+- for UI, the link of the approved mockup, which the screens must match, and [how to get its files](../prototype/UI.md#5-keep-it);
 - what the PR closes: the ticket, and the spec too if this is its last open ticket;
 - what the maintainer told you that the ticket doesn't say;
 - what to report: the PR, its last commit, the result of the checks, what it decided alone, and what it couldn't do or check.
@@ -77,7 +77,7 @@ The merge is the maintainer's. Until then the worktree stays: what they ask for 
 
 For a spec, take its open tickets in the order their blockers allow. Each has its own implementer, PR and reviews.
 
-- **Tickets that build on each other** are a stack of PRs, linked with `gh stack link <bottom PR> <next PR>...`. Start the next one when the reviews of the one below have ended. If the one below changes later, the implementer above merges that branch into its own; a rebase would break the range under review.
+- **Tickets that build on each other** are a stack of PRs, linked with `gh stack link <bottom PR> <next PR>...`. Start the next one when the reviews of the one below have ended. If the one below changes later, the implementer above merges that branch into its own; a rebase would break the range under review. Each PR gets `ready-to-merge` as soon as it is ready itself, without waiting for those below: `gh stack merge` merges the whole stack at once, all or nothing.
 - **Independent tickets** may run at the same time, three at most, and only one at a time on the emulator of `verify-ui`.
 
 [asking]: ../../../AGENTS.md#working-with-the-maintainer

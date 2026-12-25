@@ -10,7 +10,7 @@ Tickets and specs for this repo live as GitHub issues. Use the `gh` CLI for all 
 - Say "no behavior change" for a refactor, never "no app code changes": previews live next to the screens, in app sources.
 - Each [ROADMAP.md](../../ROADMAP.md) phase is a milestone: add the phase's issues to it (`--milestone "2. Card Text Translation"`).
 - The labels of an issue and what each means are in [CONTRIBUTING.md](../../CONTRIBUTING.md#tickets-and-specs).
-- `ready-to-merge` goes on a PR that only waits for its merge: CI green and [our reviews](review.md) with nothing left. Unlike `ready-for-agent`, agents apply it: the session that runs `/implement` adds it when it marks the PR ready, and takes it off when a new commit goes in, until that commit is reviewed. In a stack it speaks for that PR alone, and the maintainer still merges from the bottom. PRs that don't go through our reviews, such as Dependabot's and the release PR, don't get it.
+- `ready-to-merge` goes on a PR that only waits for its merge: CI green and [our reviews](review.md) with nothing left. Unlike `ready-for-agent`, agents apply it: the session that runs `/implement` adds it when it marks the PR ready, and takes it off when a new commit goes in, until that commit is reviewed. In a stack it speaks for that PR alone, and merging a PR also merges those below it. PRs that don't go through our reviews, such as Dependabot's and the release PR, don't get it.
 
 ## Architecture before the Tickets
 
