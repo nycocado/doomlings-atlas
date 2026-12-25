@@ -70,7 +70,7 @@ For other scripts: `read_names` returns the readings per query, `name_similariti
 
 ## Lint
 
-CI checks the script with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. From `tools/recognition`:
+CI checks the scripts with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. From `tools/recognition`:
 
 ```sh
 pip install -r requirements-lint.txt
@@ -139,13 +139,13 @@ Counting any card with the true name as right, the combined top-1 is 91.4% with 
 | 0.7 | 82.3% | 97.1% | 89.8% | 93.9% |
 | 0.8 | 78.1% | 97.2% | 88.2% | 93.4% |
 
-On the tuning half the exact best was 0.55 with step 1 (90.0% against 89.9% at 0.6) and 0.65 with the best setup (93.1% against 92.7%). 0.6 is one value for both, in the flat part between them. Margins from 0 to 0.3 move the combined top-1 by about 1 point at 0.6.
+On the tuning half the exact best was 0.55 with step 1 (90.0% against 89.9% at 0.6) and 0.65 with the best setup (93.0% against 92.7%). 0.6 is one value for both, in the flat part between them. Margins from 0 to 0.3 move the combined top-1 by about 1 point at 0.6.
 
-**Tesseract** reads far less: at its best scale (2) 73.0% are readable, 57.1% have the right name, and 78.3% of the readable are right. At the same threshold it takes step 1 to 74.0% top-1, but lowers the best setup of #305 to 80.3%. At the threshold and margin that suit it best on the tuning half (0.8 and 0.3), it reaches 81.7% and 90.3% on the check half, still behind EasyOCR (89.9% and 93.1%). EasyOCR gains nothing from a larger crop: 83.8%, 84.5% and 83.5% right names at scales 1, 1.5 and 2, on a sixth of the queries.
+**Tesseract** reads far less: at its best scale (2) 73.0% are readable, 57.1% have the right name, and 78.3% of the readable are right. At the same threshold it takes step 1 to 74.0% top-1, but lowers the best setup of #305 to 80.3%. At the threshold and margin that suit it best on the tuning half (0.8 and 0.3), it reaches 81.7% and 90.3% on the check half: better than the image alone (63.1% and 84.1%), still behind EasyOCR (89.9% and 93.1%). These numbers come from the English data of Fedora's `tesseract-langpack-eng` 4.1.0. EasyOCR gains nothing from a larger crop: 83.8%, 84.5% and 83.5% right names at scales 1, 1.5 and 2, on a sixth of the queries.
 
 Limits:
 
-- In these synthetic photos the hand rarely covers the name, so scene A reads better than scene B. Real players may hold cards differently: only real photos can tell.
+- Scene A reads better than scene B because its cards are larger in the photo (median card width 358 px against 285 px): at similar widths both read about the same. The hand rarely covers the name in these synthetic photos. Real players may hold cards differently: only real photos can tell.
 - In a sample of 24 unreadable names, most were blurred or washed out by glare, and a few were covered by another card. Small cards read worse: 81.0% are readable under 275 px of card width, 95.6% from 375 px.
 - A name that contains another card's name (Super Sneaky and Sneaky, Strange Matter and Strange) ties with it, so it isn't a right name by itself. Image similarity decides between them.
 - The corners are the labelled ones. Corner error moves the name area too, and isn't measured here.

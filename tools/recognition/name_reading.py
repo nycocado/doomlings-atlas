@@ -14,6 +14,7 @@ import time
 import cv2
 import numpy as np
 import torch
+from PIL import Image
 from rapidfuzz import process
 from rapidfuzz.distance import Levenshtein
 
@@ -30,8 +31,9 @@ MAX_JOINED = 5
 # Both sit in the flat part of the tuning half's sweep (see tuning_half and README.md), not at its exact maximum.
 THRESHOLD = 0.6
 MARGIN = 0.1
-THRESHOLDS = (0.4, 0.5, 0.55, 0.6, 0.65, 0.7, 0.8, 0.9, 1.0)
-MARGINS = (0.0, 0.05, 0.1, 0.2, 0.3)
+# The values the report sweeps around them.
+SWEEP_THRESHOLDS = (0.4, 0.5, 0.55, 0.6, 0.65, 0.7, 0.8, 0.9, 1.0)
+SWEEP_MARGINS = (0.0, 0.05, 0.1, 0.2, 0.3)
 # Image similarity setups to combine with: model, image summary, art area only. Step 1's, and the best one of #305.
 IMAGE_SETUPS = {"step1": ("dinov2-small", "cls", False), "best": ("dinov2-base", "cls+mean", True)}
 READERS = ("easyocr", "tesseract")
@@ -63,7 +65,7 @@ def load_reader(name, device):
         )
 
         def run(rgb):
-            api.SetImage(zs.Image.fromarray(rgb))
+            api.SetImage(Image.fromarray(rgb))
             api.Recognize()
             found = []
             for line in tesserocr.iterate_level(api.GetIterator() or [], tesserocr.RIL.TEXTLINE):
@@ -77,7 +79,8 @@ def load_reader(name, device):
 
 
 def reading_order(found):
-    """Top to bottom, then left to right among fragments whose centers are within half a line of the row's first."""
+    """Top to bottom, then left to right among fragments whose centers are within half a line of the row's first.
+    Tesseract's sparse text mode promises no order of its own."""
     rows = []
     for f in sorted(found, key=lambda f: f[1][1] + f[1][3]):
         _, y0, _, y1 = rows[-1][0][1] if rows else (0, 0, 0, 0)
@@ -132,8 +135,7 @@ def read_names(read, data, queries, areas, scale=1):
     """Per query, the text fragments of each card type's name area: the type of a photographed card is unknown."""
     readings = []
     for q in queries:
-        bgr = zs.straighten(cv2.imread(f"{data}/final/{q['image']}"), q["corners"], scale)
-        rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+        rgb = zs.query_photo(data, q, scale)
         readings.append({t: [text for text, _ in read(zs.crop(rgb, box))] for t, box in areas.items()})
     return readings
 
@@ -193,6 +195,12 @@ def splits(queries):
     }
 
 
+def true_columns(queries, cards):
+    """The column of each query's true card in a queries x cards matrix. Only for scoring."""
+    column = {k: i for i, k in enumerate(cards)}
+    return np.array([column[q["id"]] for q in queries])
+
+
 def judge(queries, cards, sims):
     """Per query, for the best match by name alone: its similarity, right name, and right id. Several cards can share
     the best similarity: the name is right only if they all have the true name, the id only if the true card is alone."""
@@ -211,8 +219,7 @@ def share(mask, of):
 
 
 def name_report(queries, cards, sims, threshold, margin):
-    ids = list(cards)
-    true = np.array([ids.index(q["id"]) for q in queries])
+    true = true_columns(queries, cards)
     at = np.arange(len(queries))
     best, right_name, right_id = judge(queries, cards, sims)
     parts = splits(queries)
@@ -227,7 +234,7 @@ def name_report(queries, cards, sims, threshold, margin):
             "right id": share(ok & right_id, part),
         }
 
-    def close(m):
+    def margin_row(m):
         matches = name_matches(sims, threshold, m)
         ok = matches.any(1)
         size = matches.sum(1)
@@ -248,8 +255,8 @@ def name_report(queries, cards, sims, threshold, margin):
             for k, p in parts.items()
         },
         "card types": by_type,
-        "thresholds": {h: {t: row(parts[h], t) for t in THRESHOLDS} for h in ("tuning half", "check half")},
-        "margins": [close(m) for m in MARGINS],
+        "thresholds": {h: {t: row(parts[h], t) for t in SWEEP_THRESHOLDS} for h in ("tuning half", "check half")},
+        "margins": [margin_row(m) for m in SWEEP_MARGINS],
     }
 
 
@@ -257,7 +264,7 @@ def combined_report(queries, cards, image_sims, sims, threshold, margin):
     """Image similarity alone against image similarity ranking the name matches. In 'strict' top-5 only name matches
     count when the name is readable; in 'top5' the other cards follow them, ranked by image similarity."""
     ids = list(cards)
-    true = np.array([ids.index(q["id"]) for q in queries])
+    true = true_columns(queries, cards)
     parts = splits(queries)
 
     def outcome(s):
@@ -283,8 +290,8 @@ def combined_report(queries, cards, image_sims, sims, threshold, margin):
     alone = outcome(image_sims)
     both, strict = with_names(threshold, margin)
     sweep = []
-    for t in THRESHOLDS:
-        for m in MARGINS:
+    for t in SWEEP_THRESHOLDS:
+        for m in SWEEP_MARGINS:
             o, s = with_names(t, m)
             sweep.append(
                 {"threshold": t, "margin": m, **{h: row(parts[h], o, s) for h in ("tuning half", "check half")}}
@@ -298,7 +305,8 @@ def combined_report(queries, cards, image_sims, sims, threshold, margin):
 
 
 def table(rows, first):
-    """A Markdown table of (label, dict) rows with the same keys."""
+    """A Markdown table of (label, dict) rows with the same keys. Handwritten: pandas and tabulate do this, but would
+    be a dependency for these few lines."""
     keys = list(rows[0][1])
     lines = ["| " + " | ".join([first, *keys]) + " |", "| " + " | ".join(["---"] * (len(keys) + 1)) + " |"]
     return [*lines, *("| " + " | ".join(str(x) for x in [k, *r.values()]) + " |" for k, r in rows), ""]

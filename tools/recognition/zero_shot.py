@@ -82,6 +82,12 @@ def straighten(img, corners, scale=1):
     return cv2.warpPerspective(img, m, (w, h), flags=cv2.INTER_LINEAR)
 
 
+def query_photo(data, query, scale=1):
+    """The straightened main card of a query's photo, as RGB."""
+    bgr = straighten(cv2.imread(f"{data}/final/{query['image']}"), query["corners"], scale)
+    return cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+
+
 def card_art(card):
     """The card image as RGB. Its rounded corners are transparent: they go mid-gray, the colour nearest to the
     unknown table or hand that shows there in a photo, and close to zero after the ImageNet normalization."""
@@ -163,8 +169,7 @@ def gallery_images(cards, box=None):
 
 def query_images(data, queries, box=None):
     for q in queries:
-        bgr = cv2.imread(f"{data}/final/{q['image']}")
-        yield to_tensor(cv2.cvtColor(straighten(bgr, q["corners"]), cv2.COLOR_BGR2RGB), box)
+        yield to_tensor(query_photo(data, q), box)
 
 
 def load_model(name, device):
