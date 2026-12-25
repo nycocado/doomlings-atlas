@@ -260,6 +260,14 @@ class PageTest {
             if (x > 145) busy.fill(Box(x, 390, 2, 60), RED)
         }
 
-        assertEquals("left", numberPlace(mark, listOf(busy to mark), emptyList()))
+        assertEquals(listOf("left"), numberPlaces(listOf(Mark(listOf(busy to mark)))))
+    }
+
+    @Test
+    fun theNumbersOfTwoMarksSideBySideDontCoverEachOther() {
+        val picture = screen()
+        val marks = listOf(Box(100, 400, 20, 20), Box(130, 400, 20, 20)).map { Mark(listOf(picture to it)) }
+
+        assertEquals(2, numberPlaces(marks).distinct().size)
     }
 }

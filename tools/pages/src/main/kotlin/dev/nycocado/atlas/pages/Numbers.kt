@@ -9,8 +9,8 @@ private const val CORNER_Y = 21
 private const val BORDER = 7
 
 // The width an image has on the page where it is small, which is where a number covers the most of it.
-private const val WIDE_IMAGE = 440
-private const val TALL_IMAGE = 300
+private const val WIDE_IMAGE = 320
+private const val TALL_IMAGE = 210
 
 // Below this size on the page, a number on the corner of a mark would hide what the mark is about.
 private const val SMALL = 44
@@ -30,25 +30,29 @@ private enum class Side(
     BELOW("below", false),
 }
 
-/**
- * Where the number of a mark covers the least of what is drawn: [versions] are the images the mark is on with its
- * place in each, and [others] the marks near it.
- */
-fun numberPlace(
-    mark: Box,
-    versions: List<Pair<Raster, Box>>,
-    others: List<Box>,
-): String {
-    val image = versions.first().first
-    val scale = image.width.toDouble() / if (image.width > image.height * 1.2) WIDE_IMAGE else TALL_IMAGE
-    val isSmall = minOf(mark.width, mark.height) / scale < SMALL
-    val sides = Side.entries.filter { !(isSmall && it.onCorner) }
-    return sides
-        .minBy { side ->
-            versions.sumOf { (raster, at) -> cost(rectangle(side, at, scale), raster, others) } +
+/** A mark on an image, with its place in each version of the image it is on. */
+class Mark(
+    val versions: List<Pair<Raster, Box>>,
+)
+
+/** Where the numbers of the [marks] of one image cover the least of what is drawn, and never each other. */
+fun numberPlaces(marks: List<Mark>): List<String> {
+    val taken = mutableListOf<Box>()
+    return marks.map { mark ->
+        val (image, place) = mark.versions.first()
+        val scale = image.width.toDouble() / if (image.width > image.height * 1.2) WIDE_IMAGE else TALL_IMAGE
+        val isSmall = minOf(place.width, place.height) / scale < SMALL
+        val others = (marks - mark).flatMap { other -> other.versions.map { it.second } }
+        val sides = Side.entries.filter { !(isSmall && it.onCorner) }
+        val best =
+            sides.minBy { side ->
+                val boxes = mark.versions.map { (raster, at) -> raster to rectangle(side, at, scale) }
                 // Between two places as good as each other, the usual one.
-                sides.indexOf(side)
-        }.css
+                boxes.sumOf { (raster, box) -> cost(box, raster, others, taken) } + sides.indexOf(side)
+            }
+        taken += mark.versions.map { rectangle(best, it.second, scale) }
+        best.css
+    }
 }
 
 private fun rectangle(
@@ -80,11 +84,12 @@ private fun rectangle(
     return Box(x, y, px(WIDTH), px(HEIGHT))
 }
 
-/** The pixels of [box] with a line or a letter under them; more for another mark, or for the edge of the image. */
+/** The pixels of [box] with a line or a letter under them; more for another mark, the edge or a number in [taken]. */
 private fun cost(
     box: Box,
     image: Raster,
     others: List<Box>,
+    taken: List<Box>,
 ): Int {
     var drawn = 0
     var outside = 0
@@ -97,7 +102,7 @@ private fun cost(
             }
         }
     }
-    return drawn * 4 + outside + others.sumOf { it.overlap(box) } * 2
+    return drawn * 4 + outside + others.sumOf { it.overlap(box) } * 2 + taken.sumOf { it.overlap(box) } * 40
 }
 
 private fun differ(

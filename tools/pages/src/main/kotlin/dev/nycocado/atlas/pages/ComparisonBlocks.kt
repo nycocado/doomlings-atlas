@@ -50,6 +50,15 @@ class Texts(
         }
     }
 
+    /** The screens as the texts order them, the ones without a text last. */
+    fun inOrder(screens: List<Screen>) =
+        texts.keys.toList().let { names ->
+            screens.sortedBy {
+                names.indexOf(it.name).takeIf { at -> at >= 0 }
+                    ?: names.size
+            }
+        }
+
     fun unused() = texts.keys - used
 }
 
@@ -66,7 +75,7 @@ fun comparisonBlocks(
     texts: Texts,
     words: Words,
 ): List<JsonObject> {
-    val shown = comparison.screens.associateWith { screen -> kindOf(screen, comparison) }
+    val shown = texts.inOrder(comparison.screens).associateWith { screen -> kindOf(screen, comparison) }
     val changed = shown.filterValues { it == Status.CHANGED }.keys.filter { it.changes.isNotEmpty() }
     val titles = mutableMapOf<String, String>()
 
@@ -94,14 +103,17 @@ fun comparisonBlocks(
         if (items.isNotEmpty()) add(section(words.changed, words.changedHint))
         addAll(items)
         val small = new - whole.keys
-        if (new.isNotEmpty()) add(section(words.new, words.newHint.takeIf { small.isNotEmpty() }))
+        if (whole.isNotEmpty()) add(section(words.new, null))
         whole.forEach { (screen, text) -> add(newItem(screen, text, comparison, words)) }
-        if (small.isNotEmpty()) add(gallery(small))
+        if (small.isNotEmpty()) {
+            add(section(if (whole.isEmpty()) words.new else words.otherNew, words.newHint))
+            add(gallery(small))
+        }
         if (gone.isNotEmpty()) {
             add(section(words.gone, words.goneHint))
             add(gallery(gone))
         }
-        add(everyImage(comparison, titles, words))
+        add(everyImage(shown.keys, comparison, titles, words))
     }
 }
 
@@ -132,9 +144,9 @@ private fun changedItem(
         texts.changes(screen.changes).map { (ids, text) ->
             changePoint(ids.map(comparison::change), text, pairs, comparison, texts, words)
         }
-    // Said once when it is the same for every change of the screen.
-    val also = texts.also(screen, comparison)
-    val everywhere = also.values.distinct().singleOrNull()
+    val also = screen.changes.associateWith { id -> comparison.change(id).alsoIn(comparison).map { it.name } }
+    // Said once for the screens that have every change of this one.
+    val everywhere = also.values.reduce { all, names -> all.intersect(names.toSet()).toList() }
     val pair =
         block(
             "type" to text("pair"),
@@ -151,8 +163,13 @@ private fun changedItem(
             "points" to
                 JsonArray(
                     points.map { point ->
-                        val names = also.getValue(point.string("id")!!.split(" ").first())
-                        if (everywhere != null || names.isEmpty()) return@map point
+                        val names =
+                            point
+                                .string("id")!!
+                                .split(" ")
+                                .flatMap(also::getValue)
+                                .distinct() - everywhere.toSet()
+                        if (names.isEmpty()) return@map point
                         val said = point.getValue("text").let { it as? JsonArray ?: JsonArray(listOf(it)) }
                         JsonObject(
                             point + ("text" to JsonArray(said + text("${words.also}: ${names.joinToString()}."))),
@@ -172,7 +189,7 @@ private fun changedItem(
     val renamed = shots.firstNotNullOfOrNull { it.renamedFrom }
     val facts =
         listOfNotNull(
-            everywhere?.takeIf { it.isNotEmpty() }?.let { texts(words.also, it.joinToString()) },
+            everywhere.takeIf { it.isNotEmpty() }?.let { texts(words.also, it.joinToString()) },
             renamed?.let { texts(words.renamed, it) },
         )
     return block(
@@ -197,12 +214,6 @@ private fun changedItem(
             ),
     )
 }
-
-/** The other screens each change of [screen] is in. */
-private fun Texts.also(
-    screen: Screen,
-    comparison: Comparison,
-) = screen.changes.associateWith { id -> comparison.change(id).alsoIn(comparison).map { it.name } }
 
 private fun changePoint(
     changes: List<Change>,
@@ -241,15 +252,7 @@ private fun changePoint(
                 (after[at] ?: before[at])?.let {
                     cropAround(
                         it,
-                        (
-                            if (only ==
-                                "before"
-                            ) {
-                                sizes[at].before
-                            } else {
-                                sizes[at].after
-                            }
-                        )!!,
+                        (if (only == "before") sizes[at].before else sizes[at].after)!!,
                     )
                 }
             val old = (before[at] ?: after[at])?.let { cropAround(it, sizes[at].before!!) }
@@ -348,6 +351,7 @@ private fun galleryImage(
 
 /** One row for each screen, so every image the PR touched is somewhere on the page. */
 private fun everyImage(
+    screens: Collection<Screen>,
     comparison: Comparison,
     titles: Map<String, String>,
     words: Words,
@@ -357,7 +361,7 @@ private fun everyImage(
 
     fun counts(shots: List<Shot>) = columns.map { status -> shots.count { it.status == status }.toString() }
     val rows =
-        comparison.screens.map { screen ->
+        screens.map { screen ->
             val homes =
                 comparison.changes
                     .filter { change ->

@@ -81,13 +81,8 @@ fun build(
                 },
             )
     val text = "window.PAGE = " + resolved(JsonObject(drawn), preparation.numbers) + ";\n"
-    System.getProperty("user.home").let {
-        if (it.length > 1 &&
-            it in text
-        ) {
-            throw Problem("a path of this machine is in the data: $it")
-        }
-    }
+    val home = System.getProperty("user.home")
+    if (home.length > 1 && home in text) throw Problem("a path of this machine is in the data: $home")
 
     site.write("data.js", text.toByteArray())
     writeTemplate(
@@ -183,13 +178,9 @@ private fun tokens(json: String): String {
             .getValue("tokens")
     val lines =
         colors.jsonArray.map { it.jsonObject }.map { token ->
+            val both = token["value"] as? JsonObject
             val value =
-                token.string("value")
-                    ?: token
-                        .getValue(
-                            "value",
-                        ).jsonObject
-                        .let { "light-dark(${it.string("light")}, ${it.string("dark")})" }
+                both?.let { "light-dark(${it.string("light")}, ${it.string("dark")})" } ?: token.string("value")
             "  --${token.string("name")}: $value;\n"
         }
     return lines.joinToString("", ":root {\n", "}\n")
@@ -319,12 +310,13 @@ private class Preparation(
             }
         val size = images.firstOrNull()?.get("size") ?: throw Problem("a block of images has no image")
         val points =
-            block["points"]?.jsonArray?.mapIndexed { index, point ->
-                val id = "${item ?: ""}${letters(index)}"
-                name(point.jsonObject, id)
-                val others = block.getValue("points").jsonArray.filterIndexed { at, _ -> at != index }
-                JsonObject(marked(point.jsonObject, images, rasters, others) + ("id" to JsonPrimitive(id)))
-            }
+            block["points"]
+                ?.jsonArray
+                ?.mapIndexed { index, point ->
+                    val id = "${item ?: ""}${letters(index)}"
+                    name(point.jsonObject, id)
+                    JsonObject(marked(point.jsonObject, images, rasters) + ("id" to JsonPrimitive(id)))
+                }?.let { numbered(it, rasters) }
         return JsonObject(
             block + mapOf("images" to JsonArray(images), "size" to size) +
                 listOfNotNull(points?.let { "points" to JsonArray(it) }),
@@ -355,34 +347,52 @@ private class Preparation(
 
     private fun size(raster: Raster) = JsonArray(listOf(JsonPrimitive(raster.width), JsonPrimitive(raster.height)))
 
-    /** A point with what follows from its place: the crop that shows it, and where its number covers nothing. */
+    /** The points with where each number goes on each image. */
+    private fun numbered(
+        points: List<JsonObject>,
+        rasters: List<Pair<Raster?, Raster?>>,
+    ): List<JsonObject> {
+        val sides =
+            rasters.mapIndexed { image, (before, after) ->
+                val marks =
+                    points.withIndex().mapNotNull { (index, point) ->
+                        val isHere = point.string("image")?.let { it == "$image" } ?: true
+                        val new = after?.let { raster -> place(point["at"], image)?.let { raster to it } }
+                        val old =
+                            before?.let { raster ->
+                                place(point["atBefore"] ?: point["at"], image)?.let { raster to it }
+                            }
+                        listOfNotNull(new, old).takeIf { isHere && it.isNotEmpty() }?.let { index to Mark(it) }
+                    }
+                marks.map { it.first }.zip(numberPlaces(marks.map { it.second })).toMap()
+            }
+        return points.mapIndexed { index, point ->
+            if ("at" !in point) return@mapIndexed point
+            JsonObject(point + ("place" to JsonArray(sides.map { JsonPrimitive(it[index]) })))
+        }
+    }
+
+    private fun place(
+        json: JsonElement?,
+        index: Int,
+    ): Box? {
+        val isEach = json is JsonArray && json.firstOrNull().let { it is JsonArray || it is JsonNull }
+        val value = if (isEach) (json as JsonArray)[index] else json
+        return (value as? JsonArray)?.let {
+            Box.parse(it.joinToString(","))
+                ?: throw Problem("a place is [x, y, width, height] in pixels of the image, not $it")
+        }
+    }
+
+    /** A point with the crop that follows from its place. */
     private fun marked(
         point: JsonObject,
         images: List<JsonObject>,
         rasters: List<Pair<Raster?, Raster?>>,
-        others: List<JsonElement>,
     ): JsonObject {
         val only = point["image"]?.let { imageIndex(it as JsonPrimitive, images) }
         val at = point["at"] ?: return JsonObject(point + listOfNotNull(only?.let { "image" to JsonPrimitive(it) }))
         val shown = images.indices.filter { only == null || it == only }
-
-        fun place(
-            json: JsonElement?,
-            index: Int,
-        ): Box? {
-            val value =
-                if (json is JsonArray &&
-                    json.firstOrNull().let { it is JsonArray || it is JsonNull }
-                ) {
-                    json[index]
-                } else {
-                    json
-                }
-            return (value as? JsonArray)?.let {
-                Box.parse(it.joinToString(","))
-                    ?: throw Problem("a place is [x, y, width, height] in pixels of the image, not $it")
-            }
-        }
         val boxes = images.indices.map { place(at, it) }
         val old = images.indices.map { if ("atBefore" in point) place(point["atBefore"], it) else boxes[it] }
         val crops =
@@ -390,29 +400,7 @@ private class Preparation(
                 val raster = rasters[index].second ?: return@map null
                 (boxes[index] ?: old[index])?.takeIf { index in shown }?.let { cropAround(it, raster.size) }
             }
-        val places =
-            images.indices.map { index ->
-                val (before, after) = rasters[index]
-                val on =
-                    listOfNotNull(
-                        after?.let { r -> boxes[index]?.let { r to it } },
-                        before?.let { r ->
-                            old[index]?.let {
-                                r to
-                                    it
-                            }
-                        },
-                    )
-                val near = others.mapNotNull { place((it as JsonObject)["at"], index) }
-                if (on.isEmpty() ||
-                    index !in shown
-                ) {
-                    JsonNull
-                } else {
-                    JsonPrimitive(numberPlace(on.first().second, on, near))
-                }
-            }
-        val added = mutableMapOf<String, JsonElement>("place" to JsonArray(places))
+        val added = mutableMapOf<String, JsonElement>()
         if (only != null) added["image"] = JsonPrimitive(only)
         if ("crop" !in point && crops.any { it != null }) added["crop"] = JsonArray(crops.map(::json))
         return JsonObject(point + added)
@@ -423,14 +411,9 @@ private class Preparation(
         images: List<JsonObject>,
     ): Int {
         val index = images.indexOfFirst { it.string("label").equals(image.content, ignoreCase = true) }
-        return if (index >=
-            0
-        ) {
-            index
-        } else {
-            image.content.toIntOrNull()?.takeIf { it in images.indices }
-                ?: throw Problem("no image called ${image.content}")
-        }
+        if (index >= 0) return index
+        return image.content.toIntOrNull()?.takeIf { it in images.indices }
+            ?: throw Problem("no image called ${image.content}")
     }
 
     private fun code(block: JsonObject): JsonObject {
@@ -461,17 +444,11 @@ private class Preparation(
                 val text = (arrow as JsonPrimitive).content
                 val (ends, label) = text.split(": ", limit = 2).let { it[0] to it.getOrNull(1) }
                 val names = ends.split("->").map(String::trim)
-                if (names.size != 2 ||
-                    names.any(String::isEmpty)
-                ) {
+                if (names.size != 2 || names.any(String::isEmpty)) {
                     throw Problem("an arrow is \"from -> to\" or \"from -> to: text\", not \"$text\"")
                 }
-                JsonObject(
-                    listOfNotNull("from" to names[0], "to" to names[1], label?.let { "text" to it }).associate {
-                        it.first to
-                            JsonPrimitive(it.second)
-                    },
-                )
+                val parts = mapOf("from" to names[0], "to" to names[1], "text" to label)
+                JsonObject(parts.filterValues { it != null }.mapValues { JsonPrimitive(it.value) })
             }
         val given = block["boxes"]?.jsonArray.orEmpty().map { it.jsonObject }
         val named =

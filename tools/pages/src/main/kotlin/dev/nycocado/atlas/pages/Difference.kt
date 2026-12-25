@@ -171,7 +171,15 @@ private class Alignment(
         for (y in gap.after) {
             for (x in columns) {
                 val pixel = after.at(x, y)
-                if (offsets.any { (y - it in gap.before || y - it in loose.first) && before.at(x, y - it) == pixel }) continue
+                if (offsets.any {
+                        (y - it in gap.before || y - it in loose.first) && before.at(
+                            x,
+                            y - it,
+                        ) == pixel
+                    }
+                ) {
+                    continue
+                }
                 if (!sameLength && pixel == after.paper) continue
                 if (ends && isOver(before, after, x, y - offset)) {
                     edge.add(x, y)
@@ -184,7 +192,15 @@ private class Alignment(
         for (y in gap.before) {
             for (x in columns) {
                 val pixel = before.at(x, y)
-                if (offsets.any { (y + it in gap.after || y + it in loose.second) && after.at(x, y + it) == pixel }) continue
+                if (offsets.any {
+                        (y + it in gap.after || y + it in loose.second) && after.at(
+                            x,
+                            y + it,
+                        ) == pixel
+                    }
+                ) {
+                    continue
+                }
                 if (!sameLength && pixel == before.paper) continue
                 if (ends && isOver(after, before, x, y + offset)) {
                     edge.add(x, y)
@@ -263,7 +279,9 @@ private class Alignment(
 
     private fun rowKeys(raster: Raster) =
         LongArray(raster.height) { y ->
-            columns.fold(1125899906842597L) { key, x -> key * 1_000_003 + (raster.at(x, y)?.toLong() ?: Long.MIN_VALUE) }
+            columns.fold(
+                1125899906842597L,
+            ) { key, x -> key * 1_000_003 + (raster.at(x, y)?.toLong() ?: Long.MIN_VALUE) }
         }
 
     private fun gapsBetween(runs: List<Run>): List<Gap> {
@@ -324,6 +342,7 @@ private fun commonRows(
                 middle += start + i++ to start + j++
                 after = true
             }
+
             else -> {
                 after = false
                 if (jumping[i + 1][j] >= jumping[i][j + 1]) i++ else j++
