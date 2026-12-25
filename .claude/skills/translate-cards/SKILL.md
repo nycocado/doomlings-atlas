@@ -32,7 +32,7 @@ Done when every card in scope has every field it has in `cards.json`, and `./gra
 
 ## 3. Review
 
-Per language, a fresh subagent, with none of your context, gets the printed text, the translation, the glossary and its `styleNote`, and reads every card as a native player of the variant. It reports each line of translatese and each effect that drifts from the printed rule. You decide each point and apply the fixes.
+Per language, a fresh Opus subagent, at high effort and with none of your context, gets the printed text, the translation, the glossary and its `styleNote`, and reads every card as a native player of the variant. It reports each line of translatese and each effect that drifts from the printed rule. You decide each point and apply the fixes.
 
 Done when every reported line is fixed or kept with a reason.
 
