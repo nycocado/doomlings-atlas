@@ -228,6 +228,23 @@ class PageTest {
     }
 
     @Test
+    fun aMarkIsEnlargedWhenItIsOnOneImageOrAsksForIt() {
+        saveImage("light.png")
+        saveImage("dark.png")
+        val images = """[{"label": "Light", "src": "light.png"}, {"label": "Dark", "src": "dark.png"}]"""
+        val points =
+            listOf("", """"crop": true,""", """"image": "dark",""", """"image": "dark", "crop": false,""")
+                .joinToString { """{$it "at": [100, 100, 40, 40], "text": "A."}""" }
+        page("""{"type": "item", "title": "A", "blocks": [{"type": "images", "images": $images, "points": [$points]}]}""")
+
+        val shown = built().at("blocks", 0, "blocks", 0, "points").jsonArray
+
+        assertEquals(listOf(false, true, true, false), shown.map { "crop" in it.jsonObject })
+        assertEquals(listOf(true, true), shown[1].at("crop").jsonArray.map { it is JsonArray })
+        assertEquals(listOf(false, true), shown[2].at("crop").jsonArray.map { it is JsonArray })
+    }
+
+    @Test
     fun onlyWhatChangedIsWrittenAgain() {
         saveImage("a.png")
         saveImage("b.png")

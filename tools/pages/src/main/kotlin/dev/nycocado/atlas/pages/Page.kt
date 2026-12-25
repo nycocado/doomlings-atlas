@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -384,7 +385,7 @@ private class Preparation(
         }
     }
 
-    /** A point with the crop that follows from its place. */
+    /** A point with its crop, which a mark on one image has and one repeated on every image asks for. */
     private fun marked(
         point: JsonObject,
         images: List<JsonObject>,
@@ -402,8 +403,11 @@ private class Preparation(
             }
         val added = mutableMapOf<String, JsonElement>()
         if (only != null) added["image"] = JsonPrimitive(only)
-        if ("crop" !in point && crops.any { it != null }) added["crop"] = JsonArray(crops.map(::json))
-        return JsonObject(point + added)
+        val asked = (point["crop"] as? JsonPrimitive)?.booleanOrNull
+        if (asked ?: ("crop" !in point && only != null) && crops.any { it != null }) {
+            added["crop"] = JsonArray(crops.map(::json))
+        }
+        return JsonObject(point.filterKeys { it != "crop" || asked == null } + added)
     }
 
     private fun imageIndex(

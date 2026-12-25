@@ -119,6 +119,9 @@
     viewer.scrollTop = 0;
   };
 
+  // A name in code breaks between its words.
+  const broken = (text) => rich(text).flatMap((part) => (typeof part === "string" ? part.split(/(?<=[a-z])(?=[A-Z])/).flatMap((word, i) => (i ? [h("wbr"), word] : [word])) : [part]));
+
   // Boxes and arrows that branch and join. Handwritten because a page loads nothing from other sites, and the libraries
   // that lay out graphs are many times the size of this whole template. It does what they do, in the usual four steps:
   // a row for each box, below all that point to it; an order in each row with few crossings; a place across the row
@@ -173,18 +176,25 @@
       }
       return count;
     };
-    index(rows);
-    let best = rows.map((row) => [...row]);
-    let least = crossings(rows);
-    for (let turn = 0; turn < 12 && least > 0; turn += 1) {
-      const side = turn % 2 ? "down" : "up";
-      for (const row of turn % 2 ? [...rows].reverse() : rows) {
-        const wanted = new Map(row.map((place) => [place, place[side] ? mean(place[side].map((it) => it.i)) : place.i]));
-        row.sort((a, b) => wanted.get(a) - wanted.get(b));
-        row.forEach((place, i) => { place.i = i; });
+    // Each line in turn starts at one end of the rows it crosses: some crossings only go away when a whole line moves.
+    const lines = [...new Set(rows.flat().filter((place) => place.edge).map((place) => place.edge))];
+    const starts = [null, ...lines.flatMap((line) => [[line, -1], [line, 1]])];
+    const first = rows.map((row) => [...row]);
+    let best = first;
+    let least = Infinity;
+    for (const start of starts) {
+      const now = first.map((row) => (start ? [...row].sort((a, b) => ((a.edge === start[0]) - (b.edge === start[0])) * start[1]) : [...row]));
+      index(now);
+      for (let turn = 0; turn <= 12 && least > 0; turn += 1) {
+        const count = crossings(now);
+        if (count < least) [least, best] = [count, now.map((row) => [...row])];
+        const side = turn % 2 ? "down" : "up";
+        for (const row of turn % 2 ? [...now].reverse() : now) {
+          const wanted = new Map(row.map((place) => [place, place[side] ? mean(place[side].map((it) => it.i)) : place.i]));
+          row.sort((a, b) => wanted.get(a) - wanted.get(b));
+          row.forEach((place, i) => { place.i = i; });
+        }
       }
-      const count = crossings(rows);
-      if (count < least) [least, best] = [count, rows.map((row) => [...row])];
     }
     index(best);
     return best;
@@ -205,13 +215,37 @@
     const starts = groups.flatMap((group) => Array(group.n).fill(group.sum / group.n));
     row.forEach((place, i) => { place.x = starts[i] + offsets[i]; });
   }
+  // A line that crosses several rows goes straight down as far as the boxes beside it leave room.
+  function straighten(edge, rows) {
+    const room = (place) => {
+      const row = rows[place.at];
+      const [left, right] = [row[place.i - 1], row[place.i + 1]];
+      return [left ? left.x + (left.w + place.w) / 2 + GAP : -Infinity, right ? right.x - (right.w + place.w) / 2 - GAP : Infinity];
+    };
+    let run = [];
+    let [from, to] = [-Infinity, Infinity];
+    const end = () => {
+      const x = Math.max(from, Math.min(to, mean(run.map((place) => place.x))));
+      for (const place of run) place.x = x;
+    };
+    for (const place of edge.path.slice(1, -1)) {
+      const [least, most] = room(place);
+      if (run.length && Math.max(from, least) > Math.min(to, most)) {
+        end();
+        [run, from, to] = [[], -Infinity, Infinity];
+      }
+      run.push(place);
+      [from, to] = [Math.max(from, least), Math.min(to, most)];
+    }
+    end();
+  }
   function diagram(b) {
     const { rows, edges } = rowsOf(b.boxes, b.arrows);
     const places = rows.flat();
-    // A name in code breaks between its words.
-    const broken = (text) => rich(text).flatMap((part) => (typeof part === "string" ? part.split(/(?<=[a-z])(?=[A-Z])/).flatMap((word, i) => (i ? [h("wbr"), word] : [word])) : [part]));
     for (const place of places) {
-      if (place.box) place.el = h(cls("div.box", place.box.tone), {}, h("b", {}, broken(place.box.text)), place.box.note && h("small", {}, rich(place.box.note)));
+      // Wide enough for its arrows to come in and go out apart.
+      const least = place.box && Math.max(44, Math.max(place.in.length, place.out.length) * 14);
+      if (place.box) place.el = h(cls("div.box", place.box.tone), {}, h("b", { style: { "min-width": `${least}px` } }, broken(place.box.text)), place.box.note && h("small", {}, rich(place.box.note)));
       else if (place.label) place.el = h(cls("span.label", place.edge.arrow.tone), {}, h("span", {}, rich(place.label)));
     }
     const lines = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -239,6 +273,7 @@
           }));
         }
       }
+      for (const edge of edges) straighten(edge, rows);
       const left = Math.min(...places.map((place) => place.x - place.w / 2));
       let y = 0;
       rows.forEach((row, i) => {
@@ -373,7 +408,7 @@
     table: (b) => {
       // Numbers line up on the right, but for the first column, which names the row.
       const numeric = b.columns.map((_, i) => i > 0 && b.rows.every((row) => /^[−+]?[\d.,]*%?$/.test(row[i])));
-      const cell = (tag, text, i) => h(cls(tag, numeric[i] && "num"), tag === "th" ? { scope: "col" } : {}, rich(text));
+      const cell = (tag, text, i) => h(cls(tag, numeric[i] && "num"), tag === "th" ? { scope: "col" } : {}, broken(text));
       return h("div.table", {}, h("table", {}, b.title && h("caption", {}, rich(b.title)),
         h("thead", {}, h("tr", {}, b.columns.map((text, i) => cell("th", text, i)))),
         h("tbody", {}, b.rows.map((row) => h("tr", {}, row.map((text, i) => cell("td", text, i)))))));
@@ -385,7 +420,14 @@
     steps: (b) => h("div.flow", {}, h("ol.steps", {}, b.steps.map((step) => h(cls("li", step.tone), {}, h("span", {}, rich(step.text ?? step)))))),
     diagram,
   };
-  const draw = (list) => (list ?? []).map((block) => blocks[block.type](block));
+  // Diagrams in a row, such as a before and an after, stand side by side where they fit.
+  const draw = (list) =>
+    (list ?? []).flatMap((block, i) => {
+      if (block.type !== "diagram") return [blocks[block.type](block)];
+      if (list[i - 1]?.type === "diagram") return [];
+      const end = list.findIndex((other, at) => at > i && other.type !== "diagram");
+      return [h("div.diagrams", {}, list.slice(i, end < 0 ? list.length : end).map(diagram))];
+    });
 
   const header = () =>
     h("header", {},
