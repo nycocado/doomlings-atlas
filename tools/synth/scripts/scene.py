@@ -18,6 +18,8 @@ S = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS = os.path.normpath(f"{S}/../../assets/doomlings")
 sys.path.insert(0, S + "/scripts")
 
+from draws import draw  # noqa: E402
+
 CARD_W, CARD_H, CARD_T, CARD_R = 0.063, 0.088, 0.0003, 0.003
 MAT_W, MAT_H, MAT_T = 0.56, 0.28, 0.002
 # Measured with Hough circles on every trait image of every set: the same place in all of them.
@@ -529,10 +531,24 @@ def label_card(sc, cam, o, z_of, card_id, face_up, has_points, hand_names):
         "id": card_id,
         "face_up": face_up,
         "corners": corners,
+        "height_mm": round(face_point(o, z_of, 0, 0).z * 1000, 2),
         "visible_fraction": round(vis / max(tot, 1), 3),
         "points_circle": pc,
         "occluded_by_hand": by_hand,
     }
+
+
+def render(sc, name, labels):
+    """Render the photo and write its label. Both are moved into place once whole, the label last, so a run cut off
+    anywhere leaves no half file, and an image with a label is always finished."""
+    raw, label = f"{S}/out/raw/{name}.png", f"{S}/out/labels/{name}.json"
+    part = f"{S}/out/raw/.{name}.png"  # hidden from phone_cam.py --all; Blender adds .png to any other extension
+    sc.render.filepath = part
+    bpy.ops.render.render(write_still=True)
+    with open(label + ".part", "w") as f:
+        json.dump(labels, f, indent=1)
+    os.replace(part, raw)
+    os.replace(label + ".part", label)
 
 
 # ---------------------------------------------------------------- scenes
@@ -543,10 +559,27 @@ def place_on_mat(o, mat_obj, xm, ym, z, rot):
     o.matrix_world = mat_obj.matrix_world @ Matrix.Translation((p.x, p.y, MAT_T / 2 + z)) @ Matrix.Rotation(rot, 4, "Z")
 
 
+def photo_look(seed, scene, idx):
+    """(pick, light, surface, playmat) of a photo, each drawn on its own. pick(what, options) draws anything else that
+    results may be split by, such as the shot, so it isn't tied to the light or the mat either."""
+
+    def pick(what, options):
+        return draw(seed, scene, idx, what, options)
+
+    return pick, pick("light", LIGHTINGS), pick("surface", SURFACES), pick("playmat", MATS)
+
+
+def mat_away(mat, placed):
+    """No mats at this table: the same layout straight on it."""
+    bpy.data.objects.remove(mat)
+    for o, _, _ in placed:
+        o.location.z -= MAT_T
+
+
 C_MODES = ["overview", "close", "seat", "neighbour", "overview", "close", "above", "neighbour"]
 
 
-def scene_C(sc, rng, idx, traits, pools, mat_name, tbl):
+def scene_C(sc, rng, pick, traits, pools, mat_name, tbl):
     """A player's trait pile on their mat during a game: one column per colour, each new card on top and farther
     from the player, leaving the strip with the older card's points showing (table.fill_mat). The rest of the
     table (table.py) is built around it afterwards. The camera shows the whole table from a standing player,
@@ -558,16 +591,21 @@ def scene_C(sc, rng, idx, traits, pools, mat_name, tbl):
     bpy.context.view_layer.update()
     # some players stack the other way and leave the names showing
     placed = table.fill_mat(
-        helpers(), mat, rng, traits, pools, 0, inverted=idx % 4 == 3, overflow=idx % 3 == 0, n_colors=rng.randint(3, 5)
+        helpers(),
+        mat,
+        rng,
+        traits,
+        pools,
+        0,
+        inverted=pick("inverted", (True, False, False, False)),
+        overflow=pick("overflow", (True, False, False)),
+        n_colors=rng.randint(3, 5),
     )
     mat_mw = mat.matrix_world.copy()
     if tbl["no_mats"]:
-        # No mats at this table: the same layout straight on the table.
-        bpy.data.objects.remove(mat)
-        for o, _, _ in placed:
-            o.location.z -= MAT_T
+        mat_away(mat, placed)
     bpy.context.view_layer.update()
-    mode = C_MODES[idx % len(C_MODES)]
+    mode = pick("shot", C_MODES)
     if mode == "overview":
         loc, target = overview_view(rng, tbl)
     elif mode == "neighbour":
@@ -634,13 +672,11 @@ def main_views(a, traits, pools, others):
         rng = random.Random(a.seed * 10007 + idx * 31 + ord("C"))
         sc = reset(a.samples)
         _card_mats.clear()
-        lighting = LIGHTINGS[idx % len(LIGHTINGS)]
-        surf = SURFACES[(idx * 3 + 1) % len(SURFACES)]
-        mat_name = MATS[idx % len(MATS)]
+        pick, lighting, surf, mat_name = photo_look(a.seed, "C", idx)
         surface(sc, surf, rng)
         lights(sc, lighting, rng)
         tbl = table.layout(rng)
-        own_cam, placed, hands = scene_C(sc, rng, idx, traits, pools, mat_name, tbl)
+        own_cam, placed, hands = scene_C(sc, rng, pick, traits, pools, mat_name, tbl)
         bpy.data.objects.remove(own_cam)
         cams = []
         for _ in range(rng.choice((1, 2))):
@@ -681,6 +717,7 @@ def main_views(a, traits, pools, others):
                 "shot": cam["shot"],
                 "group": group,
                 "view_of": cam["view_of"],
+                "views": len(cams),
                 "cards": [],
             }
             for o, z_of, c in placed:
@@ -688,9 +725,7 @@ def main_views(a, traits, pools, others):
                 lab["owner"] = o.get("owner")
                 if lab["visible_fraction"] > 0:
                     labels["cards"].append(lab)
-            sc.render.filepath = f"{S}/out/raw/{name}.png"
-            bpy.ops.render.render(write_still=True)
-            json.dump(labels, open(f"{S}/out/labels/{name}.json", "w"), indent=1)
+            render(sc, name, labels)
             print("DONE", name, cam["shot"], cam["view_of"])
 
 
@@ -701,13 +736,17 @@ def helpers():
     return types.SimpleNamespace(**globals())
 
 
-def scene_B(sc, rng, idx, traits, pools, mat_name, tbl):
-    """One card lying on the table or mat, with the draw pile and another card nearby to get in the way."""
-    on_mat = idx % 2 == 0
+def scene_B(sc, rng, pick, traits, pools, mat_name, tbl):
+    """One card lying on the table or mat, with the draw pile and another card nearby to get in the way. Where they
+    overlap they lie on top of each other: either card may be the upper one, and the pile is above both."""
+    on_mat = pick("on_mat", (True, False)) and not tbl["no_mats"]
     if on_mat:
         mat = playmat(mat_name, rng)
         mat.rotation_euler.z = rng.uniform(-0.05, 0.05)
     base_z = MAT_T if on_mat else 0
+    import clutter as cl
+    import table
+
     c = rng.choice(traits)
     o, z_of = card(c["image"], rng=rng)
     o.location = (rng.uniform(-0.05, 0.05), rng.uniform(-0.03, 0.03), base_z + CARD_T / 2 + 2e-5)
@@ -725,6 +764,15 @@ def scene_B(sc, rng, idx, traits, pools, mat_name, tbl):
     d.location = (-math.cos(ang) * 0.11, -math.sin(ang) * 0.12, base_z + d["thickness"] / 2)
     d.rotation_euler.z = rng.uniform(-0.4, 0.4)
     bpy.context.view_layer.update()
+    layer = CARD_T + 4e-5  # a card and a hair, as in table.fill_mat
+    lower, upper = rng.sample((o, o2), 2)
+    crossed = cl.overlap(table.poly_of(lower), table.poly_of(upper), gap=0)
+    if crossed:
+        upper.location.z += layer
+    under = [p for p in (lower, upper) if cl.overlap(cl.footprint(d.children), table.poly_of(p), gap=0)]
+    if under:
+        d.location.z += layer * (2 if crossed and upper in under else 1)
+    bpy.context.view_layer.update()
     dist = rng.uniform(0.22, 0.38)
     tilt = math.radians(rng.uniform(0, 40))
     az = rng.uniform(-2.4, -0.7)
@@ -734,7 +782,7 @@ def scene_B(sc, rng, idx, traits, pools, mat_name, tbl):
     return cam, placed, []
 
 
-def scene_A(sc, rng, idx, traits, pools, mat_name, tbl):
+def scene_A(sc, rng, pick, traits, pools, mat_name, tbl):
     """A card held up over the table, shown to the phone to look it up. Background: the table and a mat."""
     import table
 
@@ -743,12 +791,15 @@ def scene_A(sc, rng, idx, traits, pools, mat_name, tbl):
     bpy.context.view_layer.update()
     # The player's own trait pile in the background; it shows in the photo, so it is labelled.
     background = table.fill_mat(helpers(), mat, rng, [t for t in traits if t["type"] == "trait"], pools, 0)
+    if tbl["no_mats"]:
+        mat_away(mat, background)
+        bpy.context.view_layer.update()
     c = rng.choice([t for t in traits])
     o, z_of = card(c["image"], bend=rng.uniform(0.0004, 0.0015), rng=rng)
     # One person, sitting at the mat's bottom edge (-Y) and facing +Y, holds the phone in one hand and the card
     # in the other. Table top at z = 0. The phone is in front of the chest; the card 20 to 36 cm beyond it,
     # lower, on the side of the hand that holds it, and within reach of that arm's shoulder.
-    variant = ["edge", "art", "points"][idx % 3]
+    variant = pick("variant", ("edge", "art", "points"))
     left = variant == "points" or rng.random() < 0.4
     sx = -1 if left else 1
     body_x = rng.uniform(-0.06, 0.06)
@@ -798,6 +849,8 @@ def main():
     ap.add_argument("--samples", type=int, default=128)
     ap.add_argument("--views", action="store_true", help="scene C only: each table from an overview and from every mat")
     a = ap.parse_args(argv)
+    if a.views and a.scene != "C":
+        ap.error(f"--views is for scene C only, not {a.scene}")
     traits, pools, others = load_cards()
     if a.views:
         for d in ("raw", "labels"):
@@ -817,16 +870,14 @@ def main():
             rng = random.Random(a.seed * 10007 + idx * 31 + ord(a.scene) + attempt * 7919)
             sc = reset(a.samples)
             _card_mats.clear()
-            lighting = LIGHTINGS[idx % len(LIGHTINGS)]
-            surf = SURFACES[(idx * 3 + 1) % len(SURFACES)]
-            mat_name = MATS[idx % len(MATS)]
+            pick, lighting, surf, mat_name = photo_look(a.seed, a.scene, idx)
             surface(sc, surf, rng)
             lights(sc, lighting, rng)
             import table
 
             tbl = table.layout(rng)
             cam, placed, hands = {"A": scene_A, "B": scene_B, "C": scene_C}[a.scene](
-                sc, rng, idx, cards, pools, mat_name, tbl
+                sc, rng, pick, cards, pools, mat_name, tbl
             )
             bpy.context.view_layer.update()
             # A game in progress around the player: the table and chairs, the other players' mats and piles, the
@@ -869,9 +920,7 @@ def main():
             if a.scene != "A" or (labels["cards"][0]["visible_fraction"] >= 0.55 and placed[0][0]["hand_cost"] < 6):
                 break
             print("RETRY", name, labels["cards"][0]["visible_fraction"], placed[0][0]["hand_cost"])
-        sc.render.filepath = f"{S}/out/raw/{name}.png"
-        bpy.ops.render.render(write_still=True)
-        json.dump(labels, open(f"{S}/out/labels/{name}.json", "w"), indent=1)
+        render(sc, name, labels)
         print("DONE", name, lighting, surf)
 
 

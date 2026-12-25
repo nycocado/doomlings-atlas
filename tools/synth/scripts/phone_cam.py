@@ -112,7 +112,9 @@ def process(src, dst, seed):
     out = degrade(img, np.random.default_rng(seed))
     assert out.shape == img.shape
     q = int(np.random.default_rng(seed + 1).integers(70, 93))
-    Image.fromarray(out).save(dst, "JPEG", quality=q)
+    # Moved into place once whole, so a run cut off here leaves no half photo.
+    Image.fromarray(out).save(dst + ".part", "JPEG", quality=q)
+    os.replace(dst + ".part", dst)
 
 
 if __name__ == "__main__":

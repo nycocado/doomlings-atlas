@@ -16,6 +16,7 @@ The images it renders contain card art, © Doomlings LLC and used with permissio
 | `scripts/table.py`        | The game around the player, shared by the three scenes: table, chairs, the other players' mats, the central mat, stray cards, objects and arms. |
 | `scripts/clutter.py`      | Everyday objects (drinks, phone, game box, score paper, snacks) and the 2D geometry that places them.                                           |
 | `scripts/mh_hand.py`      | The hand holding the card (MakeHuman/MPFB), with the whole arm solved.                                                                          |
+| `scripts/draws.py`        | The choices drawn on their own for each photo: light, surface, playmat, shot.                                                                   |
 | `scripts/phone_cam.py`    | The phone-camera pass (host Python).                                                                                                            |
 | `scripts/batch.py`        | A training batch for a fixed time, resumable.                                                                                                   |
 | `scripts/overlay.py`      | Draws the labels on the photo, for checking.                                                                                                    |
@@ -23,6 +24,7 @@ The images it renders contain card art, © Doomlings LLC and used with permissio
 | `scripts/sheet.py`        | A contact sheet of many images, with optional real photos in the first row.                                                                     |
 | `scripts/bl.py`           | Finds Blender and runs it headless with an isolated profile.                                                                                    |
 | `download.py`             | Fetches every downloaded asset.                                                                                                                 |
+| `tests/`                  | Tests of the label check, the draws and resuming a batch (standard library only).                                                               |
 | `ruff.toml`               | The lint and format rules; `requirements-lint.txt` pins ruff.                                                                                   |
 | `LABELS.md`               | Card geometry, the points circle position and the label format.                                                                                 |
 | `dl/`                     | Downloaded assets, ignored by git; `dl/SOURCES.json` lists each one's URL and license.                                                          |
@@ -49,7 +51,7 @@ python3 -m venv .venv                    # or: uv venv -p /usr/bin/python3
 .venv/bin/pip install -r requirements.txt
 ```
 
-`download.py` fetches the Poly Haven HDRIs, textures and models, the MPFB 2.0.18 extension (installed into `blender_user/` with `bl.py`) and the MakeHuman asset packs, which it unpacks into `blender_user/extensions/.user/user_default/mpfb/data`. MPFB looks for its packs there, not in `blender_user/mpfb/data`. Files already present are skipped, so it can be run again after a failure; `--skip-mpfb` fetches only the Poly Haven assets.
+`download.py` fetches the Poly Haven HDRIs, textures and models, the MPFB 2.0.18 extension (installed into `blender_user/` with `bl.py`) and the MakeHuman asset packs, which it unpacks into `blender_user/extensions/.user/user_default/mpfb/data`. MPFB looks for its packs there, not in `blender_user/mpfb/data`. Files already present are skipped and an install of MPFB cut off halfway is done again, so it can be run again after a failure; `--skip-mpfb` fetches only the Poly Haven assets.
 
 ## How to Run
 
@@ -72,10 +74,10 @@ python3 scripts/bl.py -P scripts/scene.py -- --scene A --start 0 --count 12 --sa
 ```
 
 - `--scene`: `A` (a card held in a hand), `B` (a card on the table) or `C` (trait piles on mats).
-- `--start`/`--count`: the image indices; the index decides the light, the table and the mat, so different batches don't repeat.
+- `--start`/`--count`: the image indices. The same index always gives the same photo, and different batches don't repeat. The light, the surface, the playmat and the kind of shot are each drawn on their own from it (`draws.py`), so none follows another.
 - `--seed`: changes the whole draw.
 - `--samples`: 32 to 48 to iterate, 128 for the final version, 16 for a quick check.
-- `--views` (with `--scene C` only): the same table from several angles, below.
+- `--views` (refused without `--scene C`): the same table from several angles, below.
 - `FLASH=1` in the environment forces the phone flash, for tests.
 
 ### A Training Batch
@@ -84,7 +86,7 @@ python3 scripts/bl.py -P scripts/scene.py -- --scene A --start 0 --count 12 --sa
 .venv/bin/python scripts/batch.py --hours 2
 ```
 
-Each round renders a few images of every scene (8 of A, 6 of B, 4 of C and 1 table of C with `--views`), turns the raw renders into phone photos and deletes the raws, so a run stopped at any point leaves only finished images. To resume, run it again: each scene continues from its highest existing number, from 1000 (5000 for `--views` tables), clear of the small sample batches below them, and leftover raws from a cut-off run are finished first. At the end it runs the label check and exits non-zero if it finds a problem.
+Each round renders a few images of every scene (8 of A, 6 of B, 4 of C and 1 table of C with `--views`), turns the raw renders into phone photos and deletes the raws, so a run stopped at any point loses only what it was rendering. To resume, run it again: leftover raws from a cut-off run are finished, what is left of a photo, a label or a `--views` table cut off halfway is deleted and rendered again (a finished photo that lost its label is kept, and the label check reports it), and each scene continues from its first missing number, from 1000 (5000 for `--views` tables), clear of the small sample batches below them. A Python error inside Blender stops the batch with its traceback. Any other crash of Blender stops it only if that round finished no photo of the scene; otherwise it is logged and the batch goes on from the photo that failed. The batch refuses to start when the photos are there without any label, or when a label can't be read. At the end it runs the label check and exits non-zero if it finds a problem.
 
 ### Checking the Labels
 
@@ -92,11 +94,11 @@ Each round renders a few images of every scene (8 of A, 6 of B, 4 of C and 1 tab
 python3 scripts/check_labels.py
 ```
 
-It reads every label in `out/labels` and prints one line per problem, then a summary, and exits non-zero on any problem: a card without exactly 4 corners, a visible points circle whose center is outside the image (a circle of a card partly out of frame is not visible, so it may be outside), an image size other than 1500 × 2000 or 2000 × 1500, a label without its photo in `out/final`, and a photo without a label. `--root` points it at another folder holding an `out/`. CI runs it after the scene B render.
+It reads every label in `out/labels` and prints one line per problem, then a summary, and exits non-zero on any problem: a card without exactly 4 corners, a visible points circle whose center is outside the image (a circle of a card partly out of frame is not visible, so it may be outside), an image size other than 1500 × 2000 or 2000 × 1500, a label without its photo in `out/final`, a photo without a label, a `--views` table with a view missing, and two loose cards of scene B that overlap at the same height (or without a `height_mm`, as in photos from before it existed). It also prints how often each light and playmat appears by kind of photo (scene and shot), and a kind with 30 photos or more and fewer than two lights or two playmats is a problem. Tables from before the `views` field are listed, since nothing tells whether all their views are there. `--root` points it at another folder holding an `out/`. CI runs it after the scene B render.
 
-## Lint
+## Lint and Tests
 
-CI checks the scripts with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. From `tools/synth`:
+`python3 -m unittest discover -s tests` runs the tests; CI runs them too. CI also checks the scripts with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. From `tools/synth`:
 
 ```sh
 .venv/bin/pip install -r requirements-lint.txt
@@ -113,7 +115,7 @@ All three scenes take place in the middle of a game, built from the patterns of 
 - **Table:** sized to the arrangement, tight (4 in 10, mats touching) or roomy, with legs and a wood or laminate floor. The top uses the drawn surface, at the same scale as before.
 - **Central mat** (56 × 28 cm, like the others), in the back row or, on wide tables, between the rows: the draw pile and the age deck face down in their spaces, the current Age sometimes face up on top, 0 to 3 Catastrophes in the eras and a messy discard pile.
 - **The other players' trait piles:** the same rule as scene C, 2 to 5 colors of 1 to 8 cards (mode 3), sometimes past the edge, Gene Pool, dominants; sometimes reversed.
-- **No mats** (12% of tables): the same arrangement straight on the table.
+- **No mats** (12% of tables): the same arrangement straight on the table, the player's own cards included, in every scene.
 - **Stray cards:** 0 to 3 per table next to a mat, face up or a small face-down stack (a hand put down on the table).
 - **Chairs:** upholstered, in varied fabrics and legs, pulled out at different angles; none where the photographer is. Thin wooden or plastic chairs looked like loose planks and were removed.
 - **Objects near the lens:** none closer than 35 cm to the camera (in plan), or it becomes a dark smudge over the photo.
@@ -130,7 +132,7 @@ All three scenes take place in the middle of a game, built from the patterns of 
   - a column of 8 cards running past the edge of the mat (one image in 3);
   - a reversed pile, with the names showing (one in 4);
   - no mats (the tables without mats, above).
-- **Camera**, in a cycle of 8 images:
+- **Camera**, drawn for each photo:
   - **whole table** (`overview`, 2 in 8): someone standing at one of the seats, the phone 0.8 to 1.5 m above the table (by its size), looking at the center;
   - **another player's mat** (`neighbour`, 2 in 8), from the next seat, 35 to 60 cm high;
   - **close-up of the columns** (`close`, 2 in 8);
@@ -155,7 +157,8 @@ python3 scripts/bl.py -P scripts/scene.py -- --scene C --views --start 0 --count
 
 ### B: a Card on the Table
 
-- **Scene:** one card on the mat or the table, with another, different card nearby and the draw pile; the game around it.
+- **Scene:** one card on the mat or the table, with another, different card nearby and the draw pile; the game around it. The mat is under them in about 44% of the photos: half of those on tables with mats, never on a table without them.
+- **Overlaps:** the two cards may overlap, one lying on top of the other, either one; the draw pile lies on top of whatever it overlaps.
 - **Camera:** 22 to 38 cm away, tilted 0 to 40°.
 
 ### A: a Card Held in a Hand
@@ -238,6 +241,10 @@ Each of these is easy to bring back:
 - **Cards upside down in the hand.**
 - **`location` has no effect on `matrix_world` until Blender's next update:** `clutter.py` read the stale matrix and moved the object on top of it, so the box lid, the mug's liquid and the phone's camera went back to the object's origin. `bounds`, `footprint` and `move` now update the scene first.
 - **Shadow body around the camera:** invisible to the camera, but the label rays hit it and gave 0% visibility. It now stands behind it.
+- **Scene B's two cards at the same height:** where they overlapped, each showed through the other and the label called covered parts visible. One now lies on the other, and `check_labels.py` looks for it.
+- **Light, mat and shot from the index modulo small numbers:** they followed each other, so every close-up had the same light. `draws.py` draws each on its own.
+- **Decks sunk into tables without mats:** the central piles were lowered again for every mat after the central one.
+- **Blender exits with 0 after a Python exception:** `bl.py` passes `--python-exit-code`.
 - **Mats turned a few degrees cut into each other at the corners:** they are now pushed apart until they just touch.
 - **Hand:**
   1. _Human Base Meshes_ (Blender Studio), without a skeleton, deformed by hand: waxy look, pinched joints and the arm coming in from above.

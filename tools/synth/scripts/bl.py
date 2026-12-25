@@ -95,7 +95,8 @@ def main():
             args[i + 1] = str(Path(args[i + 1]).resolve())
     print(f"BLENDER {desc}", flush=True)
     env = dict(os.environ, BLENDER_USER_RESOURCES=str(T / "blender_user"))
-    sys.exit(subprocess.run(cmd + ["-b"] + args, env=env).returncode)
+    # Without --python-exit-code, Blender exits with 0 after an exception in the script.
+    sys.exit(subprocess.run(cmd + ["-b", "--python-exit-code", "1"] + args, env=env).returncode)
 
 
 if __name__ == "__main__":

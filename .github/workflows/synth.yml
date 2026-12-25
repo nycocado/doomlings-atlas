@@ -1,4 +1,4 @@
-# Lints the scripts, and renders and checks one scene B photo on the CPU on every OS, so the synthetic photo
+# Lints and tests the scripts, and renders and checks one scene B photo on the CPU on every OS, so the synthetic photo
 # generator keeps running outside the maintainer's machine. Scene B needs no hand, so MPFB is skipped (the other
 # players' arms just don't appear).
 name: Synth
@@ -36,6 +36,7 @@ jobs:
       - run: pip install -r requirements-lint.txt
       - run: ruff check --output-format github .
       - run: ruff format --check .
+      - run: python -m unittest discover -s tests
 
   render:
     strategy:
