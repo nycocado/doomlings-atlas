@@ -31,7 +31,7 @@ Tell the maintainer the plan: the ticket, who builds it (model, effort, worktree
 
 1. Start an Opus subagent, at high effort and in a worktree, to draw it with the `prototype` skill (its `UI.md`), up to the private artifact.
 2. Give the maintainer the artifact's link, which shows the captures, and ask for approval. What they want changed goes back to the same subagent. Wait for their answer: it is the only thing that lets the UI be built.
-3. Put the link and the date of approval under Approved mockup in the ticket with `gh issue edit`, keeping the rest of the body as it is. Nothing is pushed.
+3. Have the subagent leave only the approved version in the artifact (step 5 of `UI.md`). Then put the link and the date of approval under Approved mockup in the ticket with `gh issue edit`, keeping the rest of the body as it is. Nothing is pushed.
 
 What doesn't depend on the mockup, such as logic in `shared`, can be handed over meanwhile.
 

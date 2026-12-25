@@ -45,6 +45,8 @@ A subagent stops after step 2: it returns the link and what differs, and the ses
 
 ## 5. Keep It
 
-Once approved, put the artifact's link and the date under Approved mockup in the ticket, or in each ticket it covers. The artifact doesn't change after that: a later design is a new one, and the ticket's link changes when that one is approved.
+Once the maintainer has chosen, publish to the same artifact only the approved version, in all its states, and remove the files of the others (`mode: "replace"`): whoever builds or checks the screens must find one design there. If there was a single version and it was approved as it was, publish nothing.
+
+Then put the artifact's link and the date under Approved mockup in the ticket, or in each ticket it covers. The artifact doesn't change after that: a later design is a new one, and the ticket's link changes when that one is approved.
 
 To get the files back from the link, use `list_files`, then `read_file` with `paths`, which saves them as they were published. One call takes 32 files and 4 MB at most.
