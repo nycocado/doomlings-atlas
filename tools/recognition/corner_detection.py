@@ -446,21 +446,14 @@ def main():
     queries, skipped = zs.load_queries(a.data, a.min_visible)
     queries = queries[:: a.every]
     print(f"{len(cards)} card images, {len(queries)} queries, skipped {dict(skipped)}, on {device}")
-    # A run on other queries, or with other options, keeps its files apart from the full one's.
-    subset = f"-every{a.every}" if a.every != 1 else ""
-    if a.min_visible != ap.get_default("min_visible"):
-        subset += f"-visible{a.min_visible:g}"
     result = {"settings": {"queries": len(queries), "model": MODEL, "pool": POOL, "seed": a.seed}}
 
     detections = {}
     if a.part == "detectors":
         result["detectors"] = {}
         for name in a.detectors:
+            saved = f"{a.out}/detections-{name}.json"
             if a.reuse:
-                kept = [p for s in {subset, ""} if os.path.exists(p := f"{a.out}/detections-{name}{s}.json")]
-                if not kept:
-                    ap.error(f"{a.out} has no detections of {name}: run without --reuse")
-                saved = max(kept, key=os.path.getmtime)
                 d = zs.read_json(saved)
                 if zs.older_than_photos(saved, a.data, queries):
                     ap.error(f"{saved} is older than the photos: run without --reuse")
@@ -469,7 +462,7 @@ def main():
             else:
                 found, seconds = detect_all(name, a.data, queries, device)
                 d = {"seconds": seconds, "corners": {q["image"]: f for q, f in zip(queries, found)}}
-                with open(f"{a.out}/detections-{name}{subset}.json", "w") as f:
+                with open(saved, "w") as f:
                     json.dump(d, f)
             found = [d["corners"][q["image"]] for q in queries]
             detections[name] = found
@@ -477,7 +470,7 @@ def main():
             result["detectors"][name] = {"seconds per photo": round(d["seconds"], 3), "corners": corners}
             print(name, corners["overall"], flush=True)
             if a.sheet:
-                overlays(a.data, queries, found, f"{a.out}/overlays-{name}{subset}.jpg")
+                overlays(a.data, queries, found, f"{a.out}/overlays-{name}.jpg")
 
     if not a.no_identify:
         model = zs.load_model(MODEL, device)
@@ -517,12 +510,7 @@ def main():
                 result["detectors"][name]["end to end"] = end_to_end_report(queries, cards, sims, found)
     md = markdown(result)
     print(md)
-    name = "-".join([a.part, *detections]) + subset
-    if a.part == "tolerance":
-        name += f"-seed{a.seed}" if a.seed != SEED else ""
-        name += "-sizes" if tuple(a.sizes) != SIZES else ""
-    if a.no_identify:
-        name += "-corners"
+    name = "-".join([a.part, *detections])
     with open(f"{a.out}/{name}.json", "w") as f:
         json.dump(result, f, indent=1)
     with open(f"{a.out}/{name}.md", "w") as f:

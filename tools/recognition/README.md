@@ -138,7 +138,7 @@ for part in tolerance orientation detectors; do
 done
 ```
 
-Options: `--data`, `--out` (default `tools/recognition/out/corners`), `--detectors`, `--reuse` (take the detections an earlier run saved in `--out`; run without it after changing a detector), `--no-identify` (only the corners), `--sheet` (draw detected and labelled corners on some photos, local only), `--sizes` and `--seed` (of the corner error), `--every` (a subset, for a quick try), `--min-visible` and `--batch`. A run on other queries, with another seed or other sizes, or with `--no-identify`, writes files of its own beside the full report. `--reuse` takes the newest detections that fit.
+Options: `--data`, `--out` (default `tools/recognition/out/corners`), `--detectors`, `--reuse` (take the detections an earlier run saved in `--out`; run without it after changing a detector), `--no-identify` (only the corners), `--sheet` (draw detected and labelled corners on some photos, local only), `--sizes` and `--seed` (of the corner error), `--every` (a subset, for a quick try), `--min-visible` and `--batch`. A run writes over the files of the last one in `--out`, so give another `--out` to a run with other options or on other data.
 
 ## Lint
 
