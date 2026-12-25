@@ -118,7 +118,7 @@ internal const val NOTICE_SEEN = "notice_seen"
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-fun AtlasApp() {
+fun AtlasApp(flags: FeatureFlags) {
     val prefs = LocalContext.current.getSharedPreferences(APP_PREFS, Context.MODE_PRIVATE)
     var noticeSeen by remember { mutableStateOf(prefs.getBoolean(NOTICE_SEEN, false)) }
     val backStack = rememberNavBackStack(CompendiumKey)
@@ -199,7 +199,7 @@ fun AtlasApp() {
                                 update = banner,
                                 onInstallUpdate = updates::install,
                                 onDismissUpdate = updates::dismiss,
-                                onScoreClick = { backStack.open(ScoreKey) },
+                                onScoreClick = if (flags.score) ({ backStack.open(ScoreKey) }) else null,
                                 dockHighlight = dockHighlight.value,
                             )
                         }

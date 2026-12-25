@@ -96,7 +96,7 @@ fun CompendiumScreen(
     update: AppUpdate?,
     onInstallUpdate: () -> Unit,
     onDismissUpdate: () -> Unit,
-    onScoreClick: () -> Unit,
+    onScoreClick: (() -> Unit)?,
     dockHighlight: Float = 0f,
 ) {
     val filter by viewModel.filter.collectAsStateWithLifecycle()
@@ -136,7 +136,7 @@ fun CompendiumContent(
     onDismissUpdate: () -> Unit = {},
     kinds: List<CardKind> = CardKind.entries,
     sets: List<CardSet> = emptyList(),
-    onScoreClick: () -> Unit = {},
+    onScoreClick: (() -> Unit)? = {},
     dockHighlight: Float = 0f,
 ) {
     val theme = AtlasTheme.colors
