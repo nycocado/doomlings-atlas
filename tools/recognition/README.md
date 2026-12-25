@@ -108,7 +108,9 @@ The same 1,745 queries with EasyOCR at the default options (transformers 5.25.0)
 | flash | 348 | 86.2% | 81.0% | 94.0% | 76.4% | 98.0% |
 | no flash | 1397 | 88.0% | 84.2% | 95.7% | 79.7% | 97.8% |
 
-A readable name leaves 1.65 of the 902 cards on average, 20 at most. With image similarity ranking them, right id. The best setup of #305 is its best at top-5 (DINOv2 base, `cls+mean`, art area); the patch mean on the art area had a higher top-1 for the image alone (85.4%):
+A readable name leaves 1.65 of the 902 cards on average, 20 at most. The best setup of #305 means its best at top-5: DINOv2 base, `cls+mean`, art area. The patch mean on the art area had a higher top-1 for the image alone (85.4%) and isn't used here.
+
+With image similarity ranking them, right id:
 
 | Split | step 1 top-1 | top-5 | with name top-1 | top-5 strict | top-5 filled |
 | --- | --- | --- | --- | --- | --- |

@@ -34,7 +34,8 @@ MARGIN = 0.1
 # The values the report sweeps around them.
 SWEEP_THRESHOLDS = (0.4, 0.5, 0.55, 0.6, 0.65, 0.7, 0.8, 0.9, 1.0)
 SWEEP_MARGINS = (0.0, 0.05, 0.1, 0.2, 0.3)
-# Image similarity setups to combine with: model, image summary, art area only. Step 1's, and the best one of #305 at top-5.
+# Image similarity setups to combine with: model, image summary, art area only. Step 1's, and the best one of #305 at
+# top-5.
 IMAGE_SETUPS = {"step1": ("dinov2-small", "cls", False), "best": ("dinov2-base", "cls+mean", True)}
 READERS = ("easyocr", "tesseract")
 
