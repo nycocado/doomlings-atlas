@@ -32,4 +32,4 @@ body:
     id: notes
     attributes:
       label: Notes
-      description: Implementation decisions (modules, ADRs that apply; no file paths or code, they go stale) and open questions. Card data is never guessed.
+      description: Implementation decisions (modules, ADRs that apply; no file paths or code, they go stale) and open questions. In a spec, also what was settled about the architecture before splitting it (who owns the state, which modules change, what later work needs, what to refactor first), or that it adds no state or modules. Card data is never guessed.

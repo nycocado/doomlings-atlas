@@ -1,6 +1,6 @@
 ---
 name: verify-ui
-description: Check the running app on a separate headless emulator, without touching the maintainer's devices. Use when a UI change needs more than the screenshot tests: animations frame by frame, layout switches, wide windows, back handling.
+description: Check the running app on a separate headless emulator, without touching the maintainer's devices. Use when a UI change needs more than the screenshot tests, such as animations frame by frame, layout switches, wide windows, back handling; or to compare a PR's screens with the approved mockup.
 ---
 
 # Verify UI on a Headless Emulator
@@ -11,7 +11,7 @@ The maintainer keeps their own emulator and devices connected and tests on them.
 
 - Only `emulator-5580`. Every `adb` call takes `-s emulator-5580`, every `android` call `--device emulator-5580`. The `android` CLI picks the only connected device on its own, which may be the maintainer's.
 - Never `./gradlew installDebug`, `connectedAndroidTest` or `connectedDebugAndroidTest`: they install on every connected device. Build the APKs and install them with `adb -s`.
-- One emulator at a time; kill it when done: `adb -s emulator-5580 emu kill`.
+- One emulator, and one agent on it, at a time. If `adb devices` already lists `emulator-5580`, another agent is using it: wait, never kill it. Kill yours when done: `adb -s emulator-5580 emu kill`.
 - A probe test (below) is never committed.
 
 ## Start the Emulator
@@ -38,6 +38,23 @@ android layout --device emulator-5580 --pretty
 ```
 
 Read the PNG to see the screen; `android layout` gives the UI tree with bounds for `android input tap`.
+
+## Compare the Screens with the Mockup
+
+The screen check of [docs/agents/review.md](../../../docs/agents/review.md#the-screen-check). You didn't build these screens, and you change no code.
+
+1. Build the PR's last commit in a worktree of your own, and open the mockup the ticket links (`/usr/bin/git fetch origin <commit>`, then `/usr/bin/git show <commit>:<path>` for each image).
+2. Bring the app to each state the mockup shows, with the same content where you can, and capture it in both themes and at 200% font scale:
+
+   ```sh
+   adb -s emulator-5580 shell cmd uimode night yes   # or no
+   adb -s emulator-5580 shell settings put system font_scale 2.0   # back to 1.0
+   ```
+
+3. Look at each capture beside its mockup: what is there, order, sizes, spacing, alignment, colors, type, outline and shadow, tilt. The mockup shows no 200%: there, nothing may be cut off, overlap or be out of reach, following [docs/design.md](../../../docs/design.md).
+4. Report every difference, small ones too: the screen, theme and font scale, what the mockup shows, what the app shows, and both images. Name the states you couldn't reach. Whether a difference may stay isn't yours to decide.
+
+The language, sample names and the system bars may differ.
 
 ## Probe an Animation Frame by Frame
 

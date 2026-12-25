@@ -6,12 +6,13 @@ To update them, compare that commit with the new one upstream, bring over what i
 
 ## What We Changed
 
-No copy has upstream's `agents/openai.yaml`, which only Codex reads. `diagnosing-bugs`, `prototype` and `writing-for-agents` have no other change. The rest:
+No copy has upstream's `agents/openai.yaml`, which only Codex reads. `diagnosing-bugs` and `writing-for-agents` have no other change. The rest:
 
 - **`codebase-design`:** the subagents of `DESIGN-IT-TWICE.md` run on Opus, at high effort.
 - **`domain-modeling`:** ADRs follow `docs/adr/README.md`, so `ADR-FORMAT.md` is gone. `GLOSSARY-FORMAT.md` shows the format of our `GLOSSARY.md`, whose entries may name a type in code.
 - **`grilling`:** explains the case in plain words, then asks with AskUserQuestion, the recommended option first. The subagent that looks up facts runs on Opus.
 - **`improve-codebase-architecture`:** the subagent that explores runs on Opus, at high effort. An ADR has to meet the criteria in `docs/adr/README.md`.
+- **`prototype`:** `UI.md` is ours: an HTML mockup captured in both themes, approved by the maintainer and kept on a branch of its own. Upstream's builds variants on a web route. `SKILL.md` points to it and loses what it said about routes.
 - **`research`:** the background agent runs on Opus.
 - **`retro`:** `REVIEW.md` instead of `CODING_STANDARDS.md`, which this repo doesn't have.
 - **`tdd`:** a seam the ticket names is already agreed, and a subagent takes one from `docs/testing.md` instead of asking. Refactoring comes before the PR's review and points to `docs/agents/review.md`; upstream leaves it to its own `code-review` skill.

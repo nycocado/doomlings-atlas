@@ -12,8 +12,9 @@ You are the **orchestrator**: subagents build and review; you hand out the work,
 Read the ticket with its comments, its spec and what blocks it (`gh issue view <N> --json blockedBy,parent`). Then:
 
 - **No `ready-for-agent` label:** stop and tell the maintainer.
-- **An open question:** ask it. Stop only if all of the ticket depends on the answer; otherwise build the rest meanwhile.
+- **An open question:** ask it, as [AGENTS.md][asking] says, and keep out of the brief only what depends on it.
 - **A blocker still open:** if it has a PR, this ticket stacks on it ([Several Tickets](#several-tickets)). If not, stop and say which ticket comes first.
+- **It adds a screen or changes how one looks, and links no approved mockup:** [make the mockup](#a-mockup-first) before anything that depends on it. Besides the exception in `AGENTS.md`, a ticket that only shows, hides or disables what is already drawn needs none.
 - **The ticket already has a PR:** continue that PR from the step it is in.
 
 Choose who builds it:
@@ -26,6 +27,14 @@ Choose who builds it:
 
 Tell the maintainer the plan: the ticket, who builds it (model, effort, worktree), the branch it starts from and the reviews it will get. For a dry run, or when they only asked for the plan, stop here. Otherwise go on without waiting for an answer.
 
+### A Mockup First
+
+1. Start an Opus subagent, at high effort and in a worktree, to draw it with the `prototype` skill (its `UI.md`), up to the captures.
+2. Show the maintainer the captures and ask for approval. What they want changed goes back to the same subagent. Wait for their answer: it is the only thing that lets the UI be built.
+3. Have the subagent push the approved version, and link it in the ticket's Notes with `gh issue edit`, keeping the rest of the body as it is.
+
+What doesn't depend on the mockup, such as logic in `shared`, can be handed over meanwhile.
+
 ## 2. Hand Over the Ticket
 
 Start one subagent per ticket with the Agent tool: `model: "opus"`, `effort: "low"` or `"high"`, `isolation: "worktree"`. Its brief points to things instead of retelling them:
@@ -33,6 +42,7 @@ Start one subagent per ticket with the Agent tool: `model: "opus"`, `effort: "lo
 - the ticket and spec numbers, to read first;
 - its job: it is the implementer, and follows steps 3 to 6 of the Workflow in `AGENTS.md` up to a draft PR, using the `tdd` skill for logic. The reviews and marking the PR ready are yours;
 - the branch to start from, after a fetch: `origin/main`, or the branch of the ticket below it, which is then the PR's base;
+- for UI, the approved mockup, which the screens must match;
 - what the PR closes: the ticket, and the spec too if this is its last open ticket;
 - what the maintainer told you that the ticket doesn't say;
 - what to report: the PR, its last commit, the result of the checks, what it decided alone, and what it couldn't do or check.
@@ -50,7 +60,9 @@ If the subagent gets stuck, help it with what you know. Fable, at medium effort,
 
 Send all the findings in one message to the same implementer, with SendMessage: it still has the context. It fixes each one, in new commits, or explains why it isn't a problem. If it can't be reached anymore, start another as in step 2, on the PR's branch, with the PR and the findings. A finding that needs a decision about behavior goes to the maintainer.
 
-Then get the fixes their second look, from new agents. This step is done when every finding is fixed or has a reason not to be, and no commit is left without the look review.md asks for.
+For a PR that changes how screens look, now comes the [screen check][screens]: a new subagent, with `model: "opus"`, `effort: "high"` and `isolation: "worktree"`, told to follow "Compare the Screens with the Mockup" of the `verify-ui` skill for this PR and mockup. Its differences go to the implementer as the findings did.
+
+Then get all these fixes their second look, from new agents. This step is done when every finding and difference is fixed or has a reason not to be, and no commit is left without the look review.md asks for.
 
 ## 4. Finish
 
@@ -68,4 +80,6 @@ For a spec, take its open tickets in the order their blockers allow. Each has it
 - **Tickets that build on each other** are a stack of PRs, linked with `gh stack link <bottom PR> <next PR>...`. Start the next one when the reviews of the one below have ended. If the one below changes later, the implementer above merges that branch into its own; a rebase would break the range under review.
 - **Independent tickets** may run at the same time, three at most, and only one at a time on the emulator of `verify-ui`.
 
+[asking]: ../../../AGENTS.md#working-with-the-maintainer
 [review]: ../../../docs/agents/review.md
+[screens]: ../../../docs/agents/review.md#the-screen-check

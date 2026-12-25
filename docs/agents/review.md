@@ -27,9 +27,17 @@ Serious means a crash, lost or wrong data, a wrong score, a player who can't go 
 
 What the maintainer asks for after the review ended is a new range, with a look of its own.
 
+## The Screen Check
+
+A PR that adds a screen or changes how one looks also has its screens compared with the approved mockup, by an agent that didn't build them, before the maintainer sees them. A fix that needed no mockup is compared with what it brings back: the earlier mockup, or `docs/design.md`.
+
+- **What it covers:** only what the screens look like, in both themes and at 200% font scale. Bugs, and whether the ticket is done, belong to the two reviews. How to do it: the [`verify-ui`](../../.claude/skills/verify-ui/SKILL.md#compare-the-screens-with-the-mockup) skill.
+- **When:** after the findings of the two reviews are fixed, and before the second look. That look then covers the fixes of both at once.
+- **What happens to a difference:** it is fixed, or listed in the PR with its reason. The same agent captures again only the screens that changed since its check, including by a fix the second look asked for.
+
 ## In the PR's Body
 
-- **Review:** each finding and what was done about it (fixed, or why not), any extra look, and what couldn't be checked, such as what only a device can confirm.
+- **Review:** each finding and what was done about it (fixed, or why not), each difference from the mockup that stays and why, any extra look, and what couldn't be checked, such as what only a device can confirm.
 - **Decisions:** what the agent decided without asking, and why.
 
 A person's PR can leave both out.
