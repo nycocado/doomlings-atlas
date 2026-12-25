@@ -8,6 +8,7 @@ A map of the code at the level of modules and data flow. The decisions behind it
 - **`app/`** (Android, Jetpack Compose, Hilt): screens, navigation, the theme and the build tasks that package card data.
 - **`assets/doomlings/`**: card data and images, © Doomlings LLC ([NOTICE](../assets/doomlings/NOTICE.md)). Outside both modules on purpose.
 - **`design/`**: design tokens, brand assets and prototype screens ([docs/design.md](design.md)).
+- **`tools/pages/`** (Kotlin, JVM only): the commands of the [`pages`](../.claude/skills/pages/SKILL.md) skill, which make the pages agents show the maintainer. No app code uses it.
 
 ## Card Data, from File to Screen
 

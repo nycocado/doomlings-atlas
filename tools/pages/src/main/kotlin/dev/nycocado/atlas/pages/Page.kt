@@ -129,6 +129,8 @@ private class Site(
 
     /** Copies an image given by its path from the folder of the page's data, and says what it is called on the page. */
     fun image(path: String): Pair<String, Raster> {
+        if (path.isBlank()) throw Problem("an image has no file yet: write its path, from page.json, in src")
+        if (File(path).isAbsolute || ".." in path.split('/')) throw Problem("$path: an image goes beside page.json")
         val file = from.resolve(path)
         if (!file.isFile) throw Problem("no image at $path")
         val bytes = file.readBytes()
@@ -454,6 +456,9 @@ private class Preparation(
                 val parts = mapOf("from" to names[0], "to" to names[1], "text" to label)
                 JsonObject(parts.filterValues { it != null }.mapValues { JsonPrimitive(it.value) })
             }
+        arrows.firstOrNull { it.string("from") == it.string("to") }?.let {
+            throw Problem("an arrow goes from ${it.string("from")} to itself: say that in the box's note")
+        }
         val given = block["boxes"]?.jsonArray.orEmpty().map { it.jsonObject }
         val named =
             arrows.flatMap { listOf(it.string("from")!!, it.string("to")!!) }.distinct() -

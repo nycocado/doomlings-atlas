@@ -29,8 +29,8 @@ Tell the maintainer the plan: the ticket, who builds it (model, effort, worktree
 
 ### A Mockup First
 
-1. Start an Opus subagent, at high effort and in a worktree, to draw it with the `prototype` skill (its `UI.md`), up to the private artifact.
-2. Give the maintainer the artifact's link, which shows the captures, and ask for approval. What they want changed goes back to the same subagent. Wait for their answer: it is the only thing that lets the UI be built.
+1. Start an Opus subagent, at high effort and in a worktree, to draw it with the `prototype` skill (its `UI.md`), up to the page's private artifact.
+2. Give the maintainer the page's link and ask for approval. What they want changed goes back to the same subagent. Wait for their answer: it is the only thing that lets the UI be built.
 3. Have the subagent leave only the approved version in the artifact (step 5 of `UI.md`). Then put the link and the date of approval under Approved mockup in the ticket with `gh issue edit`, keeping the rest of the body as it is. Nothing is pushed.
 
 What doesn't depend on the mockup, such as logic in `shared`, can be handed over meanwhile.
@@ -60,7 +60,7 @@ If the subagent gets stuck, help it with what you know. Fable, at medium effort,
 
 Send all the findings in one message to the same implementer, with SendMessage: it still has the context. It fixes each one, in new commits, or explains why it isn't a problem. If it can't be reached anymore, start another as in step 2, on the PR's branch, with the PR and the findings. A finding that needs a decision about behavior goes to the maintainer.
 
-For a PR that changes what screens show or how they look, now comes the [screen check][screens]: a new subagent, with `model: "opus"`, `effort: "high"` and `isolation: "worktree"`, told to follow "Compare the Screens with the Mockup" of the `verify-ui` skill for this PR, and what to compare it with. Its differences go to the implementer as the findings did.
+For a PR that changes what screens show or how they look, now comes the [screen check][screens]: a new subagent, with `model: "opus"`, `effort: "high"` and `isolation: "worktree"`, told to follow "Compare the Screens with the Mockup" of the `verify-ui` skill for this PR, and what to compare it with, and then to make the PR's before and after with the [`pages`](../pages/SKILL.md) skill. Its differences, and what it saw wrong on the way, go to the implementer as the findings did.
 
 Then get all these fixes their second look, from new agents. This step is done when every finding and difference is fixed or has a reason not to be, and no commit is left without the look review.md asks for.
 
@@ -69,7 +69,8 @@ Then get all these fixes their second look, from new agents. This step is done w
 1. Fill in the PR's Review section, complete Decisions with yours, and point the links in Screens to the last commit.
 2. Wait for CI with `gh pr checks <PR> --watch`, in the background. A failure goes back to the implementer, and its fix through step 3.
 3. Mark the PR ready with `gh pr ready <PR>`, and add the label `ready-to-merge` ([its rule](../../../docs/agents/issue-tracker.md#project-conventions)).
-4. Report to the maintainer: the PR, what changes for the player, what the review found, what was decided without asking, and what only they can check.
+4. If the PR has a before and after, have the agent that made it bring it to the last commit (`compare` again, and look at what is new).
+5. Report to the maintainer: the PR, the link of its before and after, what changes for the player, what the review found, what was decided without asking, and what only they can check. When that is more than fits in the chat, make it a report with the `pages` skill.
 
 The merge is the maintainer's. Until then the worktree stays: what they ask for goes to the same implementer, and through steps 3 and 4 again, with `ready-to-merge` off meanwhile.
 

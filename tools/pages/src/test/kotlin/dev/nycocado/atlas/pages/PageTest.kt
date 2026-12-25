@@ -235,7 +235,9 @@ class PageTest {
         val points =
             listOf("", """"crop": true,""", """"image": "dark",""", """"image": "dark", "crop": false,""")
                 .joinToString { """{$it "at": [100, 100, 40, 40], "text": "A."}""" }
-        page("""{"type": "item", "title": "A", "blocks": [{"type": "images", "images": $images, "points": [$points]}]}""")
+        page(
+            """{"type": "item", "title": "A", "blocks": [{"type": "images", "images": $images, "points": [$points]}]}""",
+        )
 
         val shown = built().at("blocks", 0, "blocks", 0, "points").jsonArray
 
@@ -298,5 +300,22 @@ class PageTest {
         val places = numberPlaces(marks.map { Mark(listOf(picture to it)) })
 
         assertContains(listOf("nw", "ne", "above"), places[1])
+    }
+
+    @Test
+    fun anImageOutsideTheFolderIsRefused() {
+        saveImage("a.png")
+        for (path in listOf(folder.resolve("a.png").path, "../${folder.name}/a.png")) {
+            page("""{"type": "gallery", "images": [{"src": "$path"}]}""")
+
+            assertContains(problem(), "beside page.json")
+        }
+    }
+
+    @Test
+    fun anArrowFromABoxToItselfIsAProblem() {
+        page("""{"type": "diagram", "arrows": ["a -> a: again"]}""")
+
+        assertContains(problem(), "itself")
     }
 }

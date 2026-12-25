@@ -16,6 +16,3 @@ local.properties
 
 # CodeGraph index, built per checkout by `codegraph init`
 .codegraph/
-
-# Mockups being drawn; the approved ones are private artifacts
-/design/mockups/

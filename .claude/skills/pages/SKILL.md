@@ -1,0 +1,78 @@
+---
+name: pages
+description: Make a page for the maintainer to look at, in the project's one template, from a small data file. Use when something is easier to judge on a page than in the chat - the before and after of a PR's screens, a mockup to approve, a report with findings, tables or diagrams - or when another skill asks for a page.
+---
+
+# Pages
+
+A **page** is what the maintainer opens to judge something: what changed, what to approve, what was found. Its look is decided and lives in `template/`. You write **data**, `page.json`, and the commands draw the page from it: compare images, crop, number, place the marks, check. There is no HTML to write, and none to read afterwards.
+
+Your time goes into looking and into the words.
+
+Run `tools/pages/pages` without arguments for the commands. Everything happens in `~/.cache/atlas-pages/<page>/`, outside every worktree, where `<page>` is the number of the ticket or PR:
+
+| In the folder       | What it is                                                                     |
+| ------------------- | ------------------------------------------------------------------------------ |
+| `page.json`         | The data: all you write                                                        |
+| `images/`, `look/`  | What `compare` and `look` leave for you to open; the next `compare` makes them again |
+| `page/`             | The finished page, which is what gets published; `build` makes it again        |
+
+Nothing of a page goes into the repo.
+
+## 1. Start
+
+- **The before and after of a PR:** `compare <PR>`, open or merged. It compares the saved images of the screenshot tests and lists every change, then starts `page.json` with an empty text for each.
+- **A mockup or a report:** `new mockup <ticket>` or `new report <ticket>`.
+- **Anything else:** start from the closest of the three. A kind is only a starting set of blocks: any page combines any of them ([BLOCKS.md](BLOCKS.md)), including a comparison inside a report.
+
+If the folder already has a `page.json`, go on with it: it is the page you or another agent made before, and is published at the same address.
+
+## 2. Look
+
+For a comparison, open **every** `look/<change>.png` and **every** image of a new screen, in each theme and at 200%, however many there are. The list tells where the pixels differ; only your eyes tell what it means and whether it is right. Where a crop isn't enough, open the whole image in `images/`, or enlarge a part with `look <page> images/<image>.png x,y,w,h`.
+
+While looking, hunt for what looks **wrong**, asked for or not: text cut or overlapping, something off center or out of its box, a theme that lost its contrast, a stray line, a change the PR doesn't mention. The agent that built the screen often missed it. Each one goes on the page as a doubt (`"doubt": true`) and in your message.
+
+This step is done when every image on the list was opened and each has either a text in your head or a doubt.
+
+## 3. Write
+
+Fill in `page.json`. The fields, the blocks and how to point at a place are in [BLOCKS.md](BLOCKS.md): read it before the first page of a session.
+
+- In the language of the chat, with its accents. `--lang en` when it isn't Brazilian Portuguese.
+- `summary` is the conclusion, in one line, then what it rests on. `decision` is the question the maintainer has to answer, with your recommendation, and how to answer by number; without one, the page says there is nothing to decide.
+- A change's text says what a player sees differently and why, not where the pixels are. The same change in several ids gets one text, under all the ids.
+- Refer to anything numbered by its id, `[[id]]`: the build puts the number there, so numbers never go stale.
+- What the images can't show (motion, a state without a saved image, what you didn't open) goes in the last note, each with its reason. A PR that changes such a thing and has no image of it says so there.
+- Leave out secrets, account data and paths of this machine.
+
+## 4. Build
+
+`build <page>`. It stops at the first mistake and names its place, and it lists what still has no text: go on until it lists nothing. It prints the number each id got, for your message.
+
+For the first page with a new diagram, or with marks you placed by hand, capture it and look:
+
+```sh
+google-chrome --headless --user-data-dir="$(mktemp -d)" --allow-file-access-from-files --hide-scrollbars \
+  --window-size=1280,3000 --screenshot=<file>.png "file://$HOME/.cache/atlas-pages/<page>/page/index.html"
+```
+
+A comparison needs no capture: you have already seen its images.
+
+## 5. Publish
+
+A page is a private artifact, one per ticket or PR and kind:
+
+1. **Find it first:** `list_artifacts` of the `claude-artifacts` tools with `query: "#<number>"`. If it exists, publish to it, with its `slug` and version, only the files `build` listed under "To publish", and give `remove` those under "To remove". The address stays the same. If you didn't build the version that is published, publish every file of `page/` with `mode: "replace"`.
+2. **Otherwise create it** with `publish_files`: every file in `page/`, each with its path there as `as`, and the title `build` gave the page (`<title>` of `page/index.html`, such as "#298 antes e depois").
+3. Check with `get_artifact` that `read` is `owner`. Never share it.
+
+**An approved mockup is frozen:** a later design is a new page, such as `321-2`, with an artifact of its own ([prototype](../prototype/UI.md#5-keep-it)).
+
+Without the artifact tools, hand over the path of `page/` instead: `index.html` opens by itself, and whoever has the tools publishes it.
+
+## 6. Hand Over
+
+Give the maintainer the link, the conclusion and the question, and name what looks wrong by its number. If you are a subagent, return the same to the session that started you.
+
+After new commits, run `compare <PR>` again: it keeps your texts, says which changes are new to look at, and which are gone with their texts to move. Then steps 2 to 5 for those.

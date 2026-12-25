@@ -1,6 +1,6 @@
 # UI Mockup
 
-Draw what a screen should look like, as pictures the maintainer can approve before anyone builds it in Compose. A mockup is one HTML page, captured at phone size in both themes. No Compose: a mockup built in the app gets kept as code.
+Draw what a screen should look like, as pictures the maintainer can approve before anyone builds it in Compose. A mockup is drawn in HTML and captured at phone size in both themes; the maintainer sees the captures on a page made with the [`pages`](../pages/SKILL.md) skill. No Compose: a mockup built in the app gets kept as code.
 
 If the question is about logic or state rather than looks, use [LOGIC.md](LOGIC.md).
 
@@ -21,7 +21,7 @@ Where the mockup leaves `docs/design.md`, say so when you show it. If it is appr
 
 ## 3. Capture It
 
-Work in `design/mockups/<ticket>/` of your worktree. Git ignores it: nothing of a mockup goes into the repo. The mockup's own page is `mockup.html`, and the fonts and art it uses are copied beside it.
+Start the page with `tools/pages/pages new mockup <ticket>`, and work in the folder it makes, `~/.cache/atlas-pages/<ticket>/`: a worktree may be removed with everything git doesn't see in it, and nothing of a mockup goes into the repo. The drawing is `mockup.html`, with the fonts and art it uses copied beside it. From that folder:
 
 ```sh
 google-chrome --headless --user-data-dir="$(mktemp -d)" --allow-file-access-from-files --hide-scrollbars \
@@ -35,18 +35,17 @@ Look at each capture before showing it: nothing cut off, fonts and art loaded.
 
 ## 4. Get It Approved
 
-1. Write `index.html`, the page the maintainer approves: every variant and state, named, with its captures of both themes side by side. It uses the captures because an artifact's page doesn't receive `?theme=`.
-2. Publish the whole folder as an artifact, with `publish_files` of the `claude-artifacts` tools and a title that names the ticket. Check with `get_artifact` that `read` is `owner`, and never share it: only the maintainer sees mockups.
-3. Give the maintainer the link, say what each variant does differently, and ask which one. "The header from B with the list from C" is a normal answer: draw that and publish it to the same artifact.
+1. Finish the page as the `pages` skill says (steps 3 to 5): an item for each variant and state, named, with its captures of both themes side by side, and points on what differs or needs explaining.
+2. Give the maintainer the link, say what each variant does differently, and ask which one. "The header from 2 with the list from 3" is a normal answer: draw that and publish it to the same artifact.
 
 Only the maintainer's words approve it, in the chat or in a comment of theirs on the artifact.
 
-A subagent stops after step 2: it returns the link and what differs, and the session that started it asks. Without the artifact tools, it returns the folder's path, and the session publishes it.
+A subagent stops before asking: it returns the link and what differs, and the session that started it asks.
 
 ## 5. Keep It
 
-Once the maintainer has chosen, publish to the same artifact only the approved version, in all its states, and remove the files of the others (`mode: "replace"`): whoever builds or checks the screens must find one design there. If there was a single version and it was approved as it was, publish nothing.
+Once the maintainer has chosen, leave only the approved version in `page.json`, in all its states, build, and publish to the same artifact, removing the files `build` says to remove: whoever builds or checks the screens must find one design there. If there was a single version and it was approved as it was, publish nothing.
 
 Then put the artifact's link and the date under Approved mockup in the ticket, or in each ticket it covers. The artifact doesn't change after that: a later design is a new one, and the ticket's link changes when that one is approved.
 
-To get the files back from the link, use `list_files`, then `read_file` with `paths`, which saves them as they were published. One call takes 32 files and 4 MB at most.
+To get the approved mockup back, always start from that link, never from the folder it was made in, which may be gone or hold something newer: `list_files`, then `read_file` with `paths`, which saves the files as they were published. The captures are in `img/`, and `data.js` says what each one is and what its points explain. One call takes 32 files and 4 MB at most.
