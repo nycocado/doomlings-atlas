@@ -66,7 +66,7 @@ Then get all these fixes their second look, from new agents. This step is done w
 
 ## 4. Finish
 
-1. Fill in the PR's Review section, and complete Decisions with yours.
+1. Fill in the PR's Review section, complete Decisions with yours, and point the links in Screens to the last commit.
 2. Wait for CI with `gh pr checks <PR> --watch`, in the background. A failure goes back to the implementer, and its fix through step 3.
 3. Mark the PR ready with `gh pr ready <PR>`, and add the label `ready-to-merge` ([its rule](../../../docs/agents/issue-tracker.md#project-conventions)).
 4. Report to the maintainer: the PR, what changes for the player, what the review found, what was decided without asking, and what only they can check.
