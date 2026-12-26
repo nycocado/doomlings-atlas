@@ -21,6 +21,12 @@ import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+// What the list shows, and the search it answers, which can be behind what is typed.
+data class SearchResults(
+    val query: String,
+    val cells: List<GridCell>,
+)
+
 @HiltViewModel
 class CompendiumViewModel
     @Inject
@@ -47,15 +53,19 @@ class CompendiumViewModel
         private var savedOpenGroups by savedState.saved { emptySet<String>() }
         private val mutableOpenGroups = MutableStateFlow(savedOpenGroups)
 
-        private val entries: Flow<List<CompendiumEntry>?> =
+        // With the search they answer.
+        private val entries: Flow<Pair<String, List<CompendiumEntry>>?> =
             combine(cards, mutableFilter) { (language, library, translations), filter ->
-                library.cards?.filterCompendium(filter, translations, language)?.let(library::groupByName)
+                library.cards
+                    ?.filterCompendium(filter, translations, language)
+                    ?.let { filter.query to library.groupByName(it) }
             }
 
         // Toggling a group only redoes the cells, not the filter.
-        val cells: StateFlow<List<GridCell>?> =
-            combine(entries, mutableOpenGroups) { entries, open -> entries?.toGridCells(open) }
-                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        val results: StateFlow<SearchResults?> =
+            combine(entries, mutableOpenGroups) { entries, open ->
+                entries?.let { (query, found) -> SearchResults(query, found.toGridCells(open)) }
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
         init {
             viewModelScope.launch {
