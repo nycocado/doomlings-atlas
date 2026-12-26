@@ -2,7 +2,7 @@
 
 Unofficial, not affiliated with or endorsed by Doomlings LLC.
 
-Everything in this folder (card images, card text and the Doomlings name) is © Doomlings LLC, used with permission, and is **not** covered by this repository's GPL-3.0 license. The permission was granted to this project only; forks do not inherit it.
+Everything in this folder (card images, card text, card symbols and the Doomlings name), and the same symbols as the app's drawables (`app/src/main/res/drawable/ic_symbol_*.xml`), is © Doomlings LLC, used with permission, and is **not** covered by this repository's GPL-3.0 license. The permission was granted to this project only; forks do not inherit it.
 
 ## Contents
 

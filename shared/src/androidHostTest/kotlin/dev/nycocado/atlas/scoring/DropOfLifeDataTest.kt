@@ -17,8 +17,8 @@ class DropOfLifeDataTest {
         (dropOfLifeCards.values + blackAndBlue).forEach { card ->
             val real = traits.single { it.id == card.id }
             assertEquals(
-                listOf(real.points, real.colors, real.dominant, real.scoring),
-                listOf(card.points, card.colors, card.dominant, card.scoring),
+                listOf(real.name, real.points, real.colors, real.dominant, real.scoring),
+                listOf(card.name, card.points, card.colors, card.dominant, card.scoring),
                 card.name,
             )
         }

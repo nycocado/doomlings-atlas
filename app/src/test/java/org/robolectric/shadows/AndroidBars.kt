@@ -1,23 +1,21 @@
 package org.robolectric.shadows
 
 import android.util.TypedValue
+import dev.nycocado.atlas.NavigationBarSide
 import org.robolectric.RuntimeEnvironment
 
-// Robolectric can draw Android's bars into every window's insets, dialogs and sheets included, but keeps the class that
-// does it package-private: hence this file's package. Its own three-button bar is always below on a phone-sized window.
-enum class NavigationBarSide(
-    internal val side: SystemUi.SystemBar.Side,
-) {
-    Below(SystemUi.SystemBar.Side.BOTTOM),
-    Left(SystemUi.SystemBar.Side.LEFT),
-    Right(SystemUi.SystemBar.Side.RIGHT),
-}
-
+// Robolectric can draw Android's bars into the windows' insets, but keeps the class that does it package-private: hence
+// this file's package. Its own three-button bar is always below on a phone-sized window.
 internal fun drawAndroidBars(navigation: NavigationBarSide) =
     SystemUi.systemUiForDefaultDisplay().setBehavior(
         SystemUi.STANDARD_STATUS_BAR,
         object : SystemUi.NavigationBarBehavior {
-            override fun calculateSide(displayId: Int) = navigation.side
+            override fun calculateSide(displayId: Int) =
+                when (navigation) {
+                    NavigationBarSide.Below -> SystemUi.SystemBar.Side.BOTTOM
+                    NavigationBarSide.Left -> SystemUi.SystemBar.Side.LEFT
+                    NavigationBarSide.Right -> SystemUi.SystemBar.Side.RIGHT
+                }
 
             override fun calculateSize(displayId: Int) =
                 TypedValue

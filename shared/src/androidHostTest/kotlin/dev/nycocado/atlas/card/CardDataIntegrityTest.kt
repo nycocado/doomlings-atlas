@@ -76,6 +76,26 @@ class CardDataIntegrityTest {
         )
     }
 
+    // Only this way around: Sneaky prints the World's End icon without an effect of that kind.
+    @Test
+    fun everyTraitHasTheIconOfEachOfItsEffectKinds() {
+        val iconOf =
+            mapOf(
+                EffectKind.Action to TraitIcon.Action,
+                EffectKind.PlayWhen to TraitIcon.PlayWhen,
+                EffectKind.WorldsEnd to TraitIcon.WorldsEnd,
+            )
+        assertEquals(
+            emptyList(),
+            cards.filterIsInstance<Trait>().flatMap { trait ->
+                trait.effects
+                    .mapNotNull { iconOf[it.kind] }
+                    .filter { it !in trait.icons }
+                    .map { "${trait.id}: $it" }
+            },
+        )
+    }
+
     @Test
     fun everyTokenIsAKnownIcon() {
         val known =
@@ -434,29 +454,73 @@ class CardDataIntegrityTest {
         )
     }
 
-    // Without its rule, a bonus is lost in silence: the trait scores its face value alone.
+    // Without its rule, a card that changes the score does nothing to it, in silence. A new card either gets its rule or
+    // is read and listed here.
     @Test
-    fun everyDropOfLifeOrWorldsEndTraitOfAScoredSetHasAScoringRuleOrScoresNothing() {
-        assertEquals(scoresNothing, bonusesWithoutARule(cards))
+    fun everyCardOfAScoredSetThatCouldChangeTheScoreHasAScoringRuleOrScoresNothing() {
+        assertEquals(scoresNothing, couldScoreWithoutARule(cards))
     }
 
+    // One for each way in. The two found by their icon lose their effects too, which would find them as well.
     @Test
-    fun aBonusWithoutItsRuleIsFound() {
-        val tiny = "classic/traits/tiny"
-        val withoutTinysRule = cards.map { if (it is Trait && it.id == tiny) it.copy(scoring = null) else it }
+    fun aCardThatLostItsRuleIsFound() {
+        val withoutARule =
+            listOf(
+                trait("classic/traits/tiny").copy(scoring = null, effects = emptyList()),
+                trait("classic/traits/prepper").copy(scoring = null, effects = emptyList()),
+                trait("classic/traits/denial").copy(scoring = null),
+                cards.filterIsInstance<Catastrophe>().single { it.id == "classic/catastrophes/ice-age" }.copy(
+                    scoring = null,
+                ),
+            )
 
-        assertEquals(scoresNothing + tiny, bonusesWithoutARule(withoutTinysRule))
+        assertEquals(emptyList(), withoutARule.map { it.id } - couldScoreWithoutARule(withoutARule))
     }
 
-    // Their World's End moves cards, which the table resolves before the game is entered.
+    private fun trait(id: String) = cards.filterIsInstance<Trait>().single { it.id == id }
+
     private val scoresNothing =
-        setOf("classic/traits/eloquence", "classic/traits/hyper-intelligence", "classic/traits/sneaky")
+        setOf(
+            // Their World's End moves cards, which the table resolves before the game is entered.
+            "classic/catastrophes/glacial-meltdown",
+            "classic/catastrophes/mass-extinction",
+            "classic/catastrophes/mega-tsunami",
+            "classic/catastrophes/nuclear-winter",
+            "classic/catastrophes/pulse-event",
+            "classic/catastrophes/the-four-horsemen",
+            "classic/traits/eloquence",
+            "classic/traits/hyper-intelligence",
+            "classic/traits/sneaky",
+            // A requirement to play them.
+            "classic/traits/delicious",
+            "classic/traits/heroic",
+            "classic/traits/morality",
+            "classic/traits/retractable-claws",
+            // What they do is done by the time the piles are entered, after World's End.
+            "classic/traits/echolocation",
+            "classic/traits/endurance",
+            "classic/traits/optimistic-nihilism",
+            "classic/traits/regenerative-tissue",
+            "classic/traits/self-replicating",
+            "classic/traits/super-spreader",
+            "classic/traits/vampirism",
+        )
 
-    private fun bonusesWithoutARule(cards: List<Card>): Set<String> =
+    private fun couldScoreWithoutARule(cards: List<Card>): Set<String> =
         cards
-            .filterIsInstance<Trait>()
-            .filter { it.set in scoredSets && it.scoring == null }
-            .filter { TraitIcon.DropOfLife in it.icons || TraitIcon.WorldsEnd in it.icons }
-            .map { it.id }
+            .filter { it.set in scoredSets }
+            .filter {
+                when (it) {
+                    is Trait -> it.scoring == null && it.couldScore
+                    is Catastrophe -> it.scoring == null
+                    else -> false
+                }
+            }.map { it.id }
             .toSet()
+
+    private val Trait.couldScore: Boolean
+        get() =
+            TraitIcon.DropOfLife in icons ||
+                TraitIcon.WorldsEnd in icons ||
+                effects.any { it.kind != EffectKind.Action && it.kind != EffectKind.PlayWhen }
 }

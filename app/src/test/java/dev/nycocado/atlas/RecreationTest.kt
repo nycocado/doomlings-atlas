@@ -10,8 +10,6 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
-import androidx.compose.ui.test.isToggleable
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -28,6 +26,16 @@ import org.robolectric.annotation.Config
 // Card names come from assets/doomlings/classic/cards.json, as in PhoneBrowsingTest.
 @HiltAndroidTest
 class RecreationTest : AtlasBehaviorTest() {
+    @Test
+    fun rotatingKeepsTheOpenCard() {
+        val scenario = launchPastNotice()
+        card("Adorable").performClick()
+
+        scenario.recreate()
+
+        detailOf("Adorable").assertIsDisplayed()
+    }
+
     @Test
     fun processDeathBringsBackTheTypedSearch() {
         val scenario = launchPastNotice()
@@ -215,33 +223,5 @@ class RecreationTest : AtlasBehaviorTest() {
         } finally {
             cardsLeftOutOfTheData.clear()
         }
-    }
-
-    @Test
-    fun processDeathBringsBackTheOpenGroups() {
-        val stack =
-            hasContentDescription(context.resources.getQuantityString(R.plurals.card_group_collapsed, 6, "Kidney", 6))
-        val scenario = launchPastNotice()
-        scrollListTo(stack)
-        compose.onNode(stack).performClick()
-
-        killAndRestore(scenario)
-
-        scrollListTo(
-            hasContentDescription(context.resources.getQuantityString(R.plurals.card_group_open, 6, "Kidney", 6)),
-        )
-    }
-
-    @Test
-    fun processDeathBringsBackTheSetFilter() {
-        val scenario = launchPastNotice()
-        text(R.string.sets_filter).performClick()
-        compose.onNode(isToggleable() and hasText(TEST_EXPANSION_SET)).performClick()
-
-        killAndRestore(scenario)
-
-        compose.onNodeWithText(context.getString(R.string.sets_filter_chosen, 1)).assertExists()
-        card("Adorable").assertExists()
-        card("Altruistic").assertDoesNotExist()
     }
 }

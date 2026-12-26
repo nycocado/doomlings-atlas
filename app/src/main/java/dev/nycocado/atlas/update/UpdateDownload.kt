@@ -37,6 +37,9 @@ sealed interface DownloadState {
 
     // The file didn't match the digest and was deleted.
     data object Corrupt : DownloadState
+
+    // The phone can't download the update, as when Download Manager is disabled.
+    data object CantStart : DownloadState
 }
 
 // One per process, so a download started on one screen finishes on any other. Progress shows in the system
@@ -55,21 +58,32 @@ class UpdateDownload
 
         fun start(update: AppUpdate) {
             if (mutableState.value != DownloadState.Idle) return
-            val folder = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: return
+            val folder = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+            if (folder == null) {
+                mutableState.value = DownloadState.CantStart
+                return
+            }
             // The folder only ever holds the update being downloaded: earlier APKs go, installed or not, and
             // DownloadManager would rename rather than overwrite a file of the same name.
             folder.listFiles()?.forEach(File::delete)
             val apk = File(folder, "doomlings-atlas-v${update.version}.apk")
-            mutableState.value = DownloadState.Downloading
+            val request =
+                DownloadManager
+                    .Request(update.apkUrl.toUri())
+                    .addRequestHeader("User-Agent", USER_AGENT)
+                    .setTitle(apk.name)
+                    .setMimeType(APK_TYPE)
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setDestinationUri(apk.toUri())
             val id =
-                downloads.enqueue(
-                    DownloadManager
-                        .Request(update.apkUrl.toUri())
-                        .setTitle(apk.name)
-                        .setMimeType(APK_TYPE)
-                        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                        .setDestinationUri(apk.toUri()),
-                )
+                try {
+                    downloads.enqueue(request)
+                } catch (_: IllegalArgumentException) {
+                    // Download Manager is disabled, by the player or by a company: its provider isn't there.
+                    mutableState.value = DownloadState.CantStart
+                    return
+                }
+            mutableState.value = DownloadState.Downloading
             val receiver =
                 object : BroadcastReceiver() {
                     override fun onReceive(
@@ -119,7 +133,8 @@ class UpdateDownload
             mutableState.value = DownloadState.AwaitingPermission(apk)
         }
 
-        // The installer opened, the player declined the permission, or the corrupt download was reported.
+        // The installer opened, the player declined the permission, the corrupt download was reported, or the Release page
+        // opened instead.
         fun reset() {
             mutableState.value = DownloadState.Idle
         }
