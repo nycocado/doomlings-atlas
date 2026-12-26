@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -45,7 +46,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -98,7 +98,8 @@ internal class CardBrowserScope(
 
 // What the screen has to say on one card, as that a slot of the game already has it.
 internal class CardMark(
-    // Placed over the card's top edge. TalkBack only reads what `described` says.
+    // Starts at the card's top corner and says itself how far over the edge it goes, as what is printed there depends on the
+    // cards. TalkBack only reads what `described` says.
     val chip: @Composable () -> Unit,
     // The card's description, given the one it has without the mark.
     val described: @Composable (String) -> String,
@@ -403,22 +404,11 @@ private fun BrowserCard(
             onClickLabel = mark?.onClickLabel,
         )
         if (mark != null) {
-            // Over the card's top edge. One that large text makes taller grows up, clear of the name printed on the card.
-            Box(
-                Modifier
-                    .padding(start = Space.s1)
-                    .layout { measurable, constraints ->
-                        val chip = measurable.measure(constraints)
-                        val up = maxOf(CardMargin.roundToPx(), chip.height - ChipReach.roundToPx())
-                        layout(chip.width, chip.height) { chip.place(0, -up) }
-                    }.clearAndSetSemantics {},
-            ) { mark.chip() }
+            // The card's description already says it.
+            Box(Modifier.clearAndSetSemantics {}) { mark.chip() }
         }
     }
 }
-
-// How far down the card the chip goes at most: the printed name starts just below.
-private val ChipReach = 22.dp
 
 // Alone, with the least a screen gives it: the cards and a header. One card has a mark.
 @PreviewLightDark
@@ -440,7 +430,11 @@ internal fun CardBrowserPreview() =
                         chip = {
                             BasicText(
                                 "Marked",
-                                Modifier.background(AtlasTheme.colors.surfaceSticker).padding(Space.s1),
+                                Modifier
+                                    .padding(start = Space.s1)
+                                    .offset(y = -CardMargin)
+                                    .background(AtlasTheme.colors.surfaceSticker)
+                                    .padding(Space.s1),
                                 style = AtlasTypography.labelSm.copy(color = AtlasTheme.colors.onSurface),
                             )
                         },
