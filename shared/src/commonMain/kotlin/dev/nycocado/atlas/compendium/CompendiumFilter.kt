@@ -45,7 +45,7 @@ fun List<Card>.filterCompendium(
     translations: CardTranslations = CardTranslations(),
     language: CardLanguage = CardLanguage.English,
 ): List<Card> {
-    val query = filter.query.takeIf { it.isNotBlank() }?.let(::SearchQuery)
+    val query = normalize(filter.query.trim()).takeIf { it.isNotEmpty() }?.let(::SearchQuery)
     return inSetsOf(filter)
         .filter { card ->
             card.kind == filter.kind &&
@@ -91,10 +91,10 @@ private val damerau = DamerauLevenshtein()
 
 private fun words(text: String) = wordRegex.findAll(text).map { it.value }.toList()
 
+// text is what was typed, normalized and not empty.
 private class SearchQuery(
-    typed: String,
+    text: String,
 ) {
-    private val text = normalize(typed.trim())
     private val substring = substringRegex(text)
     private val words = words(text)
 

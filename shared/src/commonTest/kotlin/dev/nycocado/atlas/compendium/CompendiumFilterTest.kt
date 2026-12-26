@@ -180,6 +180,12 @@ class CompendiumFilterTest {
         assertEquals(names(CompendiumFilter()), names(CompendiumFilter(query = "   ")))
     }
 
+    // A keyboard can type an accent before its letter, and the search drops accents.
+    @Test
+    fun searchOfOnlyAnAccentListsEverything() {
+        assertEquals(names(CompendiumFilter()), names(CompendiumFilter(query = "\u0301")))
+    }
+
     @Test
     fun searchesSymbolsInTheEffect() {
         val cards =
