@@ -14,6 +14,7 @@ import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.android.tools.screenshot.PreviewTest
+import dev.nycocado.atlas.about.AboutOpenLicensePreview
 import dev.nycocado.atlas.about.AboutPreview
 import dev.nycocado.atlas.about.AboutScrolledPreview
 import dev.nycocado.atlas.about.AboutUpdatePreview
@@ -456,6 +457,11 @@ fun NoticeShortWindowFontScale200Screenshot() = NoticePreview()
 @SmallWindowPreviews
 @Composable
 fun AboutScreenshot() = AboutPreview()
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun AboutOpenLicenseScreenshot() = AboutOpenLicensePreview()
 
 @PreviewTest
 @PreviewLightDark
