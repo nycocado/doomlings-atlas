@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import dagger.hilt.android.testing.HiltAndroidTest
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Test
 
 // Card names come from assets/doomlings/classic/cards.json, as in PhoneBrowsingTest.
@@ -26,6 +27,30 @@ class RecreationTest : AtlasBehaviorTest() {
         compose.onNode(hasSetTextAction()).assertTextEquals("Adorable")
         card("Adorable").assertIsDisplayed()
         card("Altruistic").assertDoesNotExist()
+    }
+
+    // "Zumbido" is only in Altruistic's Portuguese: without the translations the search finds nothing.
+    @Test
+    fun theListWaitsForTheTranslationsWhenAndroidBringsTheAppBack() {
+        useCardLanguage("pt")
+        val scenario = launchPastNotice()
+        compose.onNode(hasSetTextAction()).performTextInput("Zumbido")
+        card("Altruistic").assertIsDisplayed()
+        val translations = CompletableDeferred<Unit>()
+        translationsHeld = translations
+
+        try {
+            killAndRestore(scenario)
+
+            text(R.string.no_results).assertDoesNotExist()
+            card("Altruistic").assertDoesNotExist()
+        } finally {
+            translationsHeld = null
+            translations.complete(Unit)
+        }
+        compose.waitForIdle()
+
+        card("Altruistic").assertIsDisplayed()
     }
 
     @Test

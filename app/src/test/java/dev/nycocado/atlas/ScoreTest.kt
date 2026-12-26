@@ -1,6 +1,5 @@
 package dev.nycocado.atlas
 
-import android.content.Context
 import androidx.activity.BackEventCompat
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -25,9 +24,9 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.scoring.SavedGame
-import dev.nycocado.atlas.scoring.SavedPlayer
 import dev.nycocado.atlas.scoring.scoredSets
 import dev.nycocado.atlas.ui.component.pointsText
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.File
 
@@ -180,6 +179,7 @@ class ScoreTest : AtlasBehaviorTest() {
             text(R.string.game_in_progress).assertDoesNotExist()
             compose.waitForIdle()
         }
+        process.restart()
 
         openScore()
 
@@ -338,6 +338,7 @@ class ScoreTest : AtlasBehaviorTest() {
             addPlayer("Ana", R.string.gene_pool_blue)
             compose.waitForIdle()
         }
+        process.restart()
 
         openScore()
 
@@ -360,12 +361,9 @@ class ScoreTest : AtlasBehaviorTest() {
     @Test
     fun aPlayerWhoseCardLeftTheDataCanStillBeRemoved() {
         val game =
-            SavedGame(
-                listOf(
-                    SavedPlayer("Ana", "classic/gene-pools/retired"),
-                    SavedPlayer("Bruno", "classic/gene-pools/blue"),
-                ),
-            )
+            SavedGame()
+                .withPlayer("Ana", "classic/gene-pools/retired")
+                .withPlayer("Bruno", "classic/gene-pools/blue")
         File(context.filesDir, "game.json").writeText(game.encode())
         openScore()
         button(R.string.continue_game).performClick()
@@ -379,7 +377,7 @@ class ScoreTest : AtlasBehaviorTest() {
 
     @Test
     fun catastrophesGoByTheirNameInTheCardLanguage() {
-        usePortugueseCards()
+        useCardLanguage("pt")
         openScore()
         startGame()
 
@@ -387,13 +385,6 @@ class ScoreTest : AtlasBehaviorTest() {
 
         slot(1).assertContentDescriptionContains("Era Glacial")
     }
-
-    private fun usePortugueseCards() =
-        context
-            .getSharedPreferences(APP_PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(CARD_LANGUAGE, "pt")
-            .commit()
 
     @Test
     fun aCancelledBackGestureOnANewGameKeepsIt() {
@@ -416,7 +407,7 @@ class ScoreTest : AtlasBehaviorTest() {
 
     @Test
     fun thePickerFindsACardByItsPrintedNameAndWithoutAccents() {
-        usePortugueseCards()
+        useCardLanguage("pt")
         openScore()
         startGame()
         slot(1).performClick()
@@ -502,6 +493,52 @@ class ScoreTest : AtlasBehaviorTest() {
         killAndRestore(scenario)
 
         button(R.string.step_result).assertIsSelected()
+    }
+
+    @Test
+    fun theStepIsThereAfterThePlayerClosesTheApp() {
+        openScore().use {
+            startGame()
+            addPlayer("Ana", R.string.gene_pool_blue)
+            button(R.string.step_result).performClick()
+            compose.waitForIdle()
+        }
+        process.restart()
+
+        openScore()
+        button(R.string.continue_game).performClick()
+
+        button(R.string.step_result).assertIsSelected()
+    }
+
+    @Test
+    fun aSaveThatFailsKeepsTheGameOnScreen() {
+        openScore()
+        startGame()
+        addPlayer("Ana", R.string.gene_pool_blue)
+        // Saving writes this file first: a folder in its place makes every save fail.
+        File(context.filesDir, "game.json.new").mkdirs()
+
+        addPlayer("Bruno", R.string.gene_pool_pink)
+        token("Ana").performClick()
+        compose.onNode(hasText(context.getString(R.string.remove_player, "Ana"))).performClick()
+
+        token("Bruno").assertIsDisplayed()
+        token("Ana").assertDoesNotExist()
+    }
+
+    @Test
+    fun theCompendiumAndTheScoringScreensReadTheCardsOnce() {
+        cardDecodings = 0
+        val scenario = openScore()
+        startGame()
+        slot(1).performClick()
+        compose.onNodeWithContentDescription("AI Takeover").assertIsDisplayed()
+
+        scenario.recreate()
+        compose.onNodeWithContentDescription("AI Takeover").assertIsDisplayed()
+
+        assertEquals(1, cardDecodings)
     }
 
     @Test
