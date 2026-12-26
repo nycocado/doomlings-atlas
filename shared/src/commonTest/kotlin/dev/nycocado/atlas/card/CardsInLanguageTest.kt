@@ -29,12 +29,12 @@ class CardsInLanguageTest {
 
     @Test
     fun aSearchAfterThePreparationMakesNoText() {
-        var asked = 0
+        var read = 0
         val portuguese =
             object : Map<String, CardText> by mapOf("age" to CardText("Gelo", listOf("Compre 1."))) {
-                override fun containsKey(key: String): Boolean {
-                    asked++
-                    return true
+                override fun get(key: String): CardText {
+                    read++
+                    return CardText("Gelo", listOf("Compre 1."))
                 }
             }
         val cards =
@@ -45,10 +45,10 @@ class CardsInLanguageTest {
             )
 
         cards.searchTexts.prepare()
-        assertEquals(1, asked)
+        assertEquals(1, read)
 
         assertEquals(listOf(card), cards.filterCompendium(CompendiumFilter(CardKind.Age, "gelo")))
-        assertEquals(1, asked)
+        assertEquals(1, read)
     }
 
     @Test
