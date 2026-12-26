@@ -2,6 +2,7 @@ package dev.nycocado.atlas.scoring
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -457,7 +458,10 @@ private fun CatastropheSlot(
             AnimatedContent(
                 catastrophe,
                 Modifier.weight(1f),
-                transitionSpec = { fadeIn(Motion.spec()) togetherWith fadeOut(Motion.spec()) },
+                transitionSpec = {
+                    fadeIn(Motion.spec()) togetherWith fadeOut(Motion.spec()) using
+                        SizeTransform { _, _ -> Motion.spec() }
+                },
                 contentKey = { it?.id },
                 label = "slot",
             ) { shown ->
