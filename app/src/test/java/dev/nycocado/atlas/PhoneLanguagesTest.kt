@@ -1,8 +1,6 @@
 package dev.nycocado.atlas
 
 import android.content.res.Configuration
-import android.content.res.Resources
-import android.os.LocaleList
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -18,11 +16,15 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.scoring.gameStarted
 import dev.nycocado.atlas.ui.component.pointsText
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.robolectric.annotation.Config
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
+
+private const val AMERICAN = "11/29/26, 2:32 PM"
 
 private val GameStart =
     Instant.fromEpochMilliseconds(
@@ -37,17 +39,6 @@ private val GameStart =
 // is one, comes before the phone's own. Expected texts are written out, not built from the code.
 @HiltAndroidTest
 class PhoneLanguagesTest : AtlasBehaviorTest() {
-    // As ResourcesManager does when the system's configuration changes. RuntimeEnvironment.setQualifiers takes one language.
-    private fun phoneLanguages(tags: String) {
-        val configuration =
-            Configuration(context.resources.configuration).apply { setLocales(LocaleList.forLanguageTags(tags)) }
-        val manager = Class.forName("android.app.ResourcesManager")
-        manager.methods
-            .first { it.name == "applyConfigurationToResources" && it.parameterCount == 2 }
-            .invoke(manager.getMethod("getInstance").invoke(null), configuration, null)
-        Resources.getSystem().run { updateConfiguration(configuration, displayMetrics) }
-    }
-
     private fun launchIn(tags: String): ActivityScenario<MainActivity> {
         phoneLanguages(tags)
         return launchPastNotice()
@@ -82,32 +73,70 @@ class PhoneLanguagesTest : AtlasBehaviorTest() {
         )
     }
 
-    private fun ActivityScenario<MainActivity>.assertWritesEnglish(language: String = "en") =
-        assertWrites(language, "1 point", "2 points", "Sets: 1", "11/29/26, 2:32 PM")
+    // The narrow space before AM and PM is the current English's. Android puts a plain one for the United States and for no
+    // region.
+    private fun ActivityScenario<MainActivity>.assertWritesEnglish(
+        language: String,
+        started: String = "11/29/26, 2:32\u202FPM",
+    ) = assertWrites(language, "1 point", "2 points", "Sets: 1", started)
 
     private fun ActivityScenario<MainActivity>.assertWritesBrazilianPortuguese() =
         assertWrites("pt-BR", "1 ponto", "2 pontos", "Coleções: 1", "29/11/2026, 14:32")
 
     @Test
-    fun arabicAloneIsEnglishThroughout() = launchIn("ar-EG").assertWritesEnglish()
+    fun arabicAloneIsEnglishThroughout() = launchIn("ar-EG").assertWritesEnglish("en-EG")
 
     @Test
-    fun arabicWithEnglishSecondIsThatEnglish() = launchIn("ar-EG,en-US").assertWritesEnglish("en-US")
+    fun arabicWithEnglishSecondIsThatEnglish() = launchIn("ar-EG,en-US").assertWritesEnglish("en-US", AMERICAN)
 
     @Test
     fun hebrewAndPersianAreEnglishThroughout() {
         launchIn("he-IL").run {
-            assertWritesEnglish()
+            assertWritesEnglish("en-IL", "29/11/2026, 14:32")
             close()
         }
-        launchIn("fa-IR").assertWritesEnglish()
+        launchIn("fa-IR").assertWritesEnglish("en-IR")
     }
 
     @Test
-    fun japaneseAloneIsEnglishThroughout() = launchIn("ja-JP").assertWritesEnglish()
+    fun japaneseAloneIsEnglishThroughout() = launchIn("ja-JP").assertWritesEnglish("en-JP")
 
     @Test
-    fun severalLanguagesTheAppDoesNotHaveAreEnglishThroughout() = launchIn("ja-JP,ar-EG").assertWritesEnglish()
+    fun severalLanguagesTheAppDoesNotHaveAreEnglishThroughout() = launchIn("ja-JP,ar-EG").assertWritesEnglish("en-JP")
+
+    // English has formats of its own for some regions and not for others, where Android falls back to the American ones.
+    @Test
+    fun aGermanPhoneKeepsTheFormatsOfItsRegion() = launchIn("de-DE").assertWritesEnglish("en-DE", "29/11/2026, 14:32")
+
+    @Test
+    fun aPhoneWithNoRegionIsEnglishThroughout() = launchIn("ar").assertWritesEnglish("en", AMERICAN)
+
+    @Test
+    fun onlyTheRegionOfThePhonesLanguageIsKept() = launchIn("ar-Arab-EG-u-nu-arab-hc-h23").assertWritesEnglish("en-EG")
+
+    // Android 8 formats times with the process's default locale, which stays the phone's.
+    @Test
+    @Config(sdk = [26])
+    fun onAndroid8AnArabicPhoneIsEnglishThroughout() = launchIn("ar-EG").assertWritesEnglish("en-EG", AMERICAN)
+
+    @Test
+    @Config(sdk = [26])
+    fun onAndroid8AJapanesePhoneIsEnglishThroughout() = launchIn("ja-JP").assertWritesEnglish("en-JP", AMERICAN)
+
+    @Test
+    fun theRestOfThePhonesSettingsStillReachTheApp() {
+        val scenario = launchIn("ar-EG")
+
+        phoneConfiguration {
+            fontScale = 1.5f
+            uiMode = Configuration.UI_MODE_TYPE_NORMAL or Configuration.UI_MODE_NIGHT_YES
+        }
+
+        val (font, night) = scenario.read { it.resources.configuration.run { fontScale to isNightModeActive } }
+        assertEquals(1.5f, font)
+        assertTrue(night)
+        scenario.assertWritesEnglish("en-EG")
+    }
 
     @Test
     fun aCardWorthOnePointSaysSoOnAJapanesePhone() {
@@ -161,7 +190,7 @@ class PhoneLanguagesTest : AtlasBehaviorTest() {
     @Test
     fun theInterfaceFollowsTheLanguageChangedWhileTheAppIsOpen() {
         val scenario = launchIn("ar-EG")
-        scenario.assertWritesEnglish()
+        scenario.assertWritesEnglish("en-EG")
 
         phoneLanguages("pt-BR,ar-EG")
         scenario.recreate()
@@ -169,7 +198,7 @@ class PhoneLanguagesTest : AtlasBehaviorTest() {
 
         phoneLanguages("ar-EG")
         scenario.recreate()
-        scenario.assertWritesEnglish()
+        scenario.assertWritesEnglish("en-EG")
         card("Adorable").performClick()
         compose.onNode(isSelectable() and hasText("English")).assertIsSelected()
     }
