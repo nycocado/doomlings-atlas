@@ -29,6 +29,7 @@ The words this project uses for its concepts, in code, docs, issues and chat. Ga
 ## Scoring
 
 - **Finished game**: the final state of a game the app scores, `FinishedGame` in `shared`: 2 to 6 players and the 3 catastrophes in order, after the table resolved every World's End that moves cards.
+- **Saved game** (game in progress): the one game being entered in the app, `SavedGame` in `shared`: its players in the order they sit, clockwise, the catastrophes picked so far and the step it was left on, kept in a file until another game replaces it. Unlike a finished game, it can be incomplete. A player in it has an id, never used again in the same game.
 - **Player**: one player of a finished game, `Player`: a name, a trait pile, a hand, a Gene Pool size (1 to 8) and a manual adjustment.
 - **Scoring rule**: a card's `scoring` entry in the card data, a call to a named Kotlin function (`fn`) with its parameters ([ADR 0005](docs/adr/0005-scoring-rules-in-card-data.md)), `ScoringRule` in code (`WorldsEndRule` on a catastrophe). A card without one scores its face value. Each rule declares its **needs** (`PlayerInput`): what it reads from a player beyond the trait piles, such as the hand or the Gene Pool size.
 - **Counted**: what a scoring rule counted, its number and what of (2 Kidneys, the Gene Pool size), kept as data so the app writes it in the interface language.
@@ -37,6 +38,11 @@ The words this project uses for its concepts, in code, docs, issues and chat. Ga
 - **Manual adjustment**: a signed number added to a player's score, for cards missing from the data and house rules.
 - **Ranking**: the players by score, tied players together. The table breaks a tie its own way (a drawn trait, a coin toss) and the app takes only the order it chose among the tied players (`tieOrder`), adding no points; without it, the tie stays.
 - **Scored sets**: the sets whose scoring is done (`scoredSets`), the only sets a game's cards come from. Today, Classic.
+- **Score tab**: the dock's tab for scoring a game. It starts a game or sums up the one in progress, and opens its three steps.
+- **Match step**: the first step of entering a game: its players and its 3 catastrophes. _Avoid_: match, for the game itself.
+- **Piles step**: the second step: each player's trait pile, the hand, Gene Pool size and choices their cards ask for, and their manual adjustment.
+- **Result step**: the last step: the ranking and each player's breakdown.
+- **Player token**: the round picture of a player, with the creature of their Gene Pool card and their name below. _Avoid_: token alone, which is the icon in an effect's text.
 
 ## Expansion Card Types
 
@@ -61,12 +67,13 @@ Each is explained by the rulesheet of its set, in [`assets/doomlings/rules`](ass
 ## The App
 
 - **Compendium**: the screen listing the cards, with search and filters.
-- **Card language**: the language card text is shown and searched in: the printed text or one translation. Chosen apart from the interface language, and the device's language until the player picks one ([ADR 0008](docs/adr/0008-card-language-defaults-to-the-device.md); [ADR 0007](docs/adr/0007-card-language-apart-from-interface.md)).
+- **Card language**: the language card text is shown in: the printed text or one translation. The search reads every language, and puts the cards found only in another one last ([ADR 0016](docs/adr/0016-search-in-every-translation.md)). Chosen apart from the interface language, and the device's language until the player picks one ([ADR 0008](docs/adr/0008-card-language-defaults-to-the-device.md); [ADR 0007](docs/adr/0007-card-language-apart-from-interface.md)).
 - **Language selector**: the control in the card detail that switches the card language among the languages the card has.
 - **Card detail**: the screen of one card. On a wide window it opens **beside the list**, in the **card pane**.
 - **Card group**: the cards of a kind that share a name, from any set; the compendium shows it as a **stack** that opens in place into a collapse cell followed by its variants. A name no other card shares stays a single card. Grouping comes after the filter, so a group holds only what the filter leaves.
 - **Variant**: a card of a card group. Variants of a name count as the same card name, a Kidney as a Kidney from any set, and may differ in color, subspecies or class, not only in art and flavor.
-- **Header**: the dark top of a screen, with the title, the sunset band and, on some, a search or the steps of a game. It **collapses** as the content scrolls, leaving only the search or the steps, and **expands** back at the top. _Avoid_: fold, for this.
+- **Header**: the dark top of a screen, with the title, the sunset band and, on some, a search or the steps of a game. It **collapses** as the content scrolls, leaving only the search or the steps, and **expands** back at the top, or by itself over content that fits under it. _Avoid_: fold, for this.
+- **Title header**: the header of the screens with a title other than the compendium (the Score tab, a game's steps, the catastrophe picker, About), `TitleHeader` in code: the title, a back button where there is one, what the screen keeps below them, such as the steps, and the sunset band.
 - **Fold**: only the hinge of a foldable device.
 - **Dock**: the app's floating bar; in the rail layout it becomes the **rail**. _Avoid_: navigation bar, tab bar.
 - **Rail layout**: the compendium when it is 600dp wide or more, by its own width, not the window's: the header in one row, which doesn't collapse, and the dock as the rail beside the list.

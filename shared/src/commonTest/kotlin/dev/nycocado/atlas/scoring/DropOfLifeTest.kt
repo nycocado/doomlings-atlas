@@ -49,6 +49,14 @@ internal val dropOfLifeCards =
         classicTrait("Faith", 4, dominant = true, scoring = ScoringRule.ChangeColor),
     )
 
+// Classic has no dual-color trait, so this one is from Castle Glass, as printed; DropOfLifeDataTest pins it too.
+internal val blackAndBlue =
+    classicTrait("Black and Blue", 1, listOf(Blue, Green)).second.copy(
+        id = "castle-glass/traits/black-and-blue",
+        set = "castle-glass",
+        image = "castle-glass/traits/black-and-blue.webp",
+    )
+
 private fun card(name: String) = dropOfLifeCards.getValue(name)
 
 private val catastrophes =
@@ -248,11 +256,12 @@ class DropOfLifeTest {
     }
 
     @Test
-    fun viralWithoutAChoiceTakesNothing() {
+    fun viralWithoutAChoiceMarksItMissingAndTakesNothing() {
         val scores = scoresOf(player("Ana", "Viral"), player("Ben", "Bark"))
 
-        assertEquals(emptyList(), scores[0].breakdown.rules)
+        assertEquals(listOf(RuleValue(card("Viral"), 0, Counted.ChoiceMissing)), scores[0].breakdown.rules)
         assertEquals(emptyList(), scores[1].breakdown.opponentRules)
+        assertEquals(listOf(2, 2), scores.map { it.score })
     }
 
     @Test
@@ -343,6 +352,18 @@ class DropOfLifeTest {
 
         assertEquals(RuleValue(card("Heat Vision"), 3, Counted.TraitsOfColor(Red)), score.rule("Heat Vision"))
         assertEquals(RuleValue(card("Overgrowth"), 0, Counted.TraitsOfColor(Green)), score.rule("Overgrowth"))
+    }
+
+    @Test
+    fun faithChangesOneColorOfADualColorTraitAndKeepsTheOther() {
+        val ana =
+            player("Ana", "Faith", "Egg Clusters", "Heat Vision", choices = Choices(faith = FaithChange(Green, Red)))
+        val score = scoresOf(ana.copy(pile = ana.pile + blackAndBlue), filler).first()
+
+        assertEquals(RuleValue(card("Egg Clusters"), 2, Counted.TraitsOfColor(Blue)), score.rule("Egg Clusters"))
+        assertEquals(RuleValue(card("Heat Vision"), 2, Counted.TraitsOfColor(Red)), score.rule("Heat Vision"))
+        // Faces 4 - 1 - 1 + 1, then 2 and 2.
+        assertEquals(7, score.score)
     }
 
     @Test

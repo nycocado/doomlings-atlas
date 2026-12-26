@@ -126,11 +126,14 @@ private fun GroupSample(
         )
         CompendiumContent(
             CompendiumFilter(colors = setOf(CardColor.Red)),
-            listOf(
-                CompendiumEntry.Group("Kidney", (1..variants).map { trait("kidney-$it", "Kidney") }),
-                CompendiumEntry.Single(trait("impatience", "Impatience")),
-                CompendiumEntry.Single(trait("late", "Late")),
-            ).toGridCells(if (open) setOf("Kidney") else emptySet()),
+            SearchResults(
+                "",
+                listOf(
+                    CompendiumEntry.Group("Kidney", (1..variants).map { trait("kidney-$it", "Kidney") }),
+                    CompendiumEntry.Single(trait("impatience", "Impatience")),
+                    CompendiumEntry.Single(trait("late", "Late")),
+                ).toGridCells(if (open) setOf("Kidney") else emptySet()),
+            ),
             {},
             {},
             {},

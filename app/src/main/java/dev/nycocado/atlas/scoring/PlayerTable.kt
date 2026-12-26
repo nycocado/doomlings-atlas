@@ -1,0 +1,339 @@
+package dev.nycocado.atlas.scoring
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
+import dev.nycocado.atlas.R
+import dev.nycocado.atlas.ui.component.AddPlayerToken
+import dev.nycocado.atlas.ui.component.PlayerToken
+import dev.nycocado.atlas.ui.component.TokenSize
+import dev.nycocado.atlas.ui.theme.AtlasTheme
+import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.Motion
+import dev.nycocado.atlas.ui.theme.PlayerCard
+import dev.nycocado.atlas.ui.theme.Space
+import dev.nycocado.atlas.ui.theme.Stroke
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import androidx.compose.ui.graphics.drawscope.Stroke as StrokeStyle
+
+// How far a seat is around the table, in turns clockwise from the bottom, and how much of its token shows.
+@Stable
+private class Seat(
+    turn: Float,
+    presence: Float,
+) {
+    val turn = Animatable(turn)
+    val presence = Animatable(presence)
+}
+
+// Someone at the table, or the free seat with no entry. The key is the player's id.
+private data class Sitter(
+    val key: Int,
+    val entry: PlayerEntry?,
+)
+
+// Ids start at 0.
+private const val FREE_SEAT = -1
+
+// Who sits at the table, and who just left and is still fading out where they sat: nothing in Compose keeps a child that
+// left a custom layout.
+private class Seating(
+    private var sitters: List<Sitter>,
+) {
+    val leaving = mutableStateListOf<Sitter>()
+
+    // Where an index sat before the last change: a player who arrives grows in where the free seat was.
+    var seatsBefore = sitters.size
+        private set
+
+    fun isNew(sitter: Sitter) = sitter.key !in before
+
+    private var before = sitters.map { it.key }
+
+    fun seat(now: List<Sitter>) {
+        val keys = now.map { it.key }
+        before = sitters.map { it.key }
+        if (keys != before) {
+            seatsBefore = sitters.size
+            leaving.removeAll { it.key in keys }
+            leaving.addAll(sitters.filter { it.key !in keys })
+        }
+        sitters = now
+    }
+}
+
+private val TableSize = 116.dp
+
+// The room for words inside the table: its circle is that tall at that width.
+private val WordsWidth = 86.dp
+private val WordsHeight = 70.dp
+
+// Between the table's edge and the tokens above and below it.
+private val TableGap = 14.dp
+
+// The farthest the seats spread to the sides, and the least room they keep to the screen's edge.
+private val MaxSpread = 120.dp
+private val EdgeRoom = TokenSize.match / 2
+
+// The players around the table seen from above, as they sit: the first at the bottom, by whoever holds the phone, and
+// each next one to the left of the one before, clockwise. The free seat, which adds a player, always comes last.
+@Composable
+internal fun PlayerTable(
+    players: List<PlayerEntry>,
+    // The player whose sheet is open.
+    editing: Int?,
+    onPlayer: (id: Int) -> Unit,
+    onAdd: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val words = stringResource(if (players.isEmpty()) R.string.start_with_anyone else R.string.next_to_the_left)
+    val inside = fitsInTheTable(words)
+    Column(modifier.fillMaxWidth()) {
+        if (!inside) Words(words, Modifier.fillMaxWidth().padding(bottom = Space.s3))
+        Seats(players, editing, onPlayer, onAdd) {
+            if (inside) Words(words, Modifier.width(WordsWidth).semantics { traversalIndex = -1f })
+        }
+    }
+}
+
+private val WordsStyle = AtlasTypography.bodySm.copy(fontWeight = FontWeight.SemiBold, lineHeight = 17.sp)
+
+@Composable
+private fun Words(
+    text: String,
+    modifier: Modifier,
+) = BasicText(
+    text,
+    modifier,
+    style = WordsStyle.copy(color = AtlasTheme.colors.onSurface, textAlign = TextAlign.Center),
+)
+
+// Large text doesn't: the words go above the table then.
+@Composable
+private fun fitsInTheTable(words: String): Boolean {
+    val measurer = rememberTextMeasurer()
+    return with(LocalDensity.current) {
+        val width = WordsWidth.roundToPx()
+        val measured = measurer.measure(words, WordsStyle, constraints = Constraints(maxWidth = width))
+        measured.multiParagraph.minIntrinsicWidth <= width && measured.size.height <= WordsHeight.roundToPx()
+    }
+}
+
+@Composable
+private fun Seats(
+    players: List<PlayerEntry>,
+    editing: Int?,
+    onPlayer: (id: Int) -> Unit,
+    onAdd: () -> Unit,
+    words: @Composable () -> Unit,
+) {
+    val sitters =
+        players.map { Sitter(it.player.id, it) } +
+            if (players.size < MAX_PLAYERS) listOf(Sitter(FREE_SEAT, null)) else emptyList()
+    val count = sitters.size
+    val seating = remember { Seating(sitters) }
+    seating.seat(sitters)
+    val everyone = sitters + seating.leaving
+    val seats =
+        everyone.mapIndexed { i, sitter ->
+            key(sitter.key) {
+                val here = i < count
+                val seat =
+                    remember {
+                        if (seating.isNew(sitter)) {
+                            Seat(i.toFloat() / seating.seatsBefore, 0f)
+                        } else {
+                            Seat(i.toFloat() / count, 1f)
+                        }
+                    }
+                if (here) LaunchedEffect(i, count) { seat.turn.animateTo(i.toFloat() / count, Motion.spec()) }
+                LaunchedEffect(here) {
+                    seat.presence.animateTo(if (here) 1f else 0f, Motion.spec())
+                    if (!here) seating.leaving.removeAll { it.key == sitter.key }
+                }
+                seat
+            }
+        }
+    // How high the highest seat is, from -1, at the bottom, to 1.
+    val highest by animateFloatAsState(sitters.indices.maxOf { -cos(turn(it.toFloat() / count)) }, Motion.spec())
+    // With every seat taken, two tokens share each side, one above the other.
+    val full by animateFloatAsState(if (count == MAX_PLAYERS) 1f else 0f, Motion.spec())
+    Layout(
+        {
+            Table(seats.take(count)) { words() }
+            everyone.forEachIndexed { i, sitter ->
+                key(sitter.key) {
+                    val here = i < count
+                    val seat = seats[i]
+                    Box(
+                        Modifier
+                            .graphicsLayer {
+                                alpha = seat.presence.value
+                                val scale = if (here) lerp(0.6f, 1f, seat.presence.value) else 1f
+                                scaleX = scale
+                                scaleY = scale
+                            }.then(if (here) Modifier else Modifier.clearAndSetSemantics {}),
+                    ) {
+                        // After the one before, around the table, whatever their places on the screen.
+                        val order = Modifier.semantics { traversalIndex = i.toFloat() }
+                        val entry = sitter.entry
+                        if (entry == null) {
+                            AddPlayerToken(stringResource(R.string.add_player), onAdd.takeIf { here }, order)
+                        } else {
+                            val next = if (here && players.size > 1) players[(i + 1) % players.size] else null
+                            PlayerToken(
+                                entry.player.name,
+                                entry.player.genePool,
+                                entry.genePool?.image,
+                                entry.spoken(next?.let { stringResource(R.string.player_to_the_left, it.player.name) }),
+                                order,
+                                editing = editing == sitter.key,
+                                onClick = if (here) ({ onPlayer(sitter.key) }) else null,
+                                onClickLabel = stringResource(R.string.edit_player),
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        Modifier.fillMaxWidth().semantics { isTraversalGroup = true },
+    ) { measurables, constraints ->
+        val table = measurables.first().measure(Constraints())
+        val tokens = measurables.drop(1).map { it.measure(Constraints()) }
+        val token = tokens.maxOf { it.height }
+        val centerX = constraints.maxWidth / 2f
+        // An ellipse: as far to the sides as the screen lets it, and up and down as the tallest token needs,
+        // so that names on two lines of large text stay clear of the token below and of the table.
+        val across = minOf(MaxSpread.toPx(), centerX - EdgeRoom.toPx())
+        val beside = table.height / 2f + TableGap.toPx() + token / 2f
+        val down = beside + full * (token + TableGap.toPx() - beside).coerceAtLeast(0f)
+        val centerY = maxOf(table.height / 2f, down * highest + token / 2f)
+        layout(constraints.maxWidth, (centerY + down + token / 2f).roundToInt()) {
+            // Never mirrored: clockwise is clockwise in every language.
+            table.place((centerX - table.width / 2f).roundToInt(), (centerY - table.height / 2f).roundToInt())
+            tokens.forEachIndexed { i, it ->
+                val angle = turn(seats[i].turn.value)
+                it.place(
+                    (centerX - across * sin(angle) - it.width / 2f).roundToInt(),
+                    (centerY + down * cos(angle) - token / 2f).roundToInt(),
+                )
+            }
+        }
+    }
+}
+
+private fun turn(turns: Float) = turns * 2 * PI.toFloat()
+
+// The table, with an arrowhead on its edge halfway between each seat and the next one, back to the first.
+@Composable
+private fun Table(
+    seats: List<Seat>,
+    content: @Composable () -> Unit,
+) {
+    val theme = AtlasTheme.colors
+    Box(
+        Modifier.size(TableSize).drawBehind {
+            val stroke = Stroke.sticker.toPx()
+            val radius = (size.minDimension - stroke) / 2
+            drawCircle(theme.surfaceSunk, radius)
+            drawCircle(theme.outline, radius, style = StrokeStyle(stroke))
+            if (seats.size > 1) {
+                seats.forEachIndexed { i, seat ->
+                    val next = seats.getOrNull(i + 1)
+                    val halfway = (seat.turn.value + (next?.turn?.value ?: 1f)) / 2
+                    val shown = minOf(seat.presence.value, (next ?: seats.first()).presence.value)
+                    val color = theme.onSurface.copy(alpha = shown)
+                    rotate(halfway * 360) { arrowhead(center + Offset(0f, radius), color) }
+                }
+            }
+        },
+        Alignment.Center,
+    ) { content() }
+}
+
+// Pointing left, which is clockwise at the bottom of the table.
+private fun DrawScope.arrowhead(
+    at: Offset,
+    color: Color,
+) {
+    val tip = at + Offset(-3.5.dp.toPx(), 0f)
+    listOf(-7, 7).forEach {
+        drawLine(color, at + Offset(4.5.dp.toPx(), it.dp.toPx()), tip, 3.5.dp.toPx(), StrokeCap.Round)
+    }
+}
+
+@PreviewLightDark
+@Composable
+internal fun PlayerTablePreview() =
+    AtlasTheme {
+        Column(Modifier.background(AtlasTheme.colors.surface).padding(Space.s4)) {
+            listOf(0, 6).forEach {
+                PlayerTable(SixPlayers.take(it), editing = 1, {}, {}, Modifier.padding(bottom = Space.s5))
+            }
+        }
+    }
+
+// A name on two lines, and one that only breaks with a hyphen, at every kind of seat.
+@PreviewLightDark
+@Composable
+internal fun PlayerTableLongNamesPreview() =
+    AtlasTheme {
+        val long = SixPlayers.mapIndexed { i, it -> it.copy(player = it.player.copy(name = LongNames[i % 2])) }
+        Column(Modifier.background(AtlasTheme.colors.surface).padding(horizontal = Space.s5, vertical = Space.s4)) {
+            listOf(6, 4, 2).forEach {
+                PlayerTable(long.take(it), editing = null, {}, {}, Modifier.padding(bottom = Space.s5))
+            }
+        }
+    }
+
+private val LongNames = listOf("Maria Antonieta", "Maximilianenrique")
+
+internal val SixPlayers =
+    SamplePlayers +
+        listOf("Davi" to PlayerCard.Black, "Fernanda" to PlayerCard.Rainbow).mapIndexed { i, (name, card) ->
+            PlayerEntry(
+                SavedPlayer(SamplePlayers.size + i, name, "classic/gene-pools/${card.key}"),
+                sampleGenePool(card),
+            )
+        }

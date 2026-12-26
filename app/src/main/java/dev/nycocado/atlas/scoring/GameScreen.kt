@@ -1,21 +1,24 @@
 package dev.nycocado.atlas.scoring
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,21 +29,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyGridScope
-import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,8 +51,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
@@ -60,20 +64,19 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import dev.nycocado.atlas.R
-import dev.nycocado.atlas.card.CardLanguage
-import dev.nycocado.atlas.card.CardTranslations
+import dev.nycocado.atlas.card.CardsInLanguage
 import dev.nycocado.atlas.card.Catastrophe
 import dev.nycocado.atlas.card.GenePool
 import dev.nycocado.atlas.card.cardImage
-import dev.nycocado.atlas.compendium.rememberHeaderCollapse
-import dev.nycocado.atlas.ui.component.AddPlayerToken
 import dev.nycocado.atlas.ui.component.BlankCardImages
-import dev.nycocado.atlas.ui.component.PlayerToken
+import dev.nycocado.atlas.ui.component.HeaderCollapse
 import dev.nycocado.atlas.ui.component.TitleHeader
 import dev.nycocado.atlas.ui.component.describedButton
+import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
@@ -85,49 +88,58 @@ import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.Stroke
 import dev.nycocado.atlas.ui.theme.pressSink
 import dev.nycocado.atlas.ui.theme.sinkingSticker
+import kotlinx.serialization.Serializable
 
 // Catastrophes go by their name and text in the card language, as in the compendium.
-internal fun Catastrophe.named(
-    translations: CardTranslations,
-    language: CardLanguage,
-): NamedCatastrophe {
-    val face = translations.face(this, language)
-    return NamedCatastrophe(id, face.name ?: name, image, face.searchable.getOrNull(1))
+internal fun Catastrophe.named(cards: CardsInLanguage): NamedCatastrophe {
+    val face = cards.face(this)
+    return NamedCatastrophe(id, face.name ?: name, image, face.effects.firstOrNull())
+}
+
+// A screen of the game brought back with no game to show, as when its file no longer reads, gives way to the one below.
+@Composable
+internal fun LeaveWithoutGame(
+    game: SavedGame?,
+    onBack: () -> Unit,
+) = LifecycleResumeEffect(game == null) {
+    if (game == null) onBack()
+    onPauseOrDispose {}
 }
 
 // The flow pushed over the Score tab: the game's steps, Match first.
 @Composable
 fun GameScreen(
     viewModel: GameViewModel,
-    translations: CardTranslations,
-    language: CardLanguage,
     onBack: () -> Unit,
     onPickCatastrophe: (slot: Int) -> Unit,
 ) {
     val game by viewModel.game.collectAsStateWithLifecycle()
-    val step by viewModel.step.collectAsStateWithLifecycle()
-    val library by viewModel.library.collectAsStateWithLifecycle()
+    val cards by viewModel.cards.collectAsStateWithLifecycle()
+    val library = cards.library
     val resources = LocalResources.current
+    val now = nowOnResume()
     val current = game
+    LeaveWithoutGame(current, onBack)
     GameContent(
-        step,
+        current?.step ?: GameStep.Match,
         viewModel::openStep,
         onBack,
-        current?.startedAt?.let { gameEyebrow(resources, it) },
+        current?.startedAt?.let { gameEyebrow(resources, it, now) },
         current?.let {
             MatchState(
                 it.players.map { player ->
                     PlayerEntry(player, library.scoredGenePools.find { pool -> pool.id == player.genePool })
                 },
                 it.catastrophes.map { id ->
-                    library.scoredCatastrophes.find { c -> c.id == id }?.named(translations, language)
+                    library.scoredCatastrophes.find { c -> c.id == id }?.named(cards)
                 },
                 library.scoredGenePools.filter { pool -> PlayerCard.of(pool.id) != null },
                 library.scoredSetNames,
             )
         },
         MatchActions(viewModel::addPlayer, viewModel::editPlayer, viewModel::removePlayer, onPickCatastrophe),
-        loading = library.cards == null,
+        loading = cards.loading,
+        message = { covered, modifier -> GameNotSaved(viewModel, covered, modifier) },
     )
 }
 
@@ -140,8 +152,8 @@ data class MatchState(
 
 class MatchActions(
     val add: (name: String, genePool: String) -> Unit,
-    val edit: (index: Int, name: String, genePool: String) -> Unit,
-    val remove: (Int) -> Unit,
+    val edit: (id: Int, name: String, genePool: String) -> Unit,
+    val remove: (id: Int) -> Unit,
     val pickCatastrophe: (slot: Int) -> Unit,
 )
 
@@ -160,66 +172,126 @@ fun GameContent(
     actions: MatchActions,
     // The cards are loading: nothing shows until they can name the game's cards.
     loading: Boolean = false,
-    // The player being edited, -1 for a new one; null with the sheet closed.
-    initialEditing: Int? = null,
+    // Over the screen, clear of what is at its bottom with the modifier it gets.
+    message: @Composable (covered: Boolean, modifier: Modifier) -> Unit = { _, _ -> },
 ) {
     val theme = AtlasTheme.colors
-    var editing by rememberSaveable { mutableStateOf(initialEditing) }
-    val grid = rememberLazyGridState()
-    val collapse = rememberHeaderCollapse { step == GameStep.Match && grid.canScrollForward }
-    // Each step opens with the header whole.
-    LaunchedEffect(step) { collapse.expand() }
+    // null with the sheet closed.
+    var editing by rememberSerializable { mutableStateOf<Editing?>(null) }
+    val open = editing
+    val player = match?.players?.find { open == Editing.Existing(it.player.id) }?.player
+    // A player who is no longer in the game has no sheet.
+    val sheetShows = open == Editing.New || player != null
+    val scroll = rememberScrollState()
+    val collapse = rememberHeaderCollapse(scroll.takeIf { step == GameStep.Match }, loaded = match != null && !loading)
+    val buttonRoom = remember { mutableIntStateOf(0) }
+    var messageRoom by remember { mutableIntStateOf(0) }
+    // Another step opens with the header whole. The same one, back from the picker or a rotation, stays as it was.
+    var opened by rememberSaveable { mutableStateOf(step) }
+    LaunchedEffect(step) {
+        if (step == opened) return@LaunchedEffect
+        opened = step
+        collapse.expand()
+    }
     Column(Modifier.fillMaxSize().background(theme.surface).nestedScroll(collapse)) {
         TitleHeader(
             stringResource(R.string.game_title),
             eyebrow = eyebrow,
             onBack = onBack,
-            collapsed = collapse::fraction,
+            collapse = collapse,
         ) {
             if (match != null && !loading) StepsRow(step, onStep)
         }
         if (match != null && !loading) {
-            AnimatedContent(
-                step,
-                Modifier.weight(1f),
-                transitionSpec = {
-                    val forward = if (targetState.ordinal > initialState.ordinal) 1 else -1
-                    val spec = Motion.spec<IntOffset>()
-                    (slideInHorizontally(spec) { it / 5 * forward } + fadeIn(Motion.spec())) togetherWith
-                        (slideOutHorizontally(spec) { -it / 5 * forward } + fadeOut(Motion.spec()))
-                },
-                label = "step",
-            ) { shown ->
-                when (shown) {
-                    GameStep.Match -> Match(match, actions, editing, grid, { editing = it }) { onStep(GameStep.Piles) }
-                    else -> ComingSoon(shown)
+            Box(Modifier.weight(1f)) {
+                AnimatedContent(
+                    step,
+                    transitionSpec = {
+                        val forward = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                        val spec = Motion.spec<IntOffset>()
+                        (slideInHorizontally(spec) { it / 5 * forward } + fadeIn(Motion.spec())) togetherWith
+                            (slideOutHorizontally(spec) { -it / 5 * forward } + fadeOut(Motion.spec()))
+                    },
+                    label = "step",
+                ) { shown ->
+                    when (shown) {
+                        GameStep.Match -> {
+                            Match(
+                                match,
+                                actions,
+                                editing,
+                                scroll,
+                                collapse,
+                                buttonRoom,
+                                { messageRoom },
+                                { editing = it },
+                            ) {
+                                onStep(GameStep.Piles)
+                            }
+                        }
+
+                        else -> {
+                            ComingSoon(shown)
+                        }
+                    }
+                }
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        // Lifted here and not by the message itself, whose fade cuts off what is outside its bounds.
+                        .offset {
+                            val lift = if (step == GameStep.Match) buttonRoom.intValue + Space.s2.roundToPx() else 0
+                            IntOffset(0, -lift)
+                        }.onSizeChanged { messageRoom = it.height },
+                ) {
+                    message(
+                        sheetShows,
+                        if (step == GameStep.Match) {
+                            Modifier
+                        } else {
+                            Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = Space.s4)
+                        },
+                    )
                 }
             }
         }
     }
-    val index = editing
-    if (match != null && index != null) {
-        val player = match.players.getOrNull(index)?.player
-        key(index) {
+    if (match != null && open != null && sheetShows) {
+        key(open) {
             PlayerSheet(
                 player,
                 match.genePools,
                 // Who has each card, but the player being edited.
                 match.players
-                    .filterIndexed { i, _ -> i != index }
+                    .filterNot { it.player.id == player?.id }
                     .associate { it.player.genePool to it.player.name },
                 onSave = { name, pool ->
-                    if (player == null) actions.add(name, pool) else actions.edit(index, name, pool)
+                    when (open) {
+                        Editing.New -> actions.add(name, pool)
+                        is Editing.Existing -> actions.edit(open.id, name, pool)
+                    }
                     editing = null
                 },
                 onRemove = {
-                    actions.remove(index)
+                    if (open is Editing.Existing) actions.remove(open.id)
                     editing = null
                 },
                 onDismiss = { editing = null },
             )
         }
     }
+}
+
+// Whose sheet is open.
+@Serializable
+private sealed interface Editing {
+    @Serializable
+    data object New : Editing
+
+    @Serializable
+    data class Existing(
+        val id: Int,
+    ) : Editing
 }
 
 @Composable
@@ -231,178 +303,117 @@ private fun ComingSoon(step: GameStep) =
         )
     }
 
-private const val TOKENS_PER_ROW = 4
-
 @Composable
 private fun Match(
     match: MatchState,
     actions: MatchActions,
-    editing: Int?,
-    grid: LazyGridState,
-    onEditing: (Int?) -> Unit,
+    editing: Editing?,
+    scroll: ScrollState,
+    collapse: HeaderCollapse,
+    // The height of the button over the list's end, written here.
+    buttonRoom: MutableIntState,
+    // The height of the message over the button, 0 while none shows.
+    messageRoom: () -> Int,
+    onEditing: (Editing) -> Unit,
     onBuildPiles: () -> Unit,
 ) {
     val theme = AtlasTheme.colors
-    val resources = LocalResources.current
-    val keys = rememberPlayerKeys(match.players.map { it.player })
-    // Tokens that arrive after the step opened pop in; the ones already there just show.
-    val firstNew = remember { keys.maxOrNull()?.plus(1) ?: 0 }
-    // The list scrolls its end clear of the sticky button, however tall large text makes it.
-    var footer by remember { mutableStateOf(0.dp) }
-    val density = LocalDensity.current
-    Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-        LazyVerticalGrid(
-            GridCells.Fixed(TOKENS_PER_ROW),
-            Modifier.widthIn(max = MaxWidth.content).fillMaxSize(),
-            grid,
-            contentPadding =
-                PaddingValues(
-                    start = Space.s5,
-                    end = Space.s5,
-                    top = Space.s4,
-                    bottom = footer + Space.s4,
-                ),
-        ) {
-            fullWidth("who") {
-                SectionTitle(stringResource(R.string.who_played), Modifier.padding(top = Space.s1, bottom = Space.s3))
-            }
-            match.players.forEachIndexed { i, entry ->
-                val key = keys[i]
-                item(key = key) {
-                    val scale = remember { Animatable(if (key >= firstNew) 0.6f else 1f) }
-                    LaunchedEffect(Unit) { scale.animateTo(1f, Motion.spec()) }
-                    Box(
-                        Modifier
-                            .animateItem(
-                                fadeInSpec = Motion.spec(),
-                                placementSpec = Motion.spec(),
-                                fadeOutSpec = Motion.spec(),
-                            ).padding(bottom = Space.s3)
-                            .graphicsLayer {
-                                scaleX = scale.value
-                                scaleY = scale.value
-                            },
-                        Alignment.Center,
-                    ) {
-                        PlayerToken(
-                            entry.player.name,
-                            entry.player.genePool,
-                            entry.genePool?.image,
-                            entry.player.name,
-                            editing = editing == i,
-                            onClick = { onEditing(i) },
-                        )
-                    }
-                }
-            }
-            if (match.players.size < MAX_PLAYERS) {
-                item(key = "add") {
-                    Box(
-                        Modifier
-                            .animateItem(Motion.spec(), Motion.spec(), Motion.spec())
-                            .padding(bottom = Space.s3),
-                        Alignment.Center,
-                    ) {
-                        AddPlayerToken(stringResource(R.string.add_player), { onEditing(-1) })
-                    }
-                }
-            }
-            if (match.players.size < MIN_PLAYERS) {
-                fullWidth("hint") {
-                    BasicText(
-                        stringResource(R.string.at_least_two_players),
-                        style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant),
-                    )
-                }
-            }
-            fullWidth("catastrophes") {
-                SectionTitle(
-                    stringResource(R.string.catastrophes_in_order),
-                    Modifier.padding(top = Space.s2, bottom = Space.s3),
-                    hint = stringResource(R.string.third_ends),
+    // Handwritten, as a Box measures its list before the button on top of it: the button goes first, so the list has its
+    // room from the first frame. Without it the list would seem to fit, and its place would be cut short.
+    Layout(
+        {
+            MatchList(match, actions, editing, scroll, collapse, { buttonRoom.intValue + messageRoom() }, onEditing)
+            // Sticky at the bottom, the list fading out behind it.
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Brush.verticalGradient(0f to Color.Transparent, 0.3f to theme.surface))
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(start = Space.s5, end = Space.s5, top = Space.s3, bottom = Space.s4),
+                Alignment.Center,
+            ) {
+                ForwardButton(
+                    stringResource(R.string.build_piles),
+                    onBuildPiles,
+                    Modifier.widthIn(max = MaxWidth.content),
                 )
             }
-            match.catastrophes.forEachIndexed { slot, catastrophe ->
-                fullWidth("slot $slot") {
-                    CatastropheSlot(slot, catastrophe, Modifier.padding(bottom = Space.s4)) {
-                        actions.pickCatastrophe(slot)
-                    }
-                }
-            }
-            if (match.scoredSetNames.isNotEmpty()) {
-                fullWidth("notice") {
-                    InfoLine(
-                        resources.getQuantityString(
-                            R.plurals.scored_sets_notice,
-                            match.scoredSetNames.size,
-                            match.scoredSetNames.joinToString(),
-                        ),
-                        Modifier.padding(top = Space.s1),
-                    )
-                }
-            }
-        }
-        // Sticky at the bottom, the list fading out behind it.
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .onSizeChanged { footer = with(density) { it.height.toDp() } }
-                .background(Brush.verticalGradient(0f to Color.Transparent, 0.3f to theme.surface))
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(start = Space.s5, end = Space.s5, top = Space.s3, bottom = Space.s4),
-            Alignment.Center,
-        ) {
-            ForwardButton(stringResource(R.string.build_piles), onBuildPiles, Modifier.widthIn(max = MaxWidth.content))
+        },
+        Modifier.fillMaxSize(),
+    ) { (list, button), constraints ->
+        val over = button.measure(constraints.copy(minHeight = 0))
+        buttonRoom.intValue = over.height
+        val under = list.measure(constraints)
+        layout(under.width, under.height) {
+            under.place(0, 0)
+            over.place(0, under.height - over.height)
         }
     }
 }
 
-private fun LazyGridScope.fullWidth(
-    key: String,
-    content: @Composable () -> Unit,
-) = item(key = key, span = { GridItemSpan(maxLineSpan) }) {
-    Box(Modifier.animateItem(Motion.spec(), Motion.spec(), Motion.spec())) { content() }
-}
-
-// Keys that follow each player through what the Match step does to the list (a player added at the end, one edited,
-// one removed), so a token animates as itself. Anything else, like another game, gets new keys.
 @Composable
-private fun rememberPlayerKeys(players: List<SavedPlayer>): List<Int> {
-    val state = remember { PlayerKeys(players) }
-    return state.update(players)
-}
-
-private class PlayerKeys(
-    private var players: List<SavedPlayer>,
+private fun MatchList(
+    match: MatchState,
+    actions: MatchActions,
+    editing: Editing?,
+    scroll: ScrollState,
+    collapse: HeaderCollapse,
+    // Kept clear at the end.
+    room: () -> Int,
+    onEditing: (Editing) -> Unit,
 ) {
-    private var next = players.size
-    private var keys = players.indices.toList()
-
-    fun update(now: List<SavedPlayer>): List<Int> {
-        if (now == players) return keys
-        val changed = now.indices.count { it >= players.size || now[it] != players[it] }
-        keys =
-            when {
-                now.size == players.size + 1 && now.take(players.size) == players -> {
-                    keys + next++
-                }
-
-                now.size == players.size - 1 -> {
-                    val gone = players.indices.first { it >= now.size || players[it] != now[it] }
-                    keys.filterIndexed { i, _ -> i != gone }
-                }
-
-                now.size == players.size && changed <= 1 -> {
-                    keys
-                }
-
-                else -> {
-                    now.map { next++ }
-                }
-            }
-        players = now
-        return keys
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(scroll)
+            .then(with(collapse) { Modifier.page() })
+            .wrapContentWidth()
+            .widthIn(max = MaxWidth.content)
+            .fillMaxWidth()
+            .padding(horizontal = Space.s5, vertical = Space.s4),
+    ) {
+        SectionTitle(
+            stringResource(R.string.who_played),
+            Modifier.padding(top = Space.s1, bottom = Space.s3),
+            hint = stringResource(R.string.clockwise),
+        )
+        PlayerTable(
+            match.players,
+            (editing as? Editing.Existing)?.id,
+            onPlayer = { onEditing(Editing.Existing(it)) },
+            onAdd = { onEditing(Editing.New) },
+            Modifier.padding(top = Space.s1, bottom = Space.s3),
+        )
+        AnimatedVisibility(
+            match.players.size < MIN_PLAYERS,
+            enter = expandVertically(Motion.spec()) + fadeIn(Motion.spec()),
+            exit = shrinkVertically(Motion.spec()) + fadeOut(Motion.spec()),
+        ) {
+            BasicText(
+                stringResource(R.string.at_least_two_players),
+                Modifier.padding(bottom = Space.s3),
+                style = AtlasTypography.bodySm.copy(color = AtlasTheme.colors.onSurfaceVariant),
+            )
+        }
+        SectionTitle(
+            stringResource(R.string.catastrophes_in_order),
+            Modifier.padding(top = Space.s2, bottom = Space.s3),
+            hint = stringResource(R.string.third_ends),
+        )
+        match.catastrophes.forEachIndexed { slot, catastrophe ->
+            CatastropheSlot(slot, catastrophe, Modifier.padding(bottom = Space.s4)) { actions.pickCatastrophe(slot) }
+        }
+        if (match.scoredSetNames.isNotEmpty()) {
+            InfoLine(
+                LocalResources.current.getQuantityString(
+                    R.plurals.scored_sets_notice,
+                    match.scoredSetNames.size,
+                    match.scoredSetNames.joinToString(),
+                ),
+                Modifier.padding(top = Space.s1),
+            )
+        }
+        Spacer(Modifier.layout { _, _ -> layout(0, room()) {} })
     }
 }
 
@@ -417,11 +428,7 @@ private fun CatastropheSlot(
 ) {
     val theme = AtlasTheme.colors
     val ends = slot == CATASTROPHES - 1
-    val name = catastrophe?.name ?: stringResource(R.string.pick_catastrophe)
-    val worldsEnd = stringResource(R.string.worlds_end)
-    val description =
-        listOfNotNull(stringResource(R.string.catastrophe_slot, slot + 1), worldsEnd.takeIf { ends }, name)
-            .joinToString(", ")
+    val description = spokenCatastrophe(slot, catastrophe?.name ?: stringResource(R.string.pick_catastrophe))
     val interactions = remember { MutableInteractionSource() }
     val sink = pressSink(interactions, Shadow.stickerLg)
     // The label reaches into the row as far as large text makes it taller than its line at 100%.
@@ -458,7 +465,10 @@ private fun CatastropheSlot(
             }
         }
         if (ends) {
-            WorldsEndBadge(worldsEnd, Modifier.align(Alignment.TopEnd).offset(x = -Space.s4, y = -Space.s3))
+            WorldsEndBadge(
+                stringResource(R.string.worlds_end),
+                Modifier.align(Alignment.TopEnd).offset(x = -Space.s4, y = -Space.s3),
+            )
         }
     }
 }
@@ -512,7 +522,7 @@ internal val NoActions = MatchActions({ _, _ -> }, { _, _, _ -> }, {}, {})
 
 private val SampleMatch =
     MatchState(
-        SamplePlayers.take(3),
+        SamplePlayers,
         SampleCatastrophes,
         PlayerCard.entries.map(::sampleGenePool),
         listOf("Classic"),
@@ -537,6 +547,23 @@ internal fun GameMatchPreview() =
 @Preview(fontScale = 2f)
 @Composable
 internal fun GameMatchLargeTextPreview() = GameMatchPreview()
+
+@PreviewLightDark
+@Composable
+internal fun GameNotSavedPreview() =
+    AtlasTheme {
+        BlankCardImages {
+            GameContent(
+                GameStep.Match,
+                {},
+                {},
+                stringResource(R.string.game_today, sampleTime()),
+                SampleMatch,
+                NoActions,
+                message = { _, modifier -> MessageSticker(stringResource(R.string.game_not_saved), {}, modifier) },
+            )
+        }
+    }
 
 @PreviewLightDark
 @Composable

@@ -1,19 +1,21 @@
 package dev.nycocado.atlas.scoring
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -30,15 +32,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.CardKind
-import dev.nycocado.atlas.card.CardLanguage
-import dev.nycocado.atlas.card.CardTranslations
 import dev.nycocado.atlas.card.Catastrophe
 import dev.nycocado.atlas.compendium.CardMargin
 import dev.nycocado.atlas.compendium.CellGapAcross
@@ -47,12 +53,11 @@ import dev.nycocado.atlas.compendium.CompendiumFilter
 import dev.nycocado.atlas.compendium.GridSidePadding
 import dev.nycocado.atlas.compendium.SearchField
 import dev.nycocado.atlas.compendium.filterCompendium
-import dev.nycocado.atlas.compendium.rememberHeaderCollapse
 import dev.nycocado.atlas.compendium.tiltAt
 import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.CardThumb
 import dev.nycocado.atlas.ui.component.TitleHeader
-import dev.nycocado.atlas.ui.component.collapsing
+import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
@@ -64,23 +69,19 @@ import dev.nycocado.atlas.ui.theme.Stroke
 fun CatastrophePickerScreen(
     viewModel: GameViewModel,
     slot: Int,
-    translations: CardTranslations,
-    language: CardLanguage,
     onBack: () -> Unit,
 ) {
     val game by viewModel.game.collectAsStateWithLifecycle()
-    val library by viewModel.library.collectAsStateWithLifecycle()
+    val cards by viewModel.cards.collectAsStateWithLifecycle()
+    LeaveWithoutGame(game, onBack)
     val search = rememberTextFieldState()
-    // Searched as the compendium searches: printed name or card language, accents aside, typos forgiven.
+    // Searched as the compendium searches: every language, accents aside, typos forgiven.
     val shown =
-        library.cards
+        cards
+            .filterCompendium(CompendiumFilter(CardKind.Catastrophe, search.text.toString(), sets = scoredSets))
             .orEmpty()
-            .filterCompendium(
-                CompendiumFilter(CardKind.Catastrophe, search.text.toString(), sets = scoredSets),
-                translations,
-                language,
-            ).filterIsInstance<Catastrophe>()
-            .map { it.named(translations, language) }
+            .filterIsInstance<Catastrophe>()
+            .map { it.named(cards) }
     // The screen leaves after a pick; a second tap while it fades out must not replace the first.
     var picked by remember { mutableStateOf(false) }
     CatastrophePicker(
@@ -96,6 +97,7 @@ fun CatastrophePickerScreen(
         },
         onBack = onBack,
         search = search,
+        loading = cards.loading,
     )
 }
 
@@ -109,8 +111,8 @@ internal fun ordinal(slot: Int) =
         },
     )
 
-// The catastrophes to pick from, as the compendium shows cards. The ones the game has in another slot are faded and
-// can't be picked.
+// The catastrophes to pick from, as the compendium shows cards. The ones the game has in another slot say so: picking one
+// swaps the two, or moves it when this slot is empty.
 @Composable
 internal fun CatastrophePicker(
     slot: Int,
@@ -121,11 +123,13 @@ internal fun CatastrophePicker(
     onPick: (String) -> Unit,
     onBack: () -> Unit,
     search: TextFieldState = rememberTextFieldState(),
+    // The cards are loading, so none shows yet.
+    loading: Boolean = false,
 ) {
     val theme = AtlasTheme.colors
     val navigation = WindowInsets.navigationBars.asPaddingValues()
     val grid = rememberLazyGridState()
-    val collapse = rememberHeaderCollapse { grid.canScrollForward }
+    val collapse = rememberHeaderCollapse(grid, loaded = !loading)
     Column(Modifier.fillMaxSize().background(theme.surface).nestedScroll(collapse)) {
         TitleHeader(
             stringResource(R.string.nth_catastrophe, ordinal(slot)),
@@ -134,9 +138,11 @@ internal fun CatastrophePicker(
                     if (slot == CATASTROPHES - 1) R.string.pick_the_one_that_ended else R.string.pick_the_one_that_came,
                 ),
             onBack = onBack,
-            collapsed = collapse::fraction,
+            collapse = collapse,
+            // As the compendium's.
+            bandGap = 6.dp,
         ) {
-            // The search stays as the header collapses, spaced as the compendium's: the gap before the band goes with it.
+            // The search stays as the header collapses, spaced as the compendium's.
             Box(
                 Modifier.fillMaxWidth().padding(start = Space.s5, end = Space.s5, bottom = Space.s3),
                 Alignment.Center,
@@ -148,7 +154,6 @@ internal fun CatastrophePicker(
                     placeholder = stringResource(R.string.search_catastrophe),
                 )
             }
-            Spacer(Modifier.collapsing(collapse::fraction).height(6.dp))
         }
         Box(Modifier.weight(1f).fillMaxWidth(), Alignment.TopCenter) {
             LazyVerticalGrid(
@@ -162,18 +167,15 @@ internal fun CatastrophePicker(
                         top = Space.s5 - CardMargin,
                         bottom = navigation.calculateBottomPadding() + Space.s5,
                     ),
-                horizontalArrangement =
-                    androidx.compose.foundation.layout.Arrangement
-                        .spacedBy(CellGapAcross),
-                verticalArrangement =
-                    androidx.compose.foundation.layout.Arrangement
-                        .spacedBy(CellGapDown),
+                horizontalArrangement = Arrangement.spacedBy(CellGapAcross),
+                verticalArrangement = Arrangement.spacedBy(CellGapDown),
             ) {
                 itemsIndexed(catastrophes, key = { _, it -> it.id }) { index, catastrophe ->
                     val usedAt = picked.indexOf(catastrophe.id).takeIf { it >= 0 && it != slot }
                     PickerCard(
                         catastrophe,
                         usedAt,
+                        moves = picked.getOrNull(slot) == null,
                         tiltAt(index),
                         Modifier.animateItem(Motion.spec(), Motion.spec(), Motion.spec()),
                     ) {
@@ -190,6 +192,8 @@ private fun PickerCard(
     catastrophe: NamedCatastrophe,
     // The slot the game already has it in.
     usedAt: Int?,
+    // Picking a card of another slot leaves that one empty.
+    moves: Boolean,
     tilt: Float,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
@@ -206,22 +210,68 @@ private fun PickerCard(
             description,
             tilt,
             onClick,
-            enabled = usedAt == null,
-            fade = if (usedAt != null) 0.4f else 1f,
+            onClickLabel =
+                when {
+                    usedAt == null -> null
+                    moves -> stringResource(R.string.move_catastrophe)
+                    else -> stringResource(R.string.swap_catastrophes)
+                },
         )
         if (already != null) {
-            BasicText(
-                stringResource(R.string.already_slot, already),
+            // Over the card's top edge. One that large text makes taller grows up, clear of the name printed on the card.
+            SlotChip(
+                already,
                 Modifier
-                    .offset(Space.s2, Space.s2)
-                    .background(theme.inverseSurface, CircleShape)
-                    .border(Stroke.thin, theme.outline, CircleShape)
-                    .padding(horizontal = Space.s2, vertical = 2.dp),
-                style = AtlasTypography.labelSm.copy(color = theme.onInverseSurface),
+                    .padding(start = Space.s1)
+                    .layout { measurable, constraints ->
+                        val chip = measurable.measure(constraints)
+                        val up = maxOf(CardMargin.roundToPx(), chip.height - ChipReach.roundToPx())
+                        layout(chip.width, chip.height) { chip.place(0, -up) }
+                    }
+                    // The card's description already says it.
+                    .clearAndSetSemantics {},
             )
         }
     }
 }
+
+// Which slot already has the card, always on one line: the whole sentence where it fits, only the slot where it doesn't.
+@Composable
+internal fun SlotChip(
+    ordinal: String,
+    modifier: Modifier = Modifier,
+) = BoxWithConstraints(modifier) {
+    val theme = AtlasTheme.colors
+    val style = AtlasTypography.labelSm.copy(color = theme.onSurface)
+    val sentence = stringResource(R.string.already_slot, ordinal)
+    val width = rememberTextMeasurer().measure(sentence, style, maxLines = 1, softWrap = false).size.width
+    val fits = with(LocalDensity.current) { width <= constraints.maxWidth - ChipWithoutText.roundToPx() }
+    Row(
+        Modifier
+            .background(theme.surfaceSticker, CircleShape)
+            .border(Stroke.thin, theme.outline, CircleShape)
+            .padding(start = ChipStart, end = ChipEnd, top = Space.s1, bottom = Space.s1),
+        horizontalArrangement = Arrangement.spacedBy(ChipGap),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            painterResource(R.drawable.ic_swap),
+            null,
+            Modifier.size(ChipIcon),
+            colorFilter = ColorFilter.tint(theme.onSurface),
+        )
+        BasicText(if (fits) sentence else ordinal, style = style, maxLines = 1, softWrap = false)
+    }
+}
+
+// How far down the card the chip goes at most: the printed name starts just below.
+private val ChipReach = 22.dp
+
+private val ChipStart = 9.dp
+private val ChipEnd = 11.dp
+private val ChipGap = 5.dp
+private val ChipIcon = 14.dp
+private val ChipWithoutText = ChipStart + ChipIcon + ChipGap + ChipEnd
 
 @PreviewLightDark
 @Composable

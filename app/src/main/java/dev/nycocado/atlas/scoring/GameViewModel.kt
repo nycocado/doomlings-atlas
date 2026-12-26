@@ -1,90 +1,50 @@
 package dev.nycocado.atlas.scoring
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.serialization.saved
-import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.nycocado.atlas.card.CardLibrary
-import dev.nycocado.atlas.card.CardRepository
-import kotlinx.coroutines.flow.MutableStateFlow
+import dev.nycocado.atlas.card.CardSource
+import dev.nycocado.atlas.card.CardsInLanguage
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
 import javax.inject.Inject
-import kotlin.time.Clock
 
-@Serializable
-enum class GameStep { Match, Piles, Result }
-
+// Keeps nothing of its own, so each scoring screen can have one: the game and the cards belong to their owners.
 @HiltViewModel
 class GameViewModel
     @Inject
     constructor(
-        repository: CardRepository,
-        private val store: GameStore,
-        savedState: SavedStateHandle,
+        source: CardSource,
+        private val inProgress: GameInProgress,
     ) : ViewModel() {
-        private val mutableLibrary = MutableStateFlow(CardLibrary.loading)
-        val library: StateFlow<CardLibrary> = mutableLibrary.asStateFlow()
-
-        private val mutableGame = MutableStateFlow(store.load())
+        val cards: StateFlow<CardsInLanguage> = source.cards
 
         // null with no game in progress.
-        val game: StateFlow<SavedGame?> = mutableGame.asStateFlow()
+        val game: StateFlow<SavedGame?> = inProgress.game
 
-        private var savedStep by savedState.saved { GameStep.Match }
-        private val mutableStep = MutableStateFlow(savedStep)
-        val step: StateFlow<GameStep> = mutableStep.asStateFlow()
+        val saveFailureUntold: StateFlow<Boolean> = inProgress.failureUntold
 
-        init {
-            viewModelScope.launch { mutableLibrary.value = repository.library() }
-        }
+        fun saveFailureTold() = inProgress.failureTold()
 
-        fun openStep(step: GameStep) {
-            mutableStep.value = step
-            savedStep = step
-        }
+        fun openStep(step: GameStep) = inProgress.change { it.copy(step = step) }
 
-        // Replaces any game in progress.
-        fun startGame() {
-            openStep(GameStep.Match)
-            save(SavedGame(startedAt = Clock.System.now()))
-        }
+        fun startGame() = inProgress.start()
 
-        // A game left without a player or a catastrophe is no game: it goes, file and all.
-        fun dropUntouchedGame() {
-            if (mutableGame.value?.untouched == true) {
-                mutableGame.value = null
-                store.clear()
-            }
-        }
+        fun dropUntouchedGame() = inProgress.dropIfUntouched()
 
         fun addPlayer(
             name: String,
             genePool: String,
-        ) = update { it.withPlayer(SavedPlayer(name, genePool)) }
+        ) = inProgress.change { it.withPlayer(name, genePool) }
 
         fun editPlayer(
-            index: Int,
+            id: Int,
             name: String,
             genePool: String,
-        ) = update { it.editPlayer(index, SavedPlayer(name, genePool)) }
+        ) = inProgress.change { it.editPlayer(id, name, genePool) }
 
-        fun removePlayer(index: Int) = update { it.removePlayer(index) }
+        fun removePlayer(id: Int) = inProgress.change { it.removePlayer(id) }
 
         fun pickCatastrophe(
             slot: Int,
             id: String,
-        ) = update { it.pickCatastrophe(slot, id) }
-
-        private fun update(transform: (SavedGame) -> SavedGame) {
-            mutableGame.value?.let { save(transform(it)) }
-        }
-
-        private fun save(game: SavedGame) {
-            mutableGame.value = game
-            store.save(game)
-        }
+        ) = inProgress.change { it.pickCatastrophe(slot, id) }
     }

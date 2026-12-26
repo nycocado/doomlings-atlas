@@ -5,7 +5,6 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import dev.nycocado.atlas.scoring.GameStoreModule
 import dev.nycocado.atlas.scoring.SavedGame
-import dev.nycocado.atlas.scoring.SavedPlayer
 import dev.nycocado.atlas.update.ApkDownloads
 import dev.nycocado.atlas.update.SampleUpdate
 import org.junit.Assert.assertEquals
@@ -69,10 +68,7 @@ class BackupRulesTest {
 
     // The game as saved, with the two copies AtomicFile keeps while it writes: .new from Android 11, .bak before.
     private fun gameFiles(): List<File> {
-        GameStoreModule
-            .gameStore(
-                context,
-            ).save(SavedGame(listOf(SavedPlayer("Ana", "classic/gene-pools/blue")), listOf(null)))
+        GameStoreModule.gameStore(context).save(SavedGame().withPlayer("Ana", "classic/gene-pools/blue"))
         val saved =
             context.filesDir
                 .walk()

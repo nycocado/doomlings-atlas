@@ -15,20 +15,22 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,6 +39,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -55,16 +59,14 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import dev.nycocado.atlas.R
-import dev.nycocado.atlas.card.CardLanguage
-import dev.nycocado.atlas.card.CardTranslations
 import dev.nycocado.atlas.card.cardImage
 import dev.nycocado.atlas.compendium.RailMinWidth
-import dev.nycocado.atlas.compendium.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.Dock
 import dev.nycocado.atlas.ui.component.PlayerToken
 import dev.nycocado.atlas.ui.component.TitleHeader
 import dev.nycocado.atlas.ui.component.TokenSize
+import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
@@ -87,8 +89,6 @@ data class GameSummary(
 @Composable
 fun ScoreHomeScreen(
     viewModel: GameViewModel,
-    translations: CardTranslations,
-    language: CardLanguage,
     dockHighlight: Float,
     // The dock as the compendium's: a rail exactly when the compendium has one.
     dockRail: Boolean,
@@ -98,9 +98,10 @@ fun ScoreHomeScreen(
     onOpenGame: () -> Unit,
 ) {
     val game by viewModel.game.collectAsStateWithLifecycle()
-    val step by viewModel.step.collectAsStateWithLifecycle()
-    val library by viewModel.library.collectAsStateWithLifecycle()
+    val cards by viewModel.cards.collectAsStateWithLifecycle()
+    val library = cards.library
     val resources = LocalResources.current
+    val now = nowOnResume()
     // Back from the flow, a game started and left untouched goes, once the home has settled: a back gesture shows the
     // home while it runs, and the player can still cancel it.
     LifecycleResumeEffect(Unit) {
@@ -114,10 +115,10 @@ fun ScoreHomeScreen(
                     PlayerEntry(player, library.scoredGenePools.find { pool -> pool.id == player.genePool })
                 },
                 it.catastrophes.map { id ->
-                    library.scoredCatastrophes.find { c -> c.id == id }?.named(translations, language)
+                    library.scoredCatastrophes.find { c -> c.id == id }?.named(cards)
                 },
-                step,
-                it.startedAt?.let { started -> gameStarted(resources, started) },
+                it.step,
+                it.startedAt?.let { started -> gameStarted(resources, started, now) },
             )
         },
         library.scoredSetNames,
@@ -129,8 +130,9 @@ fun ScoreHomeScreen(
             onOpenGame()
         },
         onContinue = onOpenGame,
-        loading = library.cards == null,
+        loading = cards.loading,
         rail = dockRail,
+        message = { covered, modifier -> GameNotSaved(viewModel, covered, modifier) },
     )
 }
 
@@ -150,18 +152,21 @@ fun ScoreHomeContent(
     confirmingAtStart: Boolean = false,
     // null decides by the screen's own width, as the compendium does alone.
     rail: Boolean? = null,
+    // Over the page, clear of the dock with the modifier it gets.
+    message: @Composable (covered: Boolean, modifier: Modifier) -> Unit = { _, _ -> },
 ) {
     val theme = AtlasTheme.colors
     var confirming by rememberSaveable { mutableStateOf(confirmingAtStart) }
     val scroll = rememberScrollState()
-    val collapse = rememberHeaderCollapse { scroll.canScrollForward }
+    var messageRoom by remember { mutableIntStateOf(0) }
+    val collapse = rememberHeaderCollapse(scroll, loaded = !loading)
     BoxWithConstraints(Modifier.fillMaxSize().background(theme.surface)) {
         val rail = rail ?: (maxWidth >= RailMinWidth)
         val dock: @Composable (Modifier) -> Unit = {
             Dock(dockHighlight, onCardsClick, onScoreClick, it, vertical = rail)
         }
         Column(Modifier.fillMaxSize().nestedScroll(collapse)) {
-            TitleHeader(stringResource(R.string.score_title), collapsed = collapse::fraction)
+            TitleHeader(stringResource(R.string.score_title), collapse = collapse)
             Row(Modifier.weight(1f)) {
                 if (rail) {
                     Box(
@@ -172,33 +177,42 @@ fun ScoreHomeContent(
                         Alignment.Center,
                     ) { dock(Modifier) }
                 }
-                BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
-                    val page = maxHeight
-                    Column(
-                        Modifier.fillMaxSize().verticalScroll(scroll),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        // At least the page's height, so the invitation can keep its button down by the dock and
-                        // scroll only when it doesn't fit. The bottom gap and the dock's own make the compendium's.
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    // No page while loading: an empty one would cut the place its scroll comes back to.
+                    if (!loading) {
                         Column(
                             Modifier
+                                .fillMaxSize()
+                                .verticalScroll(scroll)
+                                // The invitation keeps its button down by the dock, and scrolls only when it doesn't fit.
+                                .then(
+                                    with(collapse) {
+                                        Modifier.page(if (summary == null) Alignment.Bottom else Alignment.Top)
+                                    },
+                                ).wrapContentWidth()
                                 .widthIn(max = MaxWidth.compact)
                                 .fillMaxWidth()
-                                .heightIn(min = page)
+                                // The bottom gap and the dock's own make the compendium's.
                                 .padding(start = Space.s5, end = Space.s5, top = Space.s4, bottom = Space.s3),
                         ) {
-                            when {
-                                loading -> {}
-
-                                summary == null -> {
-                                    Invitation(scoredSetNames, onNewGame)
-                                }
-
-                                else -> {
-                                    Summary(summary, onContinue) { confirming = true }
-                                }
+                            if (summary == null) {
+                                Invitation(scoredSetNames, onNewGame)
+                            } else {
+                                Summary(summary, onContinue) { confirming = true }
                             }
+                            // The page's end scrolls clear of the message while it shows.
+                            Spacer(Modifier.layout { _, _ -> layout(0, messageRoom) {} })
                         }
+                    }
+                    Box(Modifier.align(Alignment.BottomCenter).onSizeChanged { messageRoom = it.height }) {
+                        message(
+                            confirming,
+                            if (rail) {
+                                Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = Space.s4)
+                            } else {
+                                Modifier
+                            },
+                        )
                     }
                 }
             }
@@ -329,7 +343,7 @@ private fun Summary(
                                 entry.player.name,
                                 entry.player.genePool,
                                 entry.genePool?.image,
-                                entry.player.name,
+                                entry.spoken(),
                                 Modifier.fillMaxWidth(),
                                 size = TokenSize.summary,
                             )
@@ -361,10 +375,11 @@ private fun Minis(catastrophes: List<NamedCatastrophe?>) {
     Layout(
         content = {
             catastrophes.forEachIndexed { slot, catastrophe ->
+                val spoken = spokenCatastrophe(slot, catastrophe?.name ?: stringResource(R.string.catastrophe_missing))
                 Box(
                     Modifier
                         .rotate(MiniTilts[slot % MiniTilts.size])
-                        .semantics { contentDescription = catastrophe?.name ?: "" },
+                        .semantics { contentDescription = spoken },
                 ) {
                     if (catastrophe == null) {
                         EmptyCardPlace(MiniWidth, MiniHeight)
@@ -380,7 +395,8 @@ private fun Minis(catastrophes: List<NamedCatastrophe?>) {
                     }
                 }
             }
-            WorldsEndBadge(worldsEnd, small = true, tilt = -4f)
+            // The last card already says it.
+            WorldsEndBadge(worldsEnd, Modifier.clearAndSetSemantics {}, small = true, tilt = -4f)
         },
         modifier = Modifier.fillMaxWidth().padding(bottom = Space.s2),
     ) { measurables, constraints ->
@@ -505,7 +521,9 @@ internal val SamplePlayers =
         "Bruno" to PlayerCard.Orange,
         "Carla" to PlayerCard.Pink,
         "Duda" to PlayerCard.Green,
-    ).map { (name, card) -> PlayerEntry(SavedPlayer(name, "classic/gene-pools/${card.key}"), sampleGenePool(card)) }
+    ).mapIndexed { i, (name, card) ->
+        PlayerEntry(SavedPlayer(i, name, "classic/gene-pools/${card.key}"), sampleGenePool(card))
+    }
 
 // Names and first effects from assets/doomlings/classic/cards.json.
 internal val SampleCatastrophes =
@@ -546,6 +564,28 @@ internal fun ScoreHomeSummaryPreview() =
                 {},
                 {},
                 {},
+            )
+        }
+    }
+
+@PreviewLightDark
+@Composable
+internal fun ScoreHomeNotSavedPreview() =
+    AtlasTheme {
+        BlankCardImages {
+            ScoreHomeContent(
+                GameSummary(
+                    SamplePlayers,
+                    SampleCatastrophes,
+                    GameStep.Match,
+                    stringResource(R.string.started_today, sampleTime()),
+                ),
+                listOf("Classic"),
+                1f,
+                {},
+                {},
+                {},
+                message = { _, modifier -> MessageSticker(stringResource(R.string.game_not_saved), {}, modifier) },
             )
         }
     }
