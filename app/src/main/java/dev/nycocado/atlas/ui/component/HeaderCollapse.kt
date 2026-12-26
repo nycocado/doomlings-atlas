@@ -1,0 +1,242 @@
+package dev.nycocado.atlas.ui.component
+
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.lazy.grid.LazyGridLayoutInfo
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.dp
+import dev.nycocado.atlas.ui.theme.Motion
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+private val CollapseDistance = 96.dp
+
+// The collapse of the header over content, a lazy grid or a page (HeaderCollapse.page), kept across recreation; null
+// while nothing under the header scrolls. The header reads from the content all it needs: it collapses only while the
+// content can scroll on, and opens by itself once the content fits under it.
+@Composable
+internal fun rememberHeaderCollapse(
+    content: ScrollableState?,
+    // Whether the content is there. Until then little or nothing shows, which would count as content that fits.
+    loaded: Boolean,
+    initial: Float = 0f,
+): HeaderCollapse {
+    val distance = with(LocalDensity.current) { CollapseDistance.toPx() }
+    val collapse =
+        rememberSaveable(distance, saver = HeaderCollapse.saver(distance)) { HeaderCollapse(distance, initial) }
+    collapse.content = content
+    collapse.loaded = loaded
+    LaunchedEffect(collapse) {
+        snapshotFlow { collapse.closedOverContentThatFits }.filter { it }.collect {
+            // Content that has just loaded is only measured by the end of the frame.
+            withFrameNanos {}
+            if (collapse.closedOverContentThatFits) collapse.expand()
+        }
+    }
+    return collapse
+}
+
+// Collapses the header as the content scrolls down and expands it once the content is back at the top. Handwritten:
+// Material 3's collapsing app bars come with their own TopAppBar, and the design system is our own (ADR 0006).
+@Stable
+internal class HeaderCollapse(
+    // How far the content's scroll takes to collapse the header, in pixels.
+    private val distance: Float = 1f,
+    initial: Float = 0f,
+    rail: Boolean = false,
+) : NestedScrollConnection {
+    private var collapsed by mutableFloatStateOf(initial * distance)
+
+    internal var content by mutableStateOf<ScrollableState?>(null)
+    internal var loaded by mutableStateOf(true)
+
+    // The one animation of the header, which a drag stops.
+    private var moving: Job? = null
+
+    // The height each part that collapses gives to the content, written as the header is laid out, before the content.
+    private var titleGives by mutableIntStateOf(0)
+    private var bandGives by mutableIntStateOf(0)
+    private val given get() = titleGives + bandGives
+
+    private var pageHeight by mutableIntStateOf(0)
+
+    // The rail layout's header is a single row with nothing to collapse, so it neither collapses nor scrolls along. The
+    // list scrolls without it, so on leaving that layout the header takes at once the state the stacked layout keeps:
+    // expanded only with the list at the top.
+    var rail by mutableStateOf(rail)
+        private set
+
+    companion object {
+        // As a fraction, because the density can change before it is read back and the distance with it. With the layout
+        // it was in, so a rotation out of the rail layout still counts as leaving it.
+        fun saver(distance: Float) =
+            listSaver<HeaderCollapse, Any>(
+                { listOf(it.collapsed / it.distance, it.rail) },
+                { HeaderCollapse(distance, (it[0] as Float).coerceIn(0f, 1f), it[1] as Boolean) },
+            )
+    }
+
+    // Called before each frame's layout.
+    fun layout(rail: Boolean) {
+        if (this.rail && !rail) collapsed = if (content.atTop) 0f else distance
+        this.rail = rail
+    }
+
+    fun fraction() = if (rail) 0f else collapsed / distance
+
+    // Content that fits only because the header collapsed doesn't count: opening it would hide the end again.
+    val closedOverContentThatFits get() = loaded && fraction() > 0f && content.fits()
+
+    private fun ScrollableState?.fits() =
+        when (this) {
+            null -> {
+                true
+            }
+
+            // Not before it is measured.
+            is LazyGridState -> {
+                layoutInfo.viewportSize.height > 0 && atTop && !canScrollForward && layoutInfo.roomLeft >= given
+            }
+
+            is ScrollState -> {
+                pageHeight in 1..viewportSize - given
+            }
+
+            else -> {
+                unreadable()
+            }
+        }
+
+    // For the content of a page, right after its verticalScroll: at least as tall as the room under the open header, so
+    // the page can keep something down at its end. That it stops at the open header's room is how the header knows its
+    // height: the scroll state counts the room left over as content. While the header is closed that room is taller, and
+    // align says where the content stays in it.
+    fun Modifier.page(align: Alignment.Vertical = Alignment.Top) =
+        layout { measurable, constraints ->
+            val content =
+                measurable.measure(constraints.copy(minHeight = (constraints.minHeight - given).coerceAtLeast(0)))
+            pageHeight = content.height
+            val height = maxOf(content.height, constraints.minHeight)
+            layout(content.width, height) { content.place(0, align.align(content.height, height)) }
+        }
+
+    // Scrolling the content from code bypasses nested scrolling, so the header is expanded explicitly.
+    suspend fun expand() {
+        if (collapsed > 0f) moveTo(0f)
+    }
+
+    // In a job of its own, so that stopping it doesn't cancel the caller.
+    private suspend fun moveTo(end: Float) =
+        coroutineScope {
+            moving?.cancel()
+            moving = launch { animate(collapsed, end, animationSpec = Motion.spec()) { value, _ -> collapsed = value } }
+        }
+
+    private fun drag(by: Float) {
+        if (by == 0f) return
+        moving?.cancel()
+        collapsed += by
+    }
+
+    // The header's title row. When it shares its box with something that stays, height gives its part of the box.
+    fun Modifier.collapsingTitle(height: (Int) -> Int = { it }) = collapsing(height) { titleGives = it }
+
+    fun Modifier.collapsingBand() = collapsing({ it }) { bandGives = it }
+
+    // Cuts off the top of a part as the header collapses, sliding the rest up. Read at layout, so scrolling skips
+    // recomposition.
+    private fun Modifier.collapsing(
+        // The part of the height that collapses.
+        height: (Int) -> Int,
+        gives: (Int) -> Unit,
+    ) = clipToBounds().layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        val hidden = (height(placeable.height) * fraction()).roundToInt()
+        gives(hidden)
+        layout(placeable.width, placeable.height - hidden) { placeable.place(0, -hidden) }
+    }
+
+    override fun onPreScroll(
+        available: Offset,
+        source: NestedScrollSource,
+    ): Offset {
+        if (rail || available.y >= 0 || !canScrollForward) return Offset.Zero
+        val used = minOf(-available.y, distance - collapsed)
+        drag(used)
+        return Offset(0f, -used)
+    }
+
+    override fun onPostScroll(
+        consumed: Offset,
+        available: Offset,
+        source: NestedScrollSource,
+    ): Offset {
+        if (rail || available.y <= 0) return Offset.Zero
+        val used = minOf(available.y, collapsed)
+        drag(-used)
+        return Offset(0f, used)
+    }
+
+    override suspend fun onPostFling(
+        consumed: Velocity,
+        available: Velocity,
+    ): Velocity {
+        when {
+            // The drag may have stopped it halfway.
+            closedOverContentThatFits -> {
+                moveTo(0f)
+            }
+
+            // Content that took all the room the header gave keeps it as it is: springing open would hide its end again.
+            !rail && collapsed > 0f && collapsed < distance && canScrollForward -> {
+                moveTo(if (collapsed < distance / 2) 0f else distance)
+            }
+        }
+        return Velocity.Zero
+    }
+
+    private val canScrollForward get() = content?.canScrollForward == true
+}
+
+// Read from the position, which is right from the start: canScrollBackward is false until the first measure, and a
+// header that should come back closed would open.
+private val ScrollableState?.atTop get() =
+    when (this) {
+        null -> true
+        is LazyGridState -> firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0
+        is ScrollState -> value == 0
+        else -> unreadable()
+    }
+
+private fun ScrollableState.unreadable(): Nothing = error("The header can't read a ${this::class.simpleName} yet")
+
+// Below the last row, for a grid that shows it.
+private val LazyGridLayoutInfo.roomLeft: Int
+    get() =
+        viewportEndOffset - afterContentPadding -
+            (visibleItemsInfo.maxOfOrNull { it.offset.y + it.size.height } ?: 0)

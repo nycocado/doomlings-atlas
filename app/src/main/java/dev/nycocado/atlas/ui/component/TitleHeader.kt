@@ -14,14 +14,15 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.ui.theme.AtlasTheme
@@ -29,31 +30,20 @@ import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
-import kotlin.math.roundToInt
-
-// Cuts off the top of the content as a header collapses, sliding the rest up. Read at layout, so scrolling skips
-// recomposition.
-internal fun Modifier.collapsing(
-    fraction: () -> Float,
-    // The part of the content's height that collapses.
-    height: (Int) -> Int = { it },
-) = clipToBounds().layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints)
-    val hidden = (height(placeable.height) * fraction()).roundToInt()
-    layout(placeable.width, placeable.height - hidden) { placeable.place(0, -hidden) }
-}
 
 // The dark header of a screen with a title: a back button where the screen was pushed, an eyebrow over the title, what
 // the screen keeps below them (steps, a search) and the sunset band. Its title row is as tall as a button whether one
-// is there or not, so every header has the same metrics. As it collapses (0 to 1), the title row and the band slide
+// is there or not, so every header has the same metrics. As it collapses, the title row and the band slide
 // away, the bottom corners straighten and what is below stays.
 @Composable
-fun TitleHeader(
+internal fun TitleHeader(
     title: String,
     modifier: Modifier = Modifier,
     eyebrow: String? = null,
     onBack: (() -> Unit)? = null,
-    collapsed: () -> Float = { 0f },
+    collapse: HeaderCollapse = remember { HeaderCollapse() },
+    // Between what stays and the band, gone with it.
+    bandGap: Dp = 0.dp,
     below: @Composable () -> Unit = {},
 ) {
     val theme = AtlasTheme.colors
@@ -61,7 +51,7 @@ fun TitleHeader(
         modifier
             .fillMaxWidth()
             .graphicsLayer {
-                val radius = Radius.lg.bottomStart.toPx(size, this) * (1 - collapsed())
+                val radius = Radius.lg.bottomStart.toPx(size, this) * (1 - collapse.fraction())
                 shape = RoundedCornerShape(0f, 0f, radius, radius)
                 clip = true
             }.background(theme.inverseSurface)
@@ -69,7 +59,7 @@ fun TitleHeader(
             // As the compendium's: this much stays above what remains once the title row has collapsed.
             .padding(top = Space.s2),
     ) {
-        Box(Modifier.collapsing(collapsed)) {
+        Box(with(collapse) { Modifier.collapsingTitle() }) {
             Row(
                 Modifier
                     .heightIn(min = Sizes.touchTarget)
@@ -105,7 +95,7 @@ fun TitleHeader(
             }
         }
         below()
-        SunsetBand(Modifier.collapsing(collapsed))
+        SunsetBand(with(collapse) { Modifier.collapsingBand() }.padding(top = bandGap))
     }
 }
 
@@ -117,6 +107,7 @@ internal fun TitleHeaderPreview() =
             TitleHeader("Score")
             TitleHeader("About", Modifier.padding(top = Space.s4), onBack = {})
             TitleHeader("New count", Modifier.padding(top = Space.s4), eyebrow = "Today's game · 2:32 PM", onBack = {})
-            TitleHeader("Half collapsed", Modifier.padding(top = Space.s4), onBack = {}, collapsed = { 0.5f })
+            TitleHeader("Half collapsed", Modifier.padding(top = Space.s4), onBack = {
+            }, collapse = remember { HeaderCollapse(initial = 0.5f) })
         }
     }
