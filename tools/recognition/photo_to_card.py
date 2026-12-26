@@ -8,6 +8,7 @@ JSON and Markdown, next to the detections and signals.
 """
 
 import argparse
+import functools
 import hashlib
 import json
 import os
@@ -48,11 +49,17 @@ def upright(corners):
     return orders[first], orders[first + 2]
 
 
+@functools.cache
+def name_reader(device):
+    """The reader and the name area of each card type, measured once for all detectors."""
+    read = nr.load_reader("easyocr", device)
+    return read, nr.name_areas(read, zs.load_cards())
+
+
 def read_signals(data, queries, corners, cards, setups, device, batch):
     """What every signal reads on the straightened cards. corners has 2 orientations per query, so each array has two
     rows per query, one after the other."""
-    read = nr.load_reader("easyocr", device)
-    areas = nr.name_areas(read, cards)
+    read, areas = name_reader(device)
     templates = pc.points_templates(cards)
     readings, points, patches = [], [], []
     for photo, both in zip(cd.photos(data, queries), corners):
