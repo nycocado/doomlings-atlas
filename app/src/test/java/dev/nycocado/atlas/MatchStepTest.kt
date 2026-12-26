@@ -2,6 +2,7 @@ package dev.nycocado.atlas
 
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -43,8 +44,10 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.times
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -72,9 +75,13 @@ import org.junit.Test
 import org.robolectric.annotation.Config
 import java.util.TimeZone
 import kotlin.math.absoluteValue
+import kotlin.math.sin
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
+
+// Room over a card for its chip.
+private val CARD_TOP = 60.dp
 
 private const val SHORT_PHONE = "w411dp-h640dp-xxhdpi"
 
@@ -347,16 +354,50 @@ class MatchStepTest : ScoreBehaviorTest() {
         assertEquals(string(R.string.move_catastrophe), compose.onNodeWithContentDescription(inTheFirst).tapLabel)
     }
 
-    private fun chipAt(fontScale: Float) =
+    private fun chipAt(
+        fontScale: Float,
+        // By default a card of the picker on a phone 360dp wide.
+        card: Dp = 151.dp,
+    ) =
         launchPastNotice().onActivity {
             it.setContent {
                 val density = LocalDensity.current
                 CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
-                    // As wide as a card of the picker on a phone 360dp wide.
-                    AtlasTheme { Box(Modifier.width(151.dp)) { SlotChip(string(R.string.ordinal_2)) } }
+                    AtlasTheme {
+                        Box(Modifier.padding(top = CARD_TOP).width(card)) { SlotChip(string(R.string.ordinal_2)) }
+                    }
                 }
             }
         }
+
+    // How far down a card the chip comes, below its text.
+    private fun SemanticsNodeInteraction.chipEnd() = getBoundsInRoot().bottom + 4.dp - CARD_TOP
+
+    // Where a print starts on a card tilted the most, as shares of the card's width measured on the art: how far down, and
+    // how far from the left, which the tilt lifts.
+    private fun Dp.printAt(
+        down: Float,
+        left: Float,
+    ) = this * down - this * (0.5f - left) * sin(Math.toRadians(2.5)).toFloat()
+
+    @Test
+    fun theChipStaysOffTheWordAndTheNamePrintedOnTheCard() {
+        // On phones 320, 360 and 411dp wide.
+        listOf(131.dp, 151.dp, 176.dp).forEach { card ->
+            chipAt(1f, card).use {
+                val word = card.printAt(down = 0.083f, left = 0.33f)
+                val end = compose.onNode(hasText(sentence) or hasText(string(R.string.ordinal_2))).chipEnd()
+                assertTrue("$end over the word at $word", end <= word)
+            }
+            chipAt(2f, card).use {
+                val name = card.printAt(down = 0.175f, left = 0.1f)
+                val end = text(R.string.ordinal_2).chipEnd()
+                assertTrue("$end over the name at $name", end <= name)
+                // Nor over the name of the card above.
+                assertTrue(text(R.string.ordinal_2).getBoundsInRoot().top - 4.dp >= CARD_TOP - 20.dp)
+            }
+        }
+    }
 
     private val sentence get() = context.getString(R.string.already_slot, string(R.string.ordinal_2))
 
@@ -508,6 +549,27 @@ class MatchStepTest : ScoreBehaviorTest() {
                 AtlasTheme { PlayerTable(players(), null, onPlayer, {}) }
             }
         }
+    }
+
+    @Test
+    fun theFreeSeatStaysOffTheTitleAsTheOnlyPlayerLeaves() {
+        openScore()
+        startGame()
+        addPlayer("Ana", R.string.gene_pool_blue)
+        token("Ana").performClick()
+        val title = text(R.string.who_played).getBoundsInRoot()
+        val resting = button(R.string.add_player).getBoundsInRoot().top
+
+        compose.mainClock.autoAdvance = false
+        compose.onNode(hasText(context.getString(R.string.remove_player, "Ana"))).performClick()
+        // The sheet leaves first, then the player.
+        repeat(80) {
+            compose.mainClock.advanceTimeByFrame()
+            val top = button(R.string.add_player).getBoundsInRoot().top
+            assertTrue("The free seat at $top, under a title that ends at ${title.bottom}", top >= resting - 1.dp)
+        }
+        compose.mainClock.autoAdvance = true
+        text(R.string.start_with_anyone).assertIsDisplayed()
     }
 
     @Test

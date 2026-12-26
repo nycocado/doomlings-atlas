@@ -261,7 +261,8 @@ private fun Seats(
                 val angle = turn(seats[i].turn.value)
                 it.place(
                     (centerX - across * sin(angle) - it.width / 2f).roundToInt(),
-                    (centerY + down * cos(angle) - token / 2f).roundToInt(),
+                    // A seat on its way around can be higher than the height animating beside it: never over the title.
+                    (centerY + down * cos(angle) - token / 2f).roundToInt().coerceAtLeast(0),
                 )
             }
         }
