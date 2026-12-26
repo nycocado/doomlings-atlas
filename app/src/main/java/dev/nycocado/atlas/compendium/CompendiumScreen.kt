@@ -199,8 +199,7 @@ fun CompendiumContent(
     val cells = results?.cells
     var drawn by remember { mutableStateOf(cells) }
     LaunchedEffect(cells) {
-        withFrameNanos {}
-        drawn = cells
+        withFrameNanos { drawn = cells }
     }
     // By content: a search that finds the same cards makes a new list.
     val listingChanged = cells != drawn

@@ -19,7 +19,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import javax.inject.Inject
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 
 // The update from the tap on its button to what opens the installer.
@@ -192,6 +194,7 @@ class UpdateInstallTest : UpdateBehaviorTest() {
 
     @Test
     fun aFirstTapGoesToTheDownloadWithNothingToCheck() {
+        updater.unseen = Duration.INFINITE
         launchWithBanner()
         val states = CopyOnWriteArrayList<UpdateState>()
         val watching = CoroutineScope(Dispatchers.Unconfined).launch { updater.state.collect { states += it } }
@@ -202,6 +205,20 @@ class UpdateInstallTest : UpdateBehaviorTest() {
         watching.cancel()
 
         assertFalse("$states", UpdateState.Checking in states)
+    }
+
+    // The button takes taps until there is something to show.
+    @Test
+    fun twoQuickTapsStartOneDownload() {
+        updater.unseen = Duration.INFINITE
+        launchWithBanner()
+        ExplainingDownloadManager.held = CountDownLatch(1)
+
+        repeat(2) { tapInstall() }
+        ExplainingDownloadManager.held!!.countDown()
+
+        awaitDownload(0)
+        assertNoDownload(1)
     }
 
     // One that Android left stuck would keep the button from ever working again.
@@ -365,6 +382,31 @@ class UpdateInstallTest : UpdateBehaviorTest() {
         failDownload(0, DownloadManager.ERROR_FILE_ERROR)
 
         awaitText("There's no room for the update on this phone.")
+    }
+
+    @Test
+    fun aDownloadThatFailsWithLessRoomThanTheUpdateNeedsSaysSoToo() {
+        assertFailureSays("There's no room for the update on this phone.", freeBlocks = 11_000)
+    }
+
+    @Test
+    fun aDownloadThatFailsWithRoomForTheUpdateJustFailed() {
+        assertFailureSays("The download failed. Try again.", freeBlocks = 12_000)
+    }
+
+    private fun assertFailureSays(
+        message: String,
+        freeBlocks: Int,
+    ) {
+        // 11,500 blocks of 4 KB.
+        FakeLatestRelease.body = releaseJson("1.2.0", sha256 = ABC_SHA256, size = 11_500L * 4_096)
+        launchWithBanner()
+        roomOnThePhone(freeBlocks)
+
+        tapInstall()
+        failDownload(0)
+
+        awaitText(message)
     }
 
     private fun assertNotHandedOver() {

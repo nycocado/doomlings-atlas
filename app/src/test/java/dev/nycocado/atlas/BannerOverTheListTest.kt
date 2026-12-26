@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
@@ -215,6 +216,19 @@ class BannerOverTheListTest : UpdateBehaviorTest() {
             }
 
         assertTrue("$from: $places", places.distinct().size > 5)
+    }
+
+    @Test
+    fun theCardsMoveTogetherWithTheFiltersAFrameAfterAFilterChanged() {
+        show(MANY)
+
+        assertMovesAtOnce {
+            results = traits(0..MANY)
+            // Or both would land in the same frame.
+            Snapshot.sendApplyNotifications()
+            compose.mainClock.advanceTimeByFrame()
+            update = SampleUpdate
+        }
     }
 
     private fun assertMovesAtOnce(change: () -> Unit) {

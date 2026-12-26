@@ -3,6 +3,7 @@ package dev.nycocado.atlas.update
 import android.content.Context
 import android.net.Uri
 import android.os.StatFs
+import androidx.annotation.VisibleForTesting
 import androidx.core.content.FileProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -94,6 +95,10 @@ class Updater
         // is something to show.
         private val busy = AtomicBoolean()
 
+        // Looking for an APK that takes less than this isn't shown, as it would only flash. Tests set it.
+        @VisibleForTesting
+        internal var unseen = 150.milliseconds
+
         fun install(update: AppUpdate) {
             val resting = mutableState.value
             if (resting != UpdateState.Idle && resting !is UpdateState.Failure) return
@@ -102,7 +107,7 @@ class Updater
             scope.launch {
                 val slow =
                     launch {
-                        delay(UNSEEN)
+                        delay(unseen)
                         mutableState.compareAndSet(resting, UpdateState.Checking)
                     }
                 cleaning.join()
@@ -199,6 +204,8 @@ class Updater
             update: AppUpdate,
         ): ApkDownload? {
             var pendingPolls = 0
+            var retrying = false
+            var downloaded = 0L
             while (true) {
                 // Only with a screen to show it and to act on the end: Android doesn't let a backgrounded app open the
                 // installer.
@@ -206,7 +213,10 @@ class Updater
                 val download = downloads.find(id) ?: return null
                 if (download.ended) return download
                 pendingPolls = if (download.pending) pendingPolls + 1 else 0
-                mutableState.value = download.progress(update, stuck = pendingPolls > PENDING_POLLS)
+                // Each attempt counts as running, also at a server that doesn't answer: only more bytes end the wait.
+                retrying = download.waitingToRetry || (retrying && download.downloaded <= downloaded)
+                downloaded = download.downloaded
+                mutableState.value = download.progress(update, stuck = pendingPolls > PENDING_POLLS, retrying)
                 delay(POLL_MILLIS)
             }
         }
@@ -288,20 +298,18 @@ class Updater
 private fun ApkDownload.progress(
     update: AppUpdate,
     stuck: Boolean = false,
+    retrying: Boolean = waitingToRetry,
 ) = UpdateState.Downloading(
     downloaded,
     total ?: update.size,
     when {
         waitingForNetwork || stuck -> UpdateState.Waiting.Network
-        waitingToRetry -> UpdateState.Waiting.Retry
+        retrying -> UpdateState.Waiting.Retry
         else -> null
     },
 )
 
 private const val POLL_MILLIS = 500L
-
-// What takes less than this would only flash.
-private val UNSEEN = 150.milliseconds
 
 // A tap that fails at once would otherwise change nothing the player can see.
 private val CHECKING_SHOWN = 600.milliseconds

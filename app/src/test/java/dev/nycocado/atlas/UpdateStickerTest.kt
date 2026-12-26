@@ -26,21 +26,32 @@ import dev.nycocado.atlas.update.SampleUpdate
 import dev.nycocado.atlas.update.UpdateCheck
 import dev.nycocado.atlas.update.UpdateState
 import dev.nycocado.atlas.update.UpdateSticker
+import dev.nycocado.atlas.update.Updater
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.robolectric.annotation.Config
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import javax.inject.Inject
 
 private const val APK_SIZE = 47_213_828L
 
+// In milliseconds. Download Manager is asked twice a second.
+private const val SEVERAL_POLLS = 1_200L
+
 // What the update sticker says from the tap on, on the compendium and on About.
 @HiltAndroidTest
 class UpdateStickerTest : UpdateBehaviorTest() {
+    @Inject
+    lateinit var updater: Updater
+
     @Inject
     lateinit var check: UpdateCheck
 
@@ -129,6 +140,32 @@ class UpdateStickerTest : UpdateBehaviorTest() {
         onBothScreens { said("Waiting to try again…").assertIsDisplayed().assertIsNotEnabled() }
         progress(DownloadManager.STATUS_RUNNING, 30_000_000)
         awaitText("Downloading… 30 of 47 MB")
+    }
+
+    // Download Manager says that it is running at each attempt, also at one the server doesn't answer.
+    @Test
+    fun theWaitToTryAgainStaysThroughAttemptsThatBringNothing() {
+        launchWithBanner()
+        tapInstall()
+        ExplainingDownloadManager.reason = DownloadManager.PAUSED_WAITING_TO_RETRY
+        progress(DownloadManager.STATUS_PAUSED, 23_400_000)
+        awaitText("Waiting to try again…")
+        val states = CopyOnWriteArrayList<UpdateState>()
+        val watching = CoroutineScope(Dispatchers.Unconfined).launch { updater.state.collect { states += it } }
+
+        repeat(2) {
+            progress(DownloadManager.STATUS_RUNNING, 23_400_000)
+            Thread.sleep(SEVERAL_POLLS)
+            progress(DownloadManager.STATUS_PAUSED, 23_400_000)
+            Thread.sleep(SEVERAL_POLLS)
+        }
+        watching.cancel()
+
+        assertEquals(1, states.size)
+        progress(DownloadManager.STATUS_RUNNING, 30_000_000)
+        awaitText("Downloading… 30 of 47 MB")
+        Thread.sleep(SEVERAL_POLLS)
+        said("Downloading… 30 of 47 MB").assertExists()
     }
 
     @Test
