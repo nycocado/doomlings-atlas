@@ -17,12 +17,18 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeWithVelocity
 import androidx.compose.ui.unit.dp
 import dagger.hilt.android.testing.HiltAndroidTest
+import dev.nycocado.atlas.card.CardKind
+import dev.nycocado.atlas.card.Catastrophe
+import dev.nycocado.atlas.compendium.CardBrowsing
+import dev.nycocado.atlas.compendium.CompendiumEntry
+import dev.nycocado.atlas.compendium.CompendiumFilter
+import dev.nycocado.atlas.compendium.SearchResults
+import dev.nycocado.atlas.compendium.toGridCells
 import dev.nycocado.atlas.scoring.CatastrophePicker
 import dev.nycocado.atlas.scoring.GameContent
 import dev.nycocado.atlas.scoring.GameStep
 import dev.nycocado.atlas.scoring.GameSummary
 import dev.nycocado.atlas.scoring.MatchState
-import dev.nycocado.atlas.scoring.NamedCatastrophe
 import dev.nycocado.atlas.scoring.NoActions
 import dev.nycocado.atlas.scoring.SamplePlayers
 import dev.nycocado.atlas.scoring.ScoreHomeContent
@@ -59,7 +65,7 @@ class HeaderOverContentTest : AtlasBehaviorTest() {
     fun thePickersHeaderOpensOnceItsListFits() {
         var count by mutableStateOf(20)
         show {
-            CatastrophePicker(0, List(count) { NamedCatastrophe("$it", "Catastrophe $it", "") }, emptyList(), {}, {})
+            PickerOf(count)
         }
         closeHeader(R.string.nth_catastrophe, string(R.string.ordinal_1))
 
@@ -72,7 +78,7 @@ class HeaderOverContentTest : AtlasBehaviorTest() {
     fun thePickersHeaderOpensOverAnEmptyList() {
         var count by mutableStateOf(20)
         show {
-            CatastrophePicker(0, List(count) { NamedCatastrophe("$it", "Catastrophe $it", "") }, emptyList(), {}, {})
+            PickerOf(count)
         }
         closeHeader(R.string.nth_catastrophe, string(R.string.ordinal_1))
 
@@ -148,4 +154,19 @@ class HeaderOverContentTest : AtlasBehaviorTest() {
         title: Int,
         vararg args: String,
     ): SemanticsNodeInteraction = compose.onNode(isHeading() and hasText(context.getString(title, *args)))
+}
+
+@Composable
+private fun PickerOf(count: Int) {
+    val filter = CompendiumFilter(CardKind.Catastrophe)
+    val cards =
+        List(count) { CompendiumEntry.Single(Catastrophe("$it", "classic", "", "Catastrophe $it", emptyList(), 0)) }
+    CatastrophePicker(
+        0,
+        CardBrowsing(filter, SearchResults(filter, cards.toGridCells(emptySet())), {}, {}),
+        emptyList(),
+        emptyList(),
+        {},
+        {},
+    )
 }

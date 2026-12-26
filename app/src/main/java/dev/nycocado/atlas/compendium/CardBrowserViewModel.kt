@@ -42,6 +42,8 @@ abstract class CardBrowserViewModel(
     savedState: SavedStateHandle,
     // The filter it opens with. Its sets and colors are what the list is about, never blamed for an empty one.
     which: CompendiumFilter = CompendiumFilter(),
+    // The names, and the order they give the list, in the card language instead of the printed ones.
+    namedInCardLanguage: Boolean = false,
 ) : ViewModel() {
     val cards: StateFlow<CardsInLanguage> = source.cards
 
@@ -63,7 +65,7 @@ abstract class CardBrowserViewModel(
                 // mapLatest runs this in the coroutine that brings the next filter, until it first suspends.
                 yield()
                 val job = currentCoroutineContext().job
-                cards.browse(filter, which) { job.ensureActive() }
+                cards.browse(filter, which, namedInCardLanguage) { job.ensureActive() }
             }.flowOn(filterDispatcher)
 
     // Toggling a group only redoes the cells, not the filter. Keeps the last ones until the filter ends.

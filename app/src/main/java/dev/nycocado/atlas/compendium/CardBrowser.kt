@@ -9,8 +9,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -38,13 +41,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.Card
 import dev.nycocado.atlas.card.CardKind
@@ -81,20 +88,34 @@ internal class CardBrowserScope(
     val backToStart: () -> Unit,
 )
 
+// What the screen has to say on one card, as that a slot of the game already has it.
+internal class CardMark(
+    // Placed over the card's top edge. TalkBack only reads what `described` says.
+    val chip: @Composable () -> Unit,
+    // The card's description, given the one it has without the mark.
+    val described: @Composable (String) -> String,
+    // What TalkBack says a double tap does, when it isn't what it does on the other cards.
+    val onClickLabel: String? = null,
+)
+
 // Cards to look through, filling the screen under its header. The browser owns the search, the open card groups, the
 // place in the list, the columns, what it says when nothing is found and when the keyboard goes; the screen gives the
-// cards (browsing) and what a tap on one does.
+// cards (browsing), what to mark on them and what a tap on one does.
 @Composable
 internal fun CardBrowser(
     browsing: CardBrowsing,
     onCardClick: (Card) -> Unit,
     header: @Composable CardBrowserScope.() -> Unit,
+    mark: (Card) -> CardMark? = { null },
     // Scrolls with the cards, above everything. It can come and go, and moves nothing the player sees further down.
     banner: (@Composable () -> Unit)? = null,
     // Scrolls with the cards, right above them.
-    filters: @Composable () -> Unit = {},
-    // Where the list goes under the header, with what sits beside or below it.
-    body: @Composable CardBrowserScope.(list: @Composable () -> Unit) -> Unit = { it() },
+    filters: (@Composable () -> Unit)? = null,
+    // Below what the browser says when nothing is found, and read out with it.
+    nothingFoundNote: (@Composable () -> Unit)? = null,
+    // Where the list goes under the header, with what sits beside or below it, which keeps clear of Android's navigation
+    // bar. null for the list alone: it runs under the bar, and ends above it.
+    body: (@Composable CardBrowserScope.(list: @Composable () -> Unit) -> Unit)? = null,
     collapsedAtStart: Float = 0f,
 ) {
     val results = browsing.results
@@ -153,7 +174,7 @@ internal fun CardBrowser(
     ) {
         lent.header()
         Box(Modifier.weight(1f).fillMaxWidth(), propagateMinConstraints = true) {
-            lent.body {
+            val list = @Composable {
                 Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
                     // Until the cards load there are only the filters to draw, and a grid with just them would lose the place
                     // it comes back to.
@@ -169,12 +190,20 @@ internal fun CardBrowser(
                                 focusManager.clearFocus()
                                 browsing.onGroupToggle(it)
                             },
+                            mark,
                             banner,
                             filters,
+                            nothingFoundNote,
+                            if (body == null) {
+                                WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                            } else {
+                                0.dp
+                            },
                         )
                     }
                 }
             }
+            if (body == null) list() else lent.body(list)
         }
     }
 }
@@ -185,8 +214,11 @@ private fun CardGrid(
     grid: LazyGridState,
     onCardClick: (Card) -> Unit,
     onGroupToggle: (String) -> Unit,
+    mark: (Card) -> CardMark?,
     banner: (@Composable () -> Unit)?,
-    filters: @Composable () -> Unit,
+    filters: (@Composable () -> Unit)?,
+    nothingFoundNote: (@Composable () -> Unit)?,
+    barBelow: Dp,
 ) = LazyVerticalGrid(
     state = grid,
     columns = GridCells.Adaptive(CellMinWidth),
@@ -197,8 +229,8 @@ private fun CardGrid(
             start = GridSidePadding,
             end = GridSidePadding,
             // The banner's item always takes the gap below it.
-            top = Space.s4 - CellGapDown,
-            bottom = Space.s5 - CardMargin,
+            top = (if (filters != null) Space.s4 else Space.s5 - CardMargin) - CellGapDown,
+            bottom = barBelow + Space.s5 - CardMargin,
         ),
     horizontalArrangement = Arrangement.spacedBy(CellGapAcross),
     verticalArrangement = Arrangement.spacedBy(CellGapDown),
@@ -218,15 +250,25 @@ private fun CardGrid(
             ) { banner() }
         }
     }
-    fullWidth("filters") { filters() }
+    if (filters != null) fullWidth("filters") { filters() }
     if (results != null && results.cells.isEmpty()) {
-        fullWidth("empty") { NothingFound(results) }
+        fullWidth("empty") {
+            // The same room above it with and without the filters' own margin.
+            NothingFound(results, if (filters != null) Space.s6 else Space.s5, nothingFoundNote)
+        }
     }
     items(results?.cells.orEmpty(), key = { it.gridKey }) { cell ->
         val modifier = Modifier.animateItem(Motion.spec(), Motion.spec(), Motion.spec())
         when (cell) {
             is GridCell.Single -> {
-                BrowserCard(cell.card, tiltAt(cell.index), { onCardClick(cell.card) }, modifier)
+                BrowserCard(
+                    cell.card,
+                    cell.shownName,
+                    mark(cell.card),
+                    tiltAt(cell.index),
+                    { onCardClick(cell.card) },
+                    modifier,
+                )
             }
 
             is GridCell.Stack -> {
@@ -238,7 +280,15 @@ private fun CardGrid(
             }
 
             is GridCell.Variant -> {
-                BrowserCard(cell.card, tiltAt(cell.position - 1), { onCardClick(cell.card) }, modifier, cell)
+                BrowserCard(
+                    cell.card,
+                    cell.shownName,
+                    mark(cell.card),
+                    tiltAt(cell.position - 1),
+                    { onCardClick(cell.card) },
+                    modifier,
+                    cell,
+                )
             }
         }
     }
@@ -259,7 +309,19 @@ private fun LazyGridScope.fullWidth(
 }
 
 @Composable
-private fun NothingFound(results: SearchResults) {
+private fun NothingFound(
+    results: SearchResults,
+    above: Dp,
+    note: (@Composable () -> Unit)?,
+) = Column(
+    Modifier
+        .fillMaxWidth()
+        .padding(top = above, bottom = Space.s6)
+        // Read out as it appears, since the search field keeps the focus.
+        .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+    Arrangement.spacedBy(Space.s3),
+    Alignment.CenterHorizontally,
+) {
     val message = stringResource(results.filter.noResults)
     BasicText(
         if (results.foundWithoutFilters) {
@@ -267,13 +329,10 @@ private fun NothingFound(results: SearchResults) {
         } else {
             message
         },
-        Modifier
-            .fillMaxWidth()
-            .padding(vertical = Space.s6)
-            // Read out as it appears, since the search field keeps the focus.
-            .semantics { liveRegion = LiveRegionMode.Polite },
+        Modifier.widthIn(max = MaxWidth.compact),
         style = AtlasTypography.bodyMd.copy(color = AtlasTheme.colors.onSurfaceVariant, textAlign = TextAlign.Center),
     )
+    note?.invoke()
 }
 
 // Says where the search looked. With nothing typed only the filters can leave the list empty, and only the list of traits:
@@ -298,14 +357,16 @@ private val CompendiumFilter.noResults: Int
 @Composable
 private fun BrowserCard(
     card: Card,
+    shownName: String?,
+    mark: CardMark?,
     tilt: Float,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
+    modifier: Modifier,
     variant: GridCell.Variant? = null,
 ) {
     val face = card.face()
-    val name = card.shownName()
-    val description =
+    val name = shownName ?: card.shownName()
+    val described =
         buildList {
             add(name)
             face.colors.forEach { add(stringResource(colorName(it))) }
@@ -314,5 +375,30 @@ private fun BrowserCard(
             variant?.let { stringResource(R.string.card_variant_position, described, it.position, it.count) }
                 ?: described
         }
-    CardThumb(card.image, name, face.colors, description, tilt, onClick, modifier.padding(CardMargin))
+    Box(modifier.padding(CardMargin)) {
+        CardThumb(
+            card.image,
+            name,
+            face.colors,
+            mark?.described?.invoke(described) ?: described,
+            tilt,
+            onClick,
+            onClickLabel = mark?.onClickLabel,
+        )
+        if (mark != null) {
+            // Over the card's top edge. One that large text makes taller grows up, clear of the name printed on the card.
+            Box(
+                Modifier
+                    .padding(start = Space.s1)
+                    .layout { measurable, constraints ->
+                        val chip = measurable.measure(constraints)
+                        val up = maxOf(CardMargin.roundToPx(), chip.height - ChipReach.roundToPx())
+                        layout(chip.width, chip.height) { chip.place(0, -up) }
+                    }.clearAndSetSemantics {},
+            ) { mark.chip() }
+        }
+    }
 }
+
+// How far down the card the chip goes at most: the printed name starts just below.
+private val ChipReach = 22.dp

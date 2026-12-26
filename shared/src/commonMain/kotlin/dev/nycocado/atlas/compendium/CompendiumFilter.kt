@@ -36,7 +36,7 @@ fun CompendiumFilter.toggleColor(color: CardColor?): CompendiumFilter =
     )
 
 // Every query word must match somewhere in the card (name, effects, subspecies), all in the printed text or all in one
-// translation. The list runs in the order of MatchRank, then by printed name, with the cards found only in a translation
+// translation. The list runs in the order of MatchRank, then by name in namesIn, with the cards found only in a translation
 // that isn't the card language's after all the others (ADR 0016). Gene Pools, which print no name, stay in data order
 // and leave the list with any query.
 internal fun List<Card>.filterCompendium(
@@ -44,6 +44,7 @@ internal fun List<Card>.filterCompendium(
     translations: CardTranslations = CardTranslations(),
     language: CardLanguage = CardLanguage.English,
     texts: SearchTexts = SearchTexts(this, translations),
+    namesIn: CardLanguage = CardLanguage.English,
     beforeEachCard: () -> Unit = {},
 ): List<Card> {
     val query = normalize(filter.query.trim()).takeIf { it.isNotEmpty() }?.let(::SearchQuery)
@@ -62,16 +63,17 @@ internal fun List<Card>.filterCompendium(
             compareBy<Pair<Match, Card>>(
                 { it.first.inAnotherLanguage },
                 { it.first.rank },
-                { texts.of(it.second).printedName },
+                { texts.of(it.second).nameIn(namesIn) },
             ),
         ).map { it.second }
 }
 
 // null while the cards load. beforeEachCard can stop the filter by throwing.
-fun CardsInLanguage.filterCompendium(
+internal fun CardsInLanguage.filterCompendium(
     filter: CompendiumFilter,
-    beforeEachCard: () -> Unit = {},
-): List<Card>? = library.cards?.filterCompendium(filter, translations, language, searchTexts, beforeEachCard)
+    namesIn: CardLanguage,
+    beforeEachCard: () -> Unit,
+): List<Card>? = library.cards?.filterCompendium(filter, translations, language, searchTexts, namesIn, beforeEachCard)
 
 fun List<Card>.inSetsOf(filter: CompendiumFilter): List<Card> =
     if (filter.sets.isEmpty()) this else filter { it.set in filter.sets }

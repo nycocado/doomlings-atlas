@@ -206,4 +206,9 @@
         <item quantity="many">La puntuación cubre las colecciones %1$s.</item>
         <item quantity="other">La puntuación cubre las colecciones %1$s.</item>
     </plurals>
+    <plurals name="scored_catastrophes_for_now">
+        <item quantity="one">Por ahora, solo cuentan las catastrophes de la colección %1$s.</item>
+        <item quantity="many">Por ahora, solo cuentan las catastrophes de las colecciones %1$s.</item>
+        <item quantity="other">Por ahora, solo cuentan las catastrophes de las colecciones %1$s.</item>
+    </plurals>
 </resources>
