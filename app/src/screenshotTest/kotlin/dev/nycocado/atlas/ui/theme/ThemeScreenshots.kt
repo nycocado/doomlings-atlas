@@ -85,6 +85,12 @@ import dev.nycocado.atlas.ui.component.TraitGlyphPreview
 import dev.nycocado.atlas.ui.component.UnofficialNoticePreview
 import dev.nycocado.atlas.update.UpdateStickerPreview
 
+// Where a screen breaks first: a small phone with the largest text and longer words, and a phone on its side. Every screen
+// has it, beside its light and dark images.
+@Preview(name = "Small", device = "spec:width=360dp,height=640dp,dpi=240", fontScale = 2f, locale = "pt")
+@Preview(name = "Sideways", device = "spec:width=800dp,height=360dp,dpi=240")
+annotation class SmallWindowPreviews
+
 @PreviewTest
 @PreviewLightDark
 @Composable
@@ -147,16 +153,19 @@ fun ScorePartsScreenshot() = NoCreatures { ScorePartsPreview() }
 
 @PreviewTest
 @PreviewLightDark
+@SmallWindowPreviews
 @Composable
 fun ScoreHomeEmptyScreenshot() = NoCreatures { ScoreHomeEmptyPreview() }
 
 @PreviewTest
 @PreviewLightDark
+@SmallWindowPreviews
 @Composable
 fun ScoreHomeSummaryScreenshot() = NoCreatures { ScoreHomeSummaryPreview() }
 
 @PreviewTest
 @PreviewLightDark
+@SmallWindowPreviews
 @Composable
 fun GameMatchScreenshot() = NoCreatures { GameMatchPreview() }
 
@@ -167,11 +176,13 @@ fun GameMatchFontScale200Screenshot() = NoCreatures { GameMatchPreview() }
 
 @PreviewTest
 @PreviewLightDark
+@SmallWindowPreviews
 @Composable
 fun GamePilesScreenshot() = NoCreatures { GamePilesPreview() }
 
 @PreviewTest
 @PreviewLightDark
+@SmallWindowPreviews
 @Composable
 fun PlayerFormEditScreenshot() = NoCreatures { PlayerFormEditPreview() }
 
@@ -182,11 +193,13 @@ fun PlayerFormNewScreenshot() = NoCreatures { PlayerFormNewPreview() }
 
 @PreviewTest
 @PreviewLightDark
+@SmallWindowPreviews
 @Composable
 fun CatastrophePickerScreenshot() = NoCreatures { CatastrophePickerPreview() }
 
 @PreviewTest
 @PreviewLightDark
+@SmallWindowPreviews
 @Composable
 fun ConfirmQuestionScreenshot() = NoCreatures { ConfirmQuestionPreview() }
 
@@ -217,6 +230,7 @@ fun CatastrophePickerFontScale200Screenshot() = NoCreatures { CatastrophePickerP
 
 @PreviewTest
 @PreviewLightDark
+@SmallWindowPreviews
 @Composable
 fun CompendiumScreenshot() = CompendiumPreview()
 
@@ -247,6 +261,7 @@ fun CardGroupOpenFontScale200Screenshot() = CardGroupOpenPreview()
 
 @PreviewTest
 @PreviewLightDark
+@SmallWindowPreviews
 @Composable
 fun CardDetailScreenshot() = CardDetailPreview()
 
@@ -344,6 +359,7 @@ fun UnofficialNoticeScreenshot() = UnofficialNoticePreview()
 
 @PreviewTest
 @PreviewLightDark
+@SmallWindowPreviews
 @Composable
 fun NoticeScreenshot() = NoticePreview()
 
@@ -355,6 +371,7 @@ fun NoticeShortWindowFontScale200Screenshot() = NoticePreview()
 
 @PreviewTest
 @PreviewLightDark
+@SmallWindowPreviews
 @Composable
 fun AboutScreenshot() = AboutPreview()
 
@@ -370,6 +387,7 @@ fun UpdateStickerScreenshot() = UpdateStickerPreview()
 
 @PreviewTest
 @PreviewLightDark
+@SmallWindowPreviews
 @Composable
 fun CompendiumUpdateScreenshot() = CompendiumUpdatePreview()
 
@@ -610,6 +628,7 @@ fun SetPillFontScale200Screenshot() = SetPillPreview()
 
 @PreviewTest
 @PreviewLightDark
+@SmallWindowPreviews
 @Composable
 fun SetsListScreenshot() = SetsListPreview()
 
