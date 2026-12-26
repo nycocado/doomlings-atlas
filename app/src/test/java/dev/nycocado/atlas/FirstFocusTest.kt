@@ -18,6 +18,8 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Before
 import org.junit.Test
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers
+import org.robolectric.util.ReflectionHelpers.ClassParameter
 
 // Before Android 9 a window gives the focus to its first field by itself, which opens the keyboard over the screen.
 @HiltAndroidTest
@@ -86,5 +88,23 @@ class FirstFocusTest : AtlasBehaviorTest() {
             compose.onNode(isFocused()).assertExists("nothing in use after ${it + 1} presses of Tab")
             compose.onRoot().performKeyInput { pressKey(Key.Tab) }
         }
+    }
+
+    @Test
+    fun tabStartsAtTheFirstControlAfterOpeningByTouch() {
+        val scenario = launchPastNotice()
+        compose.waitForIdle()
+
+        // What the system does on a device when a key is pressed, before the app sees it. The method is hidden.
+        scenario.onActivity {
+            ReflectionHelpers.callInstanceMethod<Unit>(
+                it.window.decorView.viewTreeObserver,
+                "dispatchOnTouchModeChanged",
+                ClassParameter.from(Boolean::class.javaPrimitiveType, false),
+            )
+        }
+        compose.onRoot().performKeyInput { pressKey(Key.Tab) }
+
+        button(R.string.about).assertIsFocused()
     }
 }
