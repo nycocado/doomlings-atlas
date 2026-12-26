@@ -99,7 +99,11 @@ fun CompendiumScreen(
     updateState: UpdateState,
     onInstallUpdate: () -> Unit,
     onDismissUpdate: () -> Unit,
+    // Brings the cards back when the other tab is over them; false when they are already there.
+    onShowCards: () -> Boolean,
     onScoreClick: (() -> Unit)?,
+    // A screen that is leaving opens no sheet.
+    inUse: () -> Boolean,
     showSets: Boolean,
     onShowSetsChange: (Boolean) -> Unit,
     onSearchFocusChange: (Boolean) -> Unit,
@@ -123,7 +127,9 @@ fun CompendiumScreen(
         onDismissUpdate = onDismissUpdate,
         kinds = kinds,
         sets = cards.library.setsToChoose,
+        onShowCards = onShowCards,
         onScoreClick = onScoreClick,
+        inUse = inUse,
         dockHighlight = dockHighlight,
         showSets = showSets,
         onShowSetsChange = onShowSetsChange,
@@ -148,7 +154,9 @@ fun CompendiumContent(
     onDismissUpdate: () -> Unit = {},
     kinds: List<CardKind> = CardKind.entries,
     sets: List<CardSet> = emptyList(),
+    onShowCards: () -> Boolean = { false },
     onScoreClick: (() -> Unit)? = {},
+    inUse: () -> Boolean = { true },
     dockHighlight: Float = 0f,
     showSets: Boolean = false,
     onShowSetsChange: (Boolean) -> Unit = {},
@@ -215,8 +223,10 @@ fun CompendiumContent(
     }
     // Tapping the current destination goes back to the top of the list.
     val onCardsClick: () -> Unit = {
-        scope.launch { grid.animateScrollToItem(0) }
-        scope.launch { collapse.expand() }
+        if (!onShowCards()) {
+            scope.launch { grid.animateScrollToItem(0) }
+            scope.launch { collapse.expand() }
+        }
     }
     // None to show while the cards load.
     if (showSets && sets.isNotEmpty()) {
@@ -288,7 +298,11 @@ fun CompendiumContent(
                                 )
                             }
                         }
-                        fullWidth("filters") { Filters(filter, kinds, sets, onFilterChange) { onShowSetsChange(true) } }
+                        fullWidth("filters") {
+                            Filters(filter, kinds, sets, onFilterChange) {
+                                if (inUse()) onShowSetsChange(true)
+                            }
+                        }
                         if (results != null && results.cells.isEmpty()) {
                             fullWidth("empty") {
                                 val message = stringResource(results.filter.noResults)

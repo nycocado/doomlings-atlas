@@ -97,6 +97,8 @@ fun ScoreHomeScreen(
     onScoreClick: () -> Unit,
     // Opens the game's flow, after starting a new game when asked to.
     onOpenGame: () -> Unit,
+    // A screen that is leaving starts no game and asks no question.
+    inUse: () -> Boolean,
 ) {
     val game by viewModel.game.collectAsStateWithLifecycle()
     val cards by viewModel.cards.collectAsStateWithLifecycle()
@@ -127,12 +129,15 @@ fun ScoreHomeScreen(
         onCardsClick,
         onScoreClick = onScoreClick,
         onNewGame = {
-            viewModel.startGame()
-            onOpenGame()
+            if (inUse()) {
+                viewModel.startGame()
+                onOpenGame()
+            }
         },
         onContinue = onOpenGame,
         loading = cards.loading,
         rail = dockRail,
+        inUse = inUse,
         message = { covered, modifier -> GameNotSaved(viewModel, covered, modifier) },
     )
 }
@@ -153,6 +158,7 @@ fun ScoreHomeContent(
     confirmingAtStart: Boolean = false,
     // null decides by the screen's own width, as the compendium does alone.
     rail: Boolean? = null,
+    inUse: () -> Boolean = { true },
     // Over the page, clear of the dock with the modifier it gets.
     message: @Composable (covered: Boolean, modifier: Modifier) -> Unit = { _, _ -> },
 ) {
@@ -199,7 +205,7 @@ fun ScoreHomeContent(
                             if (summary == null) {
                                 Invitation(scoredSetNames, onNewGame)
                             } else {
-                                Summary(summary, onContinue) { confirming = true }
+                                Summary(summary, onContinue) { if (inUse()) confirming = true }
                             }
                             // The page's end scrolls clear of the message while it shows.
                             Spacer(Modifier.layout { _, _ -> layout(0, messageRoom) {} })
