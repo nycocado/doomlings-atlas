@@ -462,7 +462,7 @@
   "upgrade/traits/fey": {
     "name": "Fada",
     "effects": [
-      "Você pode jogar Fey a qualquer momento.\nTodos os jogadores recebem:\n+1 Gene Pool."
+      "[small]Você pode jogar Fey a qualquer momento.[/small]\nTodos os jogadores recebem:\n+1 Gene Pool."
     ],
     "flavor": "Fada. Anjo rebaixado. Às vezes coleciona dentes."
   },
