@@ -1,15 +1,12 @@
 package dev.nycocado.atlas
 
-import android.app.Application
 import android.app.DownloadManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
-import android.os.Environment
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.performClick
 import dagger.hilt.android.testing.HiltAndroidTest
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -18,28 +15,15 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
-import org.robolectric.shadows.ShadowDownloadManager
 import org.robolectric.shadows.ShadowToast
-import java.io.File
 
 private const val RELEASE_PAGE = "https://github.com/nycocado/doomlings-atlas/releases/tag/v1.2.0"
 
-// The SHA-256 of "abc", from FIPS 180-2's worked example.
-private const val ABC_SHA256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-
 // Phones that lack a part of Android the update needs. As on a real one, opening a screen no app has throws.
 @HiltAndroidTest
-class UpdateFailureTest : AtlasBehaviorTest() {
-    private val app get() = shadowOf(context as Application)
-
+class UpdateFailureTest : UpdateBehaviorTest() {
     @Before
-    fun aNewerRelease() {
-        FakeLatestRelease.reset()
-        FakeLatestRelease.body = releaseJson("1.2.0", sha256 = ABC_SHA256)
-    }
-
-    @After
-    fun clear() = FakeLatestRelease.reset()
+    fun onlyWhatThePhoneHasOpens() = app.checkActivities(true)
 
     @Test
     @Config(shadows = [DisabledDownloadManager::class])
@@ -66,17 +50,55 @@ class UpdateFailureTest : AtlasBehaviorTest() {
     }
 
     @Test
+    @Config(shadows = [RefusingDownloadManager::class])
+    fun aDownloadThatAndroidDoesNotAcceptIsAFailure() = assertTapFails()
+
+    @Test
+    @Config(shadows = [BrokenDownloadManager::class])
+    fun aDownloadThatAnOlderAndroidDoesNotAcceptIsAFailure() = assertTapFails()
+
+    private fun assertTapFails() {
+        launchWithBanner()
+
+        tapInstall()
+
+        awaitText(string(R.string.update_failed))
+        compose.onNode(installButton).assertIsEnabled()
+        assertNull(app.nextStartedActivity)
+    }
+
+    @Test
+    fun withDownloadManagersDatabaseBrokenTheAppOpensAndTheTapFails() {
+        ExplainingDownloadManager.broken = true
+        leftDownload("0.0.0", DownloadManager.STATUS_RUNNING)
+
+        assertTapFails()
+    }
+
+    @Test
+    fun aDatabaseThatBreaksDuringTheDownloadIsAFailureAndTheNextTapFollowsIt() {
+        launchWithBanner()
+        tapInstall()
+        awaitDownload(0).status = DownloadManager.STATUS_RUNNING
+        awaitText(string(R.string.update_downloading))
+
+        ExplainingDownloadManager.broken = true
+        awaitText(string(R.string.update_failed))
+        ExplainingDownloadManager.broken = false
+        tapInstall()
+
+        awaitText(string(R.string.update_downloading))
+        assertNoDownload(1)
+    }
+
+    @Test
     fun withNoScreenForTheUnknownAppsSettingTheReleasePageOpens() {
         launchWithBanner()
         installBrowser()
 
         text(R.string.update_install).performClick()
-        finishDownload()
+        finishDownload(0)
 
-        compose.waitUntil(5_000) {
-            compose.waitForIdle()
-            app.peekNextStartedActivity() != null
-        }
         assertReleasePageOpened()
     }
 
@@ -94,24 +116,9 @@ class UpdateFailureTest : AtlasBehaviorTest() {
         launchWithBanner()
 
         text(R.string.update_install).performClick()
-        compose.waitForIdle()
 
-        val headers = shadowOf(downloads.getRequest(downloadId)).requestHeaders
+        val headers = awaitDownload(0).requestHeaders
         assertEquals(listOf("User-Agent" to "DoomlingsAtlas"), headers.map { it.first to it.second })
-    }
-
-    private val downloads get() = shadowOf(context.getSystemService(DownloadManager::class.java))
-
-    // The shadow numbers its downloads from 0.
-    private val downloadId = 0L
-
-    private fun launchWithBanner() {
-        launchPastNotice()
-        compose.waitUntil(5_000) {
-            compose.onAllNodesWithText(string(R.string.update_install)).fetchSemanticsNodes().isNotEmpty()
-        }
-        app.clearNextStartedActivities()
-        app.checkActivities(true)
     }
 
     private fun installBrowser() {
@@ -129,37 +136,38 @@ class UpdateFailureTest : AtlasBehaviorTest() {
         }
     }
 
-    // Download Manager's part: the file in its place, its status, and the broadcast.
-    private fun finishDownload() {
-        compose.waitForIdle()
-        File(
-            context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
-            "doomlings-atlas-v1.2.0.apk",
-        ).writeText("abc")
-        shadowOf(downloads.getRequest(downloadId)).setStatus(DownloadManager.STATUS_SUCCESSFUL)
-        context.sendBroadcast(
-            Intent(DownloadManager.ACTION_DOWNLOAD_COMPLETE).putExtra(DownloadManager.EXTRA_DOWNLOAD_ID, downloadId),
-        )
-    }
-
     private fun assertReleasePageOpened() {
-        compose.waitForIdle()
-        val opened = app.nextStartedActivity
-        assertEquals(Intent.ACTION_VIEW, opened?.action)
-        assertEquals(RELEASE_PAGE, opened?.dataString)
+        val opened = awaitStartedActivity()
+        assertEquals(Intent.ACTION_VIEW, opened.action)
+        assertEquals(RELEASE_PAGE, opened.dataString)
     }
 
     private fun assertNoWebLinksMessage() {
-        compose.waitForIdle()
-        assertEquals(string(R.string.no_web_links), ShadowToast.getTextOfLatestToast())
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            ShadowToast.getTextOfLatestToast() == string(R.string.no_web_links)
+        }
         assertNull(app.nextStartedActivity)
     }
 }
 
 // What enqueue does when the player or a company disabled Download Manager: its provider isn't there.
 @Implements(DownloadManager::class)
-class DisabledDownloadManager : ShadowDownloadManager() {
+class DisabledDownloadManager : ExplainingDownloadManager() {
     @Implementation
     override fun enqueue(request: DownloadManager.Request): Long =
         throw IllegalArgumentException("Unknown URL content://downloads/my_downloads")
+}
+
+// What enqueue does when Download Manager's provider doesn't take the download, now and before.
+@Implements(DownloadManager::class)
+class RefusingDownloadManager : ExplainingDownloadManager() {
+    @Implementation
+    override fun enqueue(request: DownloadManager.Request): Long = -1
+}
+
+@Implements(DownloadManager::class)
+class BrokenDownloadManager : ExplainingDownloadManager() {
+    @Implementation
+    override fun enqueue(request: DownloadManager.Request): Long = throw NullPointerException()
 }

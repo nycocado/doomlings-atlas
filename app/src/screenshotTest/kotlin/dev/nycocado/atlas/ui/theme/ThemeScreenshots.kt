@@ -413,8 +413,18 @@ fun AboutScreenshot() = AboutPreview()
 @Composable
 fun AboutUpdateScreenshot() = AboutUpdatePreview()
 
+// Tall enough for every state of the update, at 100% and at 200%.
+private const val STATES_HEIGHT = 1350
+private const val STATES_HEIGHT_FONT_SCALE_200 = 2750
+
 @PreviewTest
-@PreviewLightDark
+@Preview(name = "Light", widthDp = 360, heightDp = STATES_HEIGHT)
+@Preview(
+    name = "Dark",
+    widthDp = 360,
+    heightDp = STATES_HEIGHT,
+    uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL,
+)
 @Composable
 fun UpdateStickerScreenshot() = UpdateStickerPreview()
 
@@ -505,9 +515,24 @@ fun CompendiumTabletScreenshot() = CompendiumPreview()
 fun CompendiumUpdateTabletScreenshot() = CompendiumUpdatePreview()
 
 @PreviewTest
-@Preview(fontScale = 2f, locale = "pt")
+@Preview(name = "Light", widthDp = 360, heightDp = STATES_HEIGHT_FONT_SCALE_200, fontScale = 2f, locale = "pt")
+@Preview(
+    name = "Dark",
+    widthDp = 360,
+    heightDp = STATES_HEIGHT_FONT_SCALE_200,
+    fontScale = 2f,
+    locale = "pt",
+    uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL,
+)
 @Composable
 fun UpdateStickerFontScale200PortugueseScreenshot() = UpdateStickerPreview()
+
+// The language with the longest title, which takes two lines at 200%.
+@PreviewTest
+@Preview(name = "Default", widthDp = 360, heightDp = STATES_HEIGHT, locale = "es")
+@Preview(name = "FontScale200", widthDp = 360, heightDp = STATES_HEIGHT_FONT_SCALE_200, fontScale = 2f, locale = "es")
+@Composable
+fun UpdateStickerSpanishScreenshot() = UpdateStickerPreview()
 
 // One pane of the tablet above: beside a card, the list-detail scene gives the list and the card half the screen each.
 private const val PANE = "spec:width=640dp,height=800dp,dpi=240"
@@ -525,12 +550,6 @@ fun CompendiumBesideCardScreenshot() = CompendiumBesideCardPreview()
 @PanePreviews
 @Composable
 fun CardBesideListScreenshot() = CardBesideListPreview()
-
-// The narrowest rail layout, where the sticker's text and buttons no longer fit on one line.
-@PreviewTest
-@Preview(device = PANE, fontScale = 2f, locale = "pt")
-@Composable
-fun UpdateStickerPaneFontScale200PortugueseScreenshot() = UpdateStickerPreview()
 
 @PreviewTest
 @Preview(device = PANE, locale = "pt")

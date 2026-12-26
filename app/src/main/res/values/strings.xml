@@ -10,9 +10,17 @@
     <string name="version">Version %1$s</string>
     <string name="update_available">Version %1$s is out</string>
     <string name="update_install">Download and install</string>
+    <string name="update_install_size">Download and install · %1$s</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_downloading">Downloading…</string>
+    <string name="update_progress">Downloading… %1$s\u00A0of\u00A0%2$s</string>
+    <string name="update_waiting">Waiting for the internet…</string>
+    <string name="update_failed">The download failed. Try again.</string>
     <string name="update_dismiss">Hide the update</string>
     <string name="release_notes">What\'s new</string>
     <string name="update_corrupt">The download came through damaged and was deleted. Try again.</string>
+    <string name="update_no_room">There\'s no room for the update on this phone.</string>
+    <string name="update_unsupported">This version doesn\'t run on this phone.</string>
     <string name="no_web_links">No app can open web links.</string>
     <string name="licenses_app">App</string>
     <string name="licenses_fonts">Fonts</string>
