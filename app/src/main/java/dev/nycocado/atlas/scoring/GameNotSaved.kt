@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -71,7 +72,12 @@ internal fun GameNotSaved(
     if (showing) {
         LaunchedEffect(Unit) {
             // Longer for a player who asked Android for more time to read.
-            val wanted = accessibility?.calculateRecommendedTimeoutMillis(MESSAGE_MILLIS, containsIcons = true)
+            val wanted =
+                accessibility?.calculateRecommendedTimeoutMillis(
+                    MESSAGE_MILLIS,
+                    containsIcons = true,
+                    containsText = true,
+                )
             delay(wanted ?: MESSAGE_MILLIS)
             viewModel.saveFailureTold()
         }
@@ -81,10 +87,16 @@ internal fun GameNotSaved(
     visible.targetState = showing
     AnimatedVisibility(
         visible,
+        // The fade cuts off what is outside the message's bounds, so they take in its shadow, without moving it.
+        Modifier.offset(y = Shadow.sticker),
         enter = slideInVertically(Motion.spec()) { it } + fadeIn(Motion.spec()),
         exit = slideOutVertically(Motion.spec()) { it } + fadeOut(Motion.spec()),
     ) {
-        MessageSticker(stringResource(R.string.game_not_saved), viewModel::saveFailureTold, modifier)
+        MessageSticker(
+            stringResource(R.string.game_not_saved),
+            viewModel::saveFailureTold,
+            modifier.padding(bottom = Shadow.sticker),
+        )
     }
 }
 

@@ -1,19 +1,26 @@
 package dev.nycocado.atlas
 
+import android.view.accessibility.AccessibilityManager
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.scoring.GameStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.NavigationBarSide
 
@@ -125,6 +132,60 @@ class SaveFailureTest : ScoreBehaviorTest() {
         message.assertDoesNotExist()
     }
 
+    // Its fade cuts off whatever is drawn outside its bounds, which on this step was all of it.
+    @Test
+    fun theMessageIsDrawnInItsPlaceAlsoOnItsWayOut() {
+        openScore()
+        startGame()
+        blockedSave.mkdirs()
+        addPlayer("Ana", R.string.gene_pool_blue)
+        compose.waitForIdle()
+        val there = message.getBoundsInRoot()
+
+        compose.mainClock.autoAdvance = false
+        message.performClick()
+        compose.mainClock.advanceTimeBy(100)
+
+        val leaving = message.getBoundsInRoot()
+        assertTrue(leaving.top > there.top && leaving.bottom < button(R.string.build_piles).getBoundsInRoot().bottom)
+        // The message is dark on a light screen: its edge above the text, across the middle.
+        val screen = compose.onRoot().captureToImage().toPixelMap()
+        val y = with(compose.density) { (leaving.top + 7.dp).roundToPx() }
+        val row = (screen.width / 4 until screen.width * 3 / 4).map { screen[it, y].luminance() }
+        assertTrue("The message is as light as the screen: ${row.average()}", row.average() < 0.4)
+    }
+
+    @Test
+    fun aMessageCutShortByARotationIsSaidAgainAndOneToldIsNot() {
+        val scenario = openScore()
+        startGame()
+        blockedSave.mkdirs()
+        addPlayer("Ana", R.string.gene_pool_blue)
+        message.assertIsDisplayed()
+
+        scenario.recreate()
+        message.assertIsDisplayed()
+        waitForTheMessageToLeave()
+
+        scenario.recreate()
+        compose.waitForIdle()
+        message.assertDoesNotExist()
+    }
+
+    @Test
+    fun theMessageStaysAsLongAsAndroidsSettingAsksFor() {
+        shadowOf(context.getSystemService(AccessibilityManager::class.java)).setNonInteractiveUiTimeout(30_000)
+        openScore()
+        startGame()
+        blockedSave.mkdirs()
+        addPlayer("Ana", R.string.gene_pool_blue)
+
+        compose.mainClock.advanceTimeBy(25_000)
+        message.assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(10_000)
+        message.assertDoesNotExist()
+    }
+
     @Test
     fun aMessageBehindASheetWaitsUntilItCloses() {
         val scenario = openScore()
@@ -157,6 +218,21 @@ class SaveFailureTest : ScoreBehaviorTest() {
         text(R.string.cancel).performClick()
 
         message.assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h560dp-xxhdpi")
+    fun theMatchListEndsClearOfTheMessage() {
+        openScore()
+        button(R.string.new_game).performScrollTo()
+        startGame()
+        blockedSave.mkdirs()
+        addPlayer("Ana", R.string.gene_pool_blue)
+        message.assertIsDisplayed()
+
+        compose.onNode(scrollingList).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }
+
+        assertTrue(slot(3).getBoundsInRoot().bottom < message.getBoundsInRoot().top)
     }
 
     @Test

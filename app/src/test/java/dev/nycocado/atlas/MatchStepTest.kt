@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
@@ -39,6 +40,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -46,7 +48,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
+import dev.nycocado.atlas.scoring.GameContent
+import dev.nycocado.atlas.scoring.GameStep
 import dev.nycocado.atlas.scoring.GameStore
+import dev.nycocado.atlas.scoring.MatchState
+import dev.nycocado.atlas.scoring.NoActions
 import dev.nycocado.atlas.scoring.PlayerEntry
 import dev.nycocado.atlas.scoring.PlayerSheet
 import dev.nycocado.atlas.scoring.PlayerTable
@@ -55,10 +61,12 @@ import dev.nycocado.atlas.scoring.SavedPlayer
 import dev.nycocado.atlas.scoring.SixPlayers
 import dev.nycocado.atlas.scoring.SlotChip
 import dev.nycocado.atlas.scoring.sampleGenePool
+import dev.nycocado.atlas.ui.component.TokenName
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.PlayerCard
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.annotation.Config
@@ -405,6 +413,73 @@ class MatchStepTest : ScoreBehaviorTest() {
     }
 
     // The table
+
+    // A sheet of someone who left the game, as when the screen comes back to a game that changed, doesn't show, so it
+    // covers nothing.
+    @Test
+    fun theSheetOfAPlayerNoLongerInTheGameCoversNoMessage() {
+        var players by mutableStateOf(SixPlayers.take(2))
+        var covered = false
+        launchPastNotice().onActivity {
+            it.setContent {
+                AtlasTheme {
+                    val match = MatchState(players, listOf(null, null, null), emptyList(), emptyList())
+                    GameContent(GameStep.Match, {}, {}, null, match, NoActions, message = { c, _ -> covered = c })
+                }
+            }
+        }
+        token("Bruno").performClick()
+        nameField.assertIsDisplayed()
+        assertTrue(covered)
+
+        players = SixPlayers.take(1)
+        compose.waitForIdle()
+
+        nameField.assertDoesNotExist()
+        assertFalse(covered)
+    }
+
+    private fun nameAt(
+        name: String,
+        fontScale: Float,
+    ): TextLayoutResult {
+        launchPastNotice().onActivity {
+            it.setContent {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                    AtlasTheme { Box(Modifier.width(88.dp)) { TokenName(name, AtlasTheme.colors.onSurface) } }
+                }
+            }
+        }
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(name).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        return layouts.single()
+    }
+
+    // The size drawn is only told by the lines, which grow with it.
+    private val TextLayoutResult.line get() = getLineBottom(0) - getLineTop(0)
+
+    // labelSm's line at 100%.
+    private val normalLine get() = with(compose.density) { 16.dp.toPx() }
+
+    private val TextLayoutResult.cut get() = isLineEllipsized(lineCount - 1)
+
+    @Test
+    fun aLongNameInLargeTextShrinksUntilItFitsWholeInTwoLines() {
+        val layout = nameAt("Maximilianenrique", 2f)
+
+        assertFalse(layout.cut)
+        assertEquals(2, layout.lineCount)
+        assertTrue(layout.line > normalLine)
+    }
+
+    @Test
+    fun aNameIsOnlyCutPastItsSizeAtNormalText() {
+        val layout = nameAt("Maximilianenrique".repeat(4), 2f)
+
+        assertTrue(layout.cut)
+        assertEquals(normalLine, layout.line, 1f)
+    }
 
     private fun tableAlone(
         direction: LayoutDirection = LayoutDirection.Ltr,

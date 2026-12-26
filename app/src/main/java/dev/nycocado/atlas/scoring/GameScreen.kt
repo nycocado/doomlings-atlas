@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -177,9 +178,14 @@ fun GameContent(
     val theme = AtlasTheme.colors
     // null with the sheet closed.
     var editing by rememberSerializable { mutableStateOf<Editing?>(null) }
+    val open = editing
+    val player = match?.players?.find { open == Editing.Existing(it.player.id) }?.player
+    // A player who is no longer in the game has no sheet.
+    val sheetShows = open == Editing.New || player != null
     val scroll = rememberScrollState()
     val collapse = rememberHeaderCollapse(scroll.takeIf { step == GameStep.Match })
     val buttonRoom = remember { mutableIntStateOf(0) }
+    var messageRoom by remember { mutableIntStateOf(0) }
     // Another step opens with the header whole. The same one, back from the picker or a rotation, stays as it was.
     var opened by rememberSaveable { mutableStateOf(step) }
     LaunchedEffect(step) {
@@ -210,7 +216,16 @@ fun GameContent(
                 ) { shown ->
                     when (shown) {
                         GameStep.Match -> {
-                            Match(match, actions, editing, scroll, collapse, buttonRoom, { editing = it }) {
+                            Match(
+                                match,
+                                actions,
+                                editing,
+                                scroll,
+                                collapse,
+                                buttonRoom,
+                                { messageRoom },
+                                { editing = it },
+                            ) {
                                 onStep(GameStep.Piles)
                             }
                         }
@@ -220,11 +235,19 @@ fun GameContent(
                         }
                     }
                 }
-                Box(Modifier.align(Alignment.BottomCenter)) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        // Lifted here and not by the message itself, whose fade cuts off what is outside its bounds.
+                        .offset {
+                            val lift = if (step == GameStep.Match) buttonRoom.intValue + Space.s2.roundToPx() else 0
+                            IntOffset(0, -lift)
+                        }.onSizeChanged { messageRoom = it.height },
+                ) {
                     message(
-                        editing != null,
+                        sheetShows,
                         if (step == GameStep.Match) {
-                            Modifier.offset { IntOffset(0, -buttonRoom.intValue - Space.s2.roundToPx()) }
+                            Modifier
                         } else {
                             Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = Space.s4)
                         },
@@ -233,10 +256,7 @@ fun GameContent(
             }
         }
     }
-    val open = editing
-    val player = match?.players?.find { open == Editing.Existing(it.player.id) }?.player
-    // A player who is no longer in the game has no sheet.
-    if (match != null && open != null && (open == Editing.New || player != null)) {
+    if (match != null && open != null && sheetShows) {
         key(open) {
             PlayerSheet(
                 player,
@@ -292,6 +312,8 @@ private fun Match(
     collapse: HeaderCollapse,
     // The height of the button over the list's end, written here.
     buttonRoom: MutableIntState,
+    // The height of the message over the button, 0 while none shows.
+    messageRoom: () -> Int,
     onEditing: (Editing) -> Unit,
     onBuildPiles: () -> Unit,
 ) {
@@ -300,7 +322,7 @@ private fun Match(
     // room from the first frame. Without it the list would seem to fit, and its place would be cut short.
     Layout(
         {
-            MatchList(match, actions, editing, scroll, collapse, { buttonRoom.intValue }, onEditing)
+            MatchList(match, actions, editing, scroll, collapse, { buttonRoom.intValue + messageRoom() }, onEditing)
             // Sticky at the bottom, the list fading out behind it.
             Box(
                 Modifier

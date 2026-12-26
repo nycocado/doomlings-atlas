@@ -260,7 +260,7 @@ internal fun SlotChip(
             Modifier.size(ChipIcon),
             colorFilter = ColorFilter.tint(theme.onSurface),
         )
-        BasicText(if (fits) sentence else ordinal, style = style, maxLines = 1)
+        BasicText(if (fits) sentence else ordinal, style = style, maxLines = 1, softWrap = false)
     }
 }
 
