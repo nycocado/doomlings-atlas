@@ -17,9 +17,11 @@ import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneSt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -152,6 +154,10 @@ fun AtlasApp(flags: FeatureFlags) {
             viewModel::chooseCardLanguage,
         )
     val layout = rememberListDetailLayout(cardPane)
+    // Here and not in the compendium, which isn't there to close its sheet while a card covers it: turned upright beside an
+    // open card, the sheet would come back by itself with the list.
+    var showSets by rememberSaveable { mutableStateOf(false) }
+    if (layout.cardCoversList) SideEffect { showSets = false }
     // The dock's highlight, shared by the dock of every screen: it slides when the Score tab opens or closes, by the dock
     // or by back.
     val tab = if (ScoreKey in backStack) DockTab.Score else DockTab.Cards
@@ -209,6 +215,9 @@ fun AtlasApp(flags: FeatureFlags) {
                                 onInstallUpdate = updates::install,
                                 onDismissUpdate = updates::dismiss,
                                 onScoreClick = if (flags.score) ({ backStack.open(ScoreKey) }) else null,
+                                showSets = showSets,
+                                onShowSetsChange = { showSets = it },
+                                onSearchFocusChange = { cardPane.searchHasFocus = it },
                                 dockHighlight = dockHighlight.value,
                             )
                         }

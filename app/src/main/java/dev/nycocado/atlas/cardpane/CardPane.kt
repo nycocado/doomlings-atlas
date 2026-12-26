@@ -61,6 +61,9 @@ class CardPane internal constructor(
     // beside the list, and clearing it at the wrong frame would empty the pane mid-fade.
     internal var lastCard by mutableStateOf<CardKey?>(null)
 
+    // Whether the list's search is in use, which only matters while the list is beside the card.
+    internal var searchHasFocus = false
+
     val isOpen: Boolean get() = backStack.any { it is CardKey }
 
     fun open(id: String) {
@@ -90,7 +93,7 @@ class CardPane internal constructor(
                 val lookup = library.lookup(key.id)
                 if (lookup == CardLookup.Missing && interactive) LaunchedEffect(key) { close(key) }
                 // The sheet shows beside the list even while the cards load.
-                Box(if (layout.sideBySide) Modifier.closesTheKeyboard().sheet() else Modifier) {
+                Box(if (layout.sideBySide) Modifier.closesTheKeyboard { searchHasFocus }.sheet() else Modifier) {
                     if (lookup is CardLookup.Found) {
                         CardDetailScreen(
                             lookup.card,
@@ -123,16 +126,16 @@ class CardPane internal constructor(
 }
 
 // The list's search is still on screen beside the card, so it lets go when the player goes back to the card: a press or a
-// mouse wheel, seen before the card's own controls. Not any scroll: one that brings a focused link into view would lose
-// that focus.
+// mouse wheel, seen before the card's own controls. Anything else keeps its focus, such as a name cited in the card.
 @Composable
-private fun Modifier.closesTheKeyboard(): Modifier {
+private fun Modifier.closesTheKeyboard(searchHasFocus: () -> Boolean): Modifier {
     val focusManager = LocalFocusManager.current
     return pointerInput(focusManager) {
         awaitPointerEventScope {
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
-                if (event.type == PointerEventType.Press || event.type == PointerEventType.Scroll) {
+                val touched = event.type == PointerEventType.Press || event.type == PointerEventType.Scroll
+                if (touched && searchHasFocus()) {
                     focusManager.clearFocus()
                 }
             }

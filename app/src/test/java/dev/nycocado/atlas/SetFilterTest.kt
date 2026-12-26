@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -18,6 +19,7 @@ import dev.nycocado.atlas.ui.theme.AtlasTheme
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 // The sets are made up in TestCardRepositoryModule: Adorable is alone in "Test Expansion", Altruistic is in "Test Base".
 @HiltAndroidTest
@@ -162,6 +164,51 @@ class SetFilterTest : AtlasBehaviorTest() {
 
         button(R.string.close_sets).assertDoesNotExist()
         card("Adorable").assertExists()
+    }
+
+    // Upright the open card covers the list, and the sheet with it.
+    @Test
+    @Config(qualifiers = SIDEWAYS)
+    fun aSheetThatACardCoversIsClosedWhenTheCardCloses() {
+        val scenario = openTheSheetBesideACard()
+
+        turn(scenario, UPRIGHT)
+        button(R.string.close_sets).assertDoesNotExist()
+        button(R.string.back).performClick()
+
+        text(R.string.sets_filter).assertIsDisplayed()
+        button(R.string.close_sets).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = SIDEWAYS)
+    fun aSheetThatACardCoversIsClosedWhenThePhoneIsTurnedBack() {
+        val scenario = openTheSheetBesideACard()
+
+        turn(scenario, UPRIGHT)
+        turn(scenario, SIDEWAYS)
+
+        text(R.string.sets_filter).assertExists()
+        detailOf("Adorable").assertExists()
+        button(R.string.close_sets).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w900dp-h1200dp-xhdpi")
+    fun aSheetStaysOpenWhereTheCardIsStillBesideTheList() {
+        val scenario = openTheSheetBesideACard()
+
+        turn(scenario, "w1200dp-h900dp-xhdpi")
+
+        button(R.string.close_sets).assertIsDisplayed()
+    }
+
+    private fun openTheSheetBesideACard(): ActivityScenario<MainActivity> {
+        val scenario = launchPastNotice()
+        card("Adorable").performClick()
+        text(R.string.sets_filter).performScrollTo().performClick()
+        button(R.string.close_sets).assertIsDisplayed()
+        return scenario
     }
 
     private fun turn(

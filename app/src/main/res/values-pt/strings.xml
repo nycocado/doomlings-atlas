@@ -38,6 +38,7 @@
     <string name="no_results_trinkets">Nenhum trinket corresponde à sua busca.</string>
     <string name="no_results_merchants">Nenhum merchant corresponde à sua busca.</string>
     <string name="no_results_filters">Nenhum trait corresponde a estes filtros.</string>
+    <string name="found_without_filters">Há resultados sem os filtros.</string>
 
     <string name="all_traits">Todos os traits</string>
     <string name="all_ages">Todas as ages</string>
