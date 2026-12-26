@@ -44,6 +44,9 @@ abstract class CardBrowserViewModel(
     which: CompendiumFilter = CompendiumFilter(),
     // The names, and the order they give the list, in the card language instead of the printed ones.
     namedInCardLanguage: Boolean = false,
+    // Whether cards already loaded show from the first frame, as on a screen that slides in: their first search then runs on
+    // the main thread, so it is for a list of few cards.
+    listedAtOnce: Boolean = false,
 ) : ViewModel() {
     val cards: StateFlow<CardsInLanguage> = source.cards
 
@@ -71,8 +74,23 @@ abstract class CardBrowserViewModel(
     // Toggling a group only redoes the cells, not the filter. Keeps the last ones until the filter ends.
     val results: StateFlow<SearchResults?> =
         combine(browsed, mutableOpenGroups) { found, open ->
-            found?.let { SearchResults(it.filter, it.cells(open), it.foundWithoutFilters) }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+            found?.results(open)
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            if (listedAtOnce) {
+                cards.value
+                    .browse(
+                        savedFilter,
+                        which,
+                        namedInCardLanguage,
+                    )?.results(savedOpenGroups)
+            } else {
+                null
+            },
+        )
+
+    private fun BrowsedCards.results(open: Set<String>) = SearchResults(filter, cells(open), foundWithoutFilters)
 
     fun toggleGroup(name: String) {
         val open = mutableOpenGroups.value.let { if (name in it) it - name else it + name }
@@ -86,7 +104,7 @@ abstract class CardBrowserViewModel(
     }
 }
 
-// For a CardBrowser to draw. Made by hand only in previews and tests.
+// For a CardBrowser to draw.
 @Composable
 internal fun CardBrowserViewModel.browsing(): CardBrowsing {
     val filter by filter.collectAsStateWithLifecycle()
