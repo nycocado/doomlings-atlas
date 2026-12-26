@@ -4,7 +4,7 @@ import dev.nycocado.atlas.card.Card
 import dev.nycocado.atlas.card.CardLibrary
 import dev.nycocado.atlas.card.NamedCard
 
-// What the compendium lists: a card, or the cards that share its name.
+// What a card browser lists: a card, or the cards that share its name.
 sealed interface CompendiumEntry {
     data class Single(
         val card: Card,

@@ -67,6 +67,7 @@ Each is explained by the rulesheet of its set, in [`assets/doomlings/rules`](ass
 ## The App
 
 - **Compendium**: the screen listing the cards, with search and filters.
+- **Card browser**: the part of a screen where the player looks through cards, `CardBrowser` in code: the search, the grid with its card groups, the place in it and what it says when nothing is found. The compendium is one over every card. _Avoid_: card list, card grid, for the whole of it.
 - **Card language**: the language card text is shown in: the printed text or one translation. The search reads every language, and puts the cards found only in another one last ([ADR 0016](docs/adr/0016-search-in-every-translation.md)). Chosen apart from the interface language, and the device's language until the player picks one ([ADR 0008](docs/adr/0008-card-language-defaults-to-the-device.md); [ADR 0007](docs/adr/0007-card-language-apart-from-interface.md)).
 - **Language selector**: the control in the card detail that switches the card language among the languages the card has.
 - **Card detail**: the screen of one card. On a wide window it opens **beside the list**, in the **card pane**.
