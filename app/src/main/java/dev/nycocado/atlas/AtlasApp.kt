@@ -7,7 +7,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -184,10 +183,8 @@ fun AtlasApp(flags: FeatureFlags) {
                 onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
                 transitionSpec = { crossfade() },
                 popTransitionSpec = { crossfade() },
-                // The library's own, a screen that shrinks away under the finger, in the app's motion.
-                predictivePopTransitionSpec = {
-                    fadeIn(Motion.spec()) togetherWith scaleOut(Motion.spec(), targetScale = 0.7f)
-                },
+                // The predictive one stays the library's: the finger drives it, and the app's easing barely moves the screen
+                // in the first part of a swipe. It is over within 350ms too.
                 sceneStrategies = listOf(listDetail),
                 entryProvider =
                     entryProvider {
