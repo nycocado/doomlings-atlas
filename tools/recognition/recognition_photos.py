@@ -146,10 +146,13 @@ def refuse_left_out(photos, left_out, cards, path):
             sys.exit(f"the {side} of {path} show {found[0]}, which {left_out} leaves out")
 
 
-def refuse_what_it_saw(path, saved, left_out, cards, measured):
-    """Stops the script if a weights file isn't of this training, or saw a card left out or a photo that measures it."""
-    if saved["settings"]["left out"] != left_out:
-        sys.exit(f"{path} left out {saved['settings']['left out']}, not {left_out}")
+def refuse_what_it_saw(path, saved, training, cards, measured):
+    """Stops the script if a weights file isn't of this training, or saw a card left out or a photo that measures it.
+    training: the settings that say which one it is."""
+    for name, value in training.items():
+        if (other := saved["settings"].get(name)) != value:
+            sys.exit(f"{path} was trained with another {name}: {other}, not {value}")
+    left_out = training["left out"]
     photos = saved["photos"]
     refuse_left_out(photos, left_out, cards, path)
     for side in ("training", "held out"):

@@ -67,6 +67,12 @@ def training_folder(out, setup, left_out):
     return Path(out, f"{setup}-{'every set' if left_out is None else f'without {left_out}'}".replace(" ", "-"))
 
 
+def which_training(setup, left_out):
+    """The settings that tell the trainings apart. The weights files have only the blocks that learned, so they need
+    the starting weights of the others."""
+    return {"setup": setup, "left out": left_out, "starting weights": "@".join(zs.DINOV2[nr.IMAGE_SETUPS[setup][0]])}
+
+
 def train_setup(setup, a, fit, held_out, cards, device):
     """The trainings of one image setup: with every set, then without each group."""
     name, _, art = nr.IMAGE_SETUPS[setup]
@@ -75,7 +81,7 @@ def train_setup(setup, a, fit, held_out, cards, device):
     hashes = {i: hashlib.sha256(Path(zs.ASSETS, c["image"]).read_bytes()).hexdigest() for i, c in cards.items()}
     make = functools.partial(zs.load_dinov2, name, device)
     settings = {k: getattr(a, k) for k in ("seed", "epochs", "patience", "batch", "lr")}
-    settings |= {"setup": setup, "blocks": BLOCKS, "temperature": TEMPERATURE, "noise": rp.NOISE}
+    settings |= {"blocks": BLOCKS, "temperature": TEMPERATURE, "noise": rp.NOISE}
     for left_out in (None, *rp.GROUPS):
         out = training_folder(a.out, setup, left_out)
         print(f"training {out.name}", flush=True)
@@ -87,7 +93,7 @@ def train_setup(setup, a, fit, held_out, cards, device):
             images,
             hashes,
             boxes,
-            {**settings, "left out": left_out},
+            {**settings, **which_training(setup, left_out)},
             out,
             device,
             a.workers,
@@ -298,7 +304,7 @@ def main():
         for left_out in (None, *rp.GROUPS):
             path = training_folder(a.out, setup, left_out) / "best.pt"
             saved = torch.load(path, map_location="cpu", weights_only=True)
-            rp.refuse_what_it_saw(path, saved, left_out, cards, measured)
+            rp.refuse_what_it_saw(path, saved, which_training(setup, left_out), cards, measured)
             models[setup][left_out] = path
             sims[setup][left_out] = image_similarities(setup, left_out)
         step(f"{setup} is measured")

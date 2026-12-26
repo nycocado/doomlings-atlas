@@ -148,7 +148,7 @@ class WhatTheWeightsSaw(unittest.TestCase):
         self.cards = by_id(card("classic", "Kidney"), card("overlush", "Kidney"), card("overlush", "Bloom"))
         self.measured = [{"image": "a_1000.jpg", "sha256": "m"}]
         self.saved = {
-            "settings": {"left out": "group 1"},
+            "settings": {"setup": "best", "left out": "group 1"},
             "photos": {
                 "training": {"a_10000.jpg": {"sha256": "x", "cards": ["overlush/traits/Bloom"]}},
                 "held out": {"a_10001.jpg": {"sha256": "y", "cards": ["overlush/traits/Bloom"]}},
@@ -156,8 +156,8 @@ class WhatTheWeightsSaw(unittest.TestCase):
             },
         }
 
-    def check(self, left_out="group 1"):
-        rp.refuse_what_it_saw("w.pt", self.saved, left_out, self.cards, self.measured)
+    def check(self, setup="best", left_out="group 1"):
+        rp.refuse_what_it_saw("w.pt", self.saved, {"setup": setup, "left out": left_out}, self.cards, self.measured)
 
     def refused(self, *words, **options):
         with self.assertRaises(SystemExit) as stopped:
@@ -183,6 +183,9 @@ class WhatTheWeightsSaw(unittest.TestCase):
 
     def test_weights_of_another_group_are_refused(self):
         self.refused("group 1", left_out="group 2")
+
+    def test_weights_of_another_model_are_refused(self):
+        self.refused("setup", "best", setup="step1")
 
     def test_weights_with_every_set_must_have_seen_every_card(self):
         self.saved["settings"]["left out"] = None
