@@ -2,7 +2,7 @@
 
 Step 1 of the card scanner plan (#300, #302): how well do off-the-shelf image models identify a card once it is straightened? It measures identification alone, without a corner detector, on the synthetic photos of [tools/synth](../synth/README.md).
 
-The later steps have sections of their own below. Only the [Trained Corner Detector](#trained-corner-detector) of step 3 is trained.
+The later steps have sections of their own below. Only the two tests of step 3, the [Trained Corner Detector](#trained-corner-detector) and [Trained Recognition](#trained-recognition), train anything.
 
 ## The Assets
 
@@ -204,6 +204,58 @@ systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
 ```
 
 Options: `--data`, `--out` (default `tools/recognition/out/photo-to-card`), `--detectors sam2 trained`, `--weights` (default the `best.pt` of the training), `--images`, `--batch` and `--reuse` (take the detections and signals an earlier run saved in `--out` and read only the missing ones; refused if they came from other photos, weights, corners, card data or card images; run without it after changing a detector or a signal) and `--every` (every n-th pair of photos, one of each half, for a quick try).
+
+## Trained Recognition
+
+The second test of step 3 (#339): both image models trained on our cards, against the untrained ones, also on sets they never saw. `trained_recognition.py` trains, measures and reports in one command.
+
+**Method** (`train_recognition.py`):
+
+- **Models:** the two image setups of [Card Name Reading](#card-name-reading), DINOv2 small on the whole card and DINOv2 base on the art area. The model learns the same image summary, on the same crop, that is measured.
+- **What it learns:** to put the crop of a photo closest to its own card image among all the card images that teach: a cross-entropy over cosine similarities, at a temperature of 0.05. The images of the cards in the batch are embedded anew, and the others are remembered from the last time they were ([Cross-Batch Memory](https://arxiv.org/abs/1912.06798)). So every card counts in every step, the look-alikes most, with a batch that fits in 8 GB.
+- **What changes in the model:** the last 4 of its 12 blocks and the last norm. For DINOv2 base, [SALAD](https://arxiv.org/abs/2311.15937) got the best results with the last 2 or 4, better than with all.
+- **Crops:** straightened with the labelled corners, each moved by up to 2% of the card's width, with changed colors. Everything around the card is painted over with a random color.
+- **When to stop:** a tenth of the photos (`--held-out`) decides, by the same loss. Up to 30 epochs, ending after 6 (`--patience`) without a better one. The best epoch is kept.
+- **Wrong card types:** in the art area setup, a photo is measured with the box of each card type. In training it is cropped with the box of its own type only.
+
+**What may teach** (`recognition_photos.py`):
+
+- **Photos:** only the main card of scenes A and B in the extra folders (`--extra`). Neither half of the measured folder teaches. The weights of the combined score are chosen on the tuning half, and a model that had learned from those photos would look better there than it is.
+- **Groups of sets,** always the same (`GROUPS`):
+
+| Group | Sets | cards | photos, check half |
+| --- | --- | --- | --- |
+| group 1 | Classic, Upgrade, Special | 295 | 282 |
+| group 2 | Overlush, Mokoko Village, Nightflower Island, Castle Glass | 320 | 330 |
+| group 3 | Imaginary Ends, Legends of Enderas, Shadow Puppets | 287 | 265 |
+
+- **A group left out teaches nothing:** no card image of it, not even as a wrong answer, and no photo that shows one of its cards in the crop, neither to train nor to decide when to stop. A card behind or beside the main one is painted over; one that lies on top of it rules the photo out.
+- **Cards in more than one set:** Kidney and Swarm are in several sets, with nearly the same drawing, so leaving a group out leaves out all cards with a name it has. Nightflower Island and Mokoko Village print the same drawing of Silence, Honor and an Age, so they share a group. The script stops if two groups have the same drawing under different names.
+- **Checks:** before the first epoch the script checks all of this. Each weights file lists the photos it learned from, the cards in their crops and the card images. The measurement refuses one that saw a card left out or any measured photo.
+
+**Measurement,** on the check half, with labelled corners and the whole gallery of 902 cards, image alone and all signals, by scene and by group:
+
+- **Untrained,** with the present weights of the combined score. One more row has them chosen again as for the trained models, to tell what comes from the training.
+- **Trained with the photo's set:** the model that saw every set.
+- **Trained without it:** each photo is identified by the model that left its group out. Its weights are chosen on the tuning photos of the other groups, as they would be before a new set.
+
+**Yes or no,** by the top-1 with all signals over the whole check half. It is a yes if both hold:
+
+- **It beats the untrained model:** the 95% interval of the difference is above zero.
+- **It stays level on sets it never saw:** the interval of the model that saw the set minus the one that didn't holds zero or less, and ends below 2 points (`LEVEL`). If it is all above zero, the report says by how much it falls. If it is wider than that, the photos can't tell, and the answer is no.
+
+```sh
+export TORCH_HOME=~/.cache/atlas-recognition/torch HF_HOME=~/.cache/atlas-recognition/hf
+export EASYOCR_MODULE_PATH=~/.cache/atlas-recognition/easyocr
+systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
+  ~/.cache/atlas-recognition/venv/bin/python tools/recognition/trained_recognition.py --extra <folder>
+```
+
+First it opens every photo and card image, and stops with the names of the damaged ones. Then it reads the signals that don't depend on the image model, measures the untrained models, trains the 8 models and measures them. Everything goes to `--out` (default `~/.cache/atlas-recognition/training/cards`, never in the repo): `report.md`, `report.json`, the signals and similarities, and a folder per training with `best.pt`, `last.pt` and `log.jsonl`.
+
+- **After an interruption:** the same command. It skips what is finished, and a training cut off goes on from its last whole epoch and ends as it would have. It refuses other settings, photos or cards.
+- **To train again from the same seed:** the same command, photos and `--seed` (default 339), with another `--out`. On the CPU the network comes out the same. On the GPU the script makes PyTorch stop at any operation it knows doesn't repeat.
+- **For a quick try:** `--photos 64 --epochs 2 --every 40`, with another `--out`.
 
 ## Lint and Tests
 
@@ -616,3 +668,7 @@ Limits:
 ### From Photo to Card
 
 Not measured yet: the detector of #338 isn't trained.
+
+### Trained Recognition
+
+Not measured yet: the models of #339 aren't trained.
