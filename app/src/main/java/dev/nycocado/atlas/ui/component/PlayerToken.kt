@@ -259,7 +259,8 @@ private val NameSize =
 @Composable
 fun AddPlayerToken(
     label: String,
-    onClick: () -> Unit,
+    // null for one that is leaving, which lets taps through.
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     size: Dp = TokenSize.match,
 ) {
@@ -267,11 +268,11 @@ fun AddPlayerToken(
     Column(
         modifier
             .width(size + Space.s4)
-            .clickable(onClick = onClick)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .clearAndSetSemantics {
                 contentDescription = label
                 role = Role.Button
-                onClick { onClick().let { true } }
+                if (onClick != null) onClick { onClick().let { true } }
             },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Space.s2),

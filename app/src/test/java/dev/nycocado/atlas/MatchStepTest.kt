@@ -1,7 +1,17 @@
 package dev.nycocado.atlas
 
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -12,13 +22,16 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
@@ -27,14 +40,20 @@ import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.scoring.GameStore
+import dev.nycocado.atlas.scoring.PlayerEntry
 import dev.nycocado.atlas.scoring.PlayerSheet
+import dev.nycocado.atlas.scoring.PlayerTable
 import dev.nycocado.atlas.scoring.SavedGame
 import dev.nycocado.atlas.scoring.SavedPlayer
+import dev.nycocado.atlas.scoring.SixPlayers
+import dev.nycocado.atlas.scoring.SlotChip
 import dev.nycocado.atlas.scoring.sampleGenePool
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.PlayerCard
@@ -272,6 +291,65 @@ class MatchStepTest : ScoreBehaviorTest() {
         slot(2).assertContentDescriptionContains("Ice Age")
     }
 
+    private val SemanticsNodeInteraction.tapLabel get() = fetchSemanticsNode().config[SemanticsActions.OnClick].label
+
+    @Test
+    fun aTakenCardSaysOnceWhichSlotHasItAndWhetherItSwapsOrMoves() {
+        openScore()
+        startGame()
+        pickCatastrophe(1, "Ice Age")
+        pickCatastrophe(2, "Grey Goo")
+        val taken = context.getString(R.string.catastrophe_taken, "Grey Goo", string(R.string.ordinal_2))
+
+        fun openAtTheTakenCard(slot: Int): SemanticsNodeInteraction {
+            openPicker(slot)
+            compose.onNode(hasSetTextAction()).performTextInput("Grey Goo")
+            return compose.onNodeWithContentDescription(taken).assertIsDisplayed()
+        }
+
+        val swapped = openAtTheTakenCard(1)
+        compose
+            .onNodeWithText(
+                context.getString(R.string.already_slot, string(R.string.ordinal_2)),
+            ).assertDoesNotExist()
+        assertEquals(string(R.string.swap_catastrophes), swapped.tapLabel)
+        swapped.performClick()
+        button(R.string.step_match).assertIsSelected()
+        // Now slot 1 has it, and slot 3 is empty.
+        openPicker(3)
+        compose.onNode(hasSetTextAction()).performTextInput("Grey Goo")
+        val inTheFirst = context.getString(R.string.catastrophe_taken, "Grey Goo", string(R.string.ordinal_1))
+        assertEquals(string(R.string.move_catastrophe), compose.onNodeWithContentDescription(inTheFirst).tapLabel)
+    }
+
+    private fun chipAt(fontScale: Float) =
+        launchPastNotice().onActivity {
+            it.setContent {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                    // As wide as a card of the picker on a phone 360dp wide.
+                    AtlasTheme { Box(Modifier.width(151.dp)) { SlotChip(string(R.string.ordinal_2)) } }
+                }
+            }
+        }
+
+    private val sentence get() = context.getString(R.string.already_slot, string(R.string.ordinal_2))
+
+    @Test
+    fun theChipSaysTheSentenceWhereItFitsOnOneLine() {
+        chipAt(1f)
+
+        compose.onNodeWithText(sentence).assertIsDisplayed()
+    }
+
+    @Test
+    fun theChipSaysOnlyTheSlotWhereTheSentenceDoesntFitOnOneLine() {
+        chipAt(2f)
+
+        compose.onNodeWithText(sentence).assertDoesNotExist()
+        text(R.string.ordinal_2).assertIsDisplayed()
+    }
+
     // TalkBack
 
     private fun SemanticsNodeInteraction.assertDescribedAs(vararg parts: String) =
@@ -285,10 +363,7 @@ class MatchStepTest : ScoreBehaviorTest() {
         startGame()
         addPlayer("Ana", R.string.gene_pool_blue)
         token("Ana").assertDescribedAs("Ana", string(R.string.gene_pool_blue))
-        assertEquals(
-            string(R.string.edit_player),
-            token("Ana").fetchSemanticsNode().config[SemanticsActions.OnClick].label,
-        )
+        assertEquals(string(R.string.edit_player), token("Ana").tapLabel)
 
         addPlayer("Bruno", R.string.gene_pool_orange)
         addPlayer("Carla", R.string.gene_pool_pink)
@@ -330,6 +405,47 @@ class MatchStepTest : ScoreBehaviorTest() {
     }
 
     // The table
+
+    private fun tableAlone(
+        direction: LayoutDirection = LayoutDirection.Ltr,
+        onPlayer: (Int) -> Unit = {},
+        players: () -> List<PlayerEntry>,
+    ) = launchPastNotice().onActivity {
+        it.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                AtlasTheme { PlayerTable(players(), null, onPlayer, {}) }
+            }
+        }
+    }
+
+    @Test
+    fun theSixthPlayerTakesTapsAsSoonAsTheySit() {
+        var count by mutableIntStateOf(5)
+        var tapped = -1
+        tableAlone(onPlayer = { tapped = it }) { SixPlayers.take(count) }
+        compose.waitForIdle()
+
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { count = 6 }
+        Snapshot.sendApplyNotifications()
+        compose.mainClock.advanceTimeBy(100)
+        token(SixPlayers.last().player.name).performTouchInput { click() }
+        compose.mainClock.autoAdvance = true
+
+        compose.waitForIdle()
+        assertEquals(SixPlayers.last().player.id, tapped)
+    }
+
+    @Test
+    fun thePlayersSitClockwiseInARightToLeftLanguageToo() {
+        tableAlone(LayoutDirection.Rtl) { SixPlayers.take(3) }
+
+        val (ana, bruno, carla) = listOf("Ana", "Bruno", "Carla").map { token(it).getBoundsInRoot() }
+        assertTrue(ana.top > bruno.top)
+        assertTrue(bruno.right < ana.left + 1.dp)
+        assertTrue(carla.top < bruno.top)
+        assertTrue(button(R.string.add_player).getBoundsInRoot().left > ana.right - 1.dp)
+    }
 
     @Test
     fun theOnlyPlayerCanLeaveTheTable() {

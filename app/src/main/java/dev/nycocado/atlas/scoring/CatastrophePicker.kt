@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -21,7 +21,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -34,8 +34,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -110,7 +114,7 @@ internal fun ordinal(slot: Int) =
     )
 
 // The catastrophes to pick from, as the compendium shows cards. The ones the game has in another slot say so: picking one
-// swaps the two.
+// swaps the two, or moves it when this slot is empty.
 @Composable
 internal fun CatastrophePicker(
     slot: Int,
@@ -171,6 +175,7 @@ internal fun CatastrophePicker(
                     PickerCard(
                         catastrophe,
                         usedAt,
+                        moves = picked.getOrNull(slot) == null,
                         tiltAt(index),
                         Modifier.animateItem(Motion.spec(), Motion.spec(), Motion.spec()),
                     ) {
@@ -187,6 +192,8 @@ private fun PickerCard(
     catastrophe: NamedCatastrophe,
     // The slot the game already has it in.
     usedAt: Int?,
+    // Picking a card of another slot leaves that one empty.
+    moves: Boolean,
     tilt: Float,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
@@ -203,36 +210,68 @@ private fun PickerCard(
             description,
             tilt,
             onClick,
-            onClickLabel = if (usedAt != null) stringResource(R.string.swap_catastrophes) else null,
+            onClickLabel =
+                when {
+                    usedAt == null -> null
+                    moves -> stringResource(R.string.move_catastrophe)
+                    else -> stringResource(R.string.swap_catastrophes)
+                },
         )
         if (already != null) {
-            // Over the card's top edge, clear of the name printed on it.
-            Row(
+            // Over the card's top edge. One that large text makes taller grows up, clear of the name printed on the card.
+            SlotChip(
+                already,
                 Modifier
-                    .offset(Space.s1, -CardMargin)
-                    .background(theme.surfaceSticker, ChipShape)
-                    .border(Stroke.thin, theme.outline, ChipShape)
-                    .padding(start = 9.dp, end = 11.dp, top = Space.s1, bottom = Space.s1),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Image(
-                    painterResource(R.drawable.ic_swap),
-                    null,
-                    Modifier.size(14.dp),
-                    colorFilter = ColorFilter.tint(theme.onSurface),
-                )
-                BasicText(
-                    stringResource(R.string.already_slot, already),
-                    style = AtlasTypography.labelSm.copy(color = theme.onSurface),
-                )
-            }
+                    .padding(start = Space.s1)
+                    .layout { measurable, constraints ->
+                        val chip = measurable.measure(constraints)
+                        val up = maxOf(CardMargin.roundToPx(), chip.height - ChipReach.roundToPx())
+                        layout(chip.width, chip.height) { chip.place(0, -up) }
+                    }
+                    // The card's description already says it.
+                    .clearAndSetSemantics {},
+            )
         }
     }
 }
 
-// Half the chip's height with text at 100%, so a chip of two lines keeps its corners off the words.
-private val ChipShape = RoundedCornerShape(12.dp)
+// Which slot already has the card, always on one line: the whole sentence where it fits, only the slot where it doesn't.
+@Composable
+internal fun SlotChip(
+    ordinal: String,
+    modifier: Modifier = Modifier,
+) = BoxWithConstraints(modifier) {
+    val theme = AtlasTheme.colors
+    val style = AtlasTypography.labelSm.copy(color = theme.onSurface)
+    val sentence = stringResource(R.string.already_slot, ordinal)
+    val width = rememberTextMeasurer().measure(sentence, style, maxLines = 1, softWrap = false).size.width
+    val fits = with(LocalDensity.current) { width <= constraints.maxWidth - ChipWithoutText.roundToPx() }
+    Row(
+        Modifier
+            .background(theme.surfaceSticker, CircleShape)
+            .border(Stroke.thin, theme.outline, CircleShape)
+            .padding(start = ChipStart, end = ChipEnd, top = Space.s1, bottom = Space.s1),
+        horizontalArrangement = Arrangement.spacedBy(ChipGap),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            painterResource(R.drawable.ic_swap),
+            null,
+            Modifier.size(ChipIcon),
+            colorFilter = ColorFilter.tint(theme.onSurface),
+        )
+        BasicText(if (fits) sentence else ordinal, style = style, maxLines = 1)
+    }
+}
+
+// How far down the card the chip goes at most: the printed name starts just below.
+private val ChipReach = 22.dp
+
+private val ChipStart = 9.dp
+private val ChipEnd = 11.dp
+private val ChipGap = 5.dp
+private val ChipIcon = 14.dp
+private val ChipWithoutText = ChipStart + ChipIcon + ChipGap + ChipEnd
 
 @PreviewLightDark
 @Composable

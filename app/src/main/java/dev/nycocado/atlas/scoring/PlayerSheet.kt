@@ -180,7 +180,7 @@ private fun NameField(
     val theme = AtlasTheme.colors
     val label = stringResource(R.string.player_name)
     val focusRequester = remember { FocusRequester() }
-    // Once, when the sheet opens: after a rotation the keyboard stays as the player left it.
+    // Once, when the sheet opens: a rotation keeps the text and the cursor, and closes the keyboard.
     var focused by rememberSaveable { mutableStateOf(!focus) }
     LaunchedEffect(Unit) {
         if (!focused) focusRequester.requestFocus()

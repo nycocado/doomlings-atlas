@@ -197,6 +197,8 @@ private fun Seats(
         }
     // How high the highest seat is, from -1, at the bottom, to 1.
     val highest by animateFloatAsState(sitters.indices.maxOf { -cos(turn(it.toFloat() / count)) }, Motion.spec())
+    // With every seat taken, two tokens share each side, one above the other.
+    val full by animateFloatAsState(if (count == MAX_PLAYERS) 1f else 0f, Motion.spec())
     Layout(
         {
             Table(seats.take(count)) { words() }
@@ -217,7 +219,7 @@ private fun Seats(
                         val order = Modifier.semantics { traversalIndex = i.toFloat() }
                         val entry = sitter.entry
                         if (entry == null) {
-                            AddPlayerToken(stringResource(R.string.add_player), { if (here) onAdd() }, order)
+                            AddPlayerToken(stringResource(R.string.add_player), onAdd.takeIf { here }, order)
                         } else {
                             val next = if (here && players.size > 1) players[(i + 1) % players.size] else null
                             PlayerToken(
@@ -241,9 +243,11 @@ private fun Seats(
         val tokens = measurables.drop(1).map { it.measure(Constraints()) }
         val token = tokens.maxOf { it.height }
         val centerX = constraints.maxWidth / 2f
-        // An ellipse: as far to the sides as the screen lets it, and up and down as the tallest token needs.
+        // An ellipse: as far to the sides as the screen lets it, and up and down as the tallest token needs,
+        // so that names on two lines of large text stay clear of the token below and of the table.
         val across = minOf(MaxSpread.toPx(), centerX - EdgeRoom.toPx())
-        val down = table.height / 2f + TableGap.toPx() + token / 2f
+        val beside = table.height / 2f + TableGap.toPx() + token / 2f
+        val down = beside + full * (token + TableGap.toPx() - beside).coerceAtLeast(0f)
         val centerY = maxOf(table.height / 2f, down * highest + token / 2f)
         layout(constraints.maxWidth, (centerY + down + token / 2f).roundToInt()) {
             // Never mirrored: clockwise is clockwise in every language.
@@ -310,7 +314,22 @@ internal fun PlayerTablePreview() =
         }
     }
 
-private val SixPlayers =
+// A name on two lines, and one that only breaks with a hyphen, at every kind of seat.
+@PreviewLightDark
+@Composable
+internal fun PlayerTableLongNamesPreview() =
+    AtlasTheme {
+        val long = SixPlayers.mapIndexed { i, it -> it.copy(player = it.player.copy(name = LongNames[i % 2])) }
+        Column(Modifier.background(AtlasTheme.colors.surface).padding(horizontal = Space.s5, vertical = Space.s4)) {
+            listOf(6, 4, 2).forEach {
+                PlayerTable(long.take(it), editing = null, {}, {}, Modifier.padding(bottom = Space.s5))
+            }
+        }
+    }
+
+private val LongNames = listOf("Maria Antonieta", "Maximilianenrique")
+
+internal val SixPlayers =
     SamplePlayers +
         listOf("Davi" to PlayerCard.Black, "Fernanda" to PlayerCard.Rainbow).mapIndexed { i, (name, card) ->
             PlayerEntry(

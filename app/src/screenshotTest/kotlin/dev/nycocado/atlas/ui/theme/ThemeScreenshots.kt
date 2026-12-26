@@ -67,6 +67,7 @@ import dev.nycocado.atlas.scoring.GameNotSavedPreview
 import dev.nycocado.atlas.scoring.GamePilesPreview
 import dev.nycocado.atlas.scoring.PlayerFormEditPreview
 import dev.nycocado.atlas.scoring.PlayerFormNewPreview
+import dev.nycocado.atlas.scoring.PlayerTableLongNamesPreview
 import dev.nycocado.atlas.scoring.PlayerTablePreview
 import dev.nycocado.atlas.scoring.ScoreHomeEmptyPreview
 import dev.nycocado.atlas.scoring.ScoreHomeNotSavedPreview
@@ -195,9 +196,16 @@ fun ScoreHomeNotSavedScreenshot() = NoCreatures { ScoreHomeNotSavedPreview() }
 fun PlayerTableScreenshot() = NoCreatures { PlayerTablePreview() }
 
 @PreviewTest
-@Preview(fontScale = 2f, locale = "pt", widthDp = 360)
+@Preview(fontScale = 2f, locale = "pt", widthDp = 360, heightDp = 1000)
 @Composable
 fun PlayerTableFontScale200Screenshot() = NoCreatures { PlayerTablePreview() }
+
+@PreviewTest
+@Preview(name = "360dp", widthDp = 360, heightDp = 1200)
+@Preview(name = "FontScale200", widthDp = 360, heightDp = 1600, fontScale = 2f)
+@Preview(name = "RightToLeft", widthDp = 360, heightDp = 1200, locale = "ar")
+@Composable
+fun PlayerTableLongNamesScreenshot() = NoCreatures { PlayerTableLongNamesPreview() }
 
 @PreviewTest
 @PreviewLightDark
