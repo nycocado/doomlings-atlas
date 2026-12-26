@@ -327,7 +327,7 @@ private fun progressText(
 
         else -> {
             val locale = context.resources.configuration.locales[0]
-            val megabytes = NumberFormat.getIntegerInstance(locale).format(download.downloaded / 1_000_000)
+            val megabytes = NumberFormat.getIntegerInstance(locale).format(download.downloaded / 1_000_000.0)
             stringResource(R.string.update_progress, megabytes, sizeText(context, total))
         }
     }

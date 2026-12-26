@@ -21,24 +21,19 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var cards: CardSource
 
-    // On a phone with none of the app's languages, the texts Android finds are the English ones, but the plurals, digits,
-    // dates and direction would still be of the phone's language. English as the phone's region writes it, which keeps its
-    // dates and its 24-hour clock, and nothing else of the phone's locale: its extensions can name other digits.
-    // The process's default locale stays the phone's, so formats take theirs from the activity's resources.
+    // On a phone with none of the app's languages, the texts Android finds are the English ones, but the plurals, digits and
+    // direction would still be of the phone's language. Only the activity changes: the application's resources and the
+    // process's default locale stay in the phone's language, which is where a game's date and time take their format from
+    // (GameTime.kt).
     @SuppressLint("AppBundleLocaleChanges")
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(newBase)
+        // Through Locale, as it writes some languages with an older code than their folder.
+        val written = Locale.forLanguageTag(newBase.getString(R.string.interface_language))
         val phone = newBase.resources.configuration.locales[0]
-        val written = newBase.getString(R.string.interface_language)
-        if (phone.language != written) {
-            val locale =
-                Locale
-                    .Builder()
-                    .setLanguage(written)
-                    .setRegion(phone.country)
-                    .build()
+        if (phone.language != written.language) {
             // Only the locale: what else the configuration held would stay as it is now.
-            applyOverrideConfiguration(Configuration().apply { setLocale(locale) })
+            applyOverrideConfiguration(Configuration().apply { setLocale(written) })
         }
     }
 
