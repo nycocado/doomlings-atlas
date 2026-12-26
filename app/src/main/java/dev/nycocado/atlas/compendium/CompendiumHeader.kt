@@ -100,11 +100,12 @@ internal class HeaderCollapse(
         private set
 
     companion object {
-        // With the layout it was in, so a rotation out of the rail layout still counts as leaving it.
+        // As a fraction, because the density can change before it is read back and the distance with it. With the layout
+        // it was in, so a rotation out of the rail layout still counts as leaving it.
         fun saver(distance: Float) =
             listSaver<HeaderCollapse, Any>(
-                { listOf(it.collapsed, it.rail) },
-                { HeaderCollapse(distance, it[0] as Float, it[1] as Boolean) },
+                { listOf(it.collapsed / it.distance, it.rail) },
+                { HeaderCollapse(distance, (it[0] as Float).coerceIn(0f, 1f) * distance, it[1] as Boolean) },
             )
     }
 
