@@ -219,4 +219,8 @@
         <item quantity="one">The count covers the %1$s set.</item>
         <item quantity="other">The count covers the %1$s sets.</item>
     </plurals>
+    <plurals name="scored_catastrophes_for_now">
+        <item quantity="one">For now, only catastrophes from the %1$s set count.</item>
+        <item quantity="other">For now, only catastrophes from the %1$s sets count.</item>
+    </plurals>
 </resources>

@@ -30,7 +30,7 @@ class SearchDataTest {
         query: String,
         language: CardLanguage = CardLanguage.English,
         kind: CardKind = CardKind.Trait,
-    ) = cards.filterCompendium(CompendiumFilter(kind, query), translations, language).map { it as NamedCard }
+    ) = cards.found(CompendiumFilter(kind, query), translations, language).map { it as NamedCard }
 
     // Each name once, as the compendium groups them.
     private fun names(
