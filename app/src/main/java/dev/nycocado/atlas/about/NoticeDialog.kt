@@ -4,14 +4,12 @@ import android.os.Build
 import android.view.WindowManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -64,18 +62,12 @@ fun NoticeDialog(onAccept: () -> Unit) {
 private fun NoticeContent(onAccept: () -> Unit) {
     val theme = AtlasTheme.colors
     Column(
-        Modifier.widthIn(max = MaxWidth.compact).padding(start = Space.s6, end = Space.s6, bottom = Space.s6),
-        verticalArrangement = Arrangement.spacedBy(Space.s3),
+        Modifier.widthIn(max = MaxWidth.compact).padding(Space.s6),
+        verticalArrangement = Arrangement.spacedBy(Space.s5),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Measured after the button, so it takes the room left and scrolls when it needs more. The scroll cuts at its edges,
-        // so it holds the margin above the sticker and the shadow below it.
-        Box(
-            Modifier
-                .weight(1f, fill = false)
-                .verticalScroll(rememberScrollState())
-                .padding(top = Space.s6, bottom = Space.s2),
-        ) { UnofficialSticker() }
+        // Measured after the button, so it takes the room left, and its text scrolls when it needs more.
+        UnofficialSticker(Modifier.weight(1f, fill = false), rememberScrollState())
         BasicText(
             stringResource(R.string.got_it),
             Modifier
