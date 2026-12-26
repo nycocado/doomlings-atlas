@@ -225,13 +225,20 @@ private val SheetPools = PlayerCard.entries.map(::sampleGenePool)
 
 @PreviewLightDark
 @Composable
-internal fun PlayerFormEditPreview() =
+internal fun PlayerFormEditPreview() = PlayerFormEditSample("Bruno")
+
+@PreviewLightDark
+@Composable
+internal fun PlayerFormLongNamePreview() = PlayerFormEditSample("Maximiliana Fernandes")
+
+@Composable
+private fun PlayerFormEditSample(name: String) =
     AtlasTheme {
         BlankCardImages {
             Column(Modifier.background(AtlasTheme.colors.surface)) {
                 SheetHandle(stringResource(R.string.cancel))
                 PlayerForm(
-                    SavedPlayer(1, "Bruno", "classic/gene-pools/orange"),
+                    SavedPlayer(1, name, "classic/gene-pools/orange"),
                     SheetPools,
                     mapOf("classic/gene-pools/blue" to "Ana", "classic/gene-pools/pink" to "Carla"),
                     { _, _ -> },

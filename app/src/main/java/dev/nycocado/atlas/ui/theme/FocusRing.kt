@@ -77,8 +77,9 @@ data class FocusRing(
             border: Dp = 0.dp,
         ) = FocusRing(corner - border, -border)
 
-        // For a text alone in the height of a touch target, which has the room above and below it.
-        val AroundText = FocusRing(Dp.Infinity, sides = 10.dp, top = (-4).dp)
+        // For a text alone in the height of a touch target, which has the room above and below it. A pill around one line; around
+        // more, rounder corners would cut the first letters.
+        val AroundText = FocusRing(20.dp, sides = 10.dp, top = (-4).dp)
 
         // For a round picture with its name below, clear of the double ring it wears once chosen.
         val AroundToken = FocusRing(MdRadius, sides = 8.dp, top = FocusRingReach, bottom = 8.dp)

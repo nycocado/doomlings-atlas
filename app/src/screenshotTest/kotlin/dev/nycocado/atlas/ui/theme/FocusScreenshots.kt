@@ -37,6 +37,7 @@ import dev.nycocado.atlas.scoring.ConfirmQuestionPreview
 import dev.nycocado.atlas.scoring.GameMatchPreview
 import dev.nycocado.atlas.scoring.MessageStickerPreview
 import dev.nycocado.atlas.scoring.PlayerFormEditPreview
+import dev.nycocado.atlas.scoring.PlayerFormLongNamePreview
 import dev.nycocado.atlas.scoring.StepsHeaderPreview
 import dev.nycocado.atlas.ui.component.CardThumbPreview
 import dev.nycocado.atlas.ui.component.DockPreview
@@ -266,6 +267,13 @@ fun HeaderBackFocusedScreenshot() = Tabbed(1) { TitleHeaderPreview() }
 @PreviewLightDark
 @Composable
 fun RemovePlayerFocusedScreenshot() = Tabbed(7) { PlayerFormEditPreview() }
+
+@PreviewTest
+@Preview(name = "Light", device = "spec:width=360dp,height=1400dp,dpi=240", fontScale = 2f)
+@Preview(name = "Dark", device = "spec:width=360dp,height=1400dp,dpi=240", fontScale = 2f, uiMode = UI_MODE_NIGHT_YES)
+@Preview(name = "FontScale130", device = "spec:width=360dp,height=900dp,dpi=240", fontScale = 1.3f)
+@Composable
+fun RemovePlayerLongNameFocusedScreenshot() = Tabbed(7) { PlayerFormLongNamePreview() }
 
 // Their texts take the focus only where they don't fit.
 @PreviewTest
