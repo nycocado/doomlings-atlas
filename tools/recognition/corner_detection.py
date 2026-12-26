@@ -453,13 +453,13 @@ def main():
     detections = {}
     if a.part == "detectors":
         result["detectors"] = {}
+        hashes = None if a.reuse else ps.photo_hashes(a.data, queries)
         for name in a.detectors:
             saved = f"{a.out}/detections-{name}.json"
             if a.reuse:
                 found, extra = ps.load_results(saved, a.data, queries)
                 seconds = extra["seconds"]
             else:
-                hashes = ps.photo_hashes(a.data, queries)
                 found, seconds = detect_all(name, a.data, queries, device)
                 ps.save_results(saved, hashes, found, seconds=seconds)
             detections[name] = found

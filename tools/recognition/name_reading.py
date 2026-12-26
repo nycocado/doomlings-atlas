@@ -365,10 +365,11 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     cards = zs.load_cards()
     queries, skipped = ps.load_queries(a.data, a.min_visible)
-    # The query of a card without a name cannot be judged by name.
-    named = [q for q in queries if "name" in cards[q["id"]]]
-    skipped["no name"] = len(queries) - len(named)
-    queries = named
+    hashes = ps.photo_hashes(a.data, queries)
+    # The query of a card without a name cannot be judged by name. It is still read, for combined_signals.py.
+    every_query = queries
+    queries = [q for q in every_query if "name" in cards[q["id"]]]
+    skipped["no name"] = len(every_query) - len(queries)
     print(f"{len(cards)} card images, {len(queries)} queries, skipped {dict(skipped)}, on {device}")
     # Always measured with EasyOCR, so that every reader gets the same areas.
     areas = name_areas(load_reader("easyocr", device), cards)
@@ -376,19 +377,19 @@ def main():
     settings = {"scale": a.scale, "threshold": a.threshold, "margin": a.margin, "queries": len(queries)}
     result = {"settings": settings, "skipped": dict(skipped), "name_areas": areas, "readers": {}}
     images = {s: image_similarities(s, a.data, queries, cards, device, a.batch) for s in a.images}
-    hashes = ps.photo_hashes(a.data, queries)
     for reader in a.readers:
         read = load_reader(reader, device)
         t0 = time.perf_counter()
-        readings = read_names(read, a.data, queries, areas, a.scale)
+        readings = read_names(read, a.data, every_query, areas, a.scale)
         seconds = round(time.perf_counter() - t0, 1)
-        sims = name_similarities(readings, cards)
+        ps.save_results(f"{a.out}/readings-{reader}.json", hashes, readings)
+        named = [r for q, r in zip(every_query, readings) if "name" in cards[q["id"]]]
+        sims = name_similarities(named, cards)
         result["readers"][reader] = {
             "seconds": seconds,
             "name": name_report(queries, cards, sims, a.threshold, a.margin),
             "combined": {s: combined_report(queries, cards, i, sims, a.threshold, a.margin) for s, i in images.items()},
         }
-        ps.save_results(f"{a.out}/readings-{reader}.json", hashes, readings)
         print(f"{reader}: {seconds} s")
     md = markdown(result)
     print(md)

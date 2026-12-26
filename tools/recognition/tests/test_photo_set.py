@@ -58,6 +58,12 @@ class LoadQueries(PhotoSet):
         with self.refused("no labels", str(self.data)):
             self.queries()
 
+    def test_a_damaged_label_is_named(self):
+        self.photo("a_1000")
+        (self.data / "labels" / "a_1000.json").write_text('{"image": "a_10')
+        with self.refused("a_1000.json", "damaged"):
+            self.queries()
+
     def test_photos_that_are_all_skipped_say_why(self):
         self.photo("a_1000", visible=0.2)
         with self.refused("visible_fraction < 0.5"):
@@ -90,6 +96,18 @@ class LoadPhoto(PhotoSet):
         self.path("a_1000").write_bytes(whole[:-20])
         with self.refused("a_1000.jpg", "damaged"):
             self.load()
+
+    def test_a_photo_damaged_in_the_middle_is_named(self):
+        # OpenCV opens it at full size, with wrong rows, and only prints a warning without the path.
+        noise = np.random.default_rng(0).integers(0, 255, (400, 300, 3), np.uint8)
+        cv2.imwrite(str(self.path("a_1000")), noise)
+        whole = self.path("a_1000").read_bytes()
+        third = len(whole) // 3
+        for middle in (b"", bytes(third)):
+            with self.subTest(zeroed=bool(middle)):
+                self.path("a_1000").write_bytes(whole[:third] + middle + whole[2 * third :])
+                with self.refused("a_1000.jpg", "damaged"):
+                    self.load()
 
     def test_a_file_that_is_no_photo_is_named(self):
         self.path("a_1000").write_bytes(b"not a photo\xff\xd9")
@@ -130,8 +148,24 @@ class SavedResults(PhotoSet):
 
     def test_are_refused_for_a_photo_they_do_not_have(self):
         self.photo("a_1002")
-        with self.refused(str(self.saved), "1 of 3", "a_1002.jpg"):
+        with self.refused(str(self.saved), "no result for 1 of 3", "a_1002.jpg"):
             self.load()
+
+    def test_a_missing_file_is_named(self):
+        self.saved.unlink()
+        with self.refused(str(self.saved), "missing"):
+            self.load()
+
+    def test_a_half_written_file_is_named(self):
+        self.saved.write_text(self.saved.read_text()[:50])
+        with self.refused(str(self.saved), "damaged"):
+            self.load()
+
+    def test_survive_a_save_that_fails_halfway(self):
+        hashes = ps.photo_hashes(self.data, self.queries())
+        with self.assertRaises(TypeError):
+            ps.save_results(self.saved, hashes, [["Swarm"], object()])
+        self.assertEqual(self.load()[0], [["Kidney"], None])
 
     def test_are_refused_without_a_record_of_their_photos(self):
         self.saved.write_text(json.dumps({"a_1000.jpg": ["Kidney"], "a_1001.jpg": None}))

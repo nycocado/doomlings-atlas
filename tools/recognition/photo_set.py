@@ -4,15 +4,26 @@ import collections
 import glob
 import hashlib
 import json
+import os
 import sys
+import tempfile
+import threading
 
 import cv2
 import numpy as np
 
+# The stderr that decode borrows belongs to the whole process, so one photo is decoded at a time.
+DECODING = threading.Lock()
+
 
 def read_json(path):
-    with open(path) as f:
-        return json.load(f)
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except FileNotFoundError:
+        sys.exit(f"{path} is missing")
+    except ValueError as e:
+        sys.exit(f"{path} is damaged: {e}")
 
 
 def load_queries(data, min_visible):
@@ -44,20 +55,34 @@ def photo_bytes(data, query):
     path = f"{data}/final/{query['image']}"
     try:
         with open(path, "rb") as f:
-            content = f.read()
+            return f.read()
     except FileNotFoundError:
         sys.exit(f"{path} is missing, but its label is there")
-    # OpenCV opens a JPEG cut short, with gray in place of the rest: only the missing end marker tells.
-    if not content.endswith(b"\xff\xd9"):
-        sys.exit(f"{path} is damaged: the file is cut short")
-    return content
+
+
+def decode(content):
+    """A JPEG as BGR, or None if it can't be decoded, and what the decoder said about it. OpenCV and Pillow open a
+    damaged JPEG as if it were whole: only libjpeg's warnings tell, and it writes them to the process's own stderr,
+    which contextlib.redirect_stderr doesn't catch."""
+    with DECODING, tempfile.TemporaryFile() as said:
+        stderr = os.dup(2)
+        os.dup2(said.fileno(), 2)
+        try:
+            photo = cv2.imdecode(np.frombuffer(content, np.uint8), cv2.IMREAD_COLOR) if content else None
+        finally:
+            os.dup2(stderr, 2)
+            os.close(stderr)
+        said.seek(0)
+        return photo, said.read().decode(errors="replace").strip()
 
 
 def load_photo(data, query):
     """A query's whole photo, as RGB."""
-    photo = cv2.imdecode(np.frombuffer(photo_bytes(data, query), np.uint8), cv2.IMREAD_COLOR)
-    if photo is None:
-        sys.exit(f"{data}/final/{query['image']} is damaged: it can't be decoded")
+    photo, said = decode(photo_bytes(data, query))
+    if photo is None or "JPEG" in said:
+        sys.exit(f"{data}/final/{query['image']} is damaged: {said or 'it is no photo'}")
+    if said:
+        print(said, file=sys.stderr)
     return cv2.cvtColor(photo, cv2.COLOR_BGR2RGB)
 
 
@@ -68,11 +93,13 @@ def photo_hashes(data, queries):
 
 
 def save_results(path, hashes, results, **extra):
-    """One result per photo, in the order of hashes. Take the hashes before the work: photos replaced meanwhile are
-    then refused by load_results."""
+    """One result per photo, in the order of hashes. Take the hashes right after the queries: if the photos and labels
+    are replaced during the run, load_results then refuses its results."""
     photos = {i: {"sha256": h, "result": r} for (i, h), r in zip(hashes.items(), results, strict=True)}
-    with open(path, "w") as f:
+    # A run stopped while saving leaves the previous file whole.
+    with open(f"{path}.part", "w") as f:
         json.dump({**extra, "photos": photos}, f, indent=1)
+    os.replace(f"{path}.part", path)
 
 
 def load_results(path, data, queries):
@@ -82,10 +109,11 @@ def load_results(path, data, queries):
         sys.exit(f"{path} doesn't say which photos it came from: make it again")
     photos = saved.pop("photos")
     hashes = photo_hashes(data, queries)
-    other = [i for i, h in hashes.items() if i not in photos or photos[i]["sha256"] != h]
-    if other:
+    if missing := [i for i in hashes if i not in photos]:
+        sys.exit(f"{path} has no result for {len(missing)} of {len(queries)} queries, such as {missing[0]}")
+    if other := [i for i, h in hashes.items() if photos[i]["sha256"] != h]:
         sys.exit(
-            f"{path} came from other photos than the ones in {data}: it has no result for {len(other)} of "
-            f"{len(queries)} queries, such as {other[0]}. Make it again"
+            f"{path} came from other photos than the ones in {data}: {len(other)} of {len(queries)} differ, such as "
+            f"{other[0]}. Make it again"
         )
     return [photos[i]["result"] for i in hashes], saved
