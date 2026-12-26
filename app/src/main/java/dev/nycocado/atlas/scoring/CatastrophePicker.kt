@@ -42,7 +42,8 @@ import dev.nycocado.atlas.compendium.SearchResults
 import dev.nycocado.atlas.compendium.browsing
 import dev.nycocado.atlas.compendium.toGridCells
 import dev.nycocado.atlas.ui.component.BlankCardImages
-import dev.nycocado.atlas.ui.component.TitleHeader
+import dev.nycocado.atlas.ui.component.HeaderBandGap
+import dev.nycocado.atlas.ui.component.ScreenFrame
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
@@ -109,9 +110,10 @@ internal fun CatastrophePicker(
     CardBrowser(
         browsing,
         onCardClick = { onPick(it.id) },
-        header = {
-            TitleHeader(
+        frame = { list ->
+            ScreenFrame(
                 stringResource(R.string.nth_catastrophe, ordinal(slot)),
+                collapse,
                 eyebrow =
                     stringResource(
                         if (slot == CATASTROPHES - 1) {
@@ -124,23 +126,23 @@ internal fun CatastrophePicker(
                     focusManager.clearFocus()
                     onBack()
                 },
-                collapse = collapse,
-                // As the compendium's.
-                bandGap = 6.dp,
-            ) {
-                // The search stays as the header collapses, spaced as the compendium's.
-                Box(
-                    Modifier.fillMaxWidth().padding(start = Space.s5, end = Space.s5, bottom = Space.s3),
-                    Alignment.Center,
-                ) {
-                    SearchField(
-                        search,
-                        Modifier.widthIn(max = MaxWidth.content),
-                        label = stringResource(R.string.search_catastrophe),
-                        placeholder = stringResource(R.string.search_catastrophe),
-                    )
-                }
-            }
+                // Spaced as the compendium's.
+                stays = {
+                    Box(
+                        Modifier.fillMaxWidth().padding(start = Space.s5, end = Space.s5, bottom = Space.s3),
+                        Alignment.Center,
+                    ) {
+                        SearchField(
+                            search,
+                            Modifier.widthIn(max = MaxWidth.content),
+                            label = stringResource(R.string.search_catastrophe),
+                            placeholder = stringResource(R.string.search_catastrophe),
+                        )
+                    }
+                },
+                bandGap = HeaderBandGap,
+                content = list,
+            )
         },
         mark = { card ->
             picked.indexOf(card.id).takeIf { it >= 0 && it != slot }?.let { usedAt ->

@@ -1,23 +1,15 @@
 package dev.nycocado.atlas.compendium
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -30,20 +22,16 @@ import dev.nycocado.atlas.card.Trait
 import dev.nycocado.atlas.carddetail.LongNameTrait
 import dev.nycocado.atlas.cardpane.ListDetailLayout
 import dev.nycocado.atlas.ui.component.BlankCardImages
-import dev.nycocado.atlas.ui.component.Dock
+import dev.nycocado.atlas.ui.component.FrameDock
+import dev.nycocado.atlas.ui.component.RailWidth
+import dev.nycocado.atlas.ui.component.ScreenFrame
+import dev.nycocado.atlas.ui.component.androidBars
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.MaxWidth
-import dev.nycocado.atlas.ui.theme.Sizes
-import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.update.AppUpdate
 import dev.nycocado.atlas.update.SampleUpdate
 import dev.nycocado.atlas.update.UpdateState
 import dev.nycocado.atlas.update.UpdateSticker
-
-// Starts at the header's side margin, so the rail lines up with the logo above it.
-private val RailWidth = Space.s5 + Sizes.dock + Space.s4
-
-internal val RailMinWidth = 600.dp
 
 @Composable
 fun CompendiumScreen(
@@ -142,94 +130,53 @@ fun CompendiumContent(
             onDismiss = { onShowSetsChange(false) },
         )
     }
-    BoxWithConstraints {
-        // Decided by the compendium's own width, not the window's: beside a card on a foldable or a small tablet it
-        // has a phone's room, and takes the phone layout.
-        val rail = maxWidth >= RailMinWidth
-        CardBrowser(
-            CardBrowsing(filter, results, onFilterChange, onGroupToggle),
-            onCardClick = { onCardClick(it.id) },
-            header = {
-                SideEffect { collapse.layout(rail) }
-                Header(search, collapse, rail, openAbout, layout.showAbout, onSearchFocusChange)
-            },
-            banner =
-                update?.let {
-                    {
-                        UpdateSticker(
-                            it,
-                            updateState,
-                            onInstallUpdate,
-                            Modifier.wrapContentWidth().widthIn(max = MaxWidth.content),
-                            onDismiss = onDismissUpdate,
-                        )
-                    }
+    CardBrowser(
+        CardBrowsing(filter, results, onFilterChange, onGroupToggle),
+        onCardClick = { onCardClick(it.id) },
+        frame = { list ->
+            ScreenFrame(
+                header = { rail, bars ->
+                    SideEffect { collapse.layout(rail) }
+                    Header(search, collapse, rail, openAbout, layout.showAbout, bars, onSearchFocusChange)
                 },
-            filters = {
-                Filters(filter, kinds, sets, onFilterChange) {
-                    if (inUse()) onShowSetsChange(true)
+                collapse,
+                FrameDock(
+                    dockHighlight,
+                    // Tapping the current destination goes back to the top of the list.
+                    onCardsClick = { if (!onShowCards()) backToStart() },
+                    openScore,
+                ),
+                // Beside a card, what Android has at that side of the window is over the card.
+                if (layout.besideCard) {
+                    WindowInsets.androidBars.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)
+                } else {
+                    WindowInsets.androidBars
+                },
+            ) {
+                // With the list on its own, a margin as wide as the rail on the other side centers the content on the
+                // screen like the search. Beside a card the list needs that room.
+                Box(Modifier.padding(end = if (rail && layout.centersOnRail) RailWidth else 0.dp)) { list() }
+            }
+        },
+        banner =
+            update?.let {
+                {
+                    UpdateSticker(
+                        it,
+                        updateState,
+                        onInstallUpdate,
+                        Modifier.wrapContentWidth().widthIn(max = MaxWidth.content),
+                        onDismiss = onDismissUpdate,
+                    )
                 }
             },
-            body = { list ->
-                ListAndDock(
-                    rail,
-                    centered = rail && layout.centersOnRail,
-                    // On the rail layout nothing sits below the list, so it keeps clear of the navigation bar itself.
-                    if (rail) Modifier.windowInsetsPadding(WindowInsets.navigationBars) else Modifier,
-                    list,
-                    dock = {
-                        Dock(
-                            dockHighlight,
-                            // Tapping the current destination goes back to the top of the list.
-                            { if (!onShowCards()) backToStart() },
-                            openScore,
-                            if (rail) {
-                                Modifier
-                            } else {
-                                Modifier
-                                    .windowInsetsPadding(WindowInsets.navigationBars)
-                                    .padding(start = Space.s4, end = Space.s4, top = Space.s3, bottom = Space.s4)
-                            },
-                            vertical = rail,
-                        )
-                    },
-                )
-            },
-            collapsedAtStart = collapsedAtStart,
-        )
-    }
-}
-
-// The list, and the dock as a rail beside it or a bar below it.
-@Composable
-private fun ListAndDock(
-    rail: Boolean,
-    // With the list on its own, a margin as wide as the rail on the other side centers the content on the screen like
-    // the search. Beside a card the list needs that room.
-    centered: Boolean,
-    modifier: Modifier,
-    list: @Composable () -> Unit,
-    dock: @Composable () -> Unit,
-) {
-    if (rail) {
-        Row(modifier) {
-            Box(
-                Modifier
-                    .width(
-                        RailWidth,
-                    ).fillMaxHeight()
-                    .padding(start = Space.s5, end = Space.s4, top = Space.s4, bottom = Space.s4),
-                Alignment.Center,
-            ) { dock() }
-            Box(Modifier.weight(1f).fillMaxHeight()) { list() }
-            if (centered) Spacer(Modifier.width(RailWidth))
-        }
-    } else {
-        Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.weight(1f).fillMaxWidth()) { list() }
-            dock()
-        }
-    }
+        filters = {
+            Filters(filter, kinds, sets, onFilterChange) {
+                if (inUse()) onShowSetsChange(true)
+            }
+        },
+        collapsedAtStart = collapsedAtStart,
+    )
 }
 
 @PreviewLightDark

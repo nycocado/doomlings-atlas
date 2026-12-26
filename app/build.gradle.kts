@@ -328,8 +328,10 @@ fun versionCodeOf(version: String): Int {
     return parts[0] * 10000 + parts[1] * 100 + parts[2]
 }
 
-// Lint reads the code KSP generates for the unit tests but doesn't wait for it, and crashes on a file half written.
-tasks.configureEach { if (name == "lintAnalyzeDebugUnitTest") mustRunAfter("kspDebugUnitTestKotlin") }
+// Lint reads the code KSP and Hilt generate for the unit tests but doesn't wait for it, and crashes on a file half written.
+tasks.configureEach {
+    if (name == "lintAnalyzeDebugUnitTest") mustRunAfter("kspDebugUnitTestKotlin", "hiltAggregateDepsDebugUnitTest")
+}
 
 androidComponents.onVariants { variant ->
     val cards =

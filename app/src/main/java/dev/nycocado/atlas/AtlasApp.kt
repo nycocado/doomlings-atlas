@@ -48,12 +48,12 @@ import dev.nycocado.atlas.cardpane.rememberListDetailLayout
 import dev.nycocado.atlas.cardpane.sideBySide
 import dev.nycocado.atlas.compendium.CompendiumScreen
 import dev.nycocado.atlas.compendium.CompendiumViewModel
-import dev.nycocado.atlas.compendium.RailMinWidth
 import dev.nycocado.atlas.scoring.CatastrophePickerScreen
 import dev.nycocado.atlas.scoring.GameScreen
 import dev.nycocado.atlas.scoring.ScoreHomeScreen
 import dev.nycocado.atlas.ui.component.DockTab
 import dev.nycocado.atlas.ui.component.LocalDockTransition
+import dev.nycocado.atlas.ui.component.RailMinWidth
 import dev.nycocado.atlas.ui.component.takesFirstFocus
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.Motion

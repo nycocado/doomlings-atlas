@@ -23,8 +23,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
-import com.mikepenz.aboutlibraries.Libs
-import com.mikepenz.aboutlibraries.util.withJson
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -152,16 +150,6 @@ class AndroidBarsTest : AtlasBehaviorTest() {
 
         assertSweepFailsWith("can't be checked for bars")
     }
-
-    // The app lists its libraries by name.
-    private fun lastLibrary() =
-        Libs
-            .Builder()
-            .withJson(context, R.raw.aboutlibraries)
-            .build()
-            .libraries
-            .maxBy { it.name.lowercase() }
-            .name
 
     private fun failsUnder(
         navigation: NavigationBarSide,

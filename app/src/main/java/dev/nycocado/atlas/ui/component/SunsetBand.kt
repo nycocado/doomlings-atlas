@@ -11,12 +11,14 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 
+internal val SunsetBandHeight = 14.dp
+
 @Composable
 fun SunsetBand(modifier: Modifier = Modifier) {
     val theme = AtlasTheme.colors
-    Row(modifier.fillMaxWidth().height(14.dp)) {
+    Row(modifier.fillMaxWidth().height(SunsetBandHeight)) {
         listOf(theme.sunsetRed, theme.sunsetOrange, theme.sunsetYellow, theme.sunsetSea).forEach {
-            Spacer(Modifier.weight(1f).height(14.dp).background(it))
+            Spacer(Modifier.weight(1f).height(SunsetBandHeight).background(it))
         }
     }
 }

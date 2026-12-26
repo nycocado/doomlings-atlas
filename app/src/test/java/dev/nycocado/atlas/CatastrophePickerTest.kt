@@ -23,7 +23,6 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
-import androidx.compose.ui.unit.dp
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -277,15 +276,13 @@ class CatastrophePickerTest : ScoreBehaviorTest() {
         assertClearOfBars()
     }
 
-    // The header's back button isn't clear of a bar at this side yet, so only the list is checked.
     @Test
-    fun itsListIsClearOfABarAtTheLeft() {
+    fun itSaysNothingWasFoundClearOfABarAtTheLeft() {
         openOnItsSide(NavigationBarSide.Left)
-
-        val bar = with(compose.density) { 48.dp.toPx() }
-        listOf("AI Takeover", "Deus Ex Machina").forEach { assert(catastrophe(it).place().left >= bar) }
         search.performTextInput("Adorable")
-        assert(text(R.string.no_results_catastrophes).assertIsDisplayed().place().left >= bar)
+
+        text(R.string.no_results_catastrophes).assertIsDisplayed()
+        assertClearOfBars()
     }
 }
 

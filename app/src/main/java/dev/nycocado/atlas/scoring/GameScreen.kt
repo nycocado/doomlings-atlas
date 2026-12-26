@@ -21,16 +21,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -53,7 +50,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -65,6 +61,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -77,7 +74,7 @@ import dev.nycocado.atlas.card.GenePool
 import dev.nycocado.atlas.card.cardImage
 import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.HeaderCollapse
-import dev.nycocado.atlas.ui.component.TitleHeader
+import dev.nycocado.atlas.ui.component.ScreenFrame
 import dev.nycocado.atlas.ui.component.describedButton
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.component.withMinusSigns
@@ -183,7 +180,6 @@ fun GameContent(
     // Over the screen, clear of what is at its bottom with the modifier it gets.
     message: @Composable (covered: Boolean, modifier: Modifier) -> Unit = { _, _ -> },
 ) {
-    val theme = AtlasTheme.colors
     // null with the sheet closed.
     var editing by rememberSerializable { mutableStateOf<Editing?>(null) }
     val open = editing
@@ -201,17 +197,15 @@ fun GameContent(
         opened = step
         collapse.expand()
     }
-    Column(Modifier.fillMaxSize().background(theme.surface).nestedScroll(collapse)) {
-        TitleHeader(
-            stringResource(R.string.game_title),
-            eyebrow = eyebrow,
-            onBack = onBack,
-            collapse = collapse,
-        ) {
-            if (match != null && !loading) StepsRow(step, onStep)
-        }
+    ScreenFrame(
+        stringResource(R.string.game_title),
+        collapse,
+        eyebrow = eyebrow,
+        onBack = onBack,
+        stays = { if (match != null && !loading) StepsRow(step, onStep) },
+    ) {
         if (match != null && !loading) {
-            Box(Modifier.weight(1f)) {
+            Box {
                 AnimatedContent(
                     step,
                     transitionSpec = {
@@ -232,6 +226,7 @@ fun GameContent(
                                 editing,
                                 scroll,
                                 collapse,
+                                below,
                                 buttonRoom,
                                 { messageRoom },
                                 { if (stays() && inUse()) editing = it },
@@ -259,7 +254,7 @@ fun GameContent(
                         if (step == GameStep.Match) {
                             Modifier
                         } else {
-                            Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = Space.s4)
+                            Modifier.padding(bottom = below + Space.s4)
                         },
                     )
                 }
@@ -320,6 +315,8 @@ private fun Match(
     editing: Editing?,
     scroll: ScrollState,
     collapse: HeaderCollapse,
+    // As the frame's.
+    below: Dp,
     // The height of the button over the list's end, written here.
     buttonRoom: MutableIntState,
     // The height of the message over the button, 0 while none shows.
@@ -346,8 +343,7 @@ private fun Match(
                 Modifier
                     .fillMaxWidth()
                     .background(Brush.verticalGradient(0f to Color.Transparent, 0.3f to theme.surface))
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(start = Space.s5, end = Space.s5, top = Space.s3, bottom = Space.s4),
+                    .padding(start = Space.s5, end = Space.s5, top = Space.s3, bottom = below + Space.s4),
                 Alignment.Center,
             ) {
                 ForwardButton(
