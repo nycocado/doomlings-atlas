@@ -119,11 +119,18 @@ class SavedGameTest {
     }
 
     @Test
-    fun aCatastropheComesUpOnce() {
-        val game = SavedGame().pickCatastrophe(0, ended[0])
+    fun pickingTheCardOfAnotherSlotSwapsTheTwo() {
+        val game = SavedGame(catastrophes = ended)
 
-        assertEquals(game, game.pickCatastrophe(1, ended[0]))
-        assertEquals(listOf(ended[0], ended[1], null), game.pickCatastrophe(1, ended[1]).catastrophes)
+        assertEquals(listOf(ended[2], ended[1], ended[0]), game.pickCatastrophe(2, ended[0]).catastrophes)
+        assertEquals(game, game.pickCatastrophe(1, ended[1]))
+    }
+
+    @Test
+    fun pickingTheCardOfAnotherSlotForAnEmptyOneMovesIt() {
+        val game = SavedGame().pickCatastrophe(0, ended[0]).pickCatastrophe(1, ended[1])
+
+        assertEquals(listOf(null, ended[1], ended[0]), game.pickCatastrophe(2, ended[0]).catastrophes)
     }
 
     @Test

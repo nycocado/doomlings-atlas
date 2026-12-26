@@ -28,7 +28,9 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,6 +39,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -97,6 +101,7 @@ fun ScoreHomeScreen(
     val cards by viewModel.cards.collectAsStateWithLifecycle()
     val library = cards.library
     val resources = LocalResources.current
+    val now = nowOnResume()
     // Back from the flow, a game started and left untouched goes, once the home has settled: a back gesture shows the
     // home while it runs, and the player can still cancel it.
     LifecycleResumeEffect(Unit) {
@@ -113,7 +118,7 @@ fun ScoreHomeScreen(
                     library.scoredCatastrophes.find { c -> c.id == id }?.named(cards)
                 },
                 it.step,
-                it.startedAt?.let { started -> gameStarted(resources, started) },
+                it.startedAt?.let { started -> gameStarted(resources, started, now) },
             )
         },
         library.scoredSetNames,
@@ -127,6 +132,7 @@ fun ScoreHomeScreen(
         onContinue = onOpenGame,
         loading = cards.loading,
         rail = dockRail,
+        message = { covered, modifier -> GameNotSaved(viewModel, covered, modifier) },
     )
 }
 
@@ -146,10 +152,13 @@ fun ScoreHomeContent(
     confirmingAtStart: Boolean = false,
     // null decides by the screen's own width, as the compendium does alone.
     rail: Boolean? = null,
+    // Over the page, clear of the dock with the modifier it gets.
+    message: @Composable (covered: Boolean, modifier: Modifier) -> Unit = { _, _ -> },
 ) {
     val theme = AtlasTheme.colors
     var confirming by rememberSaveable { mutableStateOf(confirmingAtStart) }
     val scroll = rememberScrollState()
+    var messageRoom by remember { mutableIntStateOf(0) }
     val collapse = rememberHeaderCollapse(scroll, loaded = !loading)
     BoxWithConstraints(Modifier.fillMaxSize().background(theme.surface)) {
         val rail = rail ?: (maxWidth >= RailMinWidth)
@@ -168,32 +177,42 @@ fun ScoreHomeContent(
                         Alignment.Center,
                     ) { dock(Modifier) }
                 }
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .verticalScroll(scroll)
-                        // The invitation keeps its button down by the dock, and scrolls only when it doesn't fit.
-                        .then(
-                            with(collapse) {
-                                Modifier.page(if (summary == null) Alignment.Bottom else Alignment.Top)
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    // No page while loading: an empty one would cut the place its scroll comes back to.
+                    if (!loading) {
+                        Column(
+                            Modifier
+                                .fillMaxSize()
+                                .verticalScroll(scroll)
+                                // The invitation keeps its button down by the dock, and scrolls only when it doesn't fit.
+                                .then(
+                                    with(collapse) {
+                                        Modifier.page(if (summary == null) Alignment.Bottom else Alignment.Top)
+                                    },
+                                ).wrapContentWidth()
+                                .widthIn(max = MaxWidth.compact)
+                                .fillMaxWidth()
+                                // The bottom gap and the dock's own make the compendium's.
+                                .padding(start = Space.s5, end = Space.s5, top = Space.s4, bottom = Space.s3),
+                        ) {
+                            if (summary == null) {
+                                Invitation(scoredSetNames, onNewGame)
+                            } else {
+                                Summary(summary, onContinue) { confirming = true }
+                            }
+                            // The page's end scrolls clear of the message while it shows.
+                            Spacer(Modifier.layout { _, _ -> layout(0, messageRoom) {} })
+                        }
+                    }
+                    Box(Modifier.align(Alignment.BottomCenter).onSizeChanged { messageRoom = it.height }) {
+                        message(
+                            confirming,
+                            if (rail) {
+                                Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = Space.s4)
+                            } else {
+                                Modifier
                             },
-                        ).wrapContentWidth()
-                        .widthIn(max = MaxWidth.compact)
-                        .fillMaxWidth()
-                        // The bottom gap and the dock's own make the compendium's.
-                        .padding(start = Space.s5, end = Space.s5, top = Space.s4, bottom = Space.s3),
-                ) {
-                    when {
-                        loading -> {}
-
-                        summary == null -> {
-                            Invitation(scoredSetNames, onNewGame)
-                        }
-
-                        else -> {
-                            Summary(summary, onContinue) { confirming = true }
-                        }
+                        )
                     }
                 }
             }
@@ -324,7 +343,7 @@ private fun Summary(
                                 entry.player.name,
                                 entry.player.genePool,
                                 entry.genePool?.image,
-                                entry.player.name,
+                                entry.spoken(),
                                 Modifier.fillMaxWidth(),
                                 size = TokenSize.summary,
                             )
@@ -356,10 +375,11 @@ private fun Minis(catastrophes: List<NamedCatastrophe?>) {
     Layout(
         content = {
             catastrophes.forEachIndexed { slot, catastrophe ->
+                val spoken = spokenCatastrophe(slot, catastrophe?.name ?: stringResource(R.string.catastrophe_missing))
                 Box(
                     Modifier
                         .rotate(MiniTilts[slot % MiniTilts.size])
-                        .semantics { contentDescription = catastrophe?.name ?: "" },
+                        .semantics { contentDescription = spoken },
                 ) {
                     if (catastrophe == null) {
                         EmptyCardPlace(MiniWidth, MiniHeight)
@@ -375,7 +395,8 @@ private fun Minis(catastrophes: List<NamedCatastrophe?>) {
                     }
                 }
             }
-            WorldsEndBadge(worldsEnd, small = true, tilt = -4f)
+            // The last card already says it.
+            WorldsEndBadge(worldsEnd, Modifier.clearAndSetSemantics {}, small = true, tilt = -4f)
         },
         modifier = Modifier.fillMaxWidth().padding(bottom = Space.s2),
     ) { measurables, constraints ->
@@ -543,6 +564,28 @@ internal fun ScoreHomeSummaryPreview() =
                 {},
                 {},
                 {},
+            )
+        }
+    }
+
+@PreviewLightDark
+@Composable
+internal fun ScoreHomeNotSavedPreview() =
+    AtlasTheme {
+        BlankCardImages {
+            ScoreHomeContent(
+                GameSummary(
+                    SamplePlayers,
+                    SampleCatastrophes,
+                    GameStep.Match,
+                    stringResource(R.string.started_today, sampleTime()),
+                ),
+                listOf("Classic"),
+                1f,
+                {},
+                {},
+                {},
+                message = { _, modifier -> MessageSticker(stringResource(R.string.game_not_saved), {}, modifier) },
             )
         }
     }

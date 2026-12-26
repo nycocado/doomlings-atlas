@@ -26,6 +26,16 @@ class GameInProgress(
     // The game is only in memory: its last save failed. The next change tries again.
     val saveFailed: StateFlow<Boolean> = mutableSaveFailed.asStateFlow()
 
+    private val mutableFailureUntold = MutableStateFlow(false)
+
+    // The player hasn't been told yet that saving fails. Kept here because the scoring screens tell it once between them,
+    // until a save works again.
+    val failureUntold: StateFlow<Boolean> = mutableFailureUntold.asStateFlow()
+
+    fun failureTold() {
+        mutableFailureUntold.value = false
+    }
+
     // Replaces any game in progress.
     fun start() = save(SavedGame(startedAt = Clock.System.now()))
 
@@ -40,19 +50,25 @@ class GameInProgress(
     fun dropIfUntouched() {
         if (mutableGame.value?.untouched != true) return
         mutableGame.value = null
-        mutableSaveFailed.value = false
+        saved(true)
         store.clear()
     }
 
     private fun save(game: SavedGame) {
         mutableGame.value = game
-        mutableSaveFailed.value =
+        saved(
             try {
                 store.save(game)
-                false
-            } catch (_: IOException) {
                 true
-            }
+            } catch (_: IOException) {
+                false
+            },
+        )
+    }
+
+    private fun saved(worked: Boolean) {
+        mutableFailureUntold.value = !worked && (failureUntold.value || !saveFailed.value)
+        mutableSaveFailed.value = !worked
     }
 }
 

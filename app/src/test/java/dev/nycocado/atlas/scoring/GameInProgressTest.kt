@@ -44,6 +44,30 @@ class GameInProgressTest {
         assertEquals(listOf("Ana", "Bruno", "Carla"), owner().names)
     }
 
+    @Test
+    fun aFailureIsToldOncePerGameAndAgainAfterASaveWorks() {
+        blocked.mkdirs()
+        val owner = owner().apply { start() }
+        assertTrue(owner.failureUntold.value)
+        owner.failureTold()
+        owner.change { it.copy(step = GameStep.Piles) }
+        assertFalse(owner.failureUntold.value)
+
+        // A new game after one nobody touched is news again. Dropping it clears what blocked the save too.
+        owner.dropIfUntouched()
+        blocked.mkdirs()
+        owner.start()
+        assertTrue(owner.failureUntold.value)
+        owner.failureTold()
+
+        blocked.delete()
+        owner.change { it.withPlayer("Ana", "blue") }
+        assertFalse(owner.failureUntold.value)
+        blocked.mkdirs()
+        owner.change { it.withPlayer("Bruno", "pink") }
+        assertTrue(owner.failureUntold.value)
+    }
+
     // A game.json that can't be replaced: the new file is written, but never takes its place.
     @Test
     fun aSaveThatCantTakeTheOldFilesPlaceIsAFailedOne() {

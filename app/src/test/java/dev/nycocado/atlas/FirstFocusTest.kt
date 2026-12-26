@@ -3,9 +3,9 @@ package dev.nycocado.atlas
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isFocused
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
@@ -74,7 +74,7 @@ class FirstFocusTest : AtlasBehaviorTest() {
         button(R.string.gene_pool_blue).performClick()
         button(R.string.add).performClick()
 
-        compose.onNodeWithContentDescription("Ana").performClick()
+        compose.onNode(hasContentDescription("Ana, ", substring = true)).performClick()
         field.assertIsNotFocused()
     }
 

@@ -1,17 +1,21 @@
 package dev.nycocado.atlas.scoring
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -28,8 +32,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,6 +73,7 @@ fun CatastrophePickerScreen(
 ) {
     val game by viewModel.game.collectAsStateWithLifecycle()
     val cards by viewModel.cards.collectAsStateWithLifecycle()
+    LeaveWithoutGame(game, onBack)
     val search = rememberTextFieldState()
     // Searched as the compendium searches: every language, accents aside, typos forgiven.
     val shown =
@@ -100,8 +111,8 @@ internal fun ordinal(slot: Int) =
         },
     )
 
-// The catastrophes to pick from, as the compendium shows cards. The ones the game has in another slot are faded and
-// can't be picked.
+// The catastrophes to pick from, as the compendium shows cards. The ones the game has in another slot say so: picking one
+// swaps the two, or moves it when this slot is empty.
 @Composable
 internal fun CatastrophePicker(
     slot: Int,
@@ -156,18 +167,15 @@ internal fun CatastrophePicker(
                         top = Space.s5 - CardMargin,
                         bottom = navigation.calculateBottomPadding() + Space.s5,
                     ),
-                horizontalArrangement =
-                    androidx.compose.foundation.layout.Arrangement
-                        .spacedBy(CellGapAcross),
-                verticalArrangement =
-                    androidx.compose.foundation.layout.Arrangement
-                        .spacedBy(CellGapDown),
+                horizontalArrangement = Arrangement.spacedBy(CellGapAcross),
+                verticalArrangement = Arrangement.spacedBy(CellGapDown),
             ) {
                 itemsIndexed(catastrophes, key = { _, it -> it.id }) { index, catastrophe ->
                     val usedAt = picked.indexOf(catastrophe.id).takeIf { it >= 0 && it != slot }
                     PickerCard(
                         catastrophe,
                         usedAt,
+                        moves = picked.getOrNull(slot) == null,
                         tiltAt(index),
                         Modifier.animateItem(Motion.spec(), Motion.spec(), Motion.spec()),
                     ) {
@@ -184,6 +192,8 @@ private fun PickerCard(
     catastrophe: NamedCatastrophe,
     // The slot the game already has it in.
     usedAt: Int?,
+    // Picking a card of another slot leaves that one empty.
+    moves: Boolean,
     tilt: Float,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
@@ -200,22 +210,73 @@ private fun PickerCard(
             description,
             tilt,
             onClick,
-            enabled = usedAt == null,
-            fade = if (usedAt != null) 0.4f else 1f,
+            onClickLabel =
+                when {
+                    usedAt == null -> null
+                    moves -> stringResource(R.string.move_catastrophe)
+                    else -> stringResource(R.string.swap_catastrophes)
+                },
         )
         if (already != null) {
-            BasicText(
-                stringResource(R.string.already_slot, already),
-                Modifier
-                    .offset(Space.s2, Space.s2)
-                    .background(theme.inverseSurface, CircleShape)
-                    .border(Stroke.thin, theme.outline, CircleShape)
-                    .padding(horizontal = Space.s2, vertical = 2.dp),
-                style = AtlasTypography.labelSm.copy(color = theme.onInverseSurface),
-            )
+            // The card's description already says it.
+            SlotChip(already, Modifier.clearAndSetSemantics {})
         }
     }
 }
+
+// Which slot already has the card, always on one line: the whole sentence where it fits, only the slot where it doesn't.
+@Composable
+internal fun SlotChip(
+    ordinal: String,
+    modifier: Modifier = Modifier,
+) = BoxWithConstraints(
+    modifier
+        // Over the card's top edge, and no further down than where the printed "CATASTROPHE" starts. One that large text
+        // makes taller goes up as far as there is room, which keeps it off the printed name.
+        .layout { measurable, constraints ->
+            val chip = measurable.measure(constraints)
+            val reach = minOf(ChipReach.toPx(), constraints.maxWidth * PRINT_START).toInt()
+            val up = (chip.height - reach).coerceAtMost(ChipRoom.roundToPx())
+            layout(chip.width, chip.height) { chip.place(0, -up) }
+        }.padding(start = Space.s1),
+) {
+    val theme = AtlasTheme.colors
+    val style = AtlasTypography.labelSm.copy(color = theme.onSurface)
+    val sentence = stringResource(R.string.already_slot, ordinal)
+    val width = rememberTextMeasurer().measure(sentence, style, maxLines = 1, softWrap = false).size.width
+    val fits = with(LocalDensity.current) { width <= constraints.maxWidth - ChipWithoutText.roundToPx() }
+    Row(
+        Modifier
+            .background(theme.surfaceSticker, CircleShape)
+            .border(Stroke.thin, theme.outline, CircleShape)
+            .padding(start = ChipStart, end = ChipEnd, top = Space.s1, bottom = Space.s1),
+        horizontalArrangement = Arrangement.spacedBy(ChipGap),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            painterResource(R.drawable.ic_swap),
+            null,
+            Modifier.size(ChipIcon),
+            colorFilter = ColorFilter.tint(theme.onSurface),
+        )
+        BasicText(if (fits) sentence else ordinal, style = style, maxLines = 1, softWrap = false)
+    }
+}
+
+// How far down the card the chip goes at most, on the widest cards.
+private val ChipReach = 13.dp
+
+// Where the printed "CATASTROPHE" starts on a tilted card, as a share of the card's width.
+private const val PRINT_START = 0.075f
+
+// The room over a card: its margin and the grid's.
+private val ChipRoom = CardMargin + Space.s3
+
+private val ChipStart = 9.dp
+private val ChipEnd = 11.dp
+private val ChipGap = 5.dp
+private val ChipIcon = 14.dp
+private val ChipWithoutText = ChipStart + ChipIcon + ChipGap + ChipEnd
 
 @PreviewLightDark
 @Composable
