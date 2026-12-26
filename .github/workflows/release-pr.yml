@@ -112,8 +112,9 @@ jobs:
           VERSION: ${{ steps.cliff.outputs.version }}
         run: |
           # The release PR may have been merged while this ran, and pushing now would open it again.
-          if [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$(git rev-parse HEAD)" ]; then
-            echo "main has a newer commit, whose own run updates the release PR"
+          newest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$newest" != "$(git rev-parse HEAD)" ]; then
+            echo "main moved to $newest, whose own run updates the release PR or, if it merged that PR, tags the version"
             exit 0
           fi
           number=$(gh pr list --head "$RELEASE_BRANCH" --author app/github-actions --state open \

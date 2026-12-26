@@ -14,6 +14,7 @@ if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then exit 0; fi
 commit=$(git log -1 --format=%H -S"## $version (" -- CHANGELOG.md)
 run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release-pr.yml/runs?head_sha=$commit&event=push" \
   --jq '.workflow_runs[0].id // empty') || run=
-# Not only its failed jobs: the one that looks for the release PR may have passed without finding it.
-echo "::error::v$version has no tag, though $commit brought it to CHANGELOG.md. If that commit's Release PR run is over, rerun all its jobs to tag it: gh run rerun ${run:-<run-id>}. Once the tag exists, any other run that failed here can be rerun too (docs/development.md#releases)."
+# That run needs all its jobs: the one that looks for the release PR may have passed without finding it. This one
+# needs only the failed: with the tag there, looking for the release PR again could start release.yml twice.
+echo "::error::v$version has no tag, though $commit brought it to CHANGELOG.md. Wait for that commit's Release PR run to end. If the tag exists then, rerun only what failed here: gh run rerun $GITHUB_RUN_ID --failed. If it is still missing, rerun all jobs of that run: gh run rerun ${run:-<run-id>}. If that can't tag it, push the tag by hand: git push origin $commit:refs/tags/v$version (docs/development.md#releases)."
 exit 1

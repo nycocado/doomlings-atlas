@@ -44,6 +44,7 @@ class CheckReleasedTest(unittest.TestCase):
         gh.write_text(f'#!/bin/sh\ncase "$*" in\n{cases}*) exit 1 ;;\nesac\n')
         gh.chmod(0o755)
         env = os.environ | {"PATH": f"{self.bin}:{os.environ['PATH']}", "GITHUB_REPOSITORY": "o/r"}
+        env["GITHUB_RUN_ID"] = "999"
         return subprocess.run(["bash", SCRIPT], cwd=self.repo, env=env, capture_output=True, text=True)
 
     def test_newest_version_with_its_tag_passes(self):
@@ -64,6 +65,8 @@ class CheckReleasedTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("gh run rerun 111", result.stdout)
         self.assertNotIn("222", result.stdout)
+        # All of this run's jobs, once the tag exists, could start release.yml a second time.
+        self.assertIn("gh run rerun 999 --failed", result.stdout)
 
         self.git("tag", "v0.5.0", merge)
         self.assertEqual(self.check().returncode, 0)
@@ -77,7 +80,7 @@ class CheckReleasedTest(unittest.TestCase):
         merge = self.commit("docs: release v0.5.0 (#3)", "0.5.0", "0.4.1")
         result = self.check()
         self.assertEqual(result.returncode, 1)
-        self.assertIn(merge, result.stdout)
+        self.assertIn(f"git push origin {merge}:refs/tags/v0.5.0", result.stdout)
 
     def test_changelog_without_a_version_fails(self):
         (self.repo / "CHANGELOG.md").write_text("# Changelog\n")
