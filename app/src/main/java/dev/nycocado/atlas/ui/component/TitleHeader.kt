@@ -132,10 +132,10 @@ internal fun TitleHeader(
                                 ),
                         )
                     }
-                    BasicText(
+                    WholeWordsText(
                         title,
-                        Modifier.semantics { heading() },
-                        style = AtlasTypography.headline.copy(color = theme.onInverseSurface),
+                        AtlasTypography.headline.copy(color = theme.onInverseSurface),
+                        Modifier.semantics(mergeDescendants = true) { heading() },
                     )
                 }
             }

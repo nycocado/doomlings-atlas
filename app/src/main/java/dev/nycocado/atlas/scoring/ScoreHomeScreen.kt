@@ -55,6 +55,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import dev.nycocado.atlas.R
+import dev.nycocado.atlas.card.CardLanguage
+import dev.nycocado.atlas.card.CardName
 import dev.nycocado.atlas.card.cardImage
 import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.FrameDock
@@ -345,7 +347,11 @@ private fun Minis(catastrophes: List<NamedCatastrophe?>) {
     Layout(
         content = {
             catastrophes.forEachIndexed { slot, catastrophe ->
-                val spoken = spokenCatastrophe(slot, catastrophe?.name ?: stringResource(R.string.catastrophe_missing))
+                val spoken =
+                    spokenCatastrophe(
+                        slot,
+                        catastrophe?.name?.text ?: stringResource(R.string.catastrophe_missing),
+                    )
                 Box(
                     Modifier
                         .rotate(MiniTilts[slot % MiniTilts.size])
@@ -500,13 +506,13 @@ internal val SampleCatastrophes =
     listOf(
         NamedCatastrophe(
             "classic/catastrophes/ice-age",
-            "Ice Age",
+            CardName("Ice Age", CardLanguage.English),
             "classic/catastrophes/ice-age.webp",
             "Discard 1 card from your hand for every red trait in your trait pile.",
         ),
         NamedCatastrophe(
             "classic/catastrophes/grey-goo",
-            "Grey Goo",
+            CardName("Grey Goo", CardLanguage.English),
             "classic/catastrophes/grey-goo.webp",
             "Discard your hand and stabilize.",
         ),

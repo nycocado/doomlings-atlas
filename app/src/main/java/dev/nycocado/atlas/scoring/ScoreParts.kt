@@ -38,6 +38,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.nycocado.atlas.R
+import dev.nycocado.atlas.card.CardName
 import dev.nycocado.atlas.card.GenePool
 import dev.nycocado.atlas.ui.component.describedButton
 import dev.nycocado.atlas.ui.theme.AtlasTheme
@@ -55,7 +56,7 @@ import kotlin.math.ceil
 // A catastrophe as the game shows it: its name and first effect in the card language.
 data class NamedCatastrophe(
     val id: String,
-    val name: String,
+    val name: CardName,
     val image: String,
     val effect: String? = null,
 )

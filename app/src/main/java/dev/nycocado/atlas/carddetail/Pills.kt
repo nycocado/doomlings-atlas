@@ -34,6 +34,7 @@ import dev.nycocado.atlas.card.TagSubject
 import dev.nycocado.atlas.card.TraitIcon
 import dev.nycocado.atlas.ui.component.TraitGlyph
 import dev.nycocado.atlas.ui.component.colorName
+import dev.nycocado.atlas.ui.component.tagged
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.Space

@@ -7,12 +7,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -21,9 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -34,10 +34,8 @@ import coil3.compose.AsyncImagePreviewHandler
 import coil3.compose.LocalAsyncImagePreviewHandler
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.CARD_RATIO
-import dev.nycocado.atlas.card.Card
 import dev.nycocado.atlas.card.CardColor
-import dev.nycocado.atlas.card.GenePool
-import dev.nycocado.atlas.card.NamedCard
+import dev.nycocado.atlas.card.CardLanguage
 import dev.nycocado.atlas.card.cardImage
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
@@ -72,20 +70,12 @@ internal fun Modifier.cardSticker(sink: Dp): Modifier {
     return sinkingSticker(sink, Radius.cardSm, theme.surfaceSticker, theme.outline, Shadow.sticker)
 }
 
-// What the app calls a card: a Gene Pool prints no name, so it goes by its type's.
-@Composable
-fun Card.shownName(): String =
-    when (this) {
-        is NamedCard -> name
-        is GenePool -> stringResource(R.string.type_gene_pool)
-    }
-
 // One glyph per entry of colors, null drawing the colorless one; a card that is not a trait passes none. What goes behind the
 // art is drawn by `behind`, given how far the pressed card sinks.
 @Composable
 fun CardThumb(
     image: String,
-    name: String,
+    name: AnnotatedString,
     colors: List<CardColor?>,
     description: String,
     tilt: Float,
@@ -121,7 +111,7 @@ fun CardThumb(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             colors.forEach { TraitGlyph(it, theme.trait(it).ink, 16.dp) }
-            BasicText(name, style = AtlasTypography.titleMd.copy(color = theme.onSurface))
+            NameText(name, AtlasTypography.titleMd.copy(color = theme.onSurface))
         }
     }
 }
@@ -140,6 +130,8 @@ internal fun BlankCardImages(content: @Composable () -> Unit) {
     )
 }
 
+internal fun printed(name: String) = tagged(name, CardLanguage.English)
+
 @PreviewLightDark
 @Composable
 internal fun CardThumbPreview() =
@@ -149,9 +141,41 @@ internal fun CardThumbPreview() =
                 Modifier.background(AtlasTheme.colors.surface).padding(Space.s5),
                 horizontalArrangement = Arrangement.spacedBy(Space.s5),
             ) {
-                CardThumb("", "Blue trait", listOf(CardColor.Blue), "", -2.5f, {}, Modifier.width(150.dp))
-                CardThumb("", "Two colors", listOf(CardColor.Green, CardColor.Red), "", 2f, {}, Modifier.width(150.dp))
-                CardThumb("", "An age", emptyList(), "", 1.5f, {}, Modifier.width(150.dp))
+                CardThumb("", printed("Blue trait"), listOf(CardColor.Blue), "", -2.5f, {}, Modifier.width(150.dp))
+                CardThumb(
+                    "",
+                    printed("Two colors"),
+                    listOf(CardColor.Green, CardColor.Red),
+                    "",
+                    2f,
+                    {},
+                    Modifier.width(150.dp),
+                )
+                CardThumb("", printed("An age"), emptyList(), "", 1.5f, {}, Modifier.width(150.dp))
+            }
+        }
+    }
+
+// Printed names (assets/doomlings) that don't fit on one line of a narrow cell, some not even in words.
+@PreviewLightDark
+@Composable
+internal fun CardThumbLongNamesPreview() =
+    AtlasTheme {
+        BlankCardImages {
+            FlowRow(
+                Modifier.background(AtlasTheme.colors.surface).padding(Space.s5),
+                horizontalArrangement = Arrangement.spacedBy(Space.s5),
+                verticalArrangement = Arrangement.spacedBy(Space.s5),
+            ) {
+                listOf(
+                    "Countershading" to listOf(CardColor.Purple, CardColor.Red),
+                    "Amatoxins" to CardColor.entries,
+                    "Electroreception" to listOf(CardColor.Blue),
+                    "Hyper-Intelligence" to listOf(CardColor.Red),
+                    "Random Fertilization" to listOf(CardColor.Green),
+                    "Planetary Deforestation" to emptyList(),
+                ).forEach { (name, colors) -> CardThumb("", printed(name), colors, "", 0f, {}, Modifier.width(130.dp)) }
+                CardStack("", printed("Toddles ×4"), listOf(null), "", 0f, {}, "", Modifier.width(130.dp))
             }
         }
     }

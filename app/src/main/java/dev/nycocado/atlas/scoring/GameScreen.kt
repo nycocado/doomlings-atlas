@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -74,9 +75,11 @@ import dev.nycocado.atlas.card.GenePool
 import dev.nycocado.atlas.card.cardImage
 import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.HeaderCollapse
+import dev.nycocado.atlas.ui.component.NameText
 import dev.nycocado.atlas.ui.component.ScreenFrame
 import dev.nycocado.atlas.ui.component.describedButton
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
+import dev.nycocado.atlas.ui.component.tagged
 import dev.nycocado.atlas.ui.component.withMinusSigns
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
@@ -92,10 +95,8 @@ import dev.nycocado.atlas.ui.theme.sinkingSticker
 import kotlinx.serialization.Serializable
 
 // Catastrophes go by their name and text in the card language, as in the compendium.
-internal fun Catastrophe.named(cards: CardsInLanguage): NamedCatastrophe {
-    val face = cards.face(this)
-    return NamedCatastrophe(id, face.name ?: name, image, face.effects.firstOrNull())
-}
+internal fun Catastrophe.named(cards: CardsInLanguage) =
+    NamedCatastrophe(id, cards.name(this), image, cards.face(this).effects.firstOrNull())
 
 // A screen of the game brought back with no game to show, as when its file no longer reads, gives way to the one below.
 @Composable
@@ -442,7 +443,7 @@ private fun CatastropheSlot(
 ) {
     val theme = AtlasTheme.colors
     val ends = slot == CATASTROPHES - 1
-    val description = spokenCatastrophe(slot, catastrophe?.name ?: stringResource(R.string.pick_catastrophe))
+    val description = spokenCatastrophe(slot, catastrophe?.name?.text ?: stringResource(R.string.pick_catastrophe))
     val interactions = remember { MutableInteractionSource() }
     val sink = pressSink(interactions, Shadow.stickerLg)
     // The label reaches into the row as far as large text makes it taller than its line at 100%.
@@ -507,8 +508,8 @@ private fun SlotFace(catastrophe: NamedCatastrophe?) {
             )
         }
         Column(Modifier.weight(1f)) {
-            BasicText(
-                catastrophe?.name ?: stringResource(R.string.pick_catastrophe),
+            NameText(
+                catastrophe?.name?.tagged() ?: AnnotatedString(stringResource(R.string.pick_catastrophe)),
                 style =
                     AtlasTypography.titleMd.copy(
                         color = if (catastrophe == null) theme.onSurfaceVariant else theme.onSurface,

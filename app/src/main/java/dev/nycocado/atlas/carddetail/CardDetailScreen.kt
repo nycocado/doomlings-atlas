@@ -76,11 +76,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.intl.LocaleList
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -112,12 +107,14 @@ import dev.nycocado.atlas.card.face
 import dev.nycocado.atlas.cardpane.CardStatusBarIcons
 import dev.nycocado.atlas.cardpane.ListDetailLayout
 import dev.nycocado.atlas.ui.component.BlankCardImages
+import dev.nycocado.atlas.ui.component.NameText
 import dev.nycocado.atlas.ui.component.RoundButton
 import dev.nycocado.atlas.ui.component.UnofficialFooter
 import dev.nycocado.atlas.ui.component.androidBars
 import dev.nycocado.atlas.ui.component.pointsText
 import dev.nycocado.atlas.ui.component.shownName
 import dev.nycocado.atlas.ui.component.signed
+import dev.nycocado.atlas.ui.component.tagged
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.FocusRingReach
@@ -236,17 +233,10 @@ fun CardDetailContent(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Column {
-                        BasicText(
-                            if (card is NamedCard) {
-                                tagged(
-                                    card.name,
-                                    CardLanguage.English,
-                                )
-                            } else {
-                                AnnotatedString(card.shownName())
-                            },
-                            Modifier.semantics { heading() },
-                            style = AtlasTypography.display.copy(color = theme.onSurface),
+                        NameText(
+                            card.shownName().tagged(),
+                            AtlasTypography.display.copy(color = theme.onSurface),
+                            Modifier.semantics(mergeDescendants = true) { heading() },
                         )
                         AnimatedContent(
                             face.name
@@ -256,9 +246,9 @@ fun CardDetailContent(
                             label = "translated name",
                         ) { shown ->
                             shown?.let { (name, shownLanguage) ->
-                                BasicText(
+                                NameText(
                                     tagged(name, shownLanguage),
-                                    style = AtlasTypography.titleLg.copy(color = theme.onSurfaceVariant),
+                                    AtlasTypography.titleLg.copy(color = theme.onSurfaceVariant),
                                 )
                             }
                         }
@@ -524,12 +514,6 @@ internal fun cardString(
             ).getString(id, *args)
     }
 }
-
-// Text tagged with its language, so TalkBack reads a translation in its own language, not the interface's.
-internal fun tagged(
-    text: String,
-    language: CardLanguage,
-) = buildAnnotatedString { withStyle(SpanStyle(localeList = LocaleList(language.code))) { append(text) } }
 
 @PreviewLightDark
 @Composable

@@ -54,6 +54,7 @@ import dev.nycocado.atlas.carddetail.TrinketDetailPreview
 import dev.nycocado.atlas.cardpane.CardBesideListPreview
 import dev.nycocado.atlas.compendium.CardBrowserPreview
 import dev.nycocado.atlas.compendium.CardGroupCollapsedPreview
+import dev.nycocado.atlas.compendium.CardGroupLongNamePreview
 import dev.nycocado.atlas.compendium.CardGroupOpenPreview
 import dev.nycocado.atlas.compendium.CardGroupOpenWidePreview
 import dev.nycocado.atlas.compendium.ColorDiscPreview
@@ -68,6 +69,7 @@ import dev.nycocado.atlas.compendium.FiltersPreview
 import dev.nycocado.atlas.compendium.FiltersSetsChosenPreview
 import dev.nycocado.atlas.compendium.HeaderHalfCollapsedPreview
 import dev.nycocado.atlas.compendium.HeaderPreview
+import dev.nycocado.atlas.compendium.HeaderRailNothingTypedPreview
 import dev.nycocado.atlas.compendium.HeaderRailPreview
 import dev.nycocado.atlas.compendium.KindSegmentsClassicPreview
 import dev.nycocado.atlas.compendium.KindSegmentsPreview
@@ -93,11 +95,13 @@ import dev.nycocado.atlas.scoring.ScoreHomeSummaryPreview
 import dev.nycocado.atlas.scoring.ScorePartsPreview
 import dev.nycocado.atlas.scoring.StepsHeaderPreview
 import dev.nycocado.atlas.ui.component.CardStackPreview
+import dev.nycocado.atlas.ui.component.CardThumbLongNamesPreview
 import dev.nycocado.atlas.ui.component.CardThumbPreview
 import dev.nycocado.atlas.ui.component.DockPreview
 import dev.nycocado.atlas.ui.component.DockScoreDisabledPreview
 import dev.nycocado.atlas.ui.component.GenePoolChoicesPreview
 import dev.nycocado.atlas.ui.component.HeaderSurfacePreview
+import dev.nycocado.atlas.ui.component.NameTextPreview
 import dev.nycocado.atlas.ui.component.NoCreatures
 import dev.nycocado.atlas.ui.component.PlayerDiscsPreview
 import dev.nycocado.atlas.ui.component.PlayerTokenPreview
@@ -987,3 +991,79 @@ fun MerchantDetailScreenshot() = MerchantDetailPreview()
 @Preview(fontScale = 2f)
 @Composable
 fun MerchantDetailFontScale200Screenshot() = MerchantDetailPreview()
+
+// Large text and narrow windows. 320dp is a common phone with Android's largest display size.
+
+@PreviewTest
+@Preview(name = "320dp", widthDp = 320, fontScale = 2f, locale = "pt")
+@Preview(name = "360dp", widthDp = 360, fontScale = 2f, locale = "pt")
+@Preview(name = "Spanish", widthDp = 320, fontScale = 2f, locale = "es")
+@Preview(name = "English", widthDp = 320, fontScale = 2f)
+@Composable
+fun DockFontScale200Screenshot() = DockPreview()
+
+// The narrowest window with a rail; 592dp is a window of 640dp with Android's buttons at a side.
+@PreviewTest
+@Preview(name = "Default", widthDp = 600)
+@Preview(name = "English", widthDp = 600, fontScale = 2f)
+@Preview(name = "Portuguese", widthDp = 600, fontScale = 2f, locale = "pt")
+@Preview(name = "Spanish", widthDp = 600, fontScale = 2f, locale = "es")
+@Preview(name = "FontScale150", widthDp = 592, fontScale = 1.5f, locale = "pt")
+@Composable
+fun HeaderRailNarrowScreenshot() = HeaderRailNothingTypedPreview()
+
+@PreviewTest
+@Preview(name = "Default", widthDp = 320)
+@Preview(name = "FontScale200", widthDp = 320, fontScale = 2f, locale = "pt")
+@Composable
+fun HeaderNarrowScreenshot() = HeaderPreview()
+
+@Preview(name = "Default", device = "spec:width=320dp,height=640dp,dpi=240")
+@Preview(name = "FontScale200", device = "spec:width=320dp,height=640dp,dpi=240", fontScale = 2f, locale = "pt")
+annotation class NarrowestWindowPreviews
+
+@PreviewTest
+@NarrowestWindowPreviews
+@Composable
+fun CompendiumNarrowScreenshot() = CompendiumPreview()
+
+@PreviewTest
+@NarrowestWindowPreviews
+@Composable
+fun CatastrophePickerNarrowScreenshot() = CatastrophePickerPreview()
+
+@PreviewTest
+@PreviewLightDark
+@Preview(name = "FontScale200", fontScale = 2f)
+@Composable
+fun CardGroupLongNameScreenshot() = CardGroupLongNamePreview()
+
+@PreviewTest
+@PreviewLightDark
+@Preview(name = "FontScale200", fontScale = 2f)
+@Composable
+fun CardThumbLongNamesScreenshot() = CardThumbLongNamesPreview()
+
+@PreviewTest
+@Preview(name = "FontScale200", widthDp = 320, fontScale = 2f)
+@Composable
+fun CardDetailNarrowScreenshot() = CardDetailLongNamePreview()
+
+@PreviewTest
+@Preview(name = "Default", widthDp = 352, locale = "pt")
+@Preview(name = "Portuguese", widthDp = 352, fontScale = 2f, locale = "pt")
+@Preview(name = "Spanish", widthDp = 352, fontScale = 2f, locale = "es")
+@Preview(name = "English", widthDp = 352, fontScale = 2f)
+@Preview(name = "320dp", widthDp = 312, fontScale = 2f, locale = "pt")
+@Composable
+fun FiltersNarrowScreenshot() = FiltersPreview()
+
+@PreviewTest
+@Preview(name = "FontScale200", widthDp = 312, fontScale = 2f)
+@Composable
+fun KindSegmentsNarrowScreenshot() = KindSegmentsPreview()
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun NameTextScreenshot() = NameTextPreview()
