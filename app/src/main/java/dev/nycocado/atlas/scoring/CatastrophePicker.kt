@@ -6,37 +6,24 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
@@ -44,28 +31,29 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.CardKind
 import dev.nycocado.atlas.card.Catastrophe
+import dev.nycocado.atlas.compendium.CardBrowser
+import dev.nycocado.atlas.compendium.CardBrowsing
 import dev.nycocado.atlas.compendium.CardMargin
-import dev.nycocado.atlas.compendium.CellGapAcross
-import dev.nycocado.atlas.compendium.CellGapDown
+import dev.nycocado.atlas.compendium.CardMark
+import dev.nycocado.atlas.compendium.CompendiumEntry
 import dev.nycocado.atlas.compendium.CompendiumFilter
-import dev.nycocado.atlas.compendium.GridSidePadding
 import dev.nycocado.atlas.compendium.SearchField
-import dev.nycocado.atlas.compendium.filterCompendium
-import dev.nycocado.atlas.compendium.tiltAt
+import dev.nycocado.atlas.compendium.SearchResults
+import dev.nycocado.atlas.compendium.browsing
+import dev.nycocado.atlas.compendium.toGridCells
 import dev.nycocado.atlas.ui.component.BlankCardImages
-import dev.nycocado.atlas.ui.component.CardThumb
 import dev.nycocado.atlas.ui.component.TitleHeader
-import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
-import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.Stroke
 
 @Composable
 fun CatastrophePickerScreen(
     viewModel: GameViewModel,
+    // One for each time the picker opens, so that it opens with nothing typed.
+    browser: CatastrophePickerViewModel,
     slot: Int,
     inUse: () -> Boolean,
     onBack: () -> Unit,
@@ -73,18 +61,11 @@ fun CatastrophePickerScreen(
     val game by viewModel.game.collectAsStateWithLifecycle()
     val cards by viewModel.cards.collectAsStateWithLifecycle()
     LeaveWithoutGame(game, onBack)
-    val search = rememberTextFieldState()
-    // Searched as the compendium searches: every language, accents aside, typos forgiven.
-    val shown =
-        cards
-            .filterCompendium(CompendiumFilter(CardKind.Catastrophe, search.text.toString(), sets = scoredSets))
-            .orEmpty()
-            .filterIsInstance<Catastrophe>()
-            .map { it.named(cards) }
     CatastrophePicker(
         slot,
-        shown,
+        browser.browsing(),
         game?.catastrophes.orEmpty(),
+        cards.library.scoredSetNames,
         onPick = {
             // The screen leaves after a pick or back: a tap while it does must not pick another.
             if (inUse()) {
@@ -93,8 +74,6 @@ fun CatastrophePickerScreen(
             }
         },
         onBack = onBack,
-        search = search,
-        loading = cards.loading,
     )
 }
 
@@ -108,127 +87,85 @@ internal fun ordinal(slot: Int) =
         },
     )
 
-// The catastrophes to pick from, as the compendium shows cards. The ones the game has in another slot say so: picking one
-// swaps the two, or moves it when this slot is empty.
+// The catastrophes to pick from. The ones the game has in another slot say so: picking one swaps the two, or moves it when
+// this slot is empty.
 @Composable
 internal fun CatastrophePicker(
     slot: Int,
-    // The ones the search leaves, in its order.
-    catastrophes: List<NamedCatastrophe>,
+    browsing: CardBrowsing,
     // The game's catastrophe ids by slot, null where none is picked.
     picked: List<String?>,
+    // The sets whose catastrophes count; none until the cards load.
+    setNames: List<String>,
     onPick: (String) -> Unit,
     onBack: () -> Unit,
-    search: TextFieldState = rememberTextFieldState(),
-    // The cards are loading, so none shows yet.
-    loading: Boolean = false,
+    collapsedAtStart: Float = 0f,
 ) {
-    val theme = AtlasTheme.colors
-    val navigation = WindowInsets.navigationBars.asPaddingValues()
-    val grid = rememberLazyGridState()
-    val collapse = rememberHeaderCollapse(grid, loaded = !loading)
     // The search lets go as the screen leaves, or the keyboard would stay over the one below until this one is gone.
     val focusManager = LocalFocusManager.current
-    val leave = {
-        focusManager.clearFocus()
-        onBack()
-    }
-    val pick: (String) -> Unit = {
-        focusManager.clearFocus()
-        onPick(it)
-    }
-    Column(Modifier.fillMaxSize().background(theme.surface).nestedScroll(collapse)) {
-        TitleHeader(
-            stringResource(R.string.nth_catastrophe, ordinal(slot)),
-            eyebrow =
-                stringResource(
-                    if (slot == CATASTROPHES - 1) R.string.pick_the_one_that_ended else R.string.pick_the_one_that_came,
-                ),
-            onBack = leave,
-            collapse = collapse,
-            // As the compendium's.
-            bandGap = 6.dp,
-        ) {
-            // The search stays as the header collapses, spaced as the compendium's.
-            Box(
-                Modifier.fillMaxWidth().padding(start = Space.s5, end = Space.s5, bottom = Space.s3),
-                Alignment.Center,
-            ) {
-                SearchField(
-                    search,
-                    Modifier.widthIn(max = MaxWidth.content),
-                    label = stringResource(R.string.search_catastrophe),
-                    placeholder = stringResource(R.string.search_catastrophe),
-                )
-            }
-        }
-        Box(Modifier.weight(1f).fillMaxWidth(), Alignment.TopCenter) {
-            LazyVerticalGrid(
-                GridCells.Fixed(2),
-                Modifier.widthIn(max = MaxWidth.content).fillMaxSize(),
-                grid,
-                contentPadding =
-                    PaddingValues(
-                        start = GridSidePadding,
-                        end = GridSidePadding,
-                        top = Space.s5 - CardMargin,
-                        bottom = navigation.calculateBottomPadding() + Space.s5,
+    // Picking a card of another slot leaves that one empty.
+    val moves = picked.getOrNull(slot) == null
+    val swap = stringResource(if (moves) R.string.move_catastrophe else R.string.swap_catastrophes)
+    CardBrowser(
+        browsing,
+        onCardClick = { onPick(it.id) },
+        header = {
+            TitleHeader(
+                stringResource(R.string.nth_catastrophe, ordinal(slot)),
+                eyebrow =
+                    stringResource(
+                        if (slot == CATASTROPHES - 1) {
+                            R.string.pick_the_one_that_ended
+                        } else {
+                            R.string.pick_the_one_that_came
+                        },
                     ),
-                horizontalArrangement = Arrangement.spacedBy(CellGapAcross),
-                verticalArrangement = Arrangement.spacedBy(CellGapDown),
+                onBack = {
+                    focusManager.clearFocus()
+                    onBack()
+                },
+                collapse = collapse,
+                // As the compendium's.
+                bandGap = 6.dp,
             ) {
-                itemsIndexed(catastrophes, key = { _, it -> it.id }) { index, catastrophe ->
-                    val usedAt = picked.indexOf(catastrophe.id).takeIf { it >= 0 && it != slot }
-                    PickerCard(
-                        catastrophe,
-                        usedAt,
-                        moves = picked.getOrNull(slot) == null,
-                        tiltAt(index),
-                        Modifier.animateItem(Motion.spec(), Motion.spec(), Motion.spec()),
-                    ) {
-                        pick(catastrophe.id)
-                    }
+                // The search stays as the header collapses, spaced as the compendium's.
+                Box(
+                    Modifier.fillMaxWidth().padding(start = Space.s5, end = Space.s5, bottom = Space.s3),
+                    Alignment.Center,
+                ) {
+                    SearchField(
+                        search,
+                        Modifier.widthIn(max = MaxWidth.content),
+                        label = stringResource(R.string.search_catastrophe),
+                        placeholder = stringResource(R.string.search_catastrophe),
+                    )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun PickerCard(
-    catastrophe: NamedCatastrophe,
-    // The slot the game already has it in.
-    usedAt: Int?,
-    // Picking a card of another slot leaves that one empty.
-    moves: Boolean,
-    tilt: Float,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    val theme = AtlasTheme.colors
-    val already = usedAt?.let { ordinal(it) }
-    val description =
-        already?.let { stringResource(R.string.catastrophe_taken, catastrophe.name, it) } ?: catastrophe.name
-    Box(modifier.padding(CardMargin)) {
-        CardThumb(
-            catastrophe.image,
-            catastrophe.name,
-            emptyList(),
-            description,
-            tilt,
-            onClick,
-            onClickLabel =
-                when {
-                    usedAt == null -> null
-                    moves -> stringResource(R.string.move_catastrophe)
-                    else -> stringResource(R.string.swap_catastrophes)
-                },
-        )
-        if (already != null) {
-            // The card's description already says it.
-            SlotChip(already, Modifier.clearAndSetSemantics {})
-        }
-    }
+        },
+        mark = { card ->
+            picked.indexOf(card.id).takeIf { it >= 0 && it != slot }?.let { usedAt ->
+                CardMark(
+                    chip = { SlotChip(ordinal(usedAt)) },
+                    described = { stringResource(R.string.catastrophe_taken, it, ordinal(usedAt)) },
+                    onClickLabel = swap,
+                )
+            }
+        },
+        nothingFoundNote = {
+            if (setNames.isNotEmpty()) {
+                InfoLine(
+                    pluralStringResource(
+                        R.plurals.scored_catastrophes_for_now,
+                        setNames.size,
+                        setNames.joinToString(),
+                    ),
+                    Modifier.widthIn(max = MaxWidth.compact),
+                    balanced = true,
+                )
+            }
+        },
+        collapsedAtStart = collapsedAtStart,
+    )
 }
 
 // Which slot already has the card, always on one line: the whole sentence where it fits, only the slot where it doesn't.
@@ -287,20 +224,58 @@ private val ChipWithoutText = ChipStart + ChipIcon + ChipGap + ChipEnd
 
 @PreviewLightDark
 @Composable
-internal fun CatastrophePickerPreview() =
-    AtlasTheme {
-        BlankCardImages {
-            CatastrophePicker(
-                2,
-                listOf(
-                    NamedCatastrophe("a", "AI Takeover", ""),
-                    NamedCatastrophe("b", "Deus Ex Machina", ""),
-                    NamedCatastrophe("c", "Glacial Meltdown", ""),
-                    NamedCatastrophe("d", "Grey Goo", ""),
-                ),
-                listOf(null, "d", null),
-                {},
-                {},
-            )
-        }
+internal fun CatastrophePickerPreview() = PickerSample("AI Takeover", "Deus Ex Machina", "Glacial Meltdown", "Grey Goo")
+
+// Enough of them to fill a row of a wide window, and to scroll on a phone on its side.
+@PreviewLightDark
+@Composable
+internal fun CatastrophePickerFullPreview() = PickerSample(*ManyCatastrophes)
+
+@PreviewLightDark
+@Composable
+internal fun CatastrophePickerScrolledPreview() = PickerSample(*ManyCatastrophes, collapsedAtStart = 1f)
+
+// "Sacrifice" is a catastrophe of a set that isn't scored yet.
+@PreviewLightDark
+@Composable
+internal fun CatastrophePickerNothingFoundPreview() = PickerSample(query = "Sacrifice")
+
+private val ManyCatastrophes =
+    arrayOf(
+        "AI Takeover",
+        "Deus Ex Machina",
+        "Glacial Meltdown",
+        "Grey Goo",
+        "Ice Age",
+        "Mass Extinction",
+        "Mega Tsunami",
+        "Nuclear Winter",
+        "Overpopulation",
+        "Pulse Event",
+        "Retrovirus",
+        "Solar Flare",
+        "Super Volcano",
+        "The Big One",
+        "The Four Horsemen",
+    )
+
+@Composable
+private fun PickerSample(
+    vararg names: String,
+    query: String = "",
+    collapsedAtStart: Float = 0f,
+) = AtlasTheme {
+    BlankCardImages {
+        val filter = CompendiumFilter(CardKind.Catastrophe, query)
+        val cards = names.map { CompendiumEntry.Single(Catastrophe(it, "classic", "", it, emptyList(), 0)) }
+        CatastrophePicker(
+            2,
+            CardBrowsing(filter, SearchResults(filter, cards.toGridCells(emptySet())), {}, {}),
+            listOf(null, "Grey Goo", null),
+            listOf("Classic"),
+            {},
+            {},
+            collapsedAtStart,
+        )
     }
+}
