@@ -14,12 +14,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import dev.nycocado.atlas.R
@@ -91,7 +93,8 @@ internal fun NameText(
         // What breaks the line is only for the eyes: TalkBack gets the name itself.
         BasicText(name.breakingAfterHyphens(), Modifier.semantics { text = name }, fits)
     } else {
-        val fits = style.shrunk(room / with(LocalDensity.current) { style.fontSize.toPx() * SYLLABLE_EMS })
+        val density = LocalDensity.current
+        val fits = style.shrunk(room / with(density) { style.fontSize.toPx() * SYLLABLE_EMS }, density)
         BasicText(name, style = fits.copy(hyphens = Hyphens.Auto))
     }
 }
@@ -126,32 +129,49 @@ internal fun WholeWordsText(
     BasicText(text, style = style.fitting(text.split(' '), constraints.maxWidth))
 }
 
-// As large as it fits the words, each whole, up to its own size. Measured twice: glyphs round to whole pixels, so a text
-// shrunk by its share can still be a pixel too wide.
+// As large as it fits the words, each whole, up to its own size.
 @Composable
 internal fun TextStyle.fitting(
     words: List<String>,
     room: Int,
 ): TextStyle {
-    val shrunk = shrunk(room / widest(words, this))
-    return if (shrunk == this) this else shrunk.shrunk(room / widest(words, shrunk))
+    val measurer = rememberTextMeasurer(words.size)
+    return fitting(room, LocalDensity.current) { measurer.widest(words, it) }
 }
 
-// In pixels, a pixel more for the rounding of a shrunk text.
+// Measured again each time it shrinks: glyphs round to whole pixels, so a text shrunk by its share can still be too wide.
+internal fun TextStyle.fitting(
+    room: Int,
+    density: Density,
+    widthIn: (TextStyle) -> Float,
+): TextStyle {
+    var fits = this
+    repeat(MAX_SHRINKS) { fits = fits.shrunk(room / widthIn(fits), density) }
+    return fits
+}
+
+// A limit, as a word too wide at the smallest size never fits.
+private const val MAX_SHRINKS = 5
+
 @Composable
 internal fun widest(
     words: List<String>,
     style: TextStyle,
-): Float {
-    val measurer = rememberTextMeasurer(words.size)
-    return words.maxOf { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width } + 1f
-}
+): Float = rememberTextMeasurer(words.size).widest(words, style)
 
-@Composable
-private fun TextStyle.shrunk(by: Float): TextStyle {
+// In pixels, a pixel more for the rounding of a shrunk text.
+private fun TextMeasurer.widest(
+    words: List<String>,
+    style: TextStyle,
+): Float = words.maxOf { measure(it, style, maxLines = 1, softWrap = false).size.width } + 1f
+
+private fun TextStyle.shrunk(
+    by: Float,
+    density: Density,
+): TextStyle {
     if (by >= 1f) return this
     // Through pixels: large text grows less than small text, so a share of the sp isn't that share of the width.
-    return with(LocalDensity.current) {
+    return with(density) {
         val size = fontSize.toPx()
         val scale = by.coerceIn(minOf(MinLabel.toPx() / size, 1f), 1f)
         copy(fontSize = (size * scale).toSp(), lineHeight = (lineHeight.toPx() * scale).toSp())

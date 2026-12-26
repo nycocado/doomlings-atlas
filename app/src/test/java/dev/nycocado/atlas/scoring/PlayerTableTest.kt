@@ -31,14 +31,6 @@ class PlayerTableTest {
         }
 
     @Test
-    fun aSeatOnItsWayAroundNeverMakesTheTableJump() =
-        spreads.forEach { across ->
-            val steps = (0..10_000).map { lift(it / 10_000f, across) }
-            val jump = steps.zipWithNext { a, b -> abs(a - b) }.max()
-            assertTrue("jumps $jump dp at $across", jump < 0.5f)
-        }
-
-    @Test
     fun aNameAboveTheTableEndsClearOfItsEdge() =
         spreads.forEach { across ->
             // Where 2, 4 and 5 players and the free seat, or 6 players, put the seats that are above the table.
