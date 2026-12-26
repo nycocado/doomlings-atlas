@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -52,6 +53,7 @@ import dev.nycocado.atlas.ui.component.HeaderCollapse
 import dev.nycocado.atlas.ui.component.HeaderSurface
 import dev.nycocado.atlas.ui.component.RoundButton
 import dev.nycocado.atlas.ui.component.RoundButtonStyle
+import dev.nycocado.atlas.ui.component.androidBars
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
@@ -69,11 +71,12 @@ internal fun Header(
     onAboutClick: () -> Unit,
     // When hidden, the search takes the button's place.
     showAbout: Boolean,
+    bars: WindowInsets = WindowInsets.androidBars,
     onSearchFocusChange: (Boolean) -> Unit = {},
 ) {
     // The title row, the part of the box that collapses. Set by the layout, read in the same pass.
     var titleHeight by remember { mutableIntStateOf(0) }
-    HeaderSurface(collapse, bandGap = HeaderBandGap) {
+    HeaderSurface(collapse, HeaderBandGap, bars) {
         Box(with(collapse) { Modifier.collapsingTitle { titleHeight } }) {
             HeaderParts(
                 rail,

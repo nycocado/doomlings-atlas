@@ -33,6 +33,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mikepenz.aboutlibraries.Libs
+import com.mikepenz.aboutlibraries.util.withJson
 import dagger.hilt.android.testing.HiltAndroidRule
 import dev.nycocado.atlas.ui.component.pointsText
 import kotlinx.coroutines.CompletableDeferred
@@ -260,6 +262,16 @@ abstract class AtlasBehaviorTest {
                 compose.onAllNodes(last).fetchSemanticsNodes().any { !it.boundsInWindow.isEmpty }
         }
     }
+
+    // The last row of About, which lists the libraries by name.
+    protected fun lastLibrary() =
+        Libs
+            .Builder()
+            .withJson(context, R.raw.aboutlibraries)
+            .build()
+            .libraries
+            .maxBy { it.name.lowercase() }
+            .name
 
     private fun SemanticsNode.underBars(): String {
         val view = (root as ViewRootForTest).view

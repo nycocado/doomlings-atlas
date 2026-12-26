@@ -1,6 +1,9 @@
 package dev.nycocado.atlas.compendium
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -22,6 +25,7 @@ import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.FrameDock
 import dev.nycocado.atlas.ui.component.RailWidth
 import dev.nycocado.atlas.ui.component.ScreenFrame
+import dev.nycocado.atlas.ui.component.androidBars
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.MaxWidth
 import dev.nycocado.atlas.update.AppUpdate
@@ -131,9 +135,9 @@ fun CompendiumContent(
         onCardClick = { onCardClick(it.id) },
         frame = { list ->
             ScreenFrame(
-                header = { rail ->
+                header = { rail, bars ->
                     SideEffect { collapse.layout(rail) }
-                    Header(search, collapse, rail, openAbout, layout.showAbout, onSearchFocusChange)
+                    Header(search, collapse, rail, openAbout, layout.showAbout, bars, onSearchFocusChange)
                 },
                 collapse,
                 FrameDock(
@@ -142,6 +146,12 @@ fun CompendiumContent(
                     onCardsClick = { if (!onShowCards()) backToStart() },
                     openScore,
                 ),
+                // Beside a card, what Android has at that side of the window is over the card.
+                if (layout.besideCard) {
+                    WindowInsets.androidBars.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)
+                } else {
+                    WindowInsets.androidBars
+                },
             ) {
                 // With the list on its own, a margin as wide as the rail on the other side centers the content on the
                 // screen like the search. Beside a card the list needs that room.

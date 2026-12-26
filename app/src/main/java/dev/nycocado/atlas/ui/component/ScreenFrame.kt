@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -64,29 +63,39 @@ internal fun ScreenFrame(
     dock: FrameDock? = null,
     content: @Composable FrameScope.() -> Unit,
 ) = ScreenFrame(
-    header = {
-        TitleHeader(title, eyebrow = eyebrow, onBack = onBack, collapse = collapse, bandGap = bandGap, below = stays)
+    header = { _, bars ->
+        TitleHeader(
+            title,
+            eyebrow = eyebrow,
+            onBack = onBack,
+            collapse = collapse,
+            bandGap = bandGap,
+            bars = bars,
+            below = stays,
+        )
     },
     collapse,
     dock,
-    content,
+    content = content,
 )
 
 // With a header of the screen's own, on a HeaderSurface.
 @Composable
 internal fun ScreenFrame(
-    header: @Composable (rail: Boolean) -> Unit,
+    header: @Composable (rail: Boolean, bars: WindowInsets) -> Unit,
     collapse: HeaderCollapse,
     dock: FrameDock? = null,
+    // What Android covers of the frame.
+    bars: WindowInsets = WindowInsets.androidBars,
     content: @Composable FrameScope.() -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize().background(AtlasTheme.colors.surface).nestedScroll(collapse)) {
     val rail = dock != null && (dock.rail ?: (maxWidth >= RailMinWidth))
-    val bars = WindowInsets.navigationBars
     val sides = bars.only(WindowInsetsSides.Horizontal)
+    val sidesAndBelow = bars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
     Column(Modifier.fillMaxSize()) {
-        header(rail)
+        header(rail, bars)
         // Nothing sits below a rail, so it keeps clear of the navigation bar itself.
-        Row(Modifier.weight(1f).windowInsetsPadding(if (rail) bars else sides)) {
+        Row(Modifier.weight(1f).windowInsetsPadding(if (rail) sidesAndBelow else sides)) {
             if (dock != null && rail) {
                 Box(
                     Modifier
@@ -103,7 +112,7 @@ internal fun ScreenFrame(
             }
         }
         if (dock != null && !rail) {
-            Box(Modifier.fillMaxWidth().windowInsetsPadding(bars), Alignment.Center) {
+            Box(Modifier.fillMaxWidth().windowInsetsPadding(sidesAndBelow), Alignment.Center) {
                 dock.Dock(
                     rail = false,
                     Modifier.padding(start = Space.s4, end = Space.s4, top = Space.s3, bottom = Space.s4),

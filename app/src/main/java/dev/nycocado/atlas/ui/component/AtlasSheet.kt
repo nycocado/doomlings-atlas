@@ -5,10 +5,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.ZeroCornerSize
@@ -53,8 +54,11 @@ fun AtlasSheet(
             ModalBottomSheet(
                 onDismissRequest = onDismiss,
                 // However tall, it stops under the status bar: what is behind the icons is always the darkened header of
-                // the screen below, so they stay light.
-                modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars),
+                // the screen below, so they stay light. It stays clear of a bar at a side too.
+                modifier =
+                    Modifier.windowInsetsPadding(
+                        WindowInsets.androidBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                    ),
                 sheetState = state,
                 shape = Radius.lg.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize),
                 containerColor = theme.surface,
