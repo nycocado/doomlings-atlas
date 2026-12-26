@@ -521,7 +521,7 @@
   "classic/traits/hyper-intelligence": {
     "name": "Hiperinteligencia",
     "effects": [
-      "[rainbow]Elige un color.[/rainbow] Los oponentes descartan 1 trait aleatorio de ese color de su pila de traits."
+      "[rainbow]Elige un color.[/rainbow]\nLos oponentes descartan 1 trait aleatorio de ese color de su pila de traits."
     ],
     "flavor": "E=mc, deja de mirarme la cabeza."
   },
@@ -660,7 +660,7 @@
   "classic/traits/optimistic-nihilism": {
     "name": "Nihilismo Optimista",
     "effects": [
-      "Provoca la siguiente catastrophe. Salta todos los turnos. Ignora todos los efectos de age en el camino. No estabilices."
+      "Provoca la siguiente catastrophe. Salta todos los turnos. Ignora todos los efectos de age en el camino.\nNo estabilices."
     ],
     "flavor": "¡Nada importa!"
   },
@@ -755,7 +755,7 @@
   "classic/traits/regenerative-tissue": {
     "name": "Tejido Regenerativo",
     "effects": [
-      "Siempre que descartes un trait de tu pila de traits,\n[small](incluyendo este),[/small]\nroba 1. Juégalo inmediatamente.\n[small](A menos que haya restricción.)[/small]\nIgnora las acciones ({action})."
+      "Siempre que descartes un trait de tu pila de traits,\n[small](incluyendo este),[/small]\nroba 1. Juégalo inmediatamente.\n[small](A menos que haya restricción.)[/small]\n[small]Ignora las acciones ({action}).[/small]"
     ],
     "flavor": "¿Cuántos dedos hay aquí? Espera, espera, todavía me están volviendo a crecer"
   },
@@ -894,7 +894,7 @@
   "classic/traits/symbiosis": {
     "name": "Simbiosis",
     "effects": [
-      "+2 por cada trait del [rainbow]color[/rainbow] que tienes en menor cantidad.\n(Debes tener 2 o más [rainbow]colores[/rainbow]. Si hay empate, ¡elige 1!)"
+      "+2 por cada trait del [rainbow]color[/rainbow] que tienes en menor cantidad.\n(Debes tener 2 o más [rainbow]colores[/rainbow].\n[small]Si hay empate, ¡elige 1!)[/small]"
     ],
     "flavor": "¡Sí...sí! ¡Dense un festín, mis amigos parásitos!"
   },
@@ -968,14 +968,14 @@
   "classic/traits/viral": {
     "name": "Viral",
     "effects": [
-      "[rainbow]Elige un color.[/rainbow] Los oponentes reciben -1 por cada trait de ese color en su pila de traits."
+      "[rainbow]Elige un color.[/rainbow]\nLos oponentes reciben -1 por cada trait de ese color en su pila de traits."
     ],
     "flavor": "¡Dale like, comparte, comenta y no olvides suscribirte al canal!"
   },
   "classic/traits/voracious": {
     "name": "Voraz",
     "effects": [
-      "Juega otro trait. Luego, descarta 1 trait de tu pila de traits."
+      "Juega otro trait.\nLuego, descarta 1 trait de tu pila de traits."
     ],
     "flavor": "No me mires."
   },

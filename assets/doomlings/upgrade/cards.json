@@ -1219,7 +1219,7 @@
     "effects": [
       {
         "kind": "play-when",
-        "text": "You may play Fey at any time.\nAll players receive:\n+1 Gene Pool."
+        "text": "[small]You may play Fey at any time.[/small]\nAll players receive:\n+1 Gene Pool."
       }
     ],
     "genePool": null,
