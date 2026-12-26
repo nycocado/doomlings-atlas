@@ -40,7 +40,7 @@ fun RoundButton(
     modifier: Modifier = Modifier,
     style: RoundButtonStyle = RoundButtonStyle.OnSurface,
     // For a button whose spoken description says more than its label, like which group it collapses.
-    description: String = stringResource(label),
+    description: CharSequence = stringResource(label),
     onClickLabel: String? = null,
     iconRotation: Float = 0f,
 ) {

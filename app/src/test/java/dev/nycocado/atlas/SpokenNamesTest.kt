@@ -3,12 +3,15 @@ package dev.nycocado.atlas
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.AnnotatedString
 import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -40,6 +43,34 @@ class SpokenNamesTest : ScoreBehaviorTest() {
             }
 
     @Test
+    fun aNameInTheListIsReadInTheLanguageItIsWrittenIn() {
+        launchPastNotice()
+
+        assertEquals(mapOf("Adorable" to "en"), spoken(cardNamed("Adorable")).languages())
+    }
+
+    @Test
+    @Config(qualifiers = "pt-rBR-w411dp-h891dp-xxhdpi")
+    fun theColorAndThePointsStayInTheLanguageOfTheInterface() {
+        launchPastNotice()
+
+        val description = spoken(cardNamed("Adorable"))
+        assertEquals("Adorable, Roxo, 4 pontos", description.text)
+        assertEquals(mapOf("Adorable" to "en"), description.languages())
+    }
+
+    @Test
+    fun theNameOfACardGroupIsReadInItsLanguage() {
+        launchPastNotice()
+        compose.onNode(hasSetTextAction()).performTextInput("Kidney")
+
+        assertEquals(mapOf("Kidney" to "en"), spoken(collapsedStack("Kidney", 6)).languages())
+        compose.onNode(collapsedStack("Kidney", 6)).performClick()
+
+        assertEquals(mapOf("Kidney" to "en"), spoken(openGroup("Kidney", 6)).languages())
+    }
+
+    @Test
     fun aCitedNameIsReadInItsLanguageInsideATranslatedEffect() {
         useCardLanguage("pt")
         launchPastNotice()
@@ -63,6 +94,31 @@ class SpokenNamesTest : ScoreBehaviorTest() {
             setOf(listOf("pt")),
             (languages.take(name) + languages.drop(effect.text.indexOf(' ', name))).toSet(),
         )
+    }
+
+    // The picker's names are in the card language, where the card has a translation.
+    @Test
+    fun theCatastrophesOfAGameAreReadInTheirLanguage() {
+        useCardLanguage("pt")
+        val scenario = openScore()
+        startGame()
+        openPicker(1)
+
+        assertEquals(mapOf("Era Glacial" to "pt"), spoken(described("Era Glacial")).languages())
+        compose.onNode(described("Era Glacial")).performClick()
+
+        val picked = hasText("Era Glacial", substring = true)
+        assertEquals(mapOf("Era Glacial" to "pt"), spoken(picked).languages())
+
+        // Marked as the first one's.
+        openPicker(2)
+        assertEquals(mapOf("Era Glacial" to "pt"), spoken(picked).languages())
+        pressBack(scenario)
+
+        // The summary on the Score tab.
+        pressBack(scenario)
+        text(R.string.game_in_progress).assertIsDisplayed()
+        assertEquals(mapOf("Era Glacial" to "pt"), spoken(picked).languages())
     }
 
     @Test

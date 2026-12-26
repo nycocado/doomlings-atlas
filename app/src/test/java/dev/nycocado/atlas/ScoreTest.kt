@@ -15,7 +15,6 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -246,10 +245,10 @@ class ScoreTest : ScoreBehaviorTest() {
         pickCatastrophe(2, "Grey Goo")
         pickCatastrophe(3, "The Big One")
 
-        slot(1).assertContentDescriptionContains("Ice Age")
-        slot(2).assertContentDescriptionContains("Grey Goo")
-        slot(3).assertContentDescriptionContains("The Big One")
-        slot(3).assertContentDescriptionContains(string(R.string.worlds_end))
+        slot(1).assertDescriptionContains("Ice Age")
+        slot(2).assertDescriptionContains("Grey Goo")
+        slot(3).assertDescriptionContains("The Big One")
+        slot(3).assertDescriptionContains(string(R.string.worlds_end))
     }
 
     @Test
@@ -262,7 +261,7 @@ class ScoreTest : ScoreBehaviorTest() {
         text(R.string.search_catastrophe).assertIsDisplayed()
         val first = string(R.string.ordinal_1)
         compose
-            .onNodeWithContentDescription(context.getString(R.string.catastrophe_taken, "Ice Age", first))
+            .onNode(described(context.getString(R.string.catastrophe_taken, "Ice Age", first)))
             .assertIsEnabled()
         assertAccessible()
 
@@ -297,7 +296,7 @@ class ScoreTest : ScoreBehaviorTest() {
         killAndRestore(scenario)
 
         token("Ana").assertIsDisplayed()
-        slot(1).assertContentDescriptionContains("Ice Age")
+        slot(1).assertDescriptionContains("Ice Age")
     }
 
     @Test
@@ -352,7 +351,7 @@ class ScoreTest : ScoreBehaviorTest() {
 
         pickCatastrophe(1, "Era Glacial")
 
-        slot(1).assertContentDescriptionContains("Era Glacial")
+        slot(1).assertDescriptionContains("Era Glacial")
     }
 
     @Test
@@ -422,7 +421,7 @@ class ScoreTest : ScoreBehaviorTest() {
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
 
-        slot(1).assertContentDescriptionContains("AI Takeover")
+        slot(1).assertDescriptionContains("AI Takeover")
     }
 
     @Test

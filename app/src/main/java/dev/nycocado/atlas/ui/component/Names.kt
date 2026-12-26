@@ -59,6 +59,17 @@ internal fun Card.spokenName(): AnnotatedString =
         is GenePool -> PlayerCard.of(id)?.let { AnnotatedString(stringResource(it.label)) } ?: shownName().tagged()
     }
 
+// A sentence that says a name, with the name as it is here, in its own language.
+internal fun AnnotatedString.within(sentence: String): AnnotatedString {
+    val at = sentence.indexOf(text)
+    if (at < 0) return AnnotatedString(sentence)
+    return buildAnnotatedString {
+        append(sentence, 0, at)
+        append(this@within)
+        append(sentence, at + text.length, sentence.length)
+    }
+}
+
 // A name with its words whole. Only one wider than the line breaks, with a hyphen: Android, once it can hyphenate, also
 // breaks words that fit, to fill the line before. A word with a hyphen of its own breaks there alone, and shrinks until
 // its parts fit.

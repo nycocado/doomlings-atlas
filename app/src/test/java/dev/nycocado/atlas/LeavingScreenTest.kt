@@ -74,7 +74,7 @@ class LeavingScreenTest : ScoreBehaviorTest() {
 
         compose.onNode(described("AI Takeover")).performClick()
         text(R.string.game_title).assertIsDisplayed()
-        slot(1).assertContentDescriptionContains("AI Takeover")
+        slot(1).assertDescriptionContains("AI Takeover")
     }
 
     @Test
@@ -85,7 +85,7 @@ class LeavingScreenTest : ScoreBehaviorTest() {
 
         quickly({ button(R.string.back).press() }, { compose.onNode(described("AI Takeover")).press() })
 
-        slot(1).assertContentDescriptionContains(string(R.string.pick_catastrophe))
+        slot(1).assertDescriptionContains(string(R.string.pick_catastrophe))
     }
 
     @Test

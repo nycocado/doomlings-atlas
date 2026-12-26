@@ -7,8 +7,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
@@ -50,8 +50,9 @@ abstract class ScoreBehaviorTest : AtlasBehaviorTest() {
         button(R.string.add).performScrollTo().performClick()
     }
 
+    // Of the game, or of its summary on the Score tab, where it isn't a button.
     protected fun slot(n: Int) =
-        compose.onNode(hasContentDescription(context.getString(R.string.catastrophe_slot, n), substring = true))
+        compose.onNode(hasText(context.getString(R.string.catastrophe_slot, n), substring = true))
 
     // From the end of the list, where no slot is under the button. The header closes on the way, with its back button.
     protected fun openPicker(n: Int) {
@@ -69,6 +70,6 @@ abstract class ScoreBehaviorTest : AtlasBehaviorTest() {
         compose.onNode(described(name)).performClick()
     }
 
-    protected fun SemanticsNodeInteraction.assertContentDescriptionContains(text: String) =
-        assert(hasContentDescription(text, substring = true))
+    protected fun SemanticsNodeInteraction.assertDescriptionContains(text: String) =
+        assert(hasText(text, substring = true))
 }

@@ -31,7 +31,9 @@ import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.CardStack
 import dev.nycocado.atlas.ui.component.NameText
 import dev.nycocado.atlas.ui.component.RoundButton
+import dev.nycocado.atlas.ui.component.printed
 import dev.nycocado.atlas.ui.component.tagged
+import dev.nycocado.atlas.ui.component.within
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.Space
@@ -55,7 +57,10 @@ internal fun GroupCollapse(
             R.drawable.ic_back,
             R.string.card_group_collapse,
             onCollapse,
-            description = pluralStringResource(R.plurals.card_group_open, count, cell.shownName.text, count),
+            description =
+                cell.shownName.tagged().within(
+                    pluralStringResource(R.plurals.card_group_open, count, cell.shownName.text, count),
+                ),
             onClickLabel = stringResource(R.string.card_group_collapse),
             // The back chevron turned to point up.
             iconRotation = 90f,
@@ -83,11 +88,13 @@ internal fun GroupStack(
         first.image,
         groupTitle(cell.shownName, cell.variants.size),
         colors,
-        pluralStringResource(
-            R.plurals.card_group_collapsed,
-            cell.variants.size,
-            cell.shownName.text,
-            cell.variants.size,
+        cell.shownName.tagged().within(
+            pluralStringResource(
+                R.plurals.card_group_collapsed,
+                cell.variants.size,
+                cell.shownName.text,
+                cell.variants.size,
+            ),
         ),
         tilt,
         onClick,
@@ -127,7 +134,7 @@ internal fun CardGroupLongNamePreview() =
                 horizontalArrangement = Arrangement.spacedBy(Space.s5),
             ) {
                 val colors = listOf(CardColor.Purple, CardColor.Red)
-                CardStack("", groupTitle(name, 2), colors, "", 0f, {}, "", Modifier.width(130.dp))
+                CardStack("", groupTitle(name, 2), colors, printed(""), 0f, {}, "", Modifier.width(130.dp))
                 Box(Modifier.width(130.dp)) { GroupCollapse(GridCell.Collapse(name.text, 2, name), {}) }
             }
         }

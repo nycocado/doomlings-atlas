@@ -6,7 +6,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasClickAction
@@ -212,6 +211,6 @@ class BannerOverTheListTest : UpdateBehaviorTest() {
             .fetchSemanticsNodes()
             // Compose keeps some that left the screen.
             .filterNot { it.boundsInRoot.isEmpty }
-            .associate { it.config[SemanticsProperties.ContentDescription].first() to it.boundsInRoot }
+            .associate { it.description to it.boundsInRoot }
             .also { assertTrue("No card in sight", it.isNotEmpty()) }
 }

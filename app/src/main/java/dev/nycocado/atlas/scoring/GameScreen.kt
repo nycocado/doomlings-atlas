@@ -465,7 +465,8 @@ private fun CatastropheSlot(
 ) {
     val theme = AtlasTheme.colors
     val ends = slot == CATASTROPHES - 1
-    val description = spokenCatastrophe(slot, catastrophe?.name?.text ?: stringResource(R.string.pick_catastrophe))
+    val what = catastrophe?.name?.tagged() ?: AnnotatedString(stringResource(R.string.pick_catastrophe))
+    val description = spokenCatastrophe(slot, what)
     val interactions = remember { MutableInteractionSource() }
     val sink = pressSink(interactions, Shadow.stickerLg)
     // The label reaches into the row as far as large text makes it taller than its line at 100%.

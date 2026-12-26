@@ -317,8 +317,8 @@ class MatchStepTest : ScoreBehaviorTest() {
             .assertIsEnabled()
             .performClick()
 
-        slot(1).assertContentDescriptionContains("Grey Goo")
-        slot(2).assertContentDescriptionContains("Ice Age")
+        slot(1).assertDescriptionContains("Grey Goo")
+        slot(2).assertDescriptionContains("Ice Age")
     }
 
     private val SemanticsNodeInteraction.tapLabel get() = fetchSemanticsNode().config[SemanticsActions.OnClick].label
@@ -451,9 +451,9 @@ class MatchStepTest : ScoreBehaviorTest() {
 
         fun nth(n: Int) = context.getString(R.string.catastrophe_slot, n)
         token("Ana").assertDescribedAs("Ana", string(R.string.gene_pool_blue))
-        slot(1).assertDescribedAs(nth(1), "Ice Age")
-        slot(2).assertDescribedAs(nth(2), missing)
-        slot(3).assertDescribedAs(nth(3), string(R.string.worlds_end), missing)
+        slot(1).assertTextEquals(listOf(nth(1), "Ice Age").joinToString(", "))
+        slot(2).assertTextEquals(listOf(nth(2), missing).joinToString(", "))
+        slot(3).assertTextEquals(listOf(nth(3), string(R.string.worlds_end), missing).joinToString(", "))
     }
 
     @Test

@@ -1,13 +1,11 @@
 package dev.nycocado.atlas
 
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteractionCollection
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.performClick
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
@@ -162,7 +160,7 @@ class CardGroupTest : AtlasBehaviorTest() {
         position: Int,
         count: Int,
     ) = described("$name,", substring = true) and
-        hasContentDescription(context.getString(R.string.card_variant_position, "", position, count), substring = true)
+        described(context.getString(R.string.card_variant_position, "", position, count), substring = true)
 
     private fun variants(
         name: String,
@@ -170,11 +168,7 @@ class CardGroupTest : AtlasBehaviorTest() {
     ): SemanticsNodeInteractionCollection =
         compose.onAllNodes(
             SemanticsMatcher("is a variant of $name") { node ->
-                val description =
-                    node.config
-                        .getOrNull(SemanticsProperties.ContentDescription)
-                        ?.firstOrNull()
-                        .orEmpty()
+                val description = node.description
                 description.startsWith("$name,") &&
                     (1..count).any {
                         description.endsWith(

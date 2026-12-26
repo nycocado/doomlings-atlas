@@ -77,7 +77,7 @@ fun CardThumb(
     image: String,
     name: AnnotatedString,
     colors: List<CardColor?>,
-    description: String,
+    description: AnnotatedString,
     tilt: Float,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -139,17 +139,25 @@ internal fun CardThumbPreview() =
                 Modifier.background(AtlasTheme.colors.surface).padding(Space.s5),
                 horizontalArrangement = Arrangement.spacedBy(Space.s5),
             ) {
-                CardThumb("", printed("Blue trait"), listOf(CardColor.Blue), "", -2.5f, {}, Modifier.width(150.dp))
+                CardThumb(
+                    "",
+                    printed("Blue trait"),
+                    listOf(CardColor.Blue),
+                    printed(""),
+                    -2.5f,
+                    {},
+                    Modifier.width(150.dp),
+                )
                 CardThumb(
                     "",
                     printed("Two colors"),
                     listOf(CardColor.Green, CardColor.Red),
-                    "",
+                    printed(""),
                     2f,
                     {},
                     Modifier.width(150.dp),
                 )
-                CardThumb("", printed("An age"), emptyList(), "", 1.5f, {}, Modifier.width(150.dp))
+                CardThumb("", printed("An age"), emptyList(), printed(""), 1.5f, {}, Modifier.width(150.dp))
             }
         }
     }
@@ -172,8 +180,10 @@ internal fun CardThumbLongNamesPreview() =
                     "Hyper-Intelligence" to listOf(CardColor.Red),
                     "Random Fertilization" to listOf(CardColor.Green),
                     "Planetary Deforestation" to emptyList(),
-                ).forEach { (name, colors) -> CardThumb("", printed(name), colors, "", 0f, {}, Modifier.width(130.dp)) }
-                CardStack("", printed("Toddles ×4"), listOf(null), "", 0f, {}, "", Modifier.width(130.dp))
+                ).forEach { (name, colors) ->
+                    CardThumb("", printed(name), colors, printed(""), 0f, {}, Modifier.width(130.dp))
+                }
+                CardStack("", printed("Toddles ×4"), listOf(null), printed(""), 0f, {}, "", Modifier.width(130.dp))
             }
         }
     }

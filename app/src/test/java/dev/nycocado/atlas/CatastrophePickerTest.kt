@@ -12,7 +12,6 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -301,18 +300,14 @@ class CatastrophePickerWideWindowTest : ScoreBehaviorTest() {
         scenario.recreate()
         val cards =
             compose
-                .onAllNodes(hasContentDescription("", substring = true) and isCard)
+                .onAllNodes(isCard)
                 .fetchSemanticsNodes()
         val top = cards.minOf { it.boundsInRoot.top }
         return cards.count { it.boundsInRoot.top < top + it.size.height / 2 }
     }
 
     private val isCard =
-        SemanticsMatcher("is a catastrophe") { node ->
-            node.config
-                .getOrElse(SemanticsProperties.ContentDescription) { emptyList() }
-                .any { it in names }
-        }
+        SemanticsMatcher("is a catastrophe") { it.description in names }
 
     // From assets/doomlings/classic/cards.json, by name.
     private val names =

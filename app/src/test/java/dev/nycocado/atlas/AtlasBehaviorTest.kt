@@ -162,6 +162,17 @@ abstract class AtlasBehaviorTest {
 
     private val isButton = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
 
+    // As `described` finds it, empty for what has none.
+    protected val SemanticsNode.description: String
+        get() =
+            config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()
+                ?: config
+                    .getOrNull(
+                        SemanticsProperties.Text,
+                    )?.takeIf { isButton.matches(this) }
+                    ?.joinToString { it.text }
+                ?: ""
+
     // Something the app has on every screen for TalkBack to read out as it changes: it has a place but nothing to see.
     protected val isAnnouncement =
         SemanticsMatcher("is an announcement") { node ->

@@ -26,7 +26,7 @@ fun CardStack(
     image: String,
     name: AnnotatedString,
     colors: List<CardColor?>,
-    description: String,
+    description: AnnotatedString,
     tilt: Float,
     onClick: () -> Unit,
     onClickLabel: String,
@@ -62,8 +62,26 @@ internal fun CardStackPreview() =
                 Modifier.background(AtlasTheme.colors.surface).padding(Space.s5),
                 horizontalArrangement = Arrangement.spacedBy(Space.s5),
             ) {
-                CardStack("", printed("Kidney ×6"), listOf(CardColor.Red), "", -2f, {}, "", Modifier.width(150.dp))
-                CardStack("", printed("Swarm ×5"), listOf(CardColor.Green), "", 2f, {}, "", Modifier.width(150.dp))
+                CardStack(
+                    "",
+                    printed("Kidney ×6"),
+                    listOf(CardColor.Red),
+                    printed(""),
+                    -2f,
+                    {},
+                    "",
+                    Modifier.width(150.dp),
+                )
+                CardStack(
+                    "",
+                    printed("Swarm ×5"),
+                    listOf(CardColor.Green),
+                    printed(""),
+                    2f,
+                    {},
+                    "",
+                    Modifier.width(150.dp),
+                )
             }
         }
     }

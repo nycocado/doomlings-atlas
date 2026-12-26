@@ -44,9 +44,10 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Constraints
@@ -68,6 +69,7 @@ import dev.nycocado.atlas.ui.component.TokenSize
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.component.scrollFade
 import dev.nycocado.atlas.ui.component.scrollsWithTheKeyboard
+import dev.nycocado.atlas.ui.component.tagged
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.CardSmRadius
@@ -371,11 +373,14 @@ private fun Minis(catastrophes: List<NamedCatastrophe?>) {
         catastrophes.forEachIndexed { slot, catastrophe ->
             val ends = slot == CATASTROPHES - 1
             val spoken =
-                spokenCatastrophe(slot, catastrophe?.name?.text ?: stringResource(R.string.catastrophe_missing))
+                spokenCatastrophe(
+                    slot,
+                    catastrophe?.name?.tagged() ?: AnnotatedString(stringResource(R.string.catastrophe_missing)),
+                )
             val mini =
                 Modifier
                     .rotate(MiniTilts[slot % MiniTilts.size])
-                    .semantics { contentDescription = spoken }
+                    .semantics { text = spoken }
             if (catastrophe == null) {
                 EmptyCardPlace(
                     MiniWidth,

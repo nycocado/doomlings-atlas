@@ -1,8 +1,6 @@
 package dev.nycocado.atlas
 
 import android.content.res.Configuration
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -153,10 +151,7 @@ class PhoneLanguagesTest : AtlasBehaviorTest() {
         val said =
             card("Bad")
                 .fetchSemanticsNode()
-                .config
-                .getOrNull(SemanticsProperties.ContentDescription)
-                .orEmpty()
-                .joinToString()
+                .description
         assertEquals("1 point", said.substringAfterLast(", "))
     }
 

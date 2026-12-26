@@ -69,6 +69,7 @@ import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.component.shownName
 import dev.nycocado.atlas.ui.component.spokenName
 import dev.nycocado.atlas.ui.component.tagged
+import dev.nycocado.atlas.ui.component.within
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
@@ -412,9 +413,10 @@ private fun BrowserCard(
 ) {
     val face = card.face()
     val name = shownName ?: card.shownName()
+    val spokenName = if (card is GenePool) card.spokenName() else name.tagged()
     val described =
         buildList {
-            add(if (card is GenePool) card.spokenName().text else name.text)
+            add(spokenName.text)
             face.colors.forEach { add(stringResource(colorName(it))) }
             face.faceValue?.let { add(LocalResources.current.pointsText(it)) }
         }.joinToString(", ").let { described ->
@@ -426,7 +428,7 @@ private fun BrowserCard(
             card.image,
             name.tagged(),
             face.colors,
-            mark?.described?.invoke(described) ?: described,
+            spokenName.within(mark?.described?.invoke(described) ?: described),
             tilt,
             onClick,
             onClickLabel = mark?.onClickLabel,

@@ -33,8 +33,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
@@ -82,13 +84,15 @@ internal fun PlayerEntry.spoken(more: String? = null): String =
 @Composable
 internal fun spokenCatastrophe(
     slot: Int,
-    what: String,
-): String =
-    listOfNotNull(
-        stringResource(R.string.catastrophe_slot, slot + 1),
-        if (slot == CATASTROPHES - 1) stringResource(R.string.worlds_end) else null,
-        what,
-    ).joinToString()
+    what: AnnotatedString,
+): AnnotatedString {
+    val number = stringResource(R.string.catastrophe_slot, slot + 1)
+    val end = if (slot == CATASTROPHES - 1) stringResource(R.string.worlds_end) else null
+    return buildAnnotatedString {
+        listOfNotNull(number, end).forEach { append("$it, ") }
+        append(what)
+    }
+}
 
 // The big forward button of the scoring screens: a sunset-sea pill with the label in display type and a chevron (or
 // another icon) after it.
