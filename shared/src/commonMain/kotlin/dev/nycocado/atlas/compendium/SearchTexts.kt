@@ -6,13 +6,15 @@ import dev.nycocado.atlas.card.CardLanguage
 import dev.nycocado.atlas.card.CardTranslations
 import dev.nycocado.atlas.card.NamedCard
 
-// What the search reads of each card, kept so that each letter typed only compares. Each text is made the first time a
-// search reads it, on that search's thread, so that opening the app doesn't wait for them.
+// What the search reads of each card, kept so that each letter typed only compares. prepare() makes every text ahead; a
+// search that comes first makes the ones it reads, so nothing has to wait for it.
 class SearchTexts(
     cards: List<Card>,
     translations: CardTranslations,
 ) {
     private val byId by lazy { cards.associate { it.id to CardSearchTexts(it, translations) } }
+
+    fun prepare() = byId.values.forEach(CardSearchTexts::prepare)
 
     internal fun of(card: Card): CardSearchTexts = byId.getValue(card.id)
 }
@@ -27,6 +29,11 @@ internal class CardSearchTexts(
     // English, the printed text, and each language the card has a translation in.
     val byLanguage: Map<CardLanguage, Lazy<SearchText>> by lazy {
         translations.languages(card).associateWith { lazy { SearchText(translations.face(card, it)) } }
+    }
+
+    fun prepare() {
+        printedName
+        byLanguage.values.forEach { it.value }
     }
 }
 

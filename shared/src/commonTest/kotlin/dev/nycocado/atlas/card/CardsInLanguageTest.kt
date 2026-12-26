@@ -28,6 +28,30 @@ class CardsInLanguageTest {
     }
 
     @Test
+    fun aSearchAfterThePreparationMakesNoText() {
+        var asked = 0
+        val portuguese =
+            object : Map<String, CardText> by mapOf("age" to CardText("Gelo", listOf("Compre 1."))) {
+                override fun containsKey(key: String): Boolean {
+                    asked++
+                    return true
+                }
+            }
+        val cards =
+            CardsInLanguage(
+                CardLanguage.English,
+                CardLibrary.of(listOf(card)),
+                CardTranslations(mapOf(CardLanguage.Portuguese to portuguese)),
+            )
+
+        cards.searchTexts.prepare()
+        assertEquals(1, asked)
+
+        assertEquals(listOf(card), cards.filterCompendium(CompendiumFilter(CardKind.Age, "gelo")))
+        assertEquals(1, asked)
+    }
+
+    @Test
     fun changingTheLanguageKeepsWhatTheSearchReads() {
         assertSame(loaded.searchTexts, loaded.copy(language = CardLanguage.Portuguese).searchTexts)
     }

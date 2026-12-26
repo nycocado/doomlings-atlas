@@ -12,6 +12,7 @@ import dev.nycocado.atlas.card.CardText
 import dev.nycocado.atlas.card.CardTranslations
 import dev.nycocado.atlas.compendium.CompendiumViewModel
 import dev.nycocado.atlas.compendium.GridCell
+import dev.nycocado.atlas.compendium.SearchTexts
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +21,7 @@ import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
@@ -76,6 +78,20 @@ class FilterOffMainThreadTest : AtlasBehaviorTest() {
         assertEquals("classic/traits/adorable", first.card.id)
     }
 
+    @Test
+    fun theListAndASearchDoNotWaitForTheTextsToBePrepared() {
+        val toPrepare = mutableListOf<SearchTexts>()
+        val source = CardSource(repository, context) { toPrepare += it }
+        val viewModel = CompendiumViewModel(source, CountingFilterDispatcher, SavedStateHandle())
+        screen.launch { viewModel.cells.collect {} }
+        waitFor { viewModel.cells.value != null }
+
+        viewModel.updateFilter { it.copy(query = "Adorable") }
+        waitFor { (viewModel.cells.value!!.first() as? GridCell.Single)?.card?.id == "classic/traits/adorable" }
+
+        assertSame(source.cards.value.searchTexts, toPrepare.single())
+    }
+
     // The Portuguese of every card, which says when a search asks for one and makes the first wait.
     private class HeldTranslations(
         private val texts: Map<String, CardText> = emptyMap(),
@@ -99,7 +115,7 @@ class FilterOffMainThreadTest : AtlasBehaviorTest() {
 
                 override suspend fun translations() = CardTranslations(mapOf(CardLanguage.Portuguese to portuguese))
             }
-        val viewModel = CompendiumViewModel(CardSource(slow, context), CountingFilterDispatcher, SavedStateHandle())
+        val viewModel = CompendiumViewModel(CardSource(slow, context) {}, CountingFilterDispatcher, SavedStateHandle())
         screen.launch { viewModel.cells.collect {} }
 
         try {
