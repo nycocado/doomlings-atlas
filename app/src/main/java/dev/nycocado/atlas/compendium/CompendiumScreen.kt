@@ -1,5 +1,6 @@
 package dev.nycocado.atlas.compendium
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clipScrollableContainer
 import androidx.compose.foundation.gestures.Orientation
@@ -99,6 +100,9 @@ fun CompendiumScreen(
     onInstallUpdate: () -> Unit,
     onDismissUpdate: () -> Unit,
     onScoreClick: (() -> Unit)?,
+    showSets: Boolean,
+    onShowSetsChange: (Boolean) -> Unit,
+    onSearchFocusChange: (Boolean) -> Unit,
     dockHighlight: Float = 0f,
 ) {
     val filter by viewModel.filter.collectAsStateWithLifecycle()
@@ -121,6 +125,9 @@ fun CompendiumScreen(
         sets = cards.library.setsToChoose,
         onScoreClick = onScoreClick,
         dockHighlight = dockHighlight,
+        showSets = showSets,
+        onShowSetsChange = onShowSetsChange,
+        onSearchFocusChange = onSearchFocusChange,
     )
 }
 
@@ -143,6 +150,9 @@ fun CompendiumContent(
     sets: List<CardSet> = emptyList(),
     onScoreClick: (() -> Unit)? = {},
     dockHighlight: Float = 0f,
+    showSets: Boolean = false,
+    onShowSetsChange: (Boolean) -> Unit = {},
+    onSearchFocusChange: (Boolean) -> Unit = {},
 ) {
     val theme = AtlasTheme.colors
     // The text lives here, in Compose state, so no character typed waits for the ViewModel's round trip; the ViewModel
@@ -160,12 +170,23 @@ fun CompendiumContent(
     val restoredPlace = remember(grid) { grid.firstVisibleItemIndex > 0 || grid.firstVisibleItemScrollOffset > 0 }
     val scope = rememberCoroutineScope()
     // A text field keeps focus until something takes it, so the search lets go when the user moves on: tapping
-    // outside it, scrolling the list or opening a card.
+    // outside it, scrolling the list or opening another screen.
     val focusManager = LocalFocusManager.current
     val openCard: (String) -> Unit = {
         focusManager.clearFocus()
         onCardClick(it)
     }
+    val openAbout = {
+        focusManager.clearFocus()
+        onAboutClick()
+    }
+    val openScore: (() -> Unit)? =
+        onScoreClick?.let {
+            {
+                focusManager.clearFocus()
+                it()
+            }
+        }
     val toggleGroup: (String) -> Unit = {
         focusManager.clearFocus()
         onGroupToggle(it)
@@ -178,8 +199,8 @@ fun CompendiumContent(
     // grid's place, so coming back to a search doesn't count as a new one.
     var answered by rememberSaveable { mutableStateOf(filter.query) }
     SideEffect {
-        if (results != null && results.query != answered) {
-            answered = results.query
+        if (results != null && results.filter.query != answered) {
+            answered = results.filter.query
             grid.requestScrollToItem(0)
             scope.launch { collapse.expand() }
         }
@@ -197,6 +218,17 @@ fun CompendiumContent(
         scope.launch { grid.animateScrollToItem(0) }
         scope.launch { collapse.expand() }
     }
+    // None to show while the cards load.
+    if (showSets && sets.isNotEmpty()) {
+        SetsSheet(
+            sets,
+            filter.sets,
+            onToggle = { id ->
+                onFilterChange { it.copy(sets = if (id in it.sets) it.sets - id else it.sets + id) }
+            },
+            onDismiss = { onShowSetsChange(false) },
+        )
+    }
     BoxWithConstraints {
         // Decided by the compendium's own width, not the window's: beside a card on a foldable or a small tablet it
         // has a phone's room, and takes the phone layout.
@@ -211,7 +243,7 @@ fun CompendiumContent(
                 .nestedScroll(collapse)
                 .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } },
         ) {
-            Header(search, collapse, rail, onAboutClick, showAbout = layout.showAbout)
+            Header(search, collapse, rail, openAbout, layout.showAbout, onSearchFocusChange)
             ListAndDock(
                 rail,
                 centered = rail && layout.centersOnRail,
@@ -256,11 +288,16 @@ fun CompendiumContent(
                                 )
                             }
                         }
-                        fullWidth("filters") { Filters(filter, kinds, sets, onFilterChange) }
-                        if (results?.cells?.isEmpty() == true) {
+                        fullWidth("filters") { Filters(filter, kinds, sets, onFilterChange) { onShowSetsChange(true) } }
+                        if (results != null && results.cells.isEmpty()) {
                             fullWidth("empty") {
+                                val message = stringResource(results.filter.noResults)
                                 BasicText(
-                                    stringResource(R.string.no_results),
+                                    if (results.foundWithoutFilters) {
+                                        "$message ${stringResource(R.string.found_without_filters)}"
+                                    } else {
+                                        message
+                                    },
                                     Modifier
                                         .fillMaxWidth()
                                         .padding(vertical = Space.s6)
@@ -311,7 +348,7 @@ fun CompendiumContent(
                     Dock(
                         dockHighlight,
                         onCardsClick,
-                        onScoreClick,
+                        openScore,
                         if (rail) {
                             Modifier
                         } else {
@@ -326,6 +363,25 @@ fun CompendiumContent(
         }
     }
 }
+
+// Says where the search looked. With nothing typed only the filters can leave the list empty, and only the list of traits:
+// a set with no card of a kind doesn't offer it.
+private val CompendiumFilter.noResults: Int
+    @StringRes get() =
+        if (query.isBlank()) {
+            R.string.no_results_filters
+        } else {
+            when (kind) {
+                CardKind.Trait -> R.string.no_results_traits
+                CardKind.Age -> R.string.no_results_ages
+                CardKind.Catastrophe -> R.string.no_results_catastrophes
+                CardKind.GenePool -> R.string.no_results_gene_pools
+                CardKind.MeaningOfLife -> R.string.no_results_meanings_of_life
+                CardKind.Treasure -> R.string.no_results_treasures
+                CardKind.Trinket -> R.string.no_results_trinkets
+                CardKind.Merchant -> R.string.no_results_merchants
+            }
+        }
 
 // The list, and the dock as a rail beside it or a bar below it.
 @Composable
@@ -446,9 +502,10 @@ private fun CompendiumSample(
                         emptyList(),
                     )
                 }.let { if (longName) listOf(LongNameTrait) + it else it }
+        val filter = CompendiumFilter(colors = setOf(CardColor.Green))
         CompendiumContent(
-            CompendiumFilter(colors = setOf(CardColor.Green)),
-            SearchResults("", cards.map(CompendiumEntry::Single).toGridCells(emptySet())),
+            filter,
+            SearchResults(filter, cards.map(CompendiumEntry::Single).toGridCells(emptySet())),
             {},
             {},
             {},

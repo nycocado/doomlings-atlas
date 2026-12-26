@@ -51,7 +51,7 @@ class HeaderOverContentTest : AtlasBehaviorTest() {
         heading(R.string.app_name).assertIsNotDisplayed()
         compose.onNode(green).performClick()
 
-        text(R.string.no_results).assertIsDisplayed()
+        text(R.string.no_results_filters).assertIsDisplayed()
         heading(R.string.app_name).assertIsDisplayed()
     }
 

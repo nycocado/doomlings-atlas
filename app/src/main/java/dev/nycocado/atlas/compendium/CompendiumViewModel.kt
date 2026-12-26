@@ -29,10 +29,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 import javax.inject.Inject
 
-// What the list shows, and the search it answers, which can be behind what is typed.
+// What the list shows, and the filter it answers, which can be behind what is typed or tapped.
 data class SearchResults(
-    val query: String,
+    val filter: CompendiumFilter,
     val cells: List<GridCell>,
+    // The search found nothing, and would without the colors and sets chosen.
+    val foundWithoutFilters: Boolean = false,
+)
+
+private class Found(
+    val filter: CompendiumFilter,
+    val entries: List<CompendiumEntry>,
+    val withoutFilters: Boolean,
 )
 
 @HiltViewModel
@@ -62,23 +70,32 @@ class CompendiumViewModel
         private var savedOpenGroups by savedState.saved { emptySet<String>() }
         private val mutableOpenGroups = MutableStateFlow(savedOpenGroups)
 
-        // With the search they answer. A new letter drops the filter still running for the last one.
+        // With the filter they answer. A new letter drops the filter still running for the last one.
         @OptIn(ExperimentalCoroutinesApi::class)
-        private val entries: Flow<Pair<String, List<CompendiumEntry>>?> =
+        private val entries: Flow<Found?> =
             combine(cards, mutableFilter, ::Pair)
                 .mapLatest { (cards, filter) ->
                     // mapLatest runs this in the coroutine that brings the next filter, until it first suspends.
                     yield()
                     val job = currentCoroutineContext().job
-                    cards
-                        .filterCompendium(filter) { job.ensureActive() }
-                        ?.let { filter.query to cards.library.groupByName(it) }
+
+                    fun search(filter: CompendiumFilter) = cards.filterCompendium(filter) { job.ensureActive() }
+                    search(filter)?.let { found ->
+                        val unfiltered = filter.copy(colors = emptySet(), sets = emptySet())
+                        Found(
+                            filter,
+                            cards.library.groupByName(found),
+                            withoutFilters =
+                                found.isEmpty() && filter.query.isNotBlank() && filter != unfiltered &&
+                                    !search(unfiltered).isNullOrEmpty(),
+                        )
+                    }
                 }.flowOn(filterDispatcher)
 
         // Toggling a group only redoes the cells, not the filter. Keeps the last ones until the filter ends.
         val results: StateFlow<SearchResults?> =
-            combine(entries, mutableOpenGroups) { entries, open ->
-                entries?.let { (query, found) -> SearchResults(query, found.toGridCells(open)) }
+            combine(entries, mutableOpenGroups) { found, open ->
+                found?.let { SearchResults(it.filter, it.entries.toGridCells(open), it.withoutFilters) }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
         init {

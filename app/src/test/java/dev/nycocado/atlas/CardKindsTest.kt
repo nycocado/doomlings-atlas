@@ -106,7 +106,7 @@ class CardKindsTest : AtlasBehaviorTest() {
     ) {
         launchPastNotice().onActivity {
             it.setContent {
-                AtlasTheme { Box(Modifier.width(width().dp)) { Filters(filter, kinds(), emptyList()) {} } }
+                AtlasTheme { Box(Modifier.width(width().dp)) { Filters(filter, kinds(), emptyList(), {}) {} } }
             }
         }
         compose.waitForIdle()

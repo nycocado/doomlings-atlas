@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -22,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
@@ -33,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -72,6 +75,7 @@ internal fun Header(
     onAboutClick: () -> Unit,
     // When hidden, the search takes the button's place.
     showAbout: Boolean,
+    onSearchFocusChange: (Boolean) -> Unit = {},
 ) {
     val theme = AtlasTheme.colors
     // The title row, the part of the box that collapses. Set by the layout, read in the same pass.
@@ -92,7 +96,7 @@ internal fun Header(
                 { titleHeight = it },
                 Modifier.fillMaxWidth(),
                 title = { HeaderTitle() },
-                search = { SearchField(search) },
+                search = { SearchField(search, Modifier.onFocusChanged { onSearchFocusChange(it.hasFocus) }) },
                 about = { InfoButton(showAbout, onAboutClick) },
             )
         }
@@ -198,58 +202,70 @@ internal fun SearchField(
 ) {
     val theme = AtlasTheme.colors
     val focusManager = LocalFocusManager.current
-    Row(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .sticker(CircleShape, theme.surfaceSticker, theme.outline)
-            .padding(horizontal = Space.s4),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Image(
-            painterResource(R.drawable.ic_search),
-            null,
-            Modifier.size(Sizes.icon),
-            colorFilter = ColorFilter.tint(theme.onSurface),
-        )
-        BasicTextField(
-            state = search,
-            modifier = Modifier.weight(1f).semantics { contentDescription = label },
-            lineLimits = TextFieldLineLimits.SingleLine,
-            // Results already update while typing: the search key only closes the keyboard.
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            onKeyboardAction = { focusManager.clearFocus() },
-            textStyle = AtlasTypography.bodyMd.copy(color = theme.onSurface),
-            cursorBrush = SolidColor(theme.onSurface),
-            decorator = { field ->
-                if (search.text.isEmpty()) {
-                    BasicText(
-                        placeholder,
-                        style = AtlasTypography.bodyMd.copy(color = theme.onSurfaceVariant),
-                        overflow = TextOverflow.Ellipsis,
-                        maxLines = 1,
-                    )
-                }
-                field()
-            },
-        )
-        val clear = stringResource(R.string.clear_search)
-        AnimatedVisibility(search.text.isNotEmpty(), enter = fadeIn(Motion.spec()), exit = fadeOut(Motion.spec())) {
-            Box(
+    BasicTextField(
+        state = search,
+        modifier = modifier.fillMaxWidth().semantics { contentDescription = label },
+        lineLimits = TextFieldLineLimits.SingleLine,
+        // Results already update while typing: the search key only closes the keyboard.
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        onKeyboardAction = { focusManager.clearFocus() },
+        textStyle = AtlasTypography.bodyMd.copy(color = theme.onSurface),
+        cursorBrush = SolidColor(theme.onSurface),
+        // The pill and its magnifier are the field's own, so a tap anywhere on them starts typing.
+        decorator = { field ->
+            Row(
                 Modifier
-                    .size(Sizes.touchTarget)
-                    .clickable(role = Role.Button) { search.clearText() }
-                    .semantics { contentDescription = clear },
-                contentAlignment = Alignment.Center,
+                    .heightIn(min = 52.dp)
+                    .sticker(CircleShape, theme.surfaceSticker, theme.outline)
+                    .padding(horizontal = Space.s4),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Image(
-                    painterResource(R.drawable.ic_clear),
+                    painterResource(R.drawable.ic_search),
                     null,
-                    Modifier.size(20.dp),
+                    Modifier.size(Sizes.icon),
                     colorFilter = ColorFilter.tint(theme.onSurface),
                 )
+                Box(Modifier.weight(1f), Alignment.CenterStart) {
+                    if (search.text.isEmpty()) {
+                        BasicText(
+                            placeholder,
+                            style = AtlasTypography.bodyMd.copy(color = theme.onSurfaceVariant),
+                            overflow = TextOverflow.Ellipsis,
+                            maxLines = 1,
+                            autoSize =
+                                TextAutoSize.StepBased(
+                                    minFontSize = minLabelSize,
+                                    maxFontSize = AtlasTypography.bodyMd.fontSize,
+                                ),
+                        )
+                    }
+                    field()
+                }
+                ClearButton(search)
             }
+        },
+    )
+}
+
+@Composable
+private fun RowScope.ClearButton(search: TextFieldState) {
+    val clear = stringResource(R.string.clear_search)
+    AnimatedVisibility(search.text.isNotEmpty(), enter = fadeIn(Motion.spec()), exit = fadeOut(Motion.spec())) {
+        Box(
+            Modifier
+                .size(Sizes.touchTarget)
+                .clickable(role = Role.Button) { search.clearText() }
+                .semantics { contentDescription = clear },
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painterResource(R.drawable.ic_clear),
+                null,
+                Modifier.size(20.dp),
+                colorFilter = ColorFilter.tint(AtlasTheme.colors.onSurface),
+            )
         }
     }
 }
