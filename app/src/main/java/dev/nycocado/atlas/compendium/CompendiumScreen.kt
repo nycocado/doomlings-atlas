@@ -40,6 +40,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -52,6 +53,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nycocado.atlas.R
@@ -192,6 +194,14 @@ fun CompendiumContent(
         if (hadBanner && update == null && grid.firstVisibleItemIndex == 0) grid.requestScrollToItem(0)
         hadBanner = update != null
     }
+    // The cards the list has already drawn. Cards slide to their places only as what is listed changes: as the layout does, the
+    // banner above them for one, they would slide over the filters, which move at once.
+    val cells = results?.cells
+    var drawn by remember { mutableStateOf(cells) }
+    LaunchedEffect(cells) {
+        withFrameNanos {}
+        drawn = cells
+    }
     // Tapping the current destination goes back to the top of the list.
     val onCardsClick: () -> Unit = {
         scope.launch { grid.animateScrollToItem(0) }
@@ -275,7 +285,8 @@ fun CompendiumContent(
                             }
                         }
                         items(results?.cells.orEmpty(), key = { it.gridKey }) { cell ->
-                            val modifier = Modifier.animateItem(Motion.spec(), Motion.spec(), Motion.spec())
+                            val placement = if (cells === drawn) null else Motion.spec<IntOffset>()
+                            val modifier = Modifier.animateItem(Motion.spec(), placement, Motion.spec())
                             when (cell) {
                                 is GridCell.Single -> {
                                     CompendiumCard(

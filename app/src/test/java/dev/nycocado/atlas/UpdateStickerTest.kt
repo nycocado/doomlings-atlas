@@ -1,6 +1,10 @@
 package dev.nycocado.atlas
 
 import android.app.DownloadManager
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -14,9 +18,14 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.testing.HiltAndroidTest
+import dev.nycocado.atlas.ui.theme.AtlasTheme
+import dev.nycocado.atlas.update.SampleUpdate
 import dev.nycocado.atlas.update.UpdateCheck
+import dev.nycocado.atlas.update.UpdateState
+import dev.nycocado.atlas.update.UpdateSticker
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -106,13 +115,28 @@ class UpdateStickerTest : UpdateBehaviorTest() {
         awaitText("Waiting for the internet…")
     }
 
-    // As when the server didn't answer and Download Manager will try again.
+    // As when the server doesn't answer: it can take Download Manager many minutes to give up.
     @Test
-    fun aPauseForAnotherReasonIsStillADownload() {
+    fun aDownloadThatWaitsToTryAgainSaysSo() {
         launchWithBanner()
 
         tapInstall()
         ExplainingDownloadManager.reason = DownloadManager.PAUSED_WAITING_TO_RETRY
+        progress(DownloadManager.STATUS_PAUSED, 23_400_000)
+
+        awaitText("Waiting to try again…")
+        assertEquals("Waiting to try again…", spoken())
+        onBothScreens { said("Waiting to try again…").assertIsDisplayed().assertIsNotEnabled() }
+        progress(DownloadManager.STATUS_RUNNING, 30_000_000)
+        awaitText("Downloading… 30 of 47 MB")
+    }
+
+    @Test
+    fun aPauseWithNoReasonIsStillADownload() {
+        launchWithBanner()
+
+        tapInstall()
+        ExplainingDownloadManager.reason = DownloadManager.PAUSED_UNKNOWN
         progress(DownloadManager.STATUS_PAUSED, 23_400_000)
 
         awaitText("Downloading… 23 of 47 MB")
@@ -319,6 +343,17 @@ class UpdateStickerTest : UpdateBehaviorTest() {
     }
 
     @Test
+    fun aStickerWithAlmostNoRoomUprightStillDraws() {
+        launchPastNotice().onActivity {
+            it.setContent {
+                AtlasTheme { Box(Modifier.height(20.dp)) { UpdateSticker(SampleUpdate, UpdateState.Failed, {}) } }
+            }
+        }
+
+        compose.onNode(hasText(context.getString(R.string.update_available, "1.2.0"))).assertExists()
+    }
+
+    @Test
     fun theBannerScrollsAwayWithTheList() {
         launchWithBanner()
         said("Download and install · 47 MB").assertIsDisplayed()
@@ -381,7 +416,7 @@ class UpdateStickerTest : UpdateBehaviorTest() {
         it.status = status
     }
 
-    // The app keeps a number and its unit on one line, with spaces that don't break.
+    // The app keeps a number and its unit on one line, and the dot on the line before, with spaces that don't break.
     private fun said(text: String): SemanticsNodeInteraction = compose.onNodeWithText(text.withFirmSpaces())
 
     // What the live region over every screen says. It has no text: other live regions do.
@@ -398,5 +433,5 @@ class UpdateStickerTest : UpdateBehaviorTest() {
 
     override fun awaitText(text: String) = super.awaitText(text.withFirmSpaces())
 
-    private fun String.withFirmSpaces() = replace(Regex("""(?<=\d) (?=of|de|MB)|(?<=of|de) (?=\d)"""), "\u00A0")
+    private fun String.withFirmSpaces() = replace(Regex("""(?<=\d) (?=of|de|MB)|(?<=of|de) (?=\d)| (?=·)"""), "\u00A0")
 }
