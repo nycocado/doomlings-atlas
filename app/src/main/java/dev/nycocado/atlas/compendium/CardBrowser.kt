@@ -35,6 +35,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -48,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.Card
 import dev.nycocado.atlas.card.CardKind
@@ -157,6 +159,7 @@ internal fun CardBrowser(
         if (hadBanner && banner == null && grid.firstVisibleItemIndex == 0) grid.requestScrollToItem(0)
         hadBanner = banner != null
     }
+    val slide = listingChanged(results?.cells)
     val lent =
         remember(search, collapse, grid) {
             CardBrowserScope(search, collapse) {
@@ -182,6 +185,7 @@ internal fun CardBrowser(
                             browsing.onGroupToggle(it)
                         },
                         mark,
+                        slide,
                         banner,
                         filters,
                         nothingFoundNote,
@@ -193,6 +197,18 @@ internal fun CardBrowser(
     }
 }
 
+// Cards slide to their places only when what is listed changes. When only the layout does, as with the banner, they would
+// slide over the filters, which move at once.
+@Composable
+private fun listingChanged(cells: List<GridCell>?): Boolean {
+    var drawn by remember { mutableStateOf(cells) }
+    LaunchedEffect(cells) {
+        withFrameNanos { drawn = cells }
+    }
+    // By content: a search that finds the same cards makes a new list.
+    return cells != drawn
+}
+
 @Composable
 private fun CardGrid(
     results: SearchResults?,
@@ -200,6 +216,7 @@ private fun CardGrid(
     onCardClick: (Card) -> Unit,
     onGroupToggle: (String) -> Unit,
     mark: (Card) -> CardMark?,
+    slide: Boolean,
     banner: (@Composable () -> Unit)?,
     filters: (@Composable () -> Unit)?,
     nothingFoundNote: (@Composable () -> Unit)?,
@@ -243,7 +260,8 @@ private fun CardGrid(
         }
     }
     items(results?.cells.orEmpty(), key = { it.gridKey }) { cell ->
-        val modifier = Modifier.animateItem(Motion.spec(), Motion.spec(), Motion.spec())
+        val placement = if (slide) Motion.spec<IntOffset>() else null
+        val modifier = Modifier.animateItem(Motion.spec(), placement, Motion.spec())
         when (cell) {
             is GridCell.Single -> {
                 BrowserCard(
