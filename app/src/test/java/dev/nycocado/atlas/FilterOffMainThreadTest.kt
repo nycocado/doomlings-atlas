@@ -24,7 +24,6 @@ import dev.nycocado.atlas.card.CardTranslations
 import dev.nycocado.atlas.compendium.CompendiumContent
 import dev.nycocado.atlas.compendium.CompendiumViewModel
 import dev.nycocado.atlas.compendium.GridCell
-import dev.nycocado.atlas.compendium.SearchTexts
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -34,7 +33,6 @@ import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
@@ -81,13 +79,13 @@ class FilterOffMainThreadTest : AtlasBehaviorTest() {
         settle()
         val all = viewModel.results.value!!
 
-        viewModel.updateFilter { it.copy(query = "Adorable") }
+        viewModel.updateFilter { it.copy(query = "Antlers") }
         settle()
         assertEquals(all, viewModel.results.value)
 
         Held.run()
         settle()
-        assertEquals("classic/traits/adorable", viewModel.firstCard?.id)
+        assertEquals("classic/traits/antlers", viewModel.firstCard?.id)
     }
 
     @Test
@@ -148,19 +146,42 @@ class FilterOffMainThreadTest : AtlasBehaviorTest() {
             .config[SemanticsProperties.VerticalScrollAxisRange]
             .value()
 
+    // Stops the app's own preparation in the middle of the texts of Antlers, which the search then needs.
     @Test
     fun theListAndASearchDoNotWaitForTheTextsToBePrepared() {
-        val toPrepare = mutableListOf<SearchTexts>()
-        val source = CardSource(repository, context) { toPrepare += it }
+        val antlers = "classic/traits/antlers"
+        val reached = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val portuguese =
+            object : Map<String, CardText> by emptyMap() {
+                override fun containsKey(key: String): Boolean {
+                    if (key == antlers && Thread.currentThread().name == "search-texts") {
+                        reached.countDown()
+                        release.await()
+                    }
+                    return false
+                }
+            }
+        val source = CardSource(withPortuguese(portuguese), context)
         val viewModel = CompendiumViewModel(source, CountingFilterDispatcher, SavedStateHandle())
         screen.launch { viewModel.results.collect {} }
-        waitFor { viewModel.results.value != null }
 
-        viewModel.updateFilter { it.copy(query = "Adorable") }
-        waitFor { viewModel.firstCard?.id == "classic/traits/adorable" }
-
-        assertSame(source.cards.value.searchTexts, toPrepare.single())
+        try {
+            waitFor { reached.count == 0L }
+            waitFor { viewModel.results.value != null }
+            viewModel.updateFilter { it.copy(query = "Antlers") }
+            waitFor { viewModel.firstCard?.id == antlers }
+        } finally {
+            release.countDown()
+        }
     }
+
+    private fun withPortuguese(texts: Map<String, CardText>) =
+        object : CardRepository(context) {
+            override suspend fun library() = repository.library()
+
+            override suspend fun translations() = CardTranslations(mapOf(CardLanguage.Portuguese to texts))
+        }
 
     // The Portuguese of every card, which says when a search asks for one and makes the first wait.
     private class HeldTranslations(
@@ -179,13 +200,8 @@ class FilterOffMainThreadTest : AtlasBehaviorTest() {
     @Test
     fun aNewFilterDropsTheOneStillRunning() {
         val portuguese = HeldTranslations()
-        val slow =
-            object : CardRepository(context) {
-                override suspend fun library() = repository.library()
-
-                override suspend fun translations() = CardTranslations(mapOf(CardLanguage.Portuguese to portuguese))
-            }
-        val viewModel = CompendiumViewModel(CardSource(slow, context) {}, CountingFilterDispatcher, SavedStateHandle())
+        val source = CardSource(withPortuguese(portuguese), context) {}
+        val viewModel = CompendiumViewModel(source, CountingFilterDispatcher, SavedStateHandle())
         screen.launch { viewModel.results.collect {} }
 
         try {

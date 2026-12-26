@@ -63,7 +63,8 @@ class CardSource(
     }
 }
 
-// A thread of its own, as a coroutine dispatcher has no priority: the first drawing of the list goes before it.
+// A thread of its own, as a coroutine dispatcher has no priority: the lowest, so that it gives way to the drawing of the
+// list, which doesn't wait for it.
 private fun prepareInBackground(texts: SearchTexts) {
     thread(name = "search-texts", isDaemon = true, priority = Thread.MIN_PRIORITY) { texts.prepare() }
 }

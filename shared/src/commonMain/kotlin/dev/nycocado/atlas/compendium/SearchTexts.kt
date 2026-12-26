@@ -5,14 +5,15 @@ import dev.nycocado.atlas.card.CardFace
 import dev.nycocado.atlas.card.CardLanguage
 import dev.nycocado.atlas.card.CardTranslations
 import dev.nycocado.atlas.card.NamedCard
+import kotlin.LazyThreadSafetyMode.PUBLICATION
 
 // What the search reads of each card, kept so that each letter typed only compares. prepare() makes every text ahead; a
-// search that comes first makes the ones it reads, so nothing has to wait for it.
+// search that comes first makes the ones it reads. Without locks: two threads may make the same text, and neither waits.
 class SearchTexts(
     cards: List<Card>,
     translations: CardTranslations,
 ) {
-    private val byId by lazy { cards.associate { it.id to CardSearchTexts(it, translations) } }
+    private val byId by lazy(PUBLICATION) { cards.associate { it.id to CardSearchTexts(it, translations) } }
 
     fun prepare() = byId.values.forEach(CardSearchTexts::prepare)
 
@@ -24,11 +25,11 @@ internal class CardSearchTexts(
     translations: CardTranslations,
 ) {
     // The list's order among equal matches.
-    val printedName: String? by lazy { (card as? NamedCard)?.name?.let(::normalize) }
+    val printedName: String? by lazy(PUBLICATION) { (card as? NamedCard)?.name?.let(::normalize) }
 
     // English, the printed text, and each language the card has a translation in.
-    val byLanguage: Map<CardLanguage, Lazy<SearchText>> by lazy {
-        translations.languages(card).associateWith { lazy { SearchText(translations.face(card, it)) } }
+    val byLanguage: Map<CardLanguage, Lazy<SearchText>> by lazy(PUBLICATION) {
+        translations.languages(card).associateWith { lazy(PUBLICATION) { SearchText(translations.face(card, it)) } }
     }
 
     fun prepare() {
