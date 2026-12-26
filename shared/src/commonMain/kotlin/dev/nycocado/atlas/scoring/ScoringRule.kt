@@ -294,7 +294,7 @@ sealed interface ScoringRule {
             card: Trait,
             player: Player,
             game: FinishedGame,
-        ): RuleValue? = null
+        ): RuleValue? = RuleValue(card, 0, Counted.ChoiceMissing).takeIf { player.choices.viral == null }
 
         override fun countOnOpponent(
             card: Trait,
