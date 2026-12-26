@@ -3,6 +3,7 @@ package dev.nycocado.atlas.about
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,13 +27,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -49,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.ui.component.TitleHeader
 import dev.nycocado.atlas.ui.component.UnofficialSticker
+import dev.nycocado.atlas.ui.component.atTop
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
@@ -63,6 +69,7 @@ import dev.nycocado.atlas.update.AppUpdate
 import dev.nycocado.atlas.update.SampleUpdate
 import dev.nycocado.atlas.update.UpdateState
 import dev.nycocado.atlas.update.UpdateSticker
+import kotlinx.coroutines.launch
 
 @Composable
 fun AboutScreen(
@@ -97,14 +104,25 @@ fun AboutContent(
     var open by rememberSaveable { mutableStateOf(openAtStart) }
     val list = rememberLazyListState(if (scrolledAtStart) 1 else 0)
     val collapse = rememberHeaderCollapse(list, loaded = licenses != null, if (scrolledAtStart) 1f else 0f)
+    val scope = rememberCoroutineScope()
     val items = remember(licenses, open) { licenses?.items(open).orEmpty() }
     val toggle = { id: String ->
+        val wasAtTop = list.atTop
         val opened = open
         open = if (opened == id) null else id
         licenses?.let { list.keepRowInPlace(id, before = items, after = it.items(open)) }
+        scope.launch {
+            // The list is measured with its new items by the end of the frame.
+            withFrameNanos {}
+            // Too little was left above the row to fill the room the closed header gave.
+            if (!wasAtTop && list.atTop) collapse.expand()
+        }
     }
+    // The list comes back to a place down the licenses. Without them it would be measured short and lose it.
+    val restoredPlace = remember(list) { !list.atTop }
     Column(Modifier.fillMaxSize().background(theme.surface).nestedScroll(collapse)) {
         TitleHeader(stringResource(R.string.about), onBack = onBack, collapse = collapse)
+        if (licenses == null && restoredPlace) return@Column
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
             list,
@@ -136,7 +154,7 @@ fun AboutContent(
                 when (item) {
                     is AboutItem.Title -> SectionTitle(item.title, width)
                     is AboutItem.Row -> LicenseRow(item, { toggle(item.entry.id) }, width)
-                    is AboutItem.Paragraph -> LicenseParagraph(item, width)
+                    is AboutItem.Paragraph -> LicenseParagraph(item, { toggle(item.id) }, width)
                 }
             }
             item { Spacer(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) }
@@ -256,14 +274,18 @@ private fun LicenseRow(
 @Composable
 private fun LicenseParagraph(
     item: AboutItem.Paragraph,
+    onTap: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tapped by rememberUpdatedState(onTap)
     val style = AtlasTypography.bodySm.copy(color = AtlasTheme.colors.onSurfaceVariant)
     val blankLine = with(LocalDensity.current) { style.lineHeight.toDp() }
     StickerSlice(top = false, bottom = item.last, modifier) {
         BasicText(
             item.text,
-            Modifier.padding(
+            // A tap closes the license without the way back up to its row. Not clickable, which would make each paragraph one
+            // more button for TalkBack and the keyboard.
+            Modifier.pointerInput(Unit) { detectTapGestures { tapped() } }.fillMaxWidth().padding(
                 start = Space.s4,
                 end = Space.s4,
                 bottom = if (item.last) Space.s3 else blankLine,

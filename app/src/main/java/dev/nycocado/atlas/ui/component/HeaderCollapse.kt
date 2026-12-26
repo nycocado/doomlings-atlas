@@ -231,7 +231,7 @@ internal class HeaderCollapse(
 
 // Read from the position, which is right from the start: canScrollBackward is false until the first measure, and a
 // header that should come back closed would open.
-private val ScrollableState?.atTop get() =
+internal val ScrollableState?.atTop get() =
     when (this) {
         null -> true
         is LazyGridState -> firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0
