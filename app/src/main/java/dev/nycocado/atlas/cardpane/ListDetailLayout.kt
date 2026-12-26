@@ -25,6 +25,8 @@ class ListDetailLayout(
 
     val besideCard = sideBySide && isCardOpen
 
+    val cardCoversList = !sideBySide && isCardOpen
+
     // The card beside the list has its own way to About.
     val showAbout get() = !besideCard
 

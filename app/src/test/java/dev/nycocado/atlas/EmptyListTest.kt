@@ -8,9 +8,11 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.card.CardKind
 import dev.nycocado.atlas.compendium.CompendiumContent
@@ -46,9 +48,56 @@ class EmptyListTest : AtlasBehaviorTest() {
         // Spaces alone search for nothing.
         compose.onNode(hasSetTextAction()).performTextInput(" ")
         compose.onNodeWithText("No trait matches these filters.").assertIsDisplayed()
+    }
+
+    // Kidney is a red trait (assets/doomlings/classic/cards.json).
+    @Test
+    fun aSearchThatOnlyTheFiltersLeaveEmptySaysSo() {
+        launchPastNotice()
+        compose.onNode(isSelectable() and hasText(string(R.string.color_blue))).performClick()
 
         compose.onNode(hasSetTextAction()).performTextInput("Kidney")
+        compose
+            .onNodeWithText("No trait matches your search. There are matches without the filters.")
+            .assertIsDisplayed()
+
+        // Found in no trait of any color.
+        compose.onNode(hasSetTextAction()).performTextReplacement("Ice Age")
         compose.onNodeWithText("No trait matches your search.").assertIsDisplayed()
+    }
+
+    // Antlers isn't in the made-up expansion of TestCardRepositoryModule.
+    @Test
+    fun aSearchThatOnlyTheSetsLeaveEmptySaysSo() {
+        launchPastNotice()
+        text(R.string.sets_filter).performClick()
+        compose.onNode(isToggleable() and hasText(TEST_EXPANSION_SET)).performClick()
+        button(R.string.close_sets).performClick()
+
+        compose.onNode(hasSetTextAction()).performTextInput("Antlers")
+
+        compose
+            .onNodeWithText("No trait matches your search. There are matches without the filters.")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "pt-rBR-w411dp-h891dp-xxhdpi")
+    fun theFiltersAreNamedInPortuguese() =
+        assertHiddenByFilters("Nenhum trait corresponde à sua busca. Há resultados sem os filtros.")
+
+    @Test
+    @Config(qualifiers = "es-rMX-w411dp-h891dp-xxhdpi")
+    fun theFiltersAreNamedInSpanish() =
+        assertHiddenByFilters("Ningún trait coincide con tu búsqueda. Hay resultados sin los filtros.")
+
+    private fun assertHiddenByFilters(message: String) {
+        launchPastNotice()
+        compose.onNode(isSelectable() and hasText(string(R.string.color_blue))).performClick()
+
+        compose.onNode(hasSetTextAction()).performTextInput("Kidney")
+
+        compose.onNodeWithText(message).assertIsDisplayed()
     }
 
     @Test

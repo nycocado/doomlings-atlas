@@ -40,6 +40,7 @@
     <string name="no_results_trinkets">No trinket matches your search.</string>
     <string name="no_results_merchants">No merchant matches your search.</string>
     <string name="no_results_filters">No trait matches these filters.</string>
+    <string name="found_without_filters">There are matches without the filters.</string>
 
     <string name="kind_traits" translatable="false">Traits</string>
     <string name="kind_ages" translatable="false">Ages</string>

@@ -104,6 +104,9 @@ fun CompendiumScreen(
     onScoreClick: (() -> Unit)?,
     // A screen that is leaving opens no sheet.
     inUse: () -> Boolean,
+    showSets: Boolean,
+    onShowSetsChange: (Boolean) -> Unit,
+    onSearchFocusChange: (Boolean) -> Unit,
     dockHighlight: Float = 0f,
 ) {
     val filter by viewModel.filter.collectAsStateWithLifecycle()
@@ -128,6 +131,9 @@ fun CompendiumScreen(
         onScoreClick = onScoreClick,
         inUse = inUse,
         dockHighlight = dockHighlight,
+        showSets = showSets,
+        onShowSetsChange = onShowSetsChange,
+        onSearchFocusChange = onSearchFocusChange,
     )
 }
 
@@ -152,6 +158,9 @@ fun CompendiumContent(
     onScoreClick: (() -> Unit)? = {},
     inUse: () -> Boolean = { true },
     dockHighlight: Float = 0f,
+    showSets: Boolean = false,
+    onShowSetsChange: (Boolean) -> Unit = {},
+    onSearchFocusChange: (Boolean) -> Unit = {},
 ) {
     val theme = AtlasTheme.colors
     // The text lives here, in Compose state, so no character typed waits for the ViewModel's round trip; the ViewModel
@@ -219,9 +228,6 @@ fun CompendiumContent(
             scope.launch { collapse.expand() }
         }
     }
-    // Here and not beside its chip: the list has a place of its own in each layout, and what it saves in one doesn't show in
-    // the other.
-    var showSets by rememberSaveable { mutableStateOf(false) }
     // None to show while the cards load.
     if (showSets && sets.isNotEmpty()) {
         SetsSheet(
@@ -230,7 +236,7 @@ fun CompendiumContent(
             onToggle = { id ->
                 onFilterChange { it.copy(sets = if (id in it.sets) it.sets - id else it.sets + id) }
             },
-            onDismiss = { showSets = false },
+            onDismiss = { onShowSetsChange(false) },
         )
     }
     BoxWithConstraints {
@@ -247,7 +253,7 @@ fun CompendiumContent(
                 .nestedScroll(collapse)
                 .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } },
         ) {
-            Header(search, collapse, rail, openAbout, showAbout = layout.showAbout)
+            Header(search, collapse, rail, openAbout, layout.showAbout, onSearchFocusChange)
             ListAndDock(
                 rail,
                 centered = rail && layout.centersOnRail,
@@ -294,13 +300,18 @@ fun CompendiumContent(
                         }
                         fullWidth("filters") {
                             Filters(filter, kinds, sets, onFilterChange) {
-                                if (inUse()) showSets = true
+                                if (inUse()) onShowSetsChange(true)
                             }
                         }
                         if (results != null && results.cells.isEmpty()) {
                             fullWidth("empty") {
+                                val message = stringResource(results.filter.noResults)
                                 BasicText(
-                                    stringResource(results.filter.noResults),
+                                    if (results.foundWithoutFilters) {
+                                        "$message ${stringResource(R.string.found_without_filters)}"
+                                    } else {
+                                        message
+                                    },
                                     Modifier
                                         .fillMaxWidth()
                                         .padding(vertical = Space.s6)

@@ -3,7 +3,9 @@ package dev.nycocado.atlas
 import androidx.activity.compose.setContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -11,16 +13,20 @@ import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.scoring.CatastrophePicker
 import dev.nycocado.atlas.ui.theme.AtlasTheme
@@ -103,15 +109,24 @@ class SearchFieldTest : ScoreBehaviorTest() {
     fun openingTheScoreTabClosesTheKeyboard() = closesTheKeyboard { button(R.string.dock_score).performClick() }
 
     @Test
-    fun pickingACatastropheClosesTheKeyboard() {
+    fun goingBackFromThePickerClosesTheKeyboard() =
+        closesTheKeyboardOfThePicker { button(R.string.back).performClick() }
+
+    // Ice Age is a catastrophe (assets/doomlings/classic/cards.json).
+    @Test
+    fun pickingACatastropheClosesTheKeyboard() =
+        closesTheKeyboardOfThePicker { compose.onNodeWithContentDescription("Ice Age").performClick() }
+
+    private fun closesTheKeyboardOfThePicker(leave: () -> Unit) {
         openScore()
         startGame()
         openPicker(1)
         field.performClick()
+        field.performTextInput("Ice Age")
         field.assertIsFocused()
         compose.mainClock.autoAdvance = false
 
-        button(R.string.back).performClick()
+        leave()
         compose.mainClock.advanceTimeByFrame()
 
         field.assertIsNotFocused()
@@ -161,6 +176,40 @@ class SearchFieldTest : ScoreBehaviorTest() {
 
         field.assertIsNotFocused()
         detailOf("Adorable").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun touchingTheCardKeepsTheFocusOfANameCitedInIt() =
+        keepsTheFocusOfACitedName { detailOf("Age of Dracula").performTouchInput { click() } }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun scrollingTheCardWithAMouseKeepsTheFocusOfANameCitedInIt() =
+        keepsTheFocusOfACitedName {
+            detailOf("Age of Dracula").performMouseInput {
+                moveTo(center)
+                scroll(1f)
+            }
+        }
+
+    // Age of Dracula cites Vampirism (assets/doomlings/classic/cards.json).
+    private fun keepsTheFocusOfACitedName(touch: () -> Unit) {
+        // A link takes the focus only from a physical keyboard.
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        try {
+            launchPastNotice()
+            text(R.string.kind_ages).performClick()
+            compose.onNode(hasContentDescription("Age of Dracula")).performClick()
+            val cited = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.LinkTestMarker))
+            cited.requestFocus().assertIsFocused()
+
+            touch()
+
+            cited.assertIsFocused()
+        } finally {
+            InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+        }
     }
 
     @Test

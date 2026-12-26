@@ -33,6 +33,14 @@ import javax.inject.Inject
 data class SearchResults(
     val filter: CompendiumFilter,
     val cells: List<GridCell>,
+    // The search found nothing, and would without the colors and sets chosen.
+    val foundWithoutFilters: Boolean = false,
+)
+
+private class Found(
+    val filter: CompendiumFilter,
+    val entries: List<CompendiumEntry>,
+    val withoutFilters: Boolean,
 )
 
 @HiltViewModel
@@ -64,21 +72,30 @@ class CompendiumViewModel
 
         // With the filter they answer. A new letter drops the filter still running for the last one.
         @OptIn(ExperimentalCoroutinesApi::class)
-        private val entries: Flow<Pair<CompendiumFilter, List<CompendiumEntry>>?> =
+        private val entries: Flow<Found?> =
             combine(cards, mutableFilter, ::Pair)
                 .mapLatest { (cards, filter) ->
                     // mapLatest runs this in the coroutine that brings the next filter, until it first suspends.
                     yield()
                     val job = currentCoroutineContext().job
-                    cards
-                        .filterCompendium(filter) { job.ensureActive() }
-                        ?.let { filter to cards.library.groupByName(it) }
+
+                    fun search(filter: CompendiumFilter) = cards.filterCompendium(filter) { job.ensureActive() }
+                    search(filter)?.let { found ->
+                        val unfiltered = filter.copy(colors = emptySet(), sets = emptySet())
+                        Found(
+                            filter,
+                            cards.library.groupByName(found),
+                            withoutFilters =
+                                found.isEmpty() && filter.query.isNotBlank() && filter != unfiltered &&
+                                    !search(unfiltered).isNullOrEmpty(),
+                        )
+                    }
                 }.flowOn(filterDispatcher)
 
         // Toggling a group only redoes the cells, not the filter. Keeps the last ones until the filter ends.
         val results: StateFlow<SearchResults?> =
-            combine(entries, mutableOpenGroups) { entries, open ->
-                entries?.let { (filter, found) -> SearchResults(filter, found.toGridCells(open)) }
+            combine(entries, mutableOpenGroups) { found, open ->
+                found?.let { SearchResults(it.filter, it.entries.toGridCells(open), it.withoutFilters) }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
         init {

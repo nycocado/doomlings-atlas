@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -74,6 +75,7 @@ internal fun Header(
     onAboutClick: () -> Unit,
     // When hidden, the search takes the button's place.
     showAbout: Boolean,
+    onSearchFocusChange: (Boolean) -> Unit = {},
 ) {
     val theme = AtlasTheme.colors
     // The title row, the part of the box that collapses. Set by the layout, read in the same pass.
@@ -94,7 +96,7 @@ internal fun Header(
                 { titleHeight = it },
                 Modifier.fillMaxWidth(),
                 title = { HeaderTitle() },
-                search = { SearchField(search) },
+                search = { SearchField(search, Modifier.onFocusChanged { onSearchFocusChange(it.isFocused) }) },
                 about = { InfoButton(showAbout, onAboutClick) },
             )
         }
