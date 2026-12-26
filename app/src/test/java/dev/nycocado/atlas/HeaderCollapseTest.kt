@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -21,6 +22,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
@@ -31,6 +33,7 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.ui.component.TitleHeader
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.theme.AtlasTheme
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 // The header alone, over content of a known height: a grid, and a page that scrolls whole.
@@ -39,6 +42,9 @@ class HeaderCollapseTest : AtlasBehaviorTest() {
     // The room under the open header, and the content's height as a part of it.
     private var room by mutableStateOf(0.dp)
     private var content by mutableStateOf(0.dp)
+
+    // Opens the header, as new results do.
+    private var open by mutableStateOf(false)
 
     @Test
     fun overAGridThatFitsTheHeaderStaysOpen() = staysOpenOverContentThatFits { Grid() }
@@ -110,6 +116,53 @@ class HeaderCollapseTest : AtlasBehaviorTest() {
         title.assertIsDisplayed()
     }
 
+    @Test
+    fun aDragStopsTheHeaderFromOpening() {
+        show { Grid() }
+        content = room * 3
+        dragUp()
+        title.assertIsNotDisplayed()
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { open = true }
+        compose.mainClock.advanceTimeUntil { title.isDisplayed() }
+
+        compose.onNode(scrollingList).performTouchInput {
+            down(center)
+            moveBy(Offset(0f, -height / 3f))
+            moveBy(Offset(0f, -height / 10f))
+        }
+        compose.mainClock.advanceTimeBy(1_000)
+
+        // The finger is still down.
+        title.assertIsNotDisplayed()
+        compose.onNode(scrollingList).performTouchInput { up() }
+    }
+
+    @Test
+    fun aDragOverContentThatFitsLeavesTheHeaderOpen() {
+        show { Grid() }
+        val whole = titleHeight()
+        content = room * 3
+        dragUp()
+        title.assertIsNotDisplayed()
+        compose.mainClock.autoAdvance = false
+        content = room
+        compose.mainClock.advanceTimeBy(100)
+
+        compose.onNode(scrollingList).performTouchInput {
+            down(center)
+            repeat(4) { moveBy(Offset(0f, 10.dp.toPx())) }
+        }
+        compose.mainClock.advanceTimeBy(100)
+        compose.onNode(scrollingList).performTouchInput { up() }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        assertEquals(whole, titleHeight(), 0f)
+    }
+
+    private fun titleHeight() = title.fetchSemanticsNode().boundsInRoot.height
+
     private val title get() = compose.onNode(isHeading())
     private val end get() = compose.onNodeWithText("End")
 
@@ -133,8 +186,9 @@ class HeaderCollapseTest : AtlasBehaviorTest() {
     @Composable
     private fun Grid() {
         val grid = rememberLazyGridState()
-        val collapse = rememberHeaderCollapse(grid)
+        val collapse = rememberHeaderCollapse(grid, loaded = true)
         Column(Modifier.fillMaxSize().nestedScroll(collapse)) {
+            LaunchedEffect(open) { if (open) collapse.expand() }
             TitleHeader("Title", collapse = collapse)
             BoxWithConstraints(Modifier.weight(1f)) {
                 if (room == 0.dp) room = maxHeight
@@ -149,7 +203,7 @@ class HeaderCollapseTest : AtlasBehaviorTest() {
     @Composable
     private fun Page() {
         val scroll = rememberScrollState()
-        val collapse = rememberHeaderCollapse(scroll)
+        val collapse = rememberHeaderCollapse(scroll, loaded = true)
         Column(Modifier.fillMaxSize().nestedScroll(collapse)) {
             TitleHeader("Title", collapse = collapse)
             BoxWithConstraints(Modifier.weight(1f)) {

@@ -33,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -149,7 +150,9 @@ fun CompendiumContent(
         }
     }
     val grid = rememberLazyGridState()
-    val collapse = rememberHeaderCollapse(grid, collapsedAtStart)
+    val collapse = rememberHeaderCollapse(grid, loaded = results != null, collapsedAtStart)
+    // The list comes back to a place down its cards. Seen once: scrolling while the cards load doesn't count.
+    val restoredPlace = remember(grid) { grid.firstVisibleItemIndex > 0 || grid.firstVisibleItemScrollOffset > 0 }
     val scope = rememberCoroutineScope()
     // A text field keeps focus until something takes it, so the search lets go when the user moves on: tapping
     // outside it, scrolling the list or opening a card.
@@ -214,8 +217,8 @@ fun CompendiumContent(
                 },
                 list = {
                     // Until the cards load there are only the filters to draw, and a grid with just them would lose the
-                    // place it comes back to. At the start there is no place to lose.
-                    if (results == null && !collapse.atStart) return@ListAndDock
+                    // place it comes back to.
+                    if (results == null && restoredPlace) return@ListAndDock
                     LazyVerticalGrid(
                         state = grid,
                         columns = GridCells.Adaptive(CellMinWidth),

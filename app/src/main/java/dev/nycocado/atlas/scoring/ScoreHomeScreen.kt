@@ -149,7 +149,7 @@ fun ScoreHomeContent(
     val theme = AtlasTheme.colors
     var confirming by rememberSaveable { mutableStateOf(confirmingAtStart) }
     val scroll = rememberScrollState()
-    val collapse = rememberHeaderCollapse(scroll)
+    val collapse = rememberHeaderCollapse(scroll, loaded = !loading)
     BoxWithConstraints(Modifier.fillMaxSize().background(theme.surface)) {
         val rail = rail ?: (maxWidth >= RailMinWidth)
         val dock: @Composable (Modifier) -> Unit = {

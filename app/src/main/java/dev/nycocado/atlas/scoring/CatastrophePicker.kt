@@ -89,6 +89,7 @@ fun CatastrophePickerScreen(
         },
         onBack = onBack,
         search = search,
+        loading = cards.loading,
     )
 }
 
@@ -114,11 +115,13 @@ internal fun CatastrophePicker(
     onPick: (String) -> Unit,
     onBack: () -> Unit,
     search: TextFieldState = rememberTextFieldState(),
+    // The cards are loading, so none shows yet.
+    loading: Boolean = false,
 ) {
     val theme = AtlasTheme.colors
     val navigation = WindowInsets.navigationBars.asPaddingValues()
     val grid = rememberLazyGridState()
-    val collapse = rememberHeaderCollapse(grid)
+    val collapse = rememberHeaderCollapse(grid, loaded = !loading)
     Column(Modifier.fillMaxSize().background(theme.surface).nestedScroll(collapse)) {
         TitleHeader(
             stringResource(R.string.nth_catastrophe, ordinal(slot)),

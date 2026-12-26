@@ -16,6 +16,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -27,7 +28,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import dev.nycocado.atlas.ui.theme.Motion
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 private val CollapseDistance = 96.dp
@@ -38,14 +42,21 @@ private val CollapseDistance = 96.dp
 @Composable
 internal fun rememberHeaderCollapse(
     content: ScrollableState?,
+    // Whether the content is there. Until then little or nothing shows, which would count as content that fits.
+    loaded: Boolean,
     initial: Float = 0f,
 ): HeaderCollapse {
     val distance = with(LocalDensity.current) { CollapseDistance.toPx() }
     val collapse =
         rememberSaveable(distance, saver = HeaderCollapse.saver(distance)) { HeaderCollapse(distance, initial) }
     collapse.content = content
+    collapse.loaded = loaded
     LaunchedEffect(collapse) {
-        snapshotFlow { collapse.closedOverContentThatFits }.filter { it }.collect { collapse.expand() }
+        snapshotFlow { collapse.closedOverContentThatFits }.filter { it }.collect {
+            // Content that has just loaded is only measured by the end of the frame.
+            withFrameNanos {}
+            if (collapse.closedOverContentThatFits) collapse.expand()
+        }
     }
     return collapse
 }
@@ -62,6 +73,10 @@ internal class HeaderCollapse(
     private var collapsed by mutableFloatStateOf(initial * distance)
 
     internal var content by mutableStateOf<ScrollableState?>(null)
+    internal var loaded by mutableStateOf(true)
+
+    // The one animation of the header, which a drag stops.
+    private var moving: Job? = null
 
     // The height each part that collapses gives to the content, written as the header is laid out, before the content.
     private var titleGives by mutableIntStateOf(0)
@@ -94,11 +109,8 @@ internal class HeaderCollapse(
 
     fun fraction() = if (rail) 0f else collapsed / distance
 
-    // Nothing has scrolled: neither the header nor the content.
-    val atStart get() = fraction() == 0f && content.atTop
-
     // Content that fits only because the header collapsed doesn't count: opening it would hide the end again.
-    val closedOverContentThatFits get() = fraction() > 0f && content.fits()
+    val closedOverContentThatFits get() = loaded && fraction() > 0f && content.fits()
 
     private fun ScrollableState?.fits() =
         when (this) {
@@ -135,9 +147,20 @@ internal class HeaderCollapse(
 
     // Scrolling the content from code bypasses nested scrolling, so the header is expanded explicitly.
     suspend fun expand() {
-        // An animation with nowhere to go would still undo a drag that starts meanwhile.
-        if (collapsed == 0f) return
-        animate(collapsed, 0f, animationSpec = Motion.spec()) { value, _ -> collapsed = value }
+        if (collapsed > 0f) moveTo(0f)
+    }
+
+    // In a job of its own, so that stopping it doesn't cancel the caller.
+    private suspend fun moveTo(end: Float) =
+        coroutineScope {
+            moving?.cancel()
+            moving = launch { animate(collapsed, end, animationSpec = Motion.spec()) { value, _ -> collapsed = value } }
+        }
+
+    private fun drag(by: Float) {
+        if (by == 0f) return
+        moving?.cancel()
+        collapsed += by
     }
 
     // The header's title row. When it shares its box with something that stays, height gives its part of the box.
@@ -164,7 +187,7 @@ internal class HeaderCollapse(
     ): Offset {
         if (rail || available.y >= 0 || !canScrollForward) return Offset.Zero
         val used = minOf(-available.y, distance - collapsed)
-        collapsed += used
+        drag(used)
         return Offset(0f, -used)
     }
 
@@ -175,7 +198,7 @@ internal class HeaderCollapse(
     ): Offset {
         if (rail || available.y <= 0) return Offset.Zero
         val used = minOf(available.y, collapsed)
-        collapsed -= used
+        drag(-used)
         return Offset(0f, used)
     }
 
@@ -183,10 +206,16 @@ internal class HeaderCollapse(
         consumed: Velocity,
         available: Velocity,
     ): Velocity {
-        // Content that took all the room the header gave keeps it as it is: springing open would hide its end again.
-        if (!rail && collapsed > 0f && collapsed < distance && canScrollForward) {
-            val end = if (collapsed < distance / 2) 0f else distance
-            animate(collapsed, end, animationSpec = Motion.spec()) { value, _ -> collapsed = value }
+        when {
+            // The drag may have stopped it halfway.
+            closedOverContentThatFits -> {
+                moveTo(0f)
+            }
+
+            // Content that took all the room the header gave keeps it as it is: springing open would hide its end again.
+            !rail && collapsed > 0f && collapsed < distance && canScrollForward -> {
+                moveTo(if (collapsed < distance / 2) 0f else distance)
+            }
         }
         return Velocity.Zero
     }

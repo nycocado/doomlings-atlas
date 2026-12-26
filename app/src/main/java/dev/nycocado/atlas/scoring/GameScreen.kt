@@ -160,7 +160,7 @@ fun GameContent(
     // null with the sheet closed.
     var editing by rememberSerializable { mutableStateOf<Editing?>(null) }
     val grid = rememberLazyGridState()
-    val collapse = rememberHeaderCollapse(grid.takeIf { step == GameStep.Match })
+    val collapse = rememberHeaderCollapse(grid.takeIf { step == GameStep.Match }, loaded = match != null && !loading)
     // Each step opens with the header whole.
     LaunchedEffect(step) { collapse.expand() }
     Column(Modifier.fillMaxSize().background(theme.surface).nestedScroll(collapse)) {
