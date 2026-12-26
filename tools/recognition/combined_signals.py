@@ -23,8 +23,9 @@ import zero_shot as zs
 ORDER = ("points", "name", "color")
 # What a signal adds to the cosine similarity of a card: the name times its similarity, the others when they match.
 WEIGHTS = {"name": 0.4, "points": 0.2, "color": 0.1}
-# The score counts a name reading from this similarity up: every one, also those the rule takes as unreadable.
-SCORE_NAME_THRESHOLD = 0
+# The score counts a name reading from this similarity up, lower than the rule does. It isn't 0 because Gene Pools have no
+# name: whatever is read on one would only raise the other cards.
+SCORE_NAME_THRESHOLD = 0.4
 SWEEP_NAME = tuple(itertools.product((0.5, 0.6, 0.7, 0.8), (0.1, 0.2, 0.3)))
 SWEEP_SCORE_NAME = (0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7)
 SWEEP_WEIGHTS = {
