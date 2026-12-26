@@ -28,7 +28,6 @@ internal class ApkDownload(
     // Android can leave one that never moves again.
     val stuck get() = !ended && System.currentTimeMillis() - lastChange > 1.days.inWholeMilliseconds
 
-    // Download Manager also pauses one to try it again, as when the server didn't answer.
     val waitingForNetwork
         get() =
             status == DownloadManager.STATUS_PAUSED &&
@@ -36,6 +35,9 @@ internal class ApkDownload(
                     reason == DownloadManager.PAUSED_WAITING_FOR_NETWORK ||
                         reason == DownloadManager.PAUSED_QUEUED_FOR_WIFI
                 )
+
+    val waitingToRetry
+        get() = status == DownloadManager.STATUS_PAUSED && reason == DownloadManager.PAUSED_WAITING_TO_RETRY
 
     val outOfRoom
         get() = status == DownloadManager.STATUS_FAILED && reason == DownloadManager.ERROR_INSUFFICIENT_SPACE
