@@ -56,9 +56,9 @@ def name_reader(device):
     return read, nr.name_areas(read, zs.load_cards())
 
 
-def read_signals(data, queries, corners, cards, setups, device, batch):
-    """What every signal reads on the straightened cards. corners has 2 orientations per query, so each array has two
-    rows per query, one after the other."""
+def read_print(data, queries, corners, cards, device):
+    """What is printed on the straightened cards: name, points and frame. corners has 2 orientations per query, so each
+    array has two rows per query, one after the other."""
     read, areas = name_reader(device)
     templates = pc.points_templates(cards)
     readings, points, patches = [], [], []
@@ -68,35 +68,51 @@ def read_signals(data, queries, corners, cards, setups, device, batch):
             readings.append(nr.read_areas(read, rgb, areas))
             points.append(pc.points_similarities(rgb, templates))
             patches.append(pc.frame_patches(rgb))
-    signals = {"names": nr.name_similarities(readings, cards), "points": np.array(points), "patches": np.array(patches)}
-    for setup in setups:
-        name, pool, art = nr.IMAGE_SETUPS[setup]
-        model = zs.load_model(name, device)
-        boxes = zs.art_boxes(cards) if art else None
-        galleries = {setup: zs.gallery_embeddings(model, cards, device, batch, boxes, [pool])}
-        sims = cd.identify(model, galleries, data, queries, corners, device, batch, pool)[setup]
-        signals[setup] = sims.transpose(0, 1).flatten(0, 1).numpy()
-        del model
-        torch.cuda.empty_cache()
-    return signals
+    return {"names": nr.name_similarities(readings, cards), "points": np.array(points), "patches": np.array(patches)}
 
 
-def made_from(hashes, found):
-    """What the signals of a detector depend on: the photos and its corners."""
-    return hashlib.sha256(json.dumps([hashes, found]).encode()).hexdigest()
+def read_images(setup, data, queries, corners, cards, device, batch):
+    """The image similarity of the same rows, with one image setup."""
+    name, pool, art = nr.IMAGE_SETUPS[setup]
+    model = zs.load_model(name, device)
+    boxes = zs.art_boxes(cards) if art else None
+    galleries = {setup: zs.gallery_embeddings(model, cards, device, batch, boxes, [pool])}
+    sims = cd.identify(model, galleries, data, queries, corners, device, batch, pool)[setup]
+    del model
+    torch.cuda.empty_cache()
+    return {setup: sims.transpose(0, 1).flatten(0, 1).numpy()}
 
 
-def save_signals(path, hashes, found, signals):
+def made_from(hashes, found, cards):
+    """What the signals of a detector depend on: the photos, its corners, and the card data and images, whose order
+    is also the order of the columns."""
+    h = hashlib.sha256(json.dumps([hashes, found, list(cards.items())]).encode())
+    for c in cards.values():
+        h.update(hashlib.sha256(Path(zs.ASSETS, c["image"]).read_bytes()).digest())
+    return h.hexdigest()
+
+
+def save_signals(path, source, signals):
     part = f"{path}.part.npz"
-    np.savez(part, made_from=made_from(hashes, found), **signals)
+    np.savez(part, made_from=source, **signals)
     os.replace(part, path)
 
 
-def load_signals(path, hashes, found):
+def load_signals(path, source):
     with np.load(path) as saved:
         signals = dict(saved)
-    if signals.pop("made_from") != made_from(hashes, found):
-        sys.exit(f"{path} came from other photos or corners: make it again")
+    if signals.pop("made_from", None) != source:
+        sys.exit(f"{path} came from other photos, corners, card data or card images: make it again")
+    return signals
+
+
+def complete(signals, readers, save):
+    """The signals with the missing ones read, saved after each. readers: the function that reads some, by their
+    names."""
+    for names, read in readers.items():
+        if not signals.keys() >= set(names):
+            signals = {**signals, **read()}
+            save(signals)
     return signals
 
 
@@ -125,6 +141,12 @@ def certainty(best, some):
     sure = np.full(len(best), -np.inf)
     sure[some] = (first - second)[some]
     return sure
+
+
+def judged(ranked, found):
+    """The right cards as the accuracy counts them, where a card not found is wrong whatever was read on it, and
+    whether the first card is right, which is all that matters when the app opens it."""
+    return {k: v & found for k, v in ranked.items()}, ranked["top1"]
 
 
 def difference(a, b):
@@ -196,6 +218,9 @@ def splits(queries):
 def accuracy(queries, found, outcomes, parts):
     """Per split: how often the card is found, how good its corners are, and top-1 and top-5 per image model."""
     corners = cd.corner_report(queries, found, parts)
+    is_found = cd.found_mask(queries, found)
+    worst = [cd.corner_errors(f, q["corners"]).max() if ok else np.inf for f, q, ok in zip(found, queries, is_found)]
+    close = np.array(worst) <= cd.WITHIN[-1]
     rows = []
     for name, part in parts.items():
         c = corners[name]
@@ -204,12 +229,26 @@ def accuracy(queries, found, outcomes, parts):
             "n": c["n"],
             "found": c["found"],
             f"{within}, of the found": c[within],
+            f"{within}, of all cards": nr.share(close, part),
             "median error": c["median error"],
         }
         for setup, o in outcomes.items():
             row |= {f"{setup} {k}": nr.share(o[k], part) for k in ("top1", "top5")}
         rows.append((name, row))
     return rows
+
+
+def some_pairs(queries, every):
+    """Every n-th pair of queries. A pair is one of the tuning half and one of the check half, so each stays in its
+    own."""
+    return [q for i, q in enumerate(queries) if i // 2 % every == 0]
+
+
+def check_detections(path, extra, made_by):
+    if missing := {"seconds", "parameters", "made_by"} - extra.keys():
+        sys.exit(f"{path} doesn't say its {', '.join(sorted(missing))}: make it again")
+    if extra["made_by"] != made_by:
+        sys.exit(f"{path} came from other weights: make it again")
 
 
 def detect(name, a, queries, hashes, device):
@@ -221,8 +260,7 @@ def detect(name, a, queries, hashes, device):
         load, made_by = (lambda: tc.load(a.weights, device)[0]), hashlib.sha256(a.weights.read_bytes()).hexdigest()
     if a.reuse and os.path.exists(path):
         found, extra = ps.load_results(path, a.data, queries)
-        if extra["made_by"] != made_by:
-            sys.exit(f"{path} came from other weights: make it again")
+        check_detections(path, extra, made_by)
         return found, extra
     model = load()
     found, seconds = cd.detect_all(model, a.data, queries)
@@ -268,6 +306,7 @@ def main():
     ap.add_argument("--weights", type=Path, default=Path(tr.OUT, "best.pt"), help="the weights of train_corners.py")
     ap.add_argument("--images", nargs="+", choices=nr.IMAGE_SETUPS, default=list(nr.IMAGE_SETUPS), help="image setups")
     ap.add_argument("--reuse", action="store_true", help="take the detections and signals an earlier run left in --out")
+    ap.add_argument("--every", type=int, default=1, help="take only every n-th pair of photos, for a quick try")
     ap.add_argument("--batch", type=int, default=64)
     a = ap.parse_args()
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -278,6 +317,7 @@ def main():
         if not a.weights.exists():
             ap.error(f"{a.weights} is missing: train_corners.py makes it, or leave trained out of --detectors")
         refuse_seen(a.weights, a.data, queries)
+    queries = some_pairs(queries, a.every)
     print(f"{len(cards)} card images, {len(queries)} queries, skipped {dict(skipped)}, on {device}")
     hashes = ps.photo_hashes(a.data, queries)
     tuning = nr.tuning_half(queries)
@@ -292,21 +332,20 @@ def main():
         if not some:
             sys.exit(f"{name} found no card in any photo")
         path = f"{a.out}/signals-{name}.npz"
-        if a.reuse and os.path.exists(path):
-            signals = load_signals(path, hashes, found)
-        else:
-            corners = [upright(found[i]) for i in some]
-            signals = read_signals(a.data, [queries[i] for i in some], corners, cards, a.images, device, a.batch)
-            save_signals(path, hashes, found, signals)
+        source = made_from(hashes, found, cards)
+        signals = load_signals(path, source) if a.reuse and os.path.exists(path) else {}
+        cut = (a.data, [queries[i] for i in some], [upright(found[i]) for i in some], cards, device)
+        readers = {("names", "points", "patches"): functools.partial(read_print, *cut)}
+        readers |= {(s,): functools.partial(read_images, s, *cut, a.batch) for s in a.images}
+        signals = complete(signals, readers, functools.partial(save_signals, path, source))
         matches = signal_matches(signals, cards)
         ok = cd.found_mask(queries, found)
-        outcomes, sure = {}, {}
+        outcomes, sure, opens_right = {}, {}, {}
         for setup in a.images:
             scores = cs.weighted(torch.from_numpy(signals[setup]), signals["names"], matches).numpy()
             best = rankings(scores, some, len(queries))
-            o = cd.outcome(queries, cards, torch.from_numpy(best))
-            # A card not found counts as wrong, even if the name read on it is right.
-            outcomes[setup] = {k: v & ok for k, v in o.items()}
+            ranked = cd.outcome(queries, cards, torch.from_numpy(best))
+            outcomes[setup], opens_right[setup] = judged(ranked, ok)
             sure[setup] = certainty(best, some)
         right[name] = {s: o["top1"] for s, o in outcomes.items()}
         tables = {"Check half": accuracy(queries, found, outcomes, check)}
@@ -317,7 +356,7 @@ def main():
             "parameters": extra["parameters"],
             "seconds per photo": round(extra["seconds"], 3),
             "accuracy": tables,
-            "certainty": {s: certainty_report(sure[s], right[name][s], tuning) for s in a.images},
+            "certainty": {s: certainty_report(sure[s], opens_right[s], tuning) for s in a.images},
         }
     if set(DETECTORS) <= set(right):
         result["comparison"] = {

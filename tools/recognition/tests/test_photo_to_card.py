@@ -1,14 +1,21 @@
 import contextlib
+import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
+import cv2
 import numpy as np
+import torch
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+import photo_set as ps  # noqa: E402
 import photo_to_card as p2c  # noqa: E402
+import training_photos as tp  # noqa: E402
+import zero_shot as zs  # noqa: E402
 
 
 class Upright(unittest.TestCase):
@@ -79,35 +86,144 @@ class Opening(unittest.TestCase):
     def test_there_may_be_no_such_point(self):
         self.assertIsNone(p2c.opening_point(np.array([0.9, 0.5]), np.array([False, True]), 0.1))
 
+    def test_a_right_card_from_a_poor_outline_is_not_a_wrong_card(self):
+        ranked = {"top1": np.array([True, True, False]), "top5": np.array([True, True, True])}
+        found = np.array([True, False, True])
+        counted, opens_right = p2c.judged(ranked, found)
+        self.assertEqual(counted["top1"].tolist(), [True, False, False])
+        self.assertEqual(opens_right.tolist(), [True, True, False])
+
     def test_counts_what_opens_and_what_opens_wrong(self):
         row = p2c.opened(self.SURE, self.RIGHT, 0.4, np.ones(8, bool))
         self.assertEqual(row, {"open directly": 0.75, "wrong, of those": 0.1667, "wrong": 1})
 
 
-class SavedSignals(unittest.TestCase):
+class Corners(unittest.TestCase):
+    def test_the_share_within_a_size_is_given_of_the_found_and_of_all_cards(self):
+        card = np.array([[0.0, 0], [100, 0], [100, 140], [0, 140]])
+        query = {"corners": card.tolist()}
+        # One right, one off by 5% of the width, one on another card and one with nothing.
+        found = [card.tolist(), (card + [5, 0]).tolist(), (card + [500, 0]).tolist(), None]
+        rows = dict(p2c.accuracy([query] * 4, found, {}, {"overall": np.ones(4, bool)}))
+        self.assertEqual(rows["overall"]["found"], 0.5)
+        self.assertEqual(rows["overall"]["all corners within 2%, of the found"], 0.5)
+        self.assertEqual(rows["overall"]["all corners within 2%, of all cards"], 0.25)
+
+
+class FewPhotos(unittest.TestCase):
+    def test_every_photo_stays_in_its_half(self):
+        queries = list(range(20))
+        self.assertEqual(p2c.some_pairs(queries, 1), queries)
+        self.assertEqual(p2c.some_pairs(queries, 4), [0, 1, 8, 9, 16, 17])
+
+
+class Folder(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.path = Path(tmp.name) / "signals.npz"
-        self.hashes = {"a_1.jpg": "x", "a_2.jpg": "y"}
-        self.found = [None, [[0, 0], [1, 0], [1, 1], [0, 1]]]
-        p2c.save_signals(self.path, self.hashes, self.found, {"names": np.ones((2, 3))})
+        self.root = Path(tmp.name)
 
     @contextlib.contextmanager
-    def refused(self):
+    def refused(self, *words):
         with self.assertRaises(SystemExit) as stopped:
             yield
-        self.assertIn(str(self.path), str(stopped.exception))
+        for word in words:
+            self.assertIn(word, str(stopped.exception))
 
-    def test_come_back_for_the_same_photos_and_corners(self):
-        signals = p2c.load_signals(self.path, self.hashes, self.found)
+
+class SeenPhotos(Folder):
+    """The check that the trained detector is not measured on photos it saw."""
+
+    def setUp(self):
+        super().setUp()
+        for d in ("final", "labels"):
+            (self.root / d).mkdir()
+        for i in range(4):
+            card = {"id": "x", "face_up": True, "visible_fraction": 1.0, "corners": [[0, 0], [1, 0], [1, 1], [0, 1]]}
+            label = {"image": f"a_{1000 + i}.jpg", "scene": "A", "flash": False, "cards": [card]}
+            (self.root / "labels" / f"a_{1000 + i}.json").write_text(json.dumps(label))
+            cv2.imwrite(str(self.root / "final" / f"a_{1000 + i}.jpg"), np.full((8, 8, 3), 50 * i, np.uint8))
+        self.queries = ps.load_queries(self.root, tp.MIN_VISIBLE)[0]
+        self.hashes = ps.photo_hashes(self.root, self.queries)
+
+    def refuse(self, training, held_out):
+        weights = self.root / "best.pt"
+        torch.save({"photos": {"training": training, "held out": held_out}}, weights)
+        p2c.refuse_seen(weights, self.root, self.queries)
+
+    def test_the_tuning_half_may_have_been_seen(self):
+        self.refuse({"a_1000.jpg": self.hashes["a_1000.jpg"]}, {"a_1002.jpg": self.hashes["a_1002.jpg"]})
+
+    def test_a_check_photo_seen_in_training_or_held_out_is_refused(self):
+        seen = {"a_1003.jpg": self.hashes["a_1003.jpg"]}
+        with self.refused("a_1003.jpg", "training", "check half"):
+            self.refuse(seen, {})
+        with self.refused("a_1003.jpg", "held out", "check half"):
+            self.refuse({}, seen)
+
+    def test_a_check_photo_is_known_under_another_number_and_a_number_with_another_photo(self):
+        with self.refused("a_9000.jpg", "same photo as a_1001.jpg"):
+            self.refuse({"a_9000.jpg": self.hashes["a_1001.jpg"]}, {})
+        with self.refused("a_1001.jpg", "same number"):
+            self.refuse({"a_1001.jpg": "another"}, {})
+
+
+class SavedDetections(Folder):
+    def test_a_file_that_does_not_say_which_weights_made_it_is_refused(self):
+        path = self.root / "detections-sam2.json"
+        with self.refused(str(path), "doesn't say", "make it again"):
+            p2c.check_detections(path, {"seconds": 0.1}, "sam2@1")
+
+    def test_other_weights_are_refused(self):
+        extra = {"seconds": 0.1, "parameters": 5, "made_by": "sam2@1"}
+        p2c.check_detections("x", extra, "sam2@1")
+        with self.refused("other weights"):
+            p2c.check_detections("x", extra, "sam2@2")
+
+
+class SavedSignals(Folder):
+    def setUp(self):
+        super().setUp()
+        self.path = self.root / "signals.npz"
+        self.hashes = {"a_1.jpg": "x", "a_2.jpg": "y"}
+        self.found = [None, [[0, 0], [1, 0], [1, 1], [0, 1]]]
+        self.enterContext(mock.patch.object(zs, "ASSETS", str(self.root)))
+        (self.root / "kidney.webp").write_bytes(b"art")
+        self.cards = {"kidney": {"id": "kidney", "name": "Kidney", "image": "kidney.webp"}}
+        p2c.save_signals(self.path, self.made_from(), {"names": np.ones((2, 3))})
+
+    def made_from(self, hashes=None, found=None, cards=None):
+        return p2c.made_from(hashes or self.hashes, found or self.found, cards or self.cards)
+
+    def test_come_back_for_the_same_photos_corners_and_cards(self):
+        signals = p2c.load_signals(self.path, self.made_from())
+        self.assertEqual(list(signals), ["names"])
         np.testing.assert_array_equal(signals["names"], np.ones((2, 3)))
 
     def test_are_refused_for_other_photos_or_corners(self):
-        with self.refused():
-            p2c.load_signals(self.path, {**self.hashes, "a_2.jpg": "z"}, self.found)
-        with self.refused():
-            p2c.load_signals(self.path, self.hashes, [None, None])
+        for other in (self.made_from(hashes={**self.hashes, "a_2.jpg": "z"}), self.made_from(found=[None, None])):
+            with self.refused(str(self.path), "make it again"):
+                p2c.load_signals(self.path, other)
+
+    def test_are_refused_after_a_fix_of_the_card_data_or_a_card_image(self):
+        renamed = {"kidney": {**self.cards["kidney"], "name": "Kidneys"}}
+        with self.refused(str(self.path)):
+            p2c.load_signals(self.path, self.made_from(cards=renamed))
+        (self.root / "kidney.webp").write_bytes(b"new art")
+        with self.refused(str(self.path)):
+            p2c.load_signals(self.path, self.made_from())
+
+    def test_only_the_missing_ones_are_read(self):
+        read = []
+
+        def reader(*names):
+            return lambda: read.append(names) or {n: np.zeros((2, 3)) for n in names}
+
+        readers = {("names",): reader("names"), ("step1",): reader("step1"), ("best",): reader("best")}
+        signals = p2c.complete({"names": np.ones((2, 3))}, readers, lambda s: None)
+        self.assertEqual(read, [("step1",), ("best",)])
+        self.assertEqual(set(signals), {"names", "step1", "best"})
+        self.assertEqual(signals["names"].sum(), 6)
 
 
 if __name__ == "__main__":
