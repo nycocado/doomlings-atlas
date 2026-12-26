@@ -44,6 +44,33 @@ class GameInProgressTest {
         assertEquals(listOf("Ana", "Bruno", "Carla"), owner().names)
     }
 
+    // A game.json that can't be replaced: the new file is written, but never takes its place.
+    @Test
+    fun aSaveThatCantTakeTheOldFilesPlaceIsAFailedOne() {
+        val owner = owner()
+        File(file, "in the way").mkdirs()
+
+        owner.start()
+
+        assertTrue(owner.saveFailed.value)
+    }
+
+    @Test
+    fun aChangeThatChangesNothingIsSavedOnlyAfterAFailedSave() {
+        val owner = owner().apply { start() }
+        file.delete()
+        owner.change { it.copy(step = GameStep.Match) }
+        assertFalse(file.exists())
+
+        blocked.mkdirs()
+        owner.change { it.withPlayer("Ana", "blue") }
+        blocked.delete()
+        owner.change { it }
+
+        assertFalse(owner.saveFailed.value)
+        assertEquals(listOf("Ana"), owner().names)
+    }
+
     @Test
     fun aNewGameReplacesTheOneInProgressAndOpensOnMatch() {
         val owner = owner().apply { start() }

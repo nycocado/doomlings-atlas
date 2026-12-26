@@ -29,9 +29,11 @@ class GameInProgress(
     // Replaces any game in progress.
     fun start() = save(SavedGame(startedAt = Clock.System.now()))
 
-    // Does nothing with no game in progress.
+    // Does nothing with no game in progress. A game left as it was is only saved again if its last save failed.
     fun change(transform: (SavedGame) -> SavedGame) {
-        mutableGame.value?.let { save(transform(it)) }
+        val current = mutableGame.value ?: return
+        val changed = transform(current)
+        if (changed != current || saveFailed.value) save(changed)
     }
 
     // A game without a player or a catastrophe is no game: it goes, file and all.
