@@ -57,11 +57,11 @@ class SetFilterTest : AtlasBehaviorTest() {
     }
 
     @Test
-    fun theChoiceSurvivesRecreation() {
+    fun theChoiceSurvivesProcessDeath() {
         val scenario = launchPastNotice()
         chooseExpansion()
 
-        scenario.recreate()
+        killAndRestore(scenario)
 
         compose.onNodeWithText(chosenChip).assertExists()
         card("Adorable").assertExists()

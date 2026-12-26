@@ -68,14 +68,15 @@ class NoticeTest : AtlasBehaviorTest() {
 
     @Test
     @Config(qualifiers = "w360dp-h640dp-port-xhdpi")
-    fun largeTextOnASmallPhoneKeepsItsButtonInReach() = acceptsAtTheLargestText()
+    fun largeTextOnASmallPhoneKeepsItsButtonInReach() = acceptsAtTheLargestText(NavigationBarSide.Below)
 
     @Test
     @Config(qualifiers = "w640dp-h360dp-land-xhdpi")
-    fun largeTextOnAPhoneOnItsSideKeepsItsButtonInReach() = acceptsAtTheLargestText()
+    fun largeTextOnAPhoneOnItsSideKeepsItsButtonInReach() = acceptsAtTheLargestText(NavigationBarSide.Left)
 
-    private fun acceptsAtTheLargestText() {
+    private fun acceptsAtTheLargestText(navigation: NavigationBarSide) {
         RuntimeEnvironment.setFontScale(2f)
+        showBars(navigation)
         launch()
 
         // Whole, not squeezed into what the text leaves.
