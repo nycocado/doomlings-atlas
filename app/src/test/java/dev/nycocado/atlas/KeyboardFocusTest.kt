@@ -1,5 +1,7 @@
 package dev.nycocado.atlas
 
+import androidx.activity.BackEventCompat
+import androidx.activity.OnBackPressedDispatcher
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -9,6 +11,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyChild
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -20,6 +24,7 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -28,6 +33,7 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
+import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.ui.component.FadeDepth
@@ -56,6 +62,26 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
 
     private fun press(key: Key) {
         compose.onRoot().performKeyInput { pressKey(key) }
+        compose.waitForIdle()
+    }
+
+    private fun openWithTheKeyboard(name: String) {
+        card(name).requestFocus()
+        press(Key.Enter)
+        detailOf(name).assertIsDisplayed()
+    }
+
+    private fun gesture(
+        scenario: ActivityScenario<MainActivity>,
+        end: OnBackPressedDispatcher.() -> Unit,
+    ) {
+        scenario.onActivity {
+            val back = it.onBackPressedDispatcher
+            back.dispatchOnBackStarted(BackEventCompat(0.1f, 0.5f, 0.2f, BackEventCompat.EDGE_LEFT))
+            back.dispatchOnBackProgressed(BackEventCompat(0.3f, 0.5f, 0.5f, BackEventCompat.EDGE_LEFT))
+        }
+        compose.waitForIdle()
+        scenario.onActivity { it.onBackPressedDispatcher.end() }
         compose.waitForIdle()
     }
 
@@ -284,6 +310,142 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
         card("Adorable").assertIsFocused()
     }
 
+    // It gives the focus back once, as it closes: everything else has the focus where the player puts it.
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun beforeTheCardClosesTheFocusEntersTheListAsAnywhereElse() {
+        launchPastNotice()
+        openWithTheKeyboard("Adorable")
+        text(R.string.unofficial_notice).requestFocus().assertIsFocused()
+
+        press(Key.Tab)
+        search.assertIsFocused()
+
+        text(R.string.unofficial_notice).requestFocus()
+        text(R.string.kind_ages).requestFocus().assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun aCardThatLostTheFocusToAnotherControlOfTheListDoesNotHaveItAgain() {
+        val scenario = launchPastNotice()
+        openWithTheKeyboard("Adorable")
+        press(Key.DirectionRight)
+        assertNotEquals("Adorable", focused()?.substringBefore(','))
+        text(R.string.unofficial_notice).requestFocus().assertIsFocused()
+
+        pressBack(scenario)
+
+        card("Adorable").assertIsNotFocused()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun aClickOfAMouseOnAnotherCardTakesTheFocusFromTheOneAKeyboardOpened() {
+        launchPastNotice()
+        openWithTheKeyboard("Adorable")
+        text(R.string.unofficial_notice).requestFocus()
+
+        card("Altruistic").performMouseInput { click() }
+        compose.waitForIdle()
+
+        detailOf("Altruistic").assertIsDisplayed()
+        card("Adorable").assertIsNotFocused()
+    }
+
+    @Test
+    fun backFromAnotherScreenDoesNotReturnTheFocusToACardClosedBefore() {
+        val scenario = launchPastNotice()
+        openWithTheKeyboard("Adorable")
+        pressBack(scenario)
+        card("Adorable").assertIsFocused()
+
+        listOf(R.string.about, R.string.dock_score).forEach {
+            button(it).requestFocus()
+            press(Key.Enter)
+            button(R.string.about).assertDoesNotExist()
+            pressBack(scenario)
+
+            button(R.string.about).assertExists()
+            card("Adorable").assertIsNotFocused()
+        }
+    }
+
+    @Test
+    fun aGroupKeepsTheFocusAlsoAfterACardWasOpenedAndClosed() {
+        val scenario = launchPastNotice()
+        openWithTheKeyboard("Adorable")
+        pressBack(scenario)
+        search.performTextInput("Kidney")
+        compose.onNode(collapsedStack("Kidney", 6)).requestFocus()
+
+        press(Key.Enter)
+        compose.onNode(openGroup("Kidney", 6)).assertIsFocused()
+
+        press(Key.Enter)
+        compose.onNode(collapsedStack("Kidney", 6)).assertIsFocused()
+    }
+
+    @Test
+    fun theBackGestureReturnsTheFocusToTheCardAndACancelledOneTakesNothing() {
+        val scenario = launchPastNotice()
+        openWithTheKeyboard("Adorable")
+        button(R.string.back).requestFocus()
+
+        gesture(scenario) { dispatchOnBackCancelled() }
+        detailOf("Adorable").assertIsDisplayed()
+        card("Adorable").assertDoesNotExist()
+        button(R.string.back).assertIsFocused()
+
+        gesture(scenario) { onBackPressed() }
+        card("Adorable").assertIsFocused()
+    }
+
+    @Test
+    fun aCardClosedAfterTheScreenIsMadeAgainReturnsTheFocusToIt() {
+        val scenario = launchPastNotice()
+        openWithTheKeyboard("Adorable")
+
+        scenario.recreate()
+        compose.waitForIdle()
+        pressBack(scenario)
+
+        card("Adorable").assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun aCardClosedAfterThePhoneIsFoldedAndUnfoldedReturnsTheFocusToIt() {
+        val scenario = launchPastNotice()
+        openWithTheKeyboard("Adorable")
+
+        listOf("w411dp-h891dp-xxhdpi", UNFOLDED).forEach {
+            RuntimeEnvironment.setQualifiers(it)
+            scenario.recreate()
+            compose.waitForIdle()
+            detailOf("Adorable").assertIsDisplayed()
+        }
+        pressBack(scenario)
+
+        detailOf("Adorable").assertDoesNotExist()
+        card("Adorable").assertIsFocused()
+    }
+
+    @Test
+    fun aKeyThatClosesACardOpenedByTouchDoesNotGiveItTheFocus() {
+        touch()
+        val scenario = launchPastNotice()
+        card("Adorable").performClick()
+        detailOf("Adorable").assertIsDisplayed()
+        // As a key leaves touch mode in an open window.
+        scenario.onActivity { it.window.decorView.requestFocusFromTouch() }
+        compose.waitForIdle()
+
+        pressBack(scenario)
+
+        card("Adorable").assertIsDisplayed().assertIsNotFocused()
+    }
+
     @Test
     fun backFromACardOpenedByTouchFocusesNothing() {
         touch()
@@ -326,7 +488,11 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
         val scenario = openScore()
         button(R.string.new_game).performScrollTo()
         startGame()
-        addPlayer("Ana", R.string.gene_pool_blue)
+        button(R.string.add_player).performScrollTo().performClick()
+        nameField.performTextInput("Ana")
+        // The sheet scrolls to them in a window this short.
+        button(R.string.gene_pool_blue).performScrollTo().performClick()
+        button(R.string.add).performScrollTo().performClick()
         pressBack(scenario)
         button(R.string.end_game).performScrollTo().performClick()
 
@@ -372,6 +538,8 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
         compose.waitForIdle()
     }
 }
+
+private const val UNFOLDED = "w1280dp-h800dp-xhdpi"
 
 private val Catastrophes =
     listOf(

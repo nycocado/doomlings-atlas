@@ -170,6 +170,7 @@ fun CompendiumContent(
                 if (inUse()) onShowSetsChange(true)
             }
         },
+        cardOpen = layout.besideCard || layout.cardCoversList,
         collapsedAtStart = collapsedAtStart,
     )
 }

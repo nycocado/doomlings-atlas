@@ -136,6 +136,8 @@ internal fun CardBrowser(
     filters: (@Composable () -> Unit)? = null,
     // Below what the browser says when nothing is found, and read out with it.
     nothingFoundNote: (@Composable () -> Unit)? = null,
+    // Beside the list or over it.
+    cardOpen: Boolean = false,
     collapsedAtStart: Float = 0f,
 ) {
     val results = browsing.results
@@ -195,12 +197,9 @@ internal fun CardBrowser(
                 leaveSearch = leaveSearch,
             )
         }
-    val opened = rememberOpenedCard()
+    val opened = rememberOpenedCard(cardOpen, loaded = results != null)
     Box(
-        Modifier
-            // Also as Android gives the focus to the screen again, once the open card that had it is gone.
-            .focusProperties { onEnter = { opened.takesFocus() } }
-            .focusGroup()
+        with(opened) { Modifier.givesTheFocusBack() }
             .pointerInput(Unit) { detectTapGestures { leaveSearch() } },
     ) {
         lent.frame {
@@ -314,10 +313,10 @@ private fun CardGrid(
                     mark(cell.card),
                     tiltAt(cell.index),
                     {
-                        opened.keep(cell.card, groupFocus.here)
+                        opened.keep(cell.card)
                         onCardClick(cell.card)
                     },
-                    with(opened) { modifier.refocuses(cell.card) },
+                    with(opened) { modifier.focusOf(cell.card) },
                 )
             }
 
@@ -341,10 +340,10 @@ private fun CardGrid(
                     mark(cell.card),
                     tiltAt(cell.position - 1),
                     {
-                        opened.keep(cell.card, groupFocus.here)
+                        opened.keep(cell.card)
                         onCardClick(cell.card)
                     },
-                    with(opened) { modifier.refocuses(cell.card) },
+                    with(opened) { modifier.focusOf(cell.card) },
                     cell,
                 )
             }
@@ -352,39 +351,74 @@ private fun CardGrid(
     }
 }
 
-// The card a keyboard opened last, which has the focus again once it closes. Its id is kept here as Compose's focusRestorer
-// forgets the focus of a screen that leaves, and on a phone the open card takes the place of the list.
+// The card a keyboard opened, which has the focus again, once, as it closes. Another control of the list that takes the focus
+// before that keeps it. The id is kept here as Compose's focusRestorer forgets the focus of a screen that leaves, and on a phone
+// the open card takes the place of the list.
 private class OpenedCard(
     private val id: MutableState<String?>,
 ) {
     private val requester = FocusRequester()
+    private var focused by mutableStateOf<String?>(null)
+    private var inTheList by mutableStateOf(false)
 
-    fun Modifier.refocuses(card: Card) = if (card.id == id.value) focusRequester(requester) else this
+    // In a list made again, until it has the focus: Android gives it to the first control, not knowing which one had it.
+    private var comesBack = id.value != null
 
-    fun keep(
-        card: Card,
-        focused: Boolean,
-    ) {
-        id.value = card.id.takeIf { focused }
+    fun Modifier.givesTheFocusBack() =
+        onFocusChanged {
+            inTheList = it.hasFocus
+            if (it.hasFocus) comesBack = false
+        }.focusProperties { onEnter = { if (comesBack) takesFocus() } }
+            .focusGroup()
+
+    fun Modifier.focusOf(card: Card) =
+        onFocusChanged {
+            if (it.hasFocus) {
+                focused = card.id
+            } else if (focused == card.id) {
+                focused = null
+            }
+        }.then(if (card.id == id.value) Modifier.focusRequester(requester) else Modifier)
+
+    fun keep(card: Card) {
+        id.value = card.id.takeIf { it == focused }
     }
 
-    fun takesFocus() {
+    fun close() {
+        takesFocus()
+        id.value = null
+    }
+
+    suspend fun forgetOnceAnotherHasTheFocus() =
+        snapshotFlow { inTheList && focused != id.value }.filter { it }.collect { id.value = null }
+
+    private fun takesFocus() {
         if (id.value != null) requester.requestFocus()
     }
 }
 
 @Composable
-private fun rememberOpenedCard(): OpenedCard {
+private fun rememberOpenedCard(
+    cardOpen: Boolean,
+    loaded: Boolean,
+): OpenedCard {
     val id = rememberSaveable { mutableStateOf<String?>(null) }
-    return remember { OpenedCard(id) }
+    val opened = remember { OpenedCard(id) }
+    LaunchedEffect(opened) { opened.forgetOnceAnotherHasTheFocus() }
+    LaunchedEffect(cardOpen, loaded) {
+        if (cardOpen || !loaded) return@LaunchedEffect
+        // The cards of a list that comes back are only there once it is laid out.
+        withFrameNanos {}
+        opened.close()
+    }
+    return opened
 }
 
 // A card group that opens or closes has another cell drawn in its item, and the focus a keyboard had on the one before goes to
 // it.
 private class GroupFocus {
     private val requester = FocusRequester()
-    var here = false
-        private set
+    private var here = false
     private var moves = false
 
     val modifier = Modifier.focusRequester(requester).onFocusChanged { here = it.hasFocus }
