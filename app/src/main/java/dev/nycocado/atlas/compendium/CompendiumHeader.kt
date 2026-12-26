@@ -163,17 +163,8 @@ internal class HeaderCollapse(
     ): Velocity {
         // Content that took all the room the header gave keeps it as it is: springing open would hide its end again.
         if (!rail && collapsed > 0f && collapsed < distance && canScrollForward()) {
-            animate(
-                collapsed,
-                if (collapsed <
-                    distance / 2
-                ) {
-                    0f
-                } else {
-                    distance
-                },
-                animationSpec = Motion.spec(),
-            ) { value, _ -> collapsed = value }
+            val end = if (collapsed < distance / 2) 0f else distance
+            animate(collapsed, end, animationSpec = Motion.spec()) { value, _ -> collapsed = value }
         }
         return Velocity.Zero
     }

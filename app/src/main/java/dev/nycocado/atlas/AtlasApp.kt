@@ -7,6 +7,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -79,6 +80,9 @@ private const val LIST_PANE_SHARE = 0.5f
 // How screens change unless their entry says otherwise. The library's own fade takes 700ms, and the screen leaving takes
 // every tap until it ends.
 private fun crossfade() = fadeIn(Motion.spec()) togetherWith fadeOut(Motion.spec())
+
+// Between the dock's tabs the back gesture crossfades too, as the dock and its highlight stay.
+private val TabSwitch = NavDisplay.predictivePopTransitionSpec { crossfade() }
 
 // A flow slides in over the screen it starts from, which drifts a little the other way, and slides back out.
 private val Push =
@@ -179,7 +183,10 @@ fun AtlasApp(flags: FeatureFlags) {
                 onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
                 transitionSpec = { crossfade() },
                 popTransitionSpec = { crossfade() },
-                predictivePopTransitionSpec = { crossfade() },
+                // The library's own, a screen that shrinks away under the finger, in the app's motion.
+                predictivePopTransitionSpec = {
+                    fadeIn(Motion.spec()) togetherWith scaleOut(Motion.spec(), targetScale = 0.7f)
+                },
                 sceneStrategies = listOf(listDetail),
                 entryProvider =
                     entryProvider {
@@ -219,7 +226,7 @@ fun AtlasApp(flags: FeatureFlags) {
                         ) { key ->
                             cardPane.Detail(key, layout) { backStack.open(AboutKey) }
                         }
-                        entry<ScoreKey> {
+                        entry<ScoreKey>(metadata = TabSwitch) {
                             StatusBarIcons(dark = false)
                             ScoreHomeScreen(
                                 hiltViewModel(),
