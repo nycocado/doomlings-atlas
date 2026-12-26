@@ -39,6 +39,7 @@ On every PR, CI also runs what a change rarely breaks. Run it here when you touc
 Robolectric is set up in `app`. The UI tests in `app/src/test` run the real app: the real `MainActivity` with Hilt (`@HiltAndroidTest`, `HiltTestApplication`) and the Classic cards of the packaged data (`TestCardRepositoryModule`), so a new set doesn't move their card names and group sizes. They drive it like a player with Compose's test APIs and check what shows.
 
 - Extend `AtlasBehaviorTest`: it sets the phone-sized window, Hilt and the Compose rule. Put `@HiltAndroidTest` on the test class itself, as Hilt requires.
+- Open the app only through `launch()`, `launchPastNotice()` or `killAndRestore`: what they open is closed after each test. Compose keeps every attached screen in a static list, so one left open stays in memory until the test process runs out of it and hangs, without failing.
 - Look text up by its string resource (`text(R.string.about)`, `button(R.string.back)`), never hard-coded (points with `pointsText`); take card names from the set's `cards.json` (`assets/doomlings/classic/cards.json`).
 - The notice's "seen" flag lives in the preferences named by `APP_PREFS` and `NOTICE_SEEN`: `launch()` starts as on first launch, `launchPastNotice()` after accepting it.
 - Robolectric runs on Android 16 (SDK 36) with native graphics, set in `app/src/test/resources/robolectric.properties`: Espresso, which Compose tests idle through, can't inject input on Android 17 yet. Change `sdk` there once it can.
