@@ -70,6 +70,20 @@ class UpdateStickerTest : UpdateBehaviorTest() {
         assertNoDownload(1)
     }
 
+    // Android's own text of a size takes its digits from the process's default locale on some versions up to 13.
+    @Test
+    @Config(sdk = [26, 33])
+    fun onAnOlderArabicPhoneTheSizesAreInEnglish() {
+        phoneLanguages("ar-EG")
+        launchWithBanner()
+        said("Download and install · 47 MB").assertIsDisplayed()
+
+        tapInstall()
+        progress(DownloadManager.STATUS_RUNNING, 23_400_000)
+
+        awaitText("Downloading… 23 of 47 MB")
+    }
+
     @Test
     @Config(qualifiers = "+pt")
     fun thePortugueseButtonSaysItInPortuguese() {
