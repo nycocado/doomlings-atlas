@@ -9,25 +9,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.nycocado.atlas.R
-import java.text.SimpleDateFormat
 import java.time.ZoneId
 import java.time.chrono.IsoChronology
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeFormatterBuilder
 import java.time.format.FormatStyle
-import java.util.Date
 import kotlin.time.Clock
 import kotlin.time.Instant
 import java.time.Instant as JavaInstant
 
-// Marks of the text's direction, which Arabic and Hebrew patterns have between the numbers: in a line written from left to
-// right they would move the numbers around.
+// Marks of the text's direction, which Arabic patterns have between the numbers: in a line written from left to right they
+// would move the numbers around.
 private val DirectionMarks = Regex("\\p{Cf}")
 
-// When a game started, in the device's zone: the time alone for a game of today, the date before it otherwise. The formats
-// are the phone's and the words and digits the interface's, which are in two languages on a phone with none of the app's:
-// the application's resources stay in the phone's (MainActivity). English with the phone's region wouldn't do, as Android
-// has formats of it for few regions.
+// When a game started, in the device's zone: the time alone for a game of today, the date before it otherwise. On a phone
+// with none of the app's languages the application's resources stay in the phone's (MainActivity), and give the order of the
+// date and the choice of a 12 or 24-hour clock. The rest is the interface's: many languages have words in the pattern of
+// their clock. English with the phone's region wouldn't do, as Android has formats of it for few regions.
 private fun Context.started(
     instant: Instant,
     now: Instant,
@@ -38,19 +36,9 @@ private fun Context.started(
     val locale = resources.configuration.locales[0]
     val phone = applicationContext.resources.configuration.locales[0]
     val started = JavaInstant.ofEpochMilli(instant.toEpochMilliseconds()).atZone(zone)
-    // Android's, as java.time doesn't know the phone's 12 or 24-hour setting. Only its pattern, as it writes in the phone's
-    // language.
-    val clock = DateFormat.getTimeFormat(applicationContext)
-    val format =
-        if (clock is SimpleDateFormat) {
-            SimpleDateFormat(
-                clock.toPattern().replace(DirectionMarks, ""),
-                locale,
-            )
-        } else {
-            clock
-        }
-    val time = format.format(Date(instant.toEpochMilliseconds()))
+    // Android's, as java.time doesn't know the phone's 12 or 24-hour setting.
+    val hours = if (DateFormat.is24HourFormat(applicationContext)) "Hm" else "hm"
+    val time = started.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, hours), locale))
     return if (started.toLocalDate() ==
         JavaInstant.ofEpochMilli(now.toEpochMilliseconds()).atZone(zone).toLocalDate()
     ) {
