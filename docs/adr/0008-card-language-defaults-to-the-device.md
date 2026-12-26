@@ -1,6 +1,6 @@
 # 8. Card Language Defaults to the Device Language
 
-- Status: accepted
+- Status: accepted; the search's language amended by [0016](0016-search-in-every-translation.md)
 - Date: 2026-10-25
 
 ## Context

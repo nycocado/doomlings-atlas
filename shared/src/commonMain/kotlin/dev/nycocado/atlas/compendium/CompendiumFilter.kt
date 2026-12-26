@@ -10,7 +10,6 @@ import dev.nycocado.atlas.card.CardLibrary
 import dev.nycocado.atlas.card.CardTranslations
 import dev.nycocado.atlas.card.NamedCard
 import dev.nycocado.atlas.card.Trait
-import dev.nycocado.atlas.card.face
 import dev.nycocado.atlas.card.kind
 import dev.nycocado.atlas.card.offeredKinds
 import kotlinx.serialization.Serializable
@@ -37,9 +36,10 @@ fun CompendiumFilter.toggleColor(color: CardColor?): CompendiumFilter =
             },
     )
 
-// Every query word must match somewhere in the card (name, effect, World's End), all in the printed text or all in the
-// translation in the card language. The list runs in the order of MatchRank, then by printed name; Gene Pools, which
-// print none, stay in data order and leave the list with any query.
+// Every query word must match somewhere in the card (name, effects, subspecies), all in the printed text or all in one
+// translation. The list runs in the order of MatchRank, then by printed name, with the cards found only in a translation
+// that isn't the card language's after all the others (ADR 0016). Gene Pools, which print no name, stay in data order
+// and leave the list with any query.
 fun List<Card>.filterCompendium(
     filter: CompendiumFilter,
     translations: CardTranslations = CardTranslations(),
@@ -54,17 +54,14 @@ fun List<Card>.filterCompendium(
                         card.colorsOrColorless.containsAll(filter.colors)
                 )
         }.mapNotNull { card ->
-            val rank =
-                if (query == null) {
-                    MatchRank.Exact
-                } else {
-                    listOf(card.face(), (card as? NamedCard)?.let { translations.translatedFace(it, language) })
-                        .mapNotNull { face -> face?.let(query::rank) }
-                        .minOrNull()
-                }
-            rank?.let { it to card }
+            val match = if (query == null) Match(MatchRank.Exact) else query.match(card, translations, language)
+            match?.let { it to card }
         }.sortedWith(
-            compareBy<Pair<MatchRank, Card>>({ it.first }, { (it.second as? NamedCard)?.name?.let(::normalize) }),
+            compareBy<Pair<Match, Card>>(
+                { it.first.inAnotherLanguage },
+                { it.first.rank },
+                { (it.second as? NamedCard)?.name?.let(::normalize) },
+            ),
         ).map { it.second }
 }
 
@@ -83,6 +80,11 @@ fun CardLibrary.withAnOfferedKind(filter: CompendiumFilter): CompendiumFilter {
 // Best first. The first four are for the whole query in the card's name; the others match words anywhere in the card.
 private enum class MatchRank { WholeName, NameStart, NameWordStart, InsideName, Exact, Prefix, Typo }
 
+private class Match(
+    val rank: MatchRank,
+    val inAnotherLanguage: Boolean = false,
+)
+
 private val wordRegex = Regex("[\\p{L}\\p{N}]+")
 
 private val damerau = DamerauLevenshtein()
@@ -99,7 +101,18 @@ private class SearchQuery(
     // Handwing for Hand-Wing. Shorter ones would match across the words of too many names.
     private val joined = joined(text).takeIf { it.length >= 4 }?.let(::substringRegex)
 
-    fun rank(face: CardFace): MatchRank? {
+    fun match(
+        card: Card,
+        translations: CardTranslations,
+        language: CardLanguage,
+    ): Match? {
+        val (shown, others) = translations.languages(card).partition { it == CardLanguage.English || it == language }
+
+        fun best(languages: List<CardLanguage>) = languages.mapNotNull { rank(translations.face(card, it)) }.minOrNull()
+        return best(shown)?.let(::Match) ?: best(others)?.let { Match(it, inAnotherLanguage = true) }
+    }
+
+    private fun rank(face: CardFace): MatchRank? {
         val name = face.name?.let(::normalize)
         name?.let(::rankInName)?.let { return it }
         val texts = face.searchable.map(::normalize)

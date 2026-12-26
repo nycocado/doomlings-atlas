@@ -108,4 +108,10 @@ class SearchDataTest {
 
         assertEquals(emptySet(), dinolings.toSet() - found("Dinoling").toSet())
     }
+
+    @Test
+    fun aTranslatedNameIsFoundWithTheCardsInEnglish() {
+        assertEquals("Mindful", names("atento", CardLanguage.Portuguese).first())
+        assertEquals("Mindful", names("atento", CardLanguage.English).first())
+    }
 }

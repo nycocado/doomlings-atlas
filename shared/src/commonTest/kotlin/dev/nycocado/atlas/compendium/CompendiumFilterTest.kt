@@ -356,9 +356,31 @@ class CompendiumFilterTest {
     }
 
     @Test
-    fun searchIgnoresTranslationsInOtherLanguages() {
-        assertEquals(emptyList(), found("roube", CardLanguage.English))
-        assertEquals(emptyList(), found("roube", CardLanguage.Spanish))
+    fun searchFindsTranslationsInOtherLanguages() {
+        assertEquals(listOf("Venomous"), found("roube", CardLanguage.English))
+        assertEquals(listOf("Venomous"), found("roube", CardLanguage.Spanish))
+        assertEquals(listOf("Venomous"), found("venenoso", CardLanguage.English))
+        assertEquals(listOf("Venomous"), found("roubr", CardLanguage.English))
+    }
+
+    @Test
+    fun cardsFoundOnlyInAnotherLanguageComeAfterAllTheOthers() {
+        val cards = listOf(trait("Aaa"), trait("Bbb"), trait("Ccc", effect = "A legal move."), trait("Ddd"))
+        val translations =
+            CardTranslations(
+                mapOf(
+                    CardLanguage.Portuguese to decodeTranslations("""{"Aaa": {"name": "Legal"}}"""),
+                    CardLanguage.Spanish to
+                        decodeTranslations("""{"Bbb": {"name": "Muy legal"}, "Ddd": {"name": "Legal"}}"""),
+                ),
+            )
+
+        fun found(language: CardLanguage) =
+            cards.filterCompendium(CompendiumFilter(query = "legal"), translations, language).map { it.name }
+
+        assertEquals(listOf("Ccc", "Aaa", "Ddd", "Bbb"), found(CardLanguage.English))
+        assertEquals(listOf("Aaa", "Ccc", "Ddd", "Bbb"), found(CardLanguage.Portuguese))
+        assertEquals(listOf("Ddd", "Bbb", "Ccc", "Aaa"), found(CardLanguage.Spanish))
     }
 
     @Test
@@ -514,6 +536,5 @@ class CompendiumFilterTest {
     fun typosIgnoreCaseAndAccentsInTheTranslation() {
         assertEquals(listOf("Venomous"), found("ROÚBR", CardLanguage.Portuguese))
         assertEquals(listOf("Venomous"), found("VENÉNOOS", CardLanguage.Portuguese))
-        assertEquals(emptyList(), found("roubr", CardLanguage.English))
     }
 }

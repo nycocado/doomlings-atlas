@@ -67,7 +67,7 @@ fun CatastrophePickerScreen(
     val game by viewModel.game.collectAsStateWithLifecycle()
     val cards by viewModel.cards.collectAsStateWithLifecycle()
     val search = rememberTextFieldState()
-    // Searched as the compendium searches: printed name or card language, accents aside, typos forgiven.
+    // Searched as the compendium searches: every language, accents aside, typos forgiven.
     val shown =
         cards.library.cards
             .orEmpty()
