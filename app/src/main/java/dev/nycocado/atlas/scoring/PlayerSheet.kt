@@ -211,7 +211,7 @@ internal fun PlayerFormEditPreview() =
         Column(Modifier.background(AtlasTheme.colors.surface)) {
             SheetHandle(stringResource(R.string.cancel))
             PlayerForm(
-                SavedPlayer("Bruno", "classic/gene-pools/orange"),
+                SavedPlayer(1, "Bruno", "classic/gene-pools/orange"),
                 SheetPools,
                 mapOf("classic/gene-pools/blue" to "Ana", "classic/gene-pools/pink" to "Carla"),
                 { _, _ -> },

@@ -98,7 +98,7 @@ fun CompendiumScreen(
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val cells by viewModel.cells.collectAsStateWithLifecycle()
     val kinds by viewModel.kinds.collectAsStateWithLifecycle()
-    val library by viewModel.library.collectAsStateWithLifecycle()
+    val cards by viewModel.cards.collectAsStateWithLifecycle()
     CompendiumContent(
         filter,
         cells,
@@ -111,7 +111,7 @@ fun CompendiumScreen(
         onInstallUpdate = onInstallUpdate,
         onDismissUpdate = onDismissUpdate,
         kinds = kinds,
-        sets = library.setsToChoose,
+        sets = cards.library.setsToChoose,
         onScoreClick = onScoreClick,
         dockHighlight = dockHighlight,
     )

@@ -143,9 +143,7 @@ fun AtlasApp(flags: FeatureFlags) {
     val cardPane =
         rememberCardPane(
             backStack,
-            viewModel.library.collectAsStateWithLifecycle(),
-            viewModel.translations.collectAsStateWithLifecycle(),
-            viewModel.cardLanguage.collectAsStateWithLifecycle(),
+            viewModel.cards.collectAsStateWithLifecycle(),
             viewModel::chooseCardLanguage,
         )
     val layout = rememberListDetailLayout(cardPane)
@@ -162,8 +160,6 @@ fun AtlasApp(flags: FeatureFlags) {
                 .toDp()
         }
     val dockRail = windowWidth * (if (layout.besideCard) LIST_PANE_SHARE else 1f) >= RailMinWidth
-    val translations by viewModel.translations.collectAsStateWithLifecycle()
-    val cardLanguage by viewModel.cardLanguage.collectAsStateWithLifecycle()
     val listDetail =
         rememberListDetailSceneStrategy<NavKey>(
             shouldHandleSinglePaneLayout = layout.sideBySide,
@@ -231,8 +227,6 @@ fun AtlasApp(flags: FeatureFlags) {
                             StatusBarIcons(dark = false)
                             ScoreHomeScreen(
                                 hiltViewModel(),
-                                translations,
-                                cardLanguage,
                                 dockHighlight.value,
                                 dockRail,
                                 onCardsClick = { backStack.leave(ScoreKey) },
@@ -245,15 +239,13 @@ fun AtlasApp(flags: FeatureFlags) {
                             StatusBarIcons(dark = false)
                             GameScreen(
                                 hiltViewModel(),
-                                translations,
-                                cardLanguage,
                                 onBack = { backStack.leave(GameKey) },
                                 onPickCatastrophe = { backStack.open(CatastropheKey(it)) },
                             )
                         }
                         entry<CatastropheKey>(metadata = Push) { key ->
                             StatusBarIcons(dark = false)
-                            CatastrophePickerScreen(hiltViewModel(), key.slot, translations, cardLanguage) {
+                            CatastrophePickerScreen(hiltViewModel(), key.slot) {
                                 backStack.leave(key)
                             }
                         }

@@ -54,8 +54,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import dev.nycocado.atlas.R
-import dev.nycocado.atlas.card.CardLanguage
-import dev.nycocado.atlas.card.CardTranslations
 import dev.nycocado.atlas.card.cardImage
 import dev.nycocado.atlas.compendium.RailMinWidth
 import dev.nycocado.atlas.compendium.rememberHeaderCollapse
@@ -86,8 +84,6 @@ data class GameSummary(
 @Composable
 fun ScoreHomeScreen(
     viewModel: GameViewModel,
-    translations: CardTranslations,
-    language: CardLanguage,
     dockHighlight: Float,
     // The dock as the compendium's: a rail exactly when the compendium has one.
     dockRail: Boolean,
@@ -97,8 +93,8 @@ fun ScoreHomeScreen(
     onOpenGame: () -> Unit,
 ) {
     val game by viewModel.game.collectAsStateWithLifecycle()
-    val step by viewModel.step.collectAsStateWithLifecycle()
-    val library by viewModel.library.collectAsStateWithLifecycle()
+    val cards by viewModel.cards.collectAsStateWithLifecycle()
+    val library = cards.library
     val resources = LocalResources.current
     // Back from the flow, a game started and left untouched goes, once the home has settled: a back gesture shows the
     // home while it runs, and the player can still cancel it.
@@ -113,9 +109,9 @@ fun ScoreHomeScreen(
                     PlayerEntry(player, library.scoredGenePools.find { pool -> pool.id == player.genePool })
                 },
                 it.catastrophes.map { id ->
-                    library.scoredCatastrophes.find { c -> c.id == id }?.named(translations, language)
+                    library.scoredCatastrophes.find { c -> c.id == id }?.named(cards)
                 },
-                step,
+                it.step,
                 it.startedAt?.let { started -> gameStarted(resources, started) },
             )
         },
@@ -128,7 +124,7 @@ fun ScoreHomeScreen(
             onOpenGame()
         },
         onContinue = onOpenGame,
-        loading = library.cards == null,
+        loading = cards.loading,
         rail = dockRail,
     )
 }
@@ -500,7 +496,9 @@ internal val SamplePlayers =
         "Bruno" to PlayerCard.Orange,
         "Carla" to PlayerCard.Pink,
         "Duda" to PlayerCard.Green,
-    ).map { (name, card) -> PlayerEntry(SavedPlayer(name, "classic/gene-pools/${card.key}"), sampleGenePool(card)) }
+    ).mapIndexed { i, (name, card) ->
+        PlayerEntry(SavedPlayer(i, name, "classic/gene-pools/${card.key}"), sampleGenePool(card))
+    }
 
 // Names and first effects from assets/doomlings/classic/cards.json.
 internal val SampleCatastrophes =

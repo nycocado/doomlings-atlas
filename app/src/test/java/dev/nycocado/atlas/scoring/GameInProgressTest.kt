@@ -1,0 +1,80 @@
+package dev.nycocado.atlas.scoring
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.io.File
+
+// A new owner on the same file stands for the app after its process restarts.
+@RunWith(RobolectricTestRunner::class)
+class GameInProgressTest {
+    private val folder = ApplicationProvider.getApplicationContext<Context>().filesDir
+    private val file = File(folder, "game.json")
+
+    // Saving writes this file first: a folder in its place makes every save fail.
+    private val blocked = File(folder, "game.json.new")
+
+    private fun owner() = GameInProgress(GameStore(file))
+
+    private val GameInProgress.names get() = game.value?.players?.map { it.name }
+
+    @Test
+    fun aFailedSaveKeepsTheGameAndSaysSoUntilOneWorks() {
+        val owner = owner().apply { start() }
+        owner.change { it.withPlayer("Ana", "blue") }
+        assertFalse(owner.saveFailed.value)
+
+        blocked.mkdirs()
+        owner.change { it.withPlayer("Bruno", "pink") }
+
+        assertTrue(owner.saveFailed.value)
+        assertEquals(listOf("Ana", "Bruno"), owner.names)
+        assertEquals(listOf("Ana"), owner().names)
+
+        blocked.delete()
+        owner.change { it.withPlayer("Carla", "green") }
+
+        assertFalse(owner.saveFailed.value)
+        assertEquals(listOf("Ana", "Bruno", "Carla"), owner().names)
+    }
+
+    @Test
+    fun aNewGameReplacesTheOneInProgressAndOpensOnMatch() {
+        val owner = owner().apply { start() }
+        owner.change { it.withPlayer("Ana", "blue").copy(step = GameStep.Result) }
+
+        owner.start()
+
+        assertEquals(emptyList<String>(), owner().names)
+        assertEquals(GameStep.Match, owner().game.value?.step)
+    }
+
+    @Test
+    fun onlyAnUntouchedGameIsDropped() {
+        val owner = owner().apply { start() }
+        owner.dropIfUntouched()
+        assertNull(owner.game.value)
+        assertNull(owner().game.value)
+
+        owner.start()
+        owner.change { it.withPlayer("Ana", "blue") }
+        owner.dropIfUntouched()
+        assertEquals(listOf("Ana"), owner().names)
+    }
+
+    @Test
+    fun aChangeWithNoGameInProgressStartsNone() {
+        val owner = owner()
+
+        owner.change { it.withPlayer("Ana", "blue") }
+
+        assertNull(owner.game.value)
+        assertFalse(file.exists())
+    }
+}

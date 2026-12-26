@@ -1,0 +1,63 @@
+package dev.nycocado.atlas.scoring
+
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.io.IOException
+import javax.inject.Singleton
+import kotlin.time.Clock
+
+// The one owner of the game in progress: read from its file once per process, changed only here, saved at each change.
+// Used from the main thread.
+class GameInProgress(
+    private val store: GameStore,
+) {
+    private val mutableGame = MutableStateFlow(store.load())
+
+    // null with no game to show.
+    val game: StateFlow<SavedGame?> = mutableGame.asStateFlow()
+
+    private val mutableSaveFailed = MutableStateFlow(false)
+
+    // The game is only in memory: its last save failed. The next change tries again.
+    val saveFailed: StateFlow<Boolean> = mutableSaveFailed.asStateFlow()
+
+    // Replaces any game in progress.
+    fun start() = save(SavedGame(startedAt = Clock.System.now()))
+
+    // Does nothing with no game in progress.
+    fun change(transform: (SavedGame) -> SavedGame) {
+        mutableGame.value?.let { save(transform(it)) }
+    }
+
+    // A game without a player or a catastrophe is no game: it goes, file and all.
+    fun dropIfUntouched() {
+        if (mutableGame.value?.untouched != true) return
+        mutableGame.value = null
+        mutableSaveFailed.value = false
+        store.clear()
+    }
+
+    private fun save(game: SavedGame) {
+        mutableGame.value = game
+        mutableSaveFailed.value =
+            try {
+                store.save(game)
+                false
+            } catch (_: IOException) {
+                true
+            }
+    }
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+object GameInProgressModule {
+    @Provides
+    @Singleton
+    fun gameInProgress(store: GameStore) = GameInProgress(store)
+}
