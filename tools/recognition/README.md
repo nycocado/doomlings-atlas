@@ -171,7 +171,7 @@ python3 scripts/bl.py -P scripts/scene.py -- --scene B --start 10000 --count 100
 python3 scripts/check_labels.py
 ```
 
-A photo takes about 22 s on an RTX 4060 Laptop, about 12 hours in all. The same number always gives the same photo, so the render can be split into smaller runs of `--start` and `--count`, and one that was cut off goes on from the number it stopped at. `phone_cam.py --all` makes again the photo of every render still in `out/raw`, which can be deleted once its photo is in `out/final`. That copy's `out` is the folder for `--extra`.
+A photo takes about 22 s on an RTX 4060 Laptop, about 12 hours in all. The same number always gives the same photo, so the render can be split into smaller runs of `--start` and `--count`, and `scene.py` renders again every number it is given, finished or not. After an interruption, give the first missing number as `--start` and only what is left as `--count`: if scene A stopped after 10299, `--start 10300 --count 600`. `phone_cam.py --all` makes again the photo of every render still in `out/raw`, which can be deleted once its photo is in `out/final`. That copy's `out` is the folder for `--extra`.
 
 **Training** (`train_corners.py`): up to 60 epochs, one view per photo in each, turned at random and with changed colors. It stops after 15 epochs (`--patience`) without a lower error on the photos held out: the mean of each card's worst corner, as a share of its width, at most 10%.
 
@@ -184,7 +184,7 @@ systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
 Before the first epoch it opens every photo, and stops with the names of the damaged ones. It writes to `--out` (default `~/.cache/atlas-recognition/training/corners`, never in the repo): `best.pt`, the epoch that did best, `last.pt`, and `log.jsonl`, one line per epoch.
 
 - **To train again from the same seed:** the same command, photos and `--seed` (default 338), with another `--out`. The split, the order and every view depend only on the seed, whatever `--workers` is. On the CPU the network comes out the same. On the GPU the script asks PyTorch for repeatable operations, and warns about any that isn't.
-- **After an interruption:** the same command with `--resume`. It goes on from the last whole epoch and ends as it would have, and refuses other settings or other photos.
+- **After an interruption:** the same command with `--resume`. It goes on from the last whole epoch and ends as it would have, and refuses other settings, other photos, or a network with other starting weights or another batch norm eps. `photo_to_card.py` refuses the weights of such a network too.
 - **For a quick try:** `--photos 32 --size 256 --epochs 12`, with another `--out`.
 
 ## From Photo to Card
