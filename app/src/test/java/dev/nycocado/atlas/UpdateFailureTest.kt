@@ -57,12 +57,21 @@ class UpdateFailureTest : UpdateBehaviorTest() {
     @Config(shadows = [BrokenDownloadManager::class])
     fun aDownloadThatAnOlderAndroidDoesNotAcceptIsAFailure() = assertTapFails()
 
-    private fun assertTapFails() {
+    // With not a byte free, Download Manager can't even write the download down.
+    @Test
+    @Config(shadows = [BrokenDownloadManager::class])
+    fun aDownloadNotAcceptedForLackOfRoomSaysSo() {
+        roomOnThePhone(blocks = 0)
+
+        assertTapFails(R.string.update_no_room)
+    }
+
+    private fun assertTapFails(message: Int = R.string.update_failed) {
         launchWithBanner()
 
         tapInstall()
 
-        awaitText(string(R.string.update_failed))
+        awaitText(string(message))
         compose.onNode(installButton).assertIsEnabled()
         assertNull(app.nextStartedActivity)
     }
