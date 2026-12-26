@@ -13,21 +13,25 @@ import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.width
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.scoring.SavedGame
 import dev.nycocado.atlas.scoring.SavedPlayer
 import dev.nycocado.atlas.scoring.scoredSets
 import dev.nycocado.atlas.ui.component.pointsText
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.File
 
@@ -412,6 +416,25 @@ class ScoreTest : AtlasBehaviorTest() {
 
         addPlayer("Ana", R.string.gene_pool_blue)
         token("Ana").assertIsDisplayed()
+    }
+
+    @Test
+    fun theBackGestureMovesTheGameAsFarAsTheFinger() {
+        val scenario = openScore()
+        startGame()
+        compose.waitForIdle()
+        val title = text(R.string.game_title)
+        val before = title.getBoundsInRoot().left
+
+        scenario.onActivity {
+            val back = it.onBackPressedDispatcher
+            back.dispatchOnBackStarted(BackEventCompat(0f, 0.5f, 0f, BackEventCompat.EDGE_LEFT))
+            back.dispatchOnBackProgressed(BackEventCompat(0.1f, 0.5f, 0.1f, BackEventCompat.EDGE_LEFT))
+        }
+
+        val moved = title.getBoundsInRoot().left - before
+        val width = compose.onRoot().getBoundsInRoot().width
+        assertEquals(0.1f, moved / width, 0.02f)
     }
 
     @Test
