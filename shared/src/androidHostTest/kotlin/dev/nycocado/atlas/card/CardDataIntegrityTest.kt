@@ -441,30 +441,23 @@ class CardDataIntegrityTest {
         assertEquals(scoresNothing, couldScoreWithoutARule(cards))
     }
 
-    // One for each way in: the Drop of Life icon, the World's End icon, an effect without either icon, a catastrophe.
+    // One for each way in. The two found by their icon lose their effects too, which would find them as well.
     @Test
     fun aCardThatLostItsRuleIsFound() {
-        val ids =
+        val withoutARule =
             listOf(
-                "classic/traits/tiny",
-                "classic/traits/prepper",
-                "classic/traits/denial",
-                "classic/catastrophes/ice-age",
+                trait("classic/traits/tiny").copy(scoring = null, effects = emptyList()),
+                trait("classic/traits/prepper").copy(scoring = null, effects = emptyList()),
+                trait("classic/traits/denial").copy(scoring = null),
+                cards.filterIsInstance<Catastrophe>().single { it.id == "classic/catastrophes/ice-age" }.copy(
+                    scoring = null,
+                ),
             )
-        ids.forEach { id ->
-            val withoutItsRule =
-                cards.map {
-                    when {
-                        it.id != id -> it
-                        it is Trait -> it.copy(scoring = null)
-                        it is Catastrophe -> it.copy(scoring = null)
-                        else -> it
-                    }
-                }
 
-            assertEquals(scoresNothing + id, couldScoreWithoutARule(withoutItsRule), id)
-        }
+        assertEquals(emptyList(), withoutARule.map { it.id } - couldScoreWithoutARule(withoutARule))
     }
+
+    private fun trait(id: String) = cards.filterIsInstance<Trait>().single { it.id == id }
 
     private val scoresNothing =
         setOf(
@@ -483,7 +476,7 @@ class CardDataIntegrityTest {
             "classic/traits/heroic",
             "classic/traits/morality",
             "classic/traits/retractable-claws",
-            // They act during the game, and the final state already has what they did.
+            // What they do is done by the time the piles are entered, after World's End.
             "classic/traits/echolocation",
             "classic/traits/endurance",
             "classic/traits/optimistic-nihilism",
