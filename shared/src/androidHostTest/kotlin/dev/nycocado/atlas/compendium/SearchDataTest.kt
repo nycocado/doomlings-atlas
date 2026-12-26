@@ -10,6 +10,7 @@ import dev.nycocado.atlas.card.decodeCards
 import dev.nycocado.atlas.card.decodeTranslations
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 // The search on the real cards and translations of every set. The expected names were read in the data files.
@@ -99,6 +100,13 @@ class SearchDataTest {
             listOf("Rainbow Horn", "Rainbow Keratin", "Rainbow Magic", "Rainbow Scutes"),
             names("arcoiris", CardLanguage.Portuguese),
         )
+    }
+
+    // "El Tercer Ojo" and "Placas Ósseas" hold them only across two words.
+    @Test
+    fun aWordIsNotFoundAcrossTwoWordsOfAName() {
+        assertFalse("classic/traits/the-third-eye" in found("rojo", CardLanguage.Spanish).map { it.id })
+        assertFalse("upgrade/traits/bony-plates" in found("caso", CardLanguage.Portuguese).map { it.id })
     }
 
     @Test

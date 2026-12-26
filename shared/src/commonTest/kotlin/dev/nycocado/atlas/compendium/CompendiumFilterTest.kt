@@ -464,18 +464,26 @@ class CompendiumFilterTest {
 
     @Test
     fun aNameTypedJoinedRanksAsTheNameItself() {
-        val cards = listOf(trait("Tar Snap-Trap"), trait("Snap-Trap"), trait("Snap-Trapper"), trait("Oversnap Trap"))
-        val inOrder = listOf("Snap-Trap", "Snap-Trapper", "Tar Snap-Trap", "Oversnap Trap")
+        val cards = listOf(trait("Tar Snap-Trap"), trait("Snap-Trap"), trait("Snap-Trapper"))
+        val inOrder = listOf("Snap-Trap", "Snap-Trapper", "Tar Snap-Trap")
         assertEquals(inOrder, found(cards, "snaptrap"))
         assertEquals(listOf("Snap-Trap", "Snap-Trapper"), found(cards, "snap-trap").take(2))
     }
 
     @Test
     fun aNameIsLookedForJoinedFromFourCharacters() {
-        val cards = listOf(trait("Hand-Wing"))
-        assertEquals(cards.map { it.name }, found(cards, "ndwi"))
-        assertEquals(emptyList(), found(cards, "dwi"))
-        assertEquals(emptyList(), found(cards, "d-wi g"))
+        val cards = listOf(trait("A.B.C. Four"))
+        assertEquals(listOf("A.B.C. Four"), found(cards, "abcf"))
+        assertEquals(emptyList(), found(cards, "abc"))
+        assertEquals(emptyList(), found(cards, "a-bc"))
+    }
+
+    @Test
+    fun aNameTypedJoinedStartsWhereAWordOfTheNameDoes() {
+        val cards = listOf(trait("Old Hand-Wing"))
+        assertEquals(listOf("Old Hand-Wing"), found(cards, "handwi"))
+        assertEquals(emptyList(), found(cards, "ndwi"))
+        assertEquals(emptyList(), found(cards, "andwing"))
     }
 
     @Test

@@ -98,7 +98,7 @@ private class SearchQuery(
     private val substring = substringRegex(text)
     private val words = words(text)
 
-    // Handwing for Hand-Wing. Shorter ones would match across the words of too many names.
+    // Handwing for Hand-Wing. It must start where a word of the name does, or "rojo" would find "El Tercer Ojo".
     private val joined = joined(text).takeIf { it.length >= 4 }?.let(::substringRegex)
 
     fun match(
@@ -132,30 +132,32 @@ private class SearchQuery(
     }
 
     private fun rankInName(name: String): MatchRank? {
-        val wordStarts by lazy { wordRegex.findAll(name).map { it.range.first }.toSet() }
-        return listOfNotNull(
-            rankInName(substring, name) { it in wordStarts },
-            joined?.let { query ->
-                rankInName(query, joined(name)) { at -> wordStarts.any { joined(name.take(it)).length == at } }
-            },
-        ).minOrNull()
+        val wordStarts by lazy { wordStarts(name) }
+        val inside = MatchRank.InsideName.takeIf { substring.containsMatchIn(name) }
+        val atAWord = inside?.let { rankAtAWord(substring, name, wordStarts) }
+        val joinedAtAWord =
+            joined?.let { query -> rankAtAWord(query, joined(name), wordStarts.map { joined(name.take(it)).length }) }
+        return listOfNotNull(inside, atAWord, joinedAtAWord).minOrNull()
     }
 }
 
-private fun rankInName(
+// Where each word starts, and 0 for a name that starts with a symbol.
+private fun wordStarts(name: String) = (listOf(0) + wordRegex.findAll(name).map { it.range.first }).distinct()
+
+private fun rankAtAWord(
     query: Regex,
     name: String,
-    startsWord: (Int) -> Boolean,
-): MatchRank? {
-    val found = query.findAll(name).map { it.range }.toList()
-    return when {
-        found.isEmpty() -> null
-        name.indices in found -> MatchRank.WholeName
-        found.any { it.first == 0 } -> MatchRank.NameStart
-        found.any { startsWord(it.first) } -> MatchRank.NameWordStart
-        else -> MatchRank.InsideName
-    }
-}
+    wordStarts: List<Int>,
+): MatchRank? =
+    wordStarts
+        .mapNotNull { query.matchAt(name, it)?.range }
+        .minOfOrNull {
+            when {
+                it == name.indices -> MatchRank.WholeName
+                it.first == 0 -> MatchRank.NameStart
+                else -> MatchRank.NameWordStart
+            }
+        }
 
 private val joiners = Regex("[\\s.-]+")
 
