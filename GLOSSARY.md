@@ -40,7 +40,7 @@ The words this project uses for its concepts, in code, docs, issues and chat. Ga
 - **Scored sets**: the sets whose scoring is done (`scoredSets`), the only sets a game's cards come from. Today, Classic.
 - **Score tab**: the dock's tab for scoring a game. It starts a game or sums up the one in progress, and opens its three steps.
 - **Match step**: the first step of entering a game: its players and its 3 catastrophes. _Avoid_: match, for the game itself.
-- **Piles step**: the second step: each player's trait pile, and the hand, Gene Pool size and choices their cards ask for.
+- **Piles step**: the second step: each player's trait pile, the hand, Gene Pool size and choices their cards ask for, and their manual adjustment.
 - **Result step**: the last step: the ranking and each player's breakdown.
 - **Player token**: the round picture of a player, with the creature of their Gene Pool card and their name below. _Avoid_: token alone, which is the icon in an effect's text.
 
@@ -48,7 +48,7 @@ The words this project uses for its concepts, in code, docs, issues and chat. Ga
 
 Each is explained by the rulesheet of its set, in [`assets/doomlings/rules`](assets/doomlings/rules), and summarized in the set's file in [docs/rules](docs/rules/README.md).
 
-- **Meaning of Life**: a hidden objective card of Upgrade (`MoL` on the card): each player keeps one secretly, and its bonus counts at the end of the game if they met it. [Rulesheet](assets/doomlings/rules/upgrade.pdf) ([text](assets/doomlings/rules/upgrade.md)).
+- **Meaning of Life**: a hidden objective card of Upgrade ("SIGN" on almost every card, MoL in the rulesheet): each player keeps one secretly, and its bonus counts at the end of the game if they met it. [Rulesheet](assets/doomlings/rules/upgrade.pdf) ([text](assets/doomlings/rules/upgrade.md)).
 - **Treasure**: a hidden one-use card of Legends of Enderas, held apart from the hand. Each effect says when it can be used. [Rulesheet](assets/doomlings/rules/legends-of-enderas.pdf) ([text](assets/doomlings/rules/legends-of-enderas.md)).
 - **Merchant**: one of the four merchants of Imaginary Ends (several copies each), which work like ages and interact with trinkets. [Rulesheet](assets/doomlings/rules/imaginary-ends.pdf) ([text](assets/doomlings/rules/imaginary-ends.md)).
 - **Trinket**: a card of Imaginary Ends with an objective and a power that works while it is face up; meeting the objective keeps its points for World's End. [Rulesheet](assets/doomlings/rules/imaginary-ends.pdf) ([text](assets/doomlings/rules/imaginary-ends.md)).
@@ -67,22 +67,22 @@ Each is explained by the rulesheet of its set, in [`assets/doomlings/rules`](ass
 ## The App
 
 - **Compendium**: the screen listing the cards, with search and filters.
-- **Card language**: the language card text is shown and searched in: the printed text or one translation. Chosen apart from the interface language, and the device's language until the player picks one ([ADR 0008](docs/adr/0008-card-language-defaults-to-the-device.md); [ADR 0007](docs/adr/0007-card-language-apart-from-interface.md)).
+- **Card language**: the language card text is shown in: the printed text or one translation. The search reads every language, and puts the cards found only in another one last ([ADR 0016](docs/adr/0016-search-in-every-translation.md)). Chosen apart from the interface language, and the device's language until the player picks one ([ADR 0008](docs/adr/0008-card-language-defaults-to-the-device.md); [ADR 0007](docs/adr/0007-card-language-apart-from-interface.md)).
 - **Language selector**: the control in the card detail that switches the card language among the languages the card has.
 - **Card detail**: the screen of one card. On a wide window it opens **beside the list**, in the **card pane**.
 - **Card group**: the cards of a kind that share a name, from any set; the compendium shows it as a **stack** that opens in place into a collapse cell followed by its variants. A name no other card shares stays a single card. Grouping comes after the filter, so a group holds only what the filter leaves.
-- **Variant**: a card of a card group. Variants of a name differ in art and flavor, not in the game: a Kidney counts as a Kidney from any set.
-- **Header**: the dark top of the compendium, with the title, sunset band and search. It **collapses** and **expands** as the list scrolls, and expands by itself over a list that fits under it. _Avoid_: fold, for this.
-- **Title header**: the dark top of the other screens with a title (the Score tab, a game's steps, the catastrophe picker, About), `TitleHeader` in code: the title, a back button where there is one, what the screen keeps below them, such as the steps, and the sunset band.
+- **Variant**: a card of a card group. Variants of a name count as the same card name, a Kidney as a Kidney from any set, and may differ in color, subspecies or class, not only in art and flavor.
+- **Header**: the dark top of a screen, with the title, the sunset band and, on some, a search or the steps of a game. It **collapses** as the content scrolls, leaving only the search or the steps, and **expands** back at the top, or by itself over content that fits under it. _Avoid_: fold, for this.
+- **Title header**: the header of the screens with a title other than the compendium (the Score tab, a game's steps, the catastrophe picker, About), `TitleHeader` in code: the title, a back button where there is one, what the screen keeps below them, such as the steps, and the sunset band.
 - **Fold**: only the hinge of a foldable device.
 - **Dock**: the app's floating bar; in the rail layout it becomes the **rail**. _Avoid_: navigation bar, tab bar.
-- **Rail layout**: the compendium when it is 600dp wide or more, by its own width, not the window's: the header in one row and the dock as the rail beside the list.
-- **Stacked layout**: the compendium when narrower: the header stacked, title above the search, and the dock as a bar below the list. Only this header collapses. _Avoid_: phone layout, for this.
+- **Rail layout**: the compendium when it is 600dp wide or more, by its own width, not the window's: the header in one row, which doesn't collapse, and the dock as the rail beside the list.
+- **Stacked layout**: the compendium when narrower: the header stacked, title above the search, and the dock as a bar below the list. _Avoid_: phone layout, for this.
 - **Navigation bar**: Android's system bar at the bottom of the screen, never the app's.
 - **List-detail layout**: what the window and the open card decide together: list and card side by side or not, whether a card sits beside the list, and what follows (About on the list, the compendium centered, who sets the status bar icons, the scene's panes and animation). Decided once; the screens read it.
 - **Wide window**: 840dp wide or more (tablets, unfolded foldables, phones on their side), where the list and a card can share the screen.
 - **Sticker**: the look of every control and card: thick outline, hard shadow, rounded corners ([docs/design.md](docs/design.md)).
-- **Sunset band**: the four color blocks under a header or the dock.
+- **Sunset band**: the four color blocks under a header.
 - **Tilt**: the small rotation of a card on the table.
 - **Points badge**: the round yellow sticker with a trait's face value.
 - **Unofficial notice**: "Unofficial, not affiliated with or endorsed by Doomlings LLC", on first launch and on About. Required by Doomlings' permission.

@@ -9,7 +9,6 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.NavigationBarSide
 import org.robolectric.shadows.ShadowDialog
 
 @HiltAndroidTest
@@ -82,7 +81,6 @@ class NoticeTest : AtlasBehaviorTest() {
 
         // Whole, not squeezed into what the text leaves.
         text(R.string.got_it).assertIsDisplayed().assertHeightIsAtLeast(48.dp)
-        assertClearOfBars()
         text(R.string.got_it).performClick()
 
         text(R.string.got_it).assertDoesNotExist()

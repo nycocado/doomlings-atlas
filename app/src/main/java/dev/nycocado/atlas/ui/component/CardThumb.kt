@@ -51,7 +51,7 @@ import dev.nycocado.atlas.ui.theme.trait
 // Signed values use the typographic minus (docs/design.md).
 fun signed(points: Int) = if (points < 0) "\u2212${-points}" else "$points"
 
-// Android's Portuguese plural rule puts 0 in "one" ("0 ponto"); 0 is plural in both languages, so it has its own string.
+// Android's Portuguese plural rule puts 0 in "one" ("0 ponto"); 0 is plural in every language, so it has its own string.
 fun Resources.pointsText(points: Int): String =
     if (points == 0) {
         getString(R.string.card_points_zero)

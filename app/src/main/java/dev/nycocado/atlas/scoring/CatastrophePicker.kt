@@ -75,15 +75,12 @@ fun CatastrophePickerScreen(
     val cards by viewModel.cards.collectAsStateWithLifecycle()
     LeaveWithoutGame(game, onBack)
     val search = rememberTextFieldState()
-    // Searched as the compendium searches: printed name or card language, accents aside, typos forgiven.
+    // Searched as the compendium searches: every language, accents aside, typos forgiven.
     val shown =
-        cards.library.cards
+        cards
+            .filterCompendium(CompendiumFilter(CardKind.Catastrophe, search.text.toString(), sets = scoredSets))
             .orEmpty()
-            .filterCompendium(
-                CompendiumFilter(CardKind.Catastrophe, search.text.toString(), sets = scoredSets),
-                cards.translations,
-                cards.language,
-            ).filterIsInstance<Catastrophe>()
+            .filterIsInstance<Catastrophe>()
             .map { it.named(cards) }
     // The screen leaves after a pick; a second tap while it fades out must not replace the first.
     var picked by remember { mutableStateOf(false) }
@@ -100,6 +97,7 @@ fun CatastrophePickerScreen(
         },
         onBack = onBack,
         search = search,
+        loading = cards.loading,
     )
 }
 
@@ -125,11 +123,13 @@ internal fun CatastrophePicker(
     onPick: (String) -> Unit,
     onBack: () -> Unit,
     search: TextFieldState = rememberTextFieldState(),
+    // The cards are loading, so none shows yet.
+    loading: Boolean = false,
 ) {
     val theme = AtlasTheme.colors
     val navigation = WindowInsets.navigationBars.asPaddingValues()
     val grid = rememberLazyGridState()
-    val collapse = rememberHeaderCollapse(grid)
+    val collapse = rememberHeaderCollapse(grid, loaded = !loading)
     Column(Modifier.fillMaxSize().background(theme.surface).nestedScroll(collapse)) {
         TitleHeader(
             stringResource(R.string.nth_catastrophe, ordinal(slot)),

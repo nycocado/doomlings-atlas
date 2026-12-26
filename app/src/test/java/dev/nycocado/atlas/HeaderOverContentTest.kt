@@ -10,9 +10,12 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipeWithVelocity
+import androidx.compose.ui.unit.dp
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.scoring.CatastrophePicker
 import dev.nycocado.atlas.scoring.GameContent
@@ -34,6 +37,24 @@ private const val SIDEWAYS = "w891dp-h411dp-land-xxhdpi"
 // The header of each screen follows its content as the content changes under it.
 @HiltAndroidTest
 class HeaderOverContentTest : AtlasBehaviorTest() {
+    // Classic has no trait that is both blue and green.
+    @Test
+    fun theCompendiumsHeaderOpensOnceAFilterLeavesFewCards() {
+        launchPastNotice()
+        heading(R.string.app_name).assertIsDisplayed()
+        compose.onNode(scrollingList).performTouchInput {
+            swipeWithVelocity(center, center.copy(y = center.y - 130.dp.toPx()), endVelocity = 0f, durationMillis = 300)
+        }
+        heading(R.string.app_name).assertIsNotDisplayed()
+
+        compose.onNode(isSelectable() and hasText(string(R.string.color_blue))).performClick()
+        heading(R.string.app_name).assertIsNotDisplayed()
+        compose.onNode(green).performClick()
+
+        text(R.string.no_results).assertIsDisplayed()
+        heading(R.string.app_name).assertIsDisplayed()
+    }
+
     @Test
     fun thePickersHeaderOpensOnceItsListFits() {
         var count by mutableStateOf(20)

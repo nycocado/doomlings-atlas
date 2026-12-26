@@ -22,7 +22,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.NavigationBarSide
 
 // What the player sees of a game that can't be saved, or read back.
 @HiltAndroidTest

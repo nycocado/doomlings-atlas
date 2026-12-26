@@ -41,6 +41,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -158,7 +159,7 @@ fun ScoreHomeContent(
     var confirming by rememberSaveable { mutableStateOf(confirmingAtStart) }
     val scroll = rememberScrollState()
     var messageRoom by remember { mutableIntStateOf(0) }
-    val collapse = rememberHeaderCollapse(scroll)
+    val collapse = rememberHeaderCollapse(scroll, loaded = !loading)
     BoxWithConstraints(Modifier.fillMaxSize().background(theme.surface)) {
         val rail = rail ?: (maxWidth >= RailMinWidth)
         val dock: @Composable (Modifier) -> Unit = {
@@ -513,6 +514,10 @@ internal fun sampleGenePool(card: PlayerCard) =
         "classic/gene-pools/${card.key}.webp",
     )
 
+// Fixed, as the clock's own way to write a time can change with the Java version that draws the preview.
+@Composable
+internal fun sampleTime() = if (LocalConfiguration.current.locales[0].language == "en") "2:32 PM" else "14:32"
+
 internal val SamplePlayers =
     listOf(
         "Ana" to PlayerCard.Blue,
@@ -551,7 +556,12 @@ internal fun ScoreHomeSummaryPreview() =
     AtlasTheme {
         BlankCardImages {
             ScoreHomeContent(
-                GameSummary(SamplePlayers, SampleCatastrophes, GameStep.Match, "today, 2:32 PM"),
+                GameSummary(
+                    SamplePlayers,
+                    SampleCatastrophes,
+                    GameStep.Match,
+                    stringResource(R.string.started_today, sampleTime()),
+                ),
                 listOf("Classic"),
                 1f,
                 {},
@@ -567,7 +577,12 @@ internal fun ScoreHomeNotSavedPreview() =
     AtlasTheme {
         BlankCardImages {
             ScoreHomeContent(
-                GameSummary(SamplePlayers, SampleCatastrophes, GameStep.Match, "today, 2:32 PM"),
+                GameSummary(
+                    SamplePlayers,
+                    SampleCatastrophes,
+                    GameStep.Match,
+                    stringResource(R.string.started_today, sampleTime()),
+                ),
                 listOf("Classic"),
                 1f,
                 {},

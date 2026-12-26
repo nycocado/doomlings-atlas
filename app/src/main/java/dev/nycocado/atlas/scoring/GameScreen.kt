@@ -93,7 +93,7 @@ import kotlinx.serialization.Serializable
 // Catastrophes go by their name and text in the card language, as in the compendium.
 internal fun Catastrophe.named(cards: CardsInLanguage): NamedCatastrophe {
     val face = cards.face(this)
-    return NamedCatastrophe(id, face.name ?: name, image, face.searchable.getOrNull(1))
+    return NamedCatastrophe(id, face.name ?: name, image, face.effects.firstOrNull())
 }
 
 // A screen of the game brought back with no game to show, as when its file no longer reads, gives way to the one below.
@@ -183,7 +183,7 @@ fun GameContent(
     // A player who is no longer in the game has no sheet.
     val sheetShows = open == Editing.New || player != null
     val scroll = rememberScrollState()
-    val collapse = rememberHeaderCollapse(scroll.takeIf { step == GameStep.Match })
+    val collapse = rememberHeaderCollapse(scroll.takeIf { step == GameStep.Match }, loaded = match != null && !loading)
     val buttonRoom = remember { mutableIntStateOf(0) }
     var messageRoom by remember { mutableIntStateOf(0) }
     // Another step opens with the header whole. The same one, back from the picker or a rotation, stays as it was.
@@ -533,7 +533,14 @@ private val SampleMatch =
 internal fun GameMatchPreview() =
     AtlasTheme {
         BlankCardImages {
-            GameContent(GameStep.Match, {}, {}, "Today's game · 2:32 PM", SampleMatch, NoActions)
+            GameContent(
+                GameStep.Match,
+                {},
+                {},
+                stringResource(R.string.game_today, sampleTime()),
+                SampleMatch,
+                NoActions,
+            )
         }
     }
 
@@ -550,7 +557,7 @@ internal fun GameNotSavedPreview() =
                 GameStep.Match,
                 {},
                 {},
-                "Today's game · 2:32 PM",
+                stringResource(R.string.game_today, sampleTime()),
                 SampleMatch,
                 NoActions,
                 message = { _, modifier -> MessageSticker(stringResource(R.string.game_not_saved), {}, modifier) },
@@ -561,4 +568,6 @@ internal fun GameNotSavedPreview() =
 @PreviewLightDark
 @Composable
 internal fun GamePilesPreview() =
-    AtlasTheme { GameContent(GameStep.Piles, {}, {}, "Today's game · 2:32 PM", SampleMatch, NoActions) }
+    AtlasTheme {
+        GameContent(GameStep.Piles, {}, {}, stringResource(R.string.game_today, sampleTime()), SampleMatch, NoActions)
+    }

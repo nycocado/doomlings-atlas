@@ -356,7 +356,6 @@ class DropOfLifeTest {
 
     @Test
     fun faithChangesOneColorOfADualColorTraitAndKeepsTheOther() {
-        // Black and Blue is blue and green; Faith makes it blue and red.
         val ana =
             player("Ana", "Faith", "Egg Clusters", "Heat Vision", choices = Choices(faith = FaithChange(Green, Red)))
         val score = scoresOf(ana.copy(pile = ana.pile + blackAndBlue), filler).first()

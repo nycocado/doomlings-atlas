@@ -25,6 +25,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
@@ -40,12 +42,15 @@ import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.NavigationBarSide
 import org.robolectric.shadows.drawAndroidBars
 import org.robolectric.shadows.removeAndroidBars
 import javax.inject.Inject
 import kotlin.math.roundToInt
+
+// Where Android puts its three navigation buttons: at a side only on a phone turned on its side.
+enum class NavigationBarSide { Below, Left, Right }
 
 // The real app on the JVM: the real activity, Hilt and the card data packaged into the assets. Every test runs a
 // phone-sized window.
@@ -68,9 +73,21 @@ abstract class AtlasBehaviorTest {
     @Before
     fun inject() {
         hilt.inject()
+        compose.registerIdlingResource(CountingFilterDispatcher)
     }
 
-    protected fun launch(): ActivityScenario<MainActivity> = ActivityScenario.launch(MainActivity::class.java)
+    private val scenarios = mutableListOf<ActivityScenario<MainActivity>>()
+    private val restored = mutableListOf<ActivityController<MainActivity>>()
+
+    // Compose keeps every screen still attached in a static list, so one left open stays in memory for all the tests after.
+    @After
+    fun closeScreens() {
+        scenarios.filter { it.state != Lifecycle.State.DESTROYED }.forEach { it.close() }
+        restored.forEach { it.close() }
+    }
+
+    protected fun launch(): ActivityScenario<MainActivity> =
+        ActivityScenario.launch(MainActivity::class.java).also { scenarios += it }
 
     protected fun launchPastNotice(): ActivityScenario<MainActivity> {
         context
@@ -157,7 +174,8 @@ abstract class AtlasBehaviorTest {
 
     // Android closes the app in the background to free memory and later brings it back: only what was saved returns, with new
     // ViewModels and a new TestProcess, and the card data arrives after the first frames. whileLoading looks at the screen
-    // before it does. pressBack { restored.dispatchKeyEvent(it) } goes back afterwards.
+    // before it does. Unlike when Android kills the process, singletons outside TestProcess live on, and onCleared,
+    // onDispose and ON_DESTROY run. pressBack { restored.dispatchKeyEvent(it) } goes back afterwards.
     protected fun killAndRestore(
         scenario: ActivityScenario<MainActivity>,
         whileLoading: () -> Unit = {},
@@ -178,11 +196,9 @@ abstract class AtlasBehaviorTest {
             val activity =
                 Robolectric
                     .buildActivity(MainActivity::class.java)
-                    .create(restored)
-                    .start()
-                    .restoreInstanceState(restored)
-                    .resume()
-                    .visible()
+                    .also { this.restored += it }
+                    .setup(restored)
+                    .windowFocusChanged(true)
                     .get()
             compose.waitForIdle()
             whileLoading()
@@ -206,34 +222,61 @@ abstract class AtlasBehaviorTest {
         }
     }
 
-    // Android's status bar and its three navigation buttons, for every window opened from here on: call it before launch().
+    // Android's status bar and its three navigation buttons, in every window opened from here on: call it before launch().
     protected fun showBars(navigation: NavigationBarSide) = drawAndroidBars(navigation)
 
     @After
     fun removeBars() = removeAndroidBars()
 
-    // Sweeps what shows for a button or a text under one of Android's bars. What scrolls may pass under a bar on its way, so
-    // it only counts at the end of the scroll: scroll there first to check the last of a list.
+    // Sweeps what shows for a control or a text under one of Android's bars. What scrolls may pass under a bar on its way, so
+    // it only counts at the end of its scroll: scrollToEnd() first to check the last of a list. Fails with a dialog open.
     protected fun assertClearOfBars() {
-        val covered =
+        val shown =
             compose
-                .onAllNodes(hasClickAction() or SemanticsMatcher.keyIsDefined(SemanticsProperties.Text))
-                .fetchSemanticsNodes()
-                .mapNotNull { node -> node.underBars().ifEmpty { null }?.let { "${node.spokenName()}: $it" } }
+                .onAllNodes(
+                    hasClickAction() or
+                        SemanticsMatcher.keyIsDefined(SemanticsProperties.Text) or
+                        SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription),
+                ).fetchSemanticsNodes()
+                .filterNot { it.boundsInWindow.isEmpty }
+        check(shown.isNotEmpty()) { "Nothing on screen to check" }
+        val covered =
+            shown.mapNotNull { node ->
+                node.underBars().ifEmpty { null }?.let { "${node.spokenName()}: $it" }
+            }
         check(covered.isEmpty()) { "Under Android's bars:\n" + covered.joinToString("\n") }
+    }
+
+    // Scrolls the only list or page on screen until its last content shows at the very end. The caller names that content, as
+    // the end can move while the rest still loads (About's licenses) and nothing in the scroll says so.
+    protected fun scrollToEnd(last: SemanticsMatcher) {
+        compose.waitUntil("the end of the scroll, with its last content", 10_000) {
+            compose.onNode(scrollingList).performTouchInput { swipeUp() }
+            compose.waitForIdle()
+            val scroll =
+                compose.onNode(scrollingList).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+            scroll.value() > 0f &&
+                scroll.value() >= scroll.maxValue() &&
+                compose.onAllNodes(last).fetchSemanticsNodes().any { !it.boundsInWindow.isEmpty }
+        }
     }
 
     private fun SemanticsNode.underBars(): String {
         val view = (root as ViewRootForTest).view
+        val window = Rect(0f, 0f, view.rootView.width.toFloat(), view.rootView.height.toFloat())
+        val display = view.resources.displayMetrics
+        // Robolectric puts it at the top left corner, wherever Android would.
+        check(window.width >= display.widthPixels && window.height >= display.heightPixels) {
+            "${spokenName()} is in a window smaller than the screen, such as a dialog, which can't be checked for bars"
+        }
         val bars =
             WindowInsetsCompat
                 .toWindowInsetsCompat(view.rootWindowInsets)
                 .getInsets(WindowInsetsCompat.Type.systemBars())
         check(bars != Insets.NONE) { "No bars in this window: call showBars() before launch()" }
         val shown = boundsInWindow
-        val window = Rect(0f, 0f, view.rootView.width.toFloat(), view.rootView.height.toFloat())
-        // Scrolled out of the window, or the shade behind a sheet, which a tap closes.
-        if (shown.isEmpty || shown == window) return ""
+        // The shade behind a sheet, which a tap closes.
+        if (shown == window) return ""
         val sideways = scrolls(SemanticsProperties.HorizontalScrollAxisRange)
         val upright = scrolls(SemanticsProperties.VerticalScrollAxisRange)
         return listOf(
@@ -249,7 +292,9 @@ abstract class AtlasBehaviorTest {
         generateSequence(parent) { it.parent }.mapNotNull { it.config.getOrNull(axis) }
 
     private fun SemanticsNode.spokenName() =
-        config.getOrNull(SemanticsProperties.ContentDescription) ?: config.getOrNull(SemanticsProperties.Text)
+        config.getOrNull(SemanticsProperties.ContentDescription)
+            ?: config.getOrNull(SemanticsProperties.Text)
+            ?: "A control without a label"
 
     // Compose's own accessibility checks report NOT_RUN on Robolectric, so this sweeps what is on screen: everything that can
     // be clicked must say what it is. Touch size isn't checked (Compose widens every touch area to 48dp) nor contrast.
