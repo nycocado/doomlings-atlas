@@ -112,6 +112,29 @@ class Training(unittest.TestCase):
             self.train("a", resume=True)
         self.assertIn("photos", str(stopped.exception))
 
+    def test_weights_of_another_network_are_refused(self):
+        def forget(key):
+            return lambda settings: settings.pop(key)
+
+        def change(key):
+            return lambda settings: settings.update({key: "another"})
+
+        for key in ("starting weights", "batch norm eps"):
+            for name, spoil in ((f"no {key}", forget(key)), (f"another {key}", change(key))):
+                with self.subTest(name):
+                    self.train(name, stop_after=1)
+                    for file in ("best.pt", "last.pt"):
+                        saved = torch.load(self.root / name / file, weights_only=True)
+                        spoil(saved["settings"])
+                        torch.save(saved, self.root / name / file)
+                    with self.assertRaises(SystemExit) as stopped:
+                        tc.load(self.root / name / "best.pt", "cpu")
+                    self.assertIn(key, str(stopped.exception))
+                    self.assertIn("best.pt", str(stopped.exception))
+                    with self.assertRaises(SystemExit) as stopped:
+                        self.train(name, resume=True)
+                    self.assertIn(key, str(stopped.exception))
+
     def test_stops_when_the_held_out_photos_get_no_better(self):
         # Without learning, no epoch beats the first.
         self.assertEqual(len(self.train("a", lr=0.0, epochs=9, patience=2)), 3)
