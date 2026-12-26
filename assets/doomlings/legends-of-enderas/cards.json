@@ -895,7 +895,10 @@
     "flavor": "It does whatever you want it to do! Or whatever it wants to do! Or whatever!",
     "effects": [
       {
-        "text": "Attach.\nChoose 1. If host is:\n[green]Green[/green]: Preview the next age.\n[purple]Purple[/purple]: Stabilize to 6.\n[blue]Blue[/blue]: Draw 2.\n[red]Red[/red]: +2\nThen play another trait."
+        "text": "Attach.\nChoose 1. If host is:\n[green]Green[/green]: Preview the next age.\n[purple]Purple[/purple]: Stabilize to 6.\n[blue]Blue[/blue]: Draw 2.\n[red]Red[/red]: +2"
+      },
+      {
+        "text": "Then play another trait."
       }
     ],
     "genePool": null,
@@ -1637,7 +1640,9 @@
     "subspecies": [
       "Mythling"
     ],
-    "icons": [],
+    "icons": [
+      "worlds-end"
+    ],
     "image": "legends-of-enderas/traits/sorcerer.webp"
   },
   {

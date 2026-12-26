@@ -20,7 +20,7 @@
     "effects": [
       {
         "kind": "worlds-end",
-        "text": "You may discard up to 3 traits from your trait pile.\nOpponents receive:\n-2 for each different color discarded this way."
+        "text": "You may discard up to 3 traits from your trait pile.\nOpponents receive:\n-2 for each different [rainbow]color[/rainbow] discarded this way."
       }
     ],
     "genePool": null,
@@ -115,7 +115,7 @@
     "effects": [
       {
         "kind": "play-when",
-        "text": "Cannot be played from your hand! You may play Conjured from the discard pile if you play 2 or more [rainbow]colors[/rainbow] on your turn."
+        "text": "[small]Cannot be played from your hand![/small]\nYou may play Conjured from the discard pile if you play 2 or more [rainbow]colors[/rainbow] on your turn."
       }
     ],
     "genePool": null,
