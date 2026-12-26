@@ -13,6 +13,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
@@ -26,6 +27,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 private const val UPRIGHT = "w411dp-h891dp-port-notnight-xxhdpi"
 private const val SIDEWAYS = "w891dp-h411dp-land-notnight-xxhdpi"
@@ -95,6 +97,33 @@ class AboutTest : AtlasBehaviorTest() {
         compose.onNode(font).assertIsDisplayed()
     }
 
+    // Tall enough for the row with the list at its top and the header closed, and not with it open.
+    @Test
+    @Config(qualifiers = "w411dp-h575dp-port-notnight-xxhdpi")
+    fun openingAnotherLicenseFromTheBottomOfAShortScreenKeepsItsRowInSight() {
+        openAbout()
+        compose.onNode(app).performClick()
+        scrollListTo(font)
+        scrollBy(
+            topOf(font) - (
+                listBottom() -
+                    compose
+                        .onNode(font)
+                        .fetchSemanticsNode()
+                        .size.height - 20f
+            ),
+        )
+        title.assertIsNotDisplayed()
+
+        compose.onNode(font).performClick()
+        compose.waitForIdle()
+
+        assertEquals("the list's place", 0f, listPlace())
+        val row = compose.onNode(font).fetchSemanticsNode()
+        val bottom = row.positionInRoot.y + row.size.height
+        assertTrue("$bottom of ${listBottom()}", bottom <= listBottom())
+    }
+
     // The header stays as the player left it when the list was at its top already.
     @Test
     fun openingALicenseUnderTheClosedHeaderAtTheTopMovesNothing() {
@@ -109,6 +138,7 @@ class AboutTest : AtlasBehaviorTest() {
         }
         compose.waitForIdle()
         title.assertIsNotDisplayed()
+        assertEquals("the list's place", 0f, listPlace())
         val before = topOf(font)
 
         compose.onNode(font).performClick()
@@ -130,6 +160,18 @@ class AboutTest : AtlasBehaviorTest() {
         compose.onNode(app).assertIsDisplayed()
         compose.onNode(font).assertIsDisplayed()
         assertEquals(string(R.string.state_collapsed), stateOf(app))
+    }
+
+    @Test
+    fun aFingerThatRestsOnTheTextOfALicenseLeavesItOpen() {
+        openAbout()
+        compose.onNode(app).performClick()
+        bringToTheTop(nearTheEnd)
+
+        compose.onNode(nearTheEnd).performTouchInput { longClick() }
+        compose.waitForIdle()
+
+        assertAtTheTop(nearTheEnd)
     }
 
     // With a keyboard: the row keeps the focus while the text scrolls.
@@ -238,6 +280,20 @@ class AboutTest : AtlasBehaviorTest() {
             .positionInRoot.y
 
     private fun listTop() = topOf(scrollingList)
+
+    private fun listBottom() =
+        listTop() +
+            compose
+                .onNode(scrollingList)
+                .fetchSemanticsNode()
+                .size.height
+
+    private fun listPlace() =
+        compose
+            .onNode(scrollingList)
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.VerticalScrollAxisRange]
+            .value()
 
     private fun bringToTheTop(node: SemanticsMatcher) {
         scrollListTo(node)

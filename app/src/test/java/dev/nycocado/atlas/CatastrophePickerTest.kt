@@ -2,6 +2,7 @@ package dev.nycocado.atlas
 
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -17,10 +18,12 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -195,7 +198,99 @@ class CatastrophePickerTest : ScoreBehaviorTest() {
         search.performTextClearance()
         card("Adorable").assertIsDisplayed()
     }
+
+    // Slides back out over the game, which is where the rotation finds it.
+    @Test
+    fun aRotationWhileItLeavesDoesNotKeepWhatWasTyped() {
+        val scenario = openThePicker()
+        search.performTextInput("Grey")
+        compose.waitForIdle()
+
+        compose.mainClock.autoAdvance = false
+        button(R.string.back).performClick()
+        compose.mainClock.advanceTimeBy(50)
+        search.assertExists()
+        RuntimeEnvironment.setQualifiers(SIDEWAYS)
+        scenario.recreate()
+        compose.mainClock.autoAdvance = true
+        RuntimeEnvironment.setQualifiers(UPRIGHT)
+        scenario.recreate()
+        openPicker(1)
+
+        search.assertTextEquals(string(R.string.search_catastrophe), includeEditableText = false)
+        catastrophe("AI Takeover").assertIsDisplayed()
+    }
+
+    @Test
+    fun aRotationKeepsWhatWasTypedAndWhatItFound() {
+        val scenario = openThePicker()
+        search.performTextInput("Grey")
+        compose.waitForIdle()
+
+        listOf(SIDEWAYS, UPRIGHT).forEach {
+            RuntimeEnvironment.setQualifiers(it)
+            scenario.recreate()
+
+            search.assertTextEquals("Grey")
+            catastrophe("Grey Goo").assertExists()
+            catastrophe("AI Takeover").assertDoesNotExist()
+        }
+    }
+
+    // The first frames
+
+    @Test
+    fun theCardsAreThereFromItsFirstFrame() {
+        openScore()
+        startGame()
+        compose.onNode(scrollingList).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }
+        compose.waitForIdle()
+
+        compose.mainClock.autoAdvance = false
+        slot(1).performClick()
+        repeat(10) {
+            if (compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty()) {
+                compose.mainClock.advanceTimeByFrame()
+            }
+        }
+
+        search.assertExists()
+        catastrophe("AI Takeover").assertExists()
+    }
+
+    // Android's bars
+
+    private fun openOnItsSide(bar: NavigationBarSide) {
+        showBars(bar)
+        val scenario = openThePicker()
+        compose.waitForIdle()
+        RuntimeEnvironment.setQualifiers(SIDEWAYS)
+        scenario.recreate()
+    }
+
+    @Test
+    fun itIsClearOfABarAtTheRight() {
+        openOnItsSide(NavigationBarSide.Right)
+
+        assertClearOfBars()
+        scrollToEnd(hasContentDescription("The Four Horsemen"))
+        assertClearOfBars()
+    }
+
+    // The header's back button isn't clear of a bar at this side yet, so only the list is checked.
+    @Test
+    fun itsListIsClearOfABarAtTheLeft() {
+        openOnItsSide(NavigationBarSide.Left)
+
+        val bar = with(compose.density) { 48.dp.toPx() }
+        listOf("AI Takeover", "Deus Ex Machina").forEach { assert(catastrophe(it).place().left >= bar) }
+        search.performTextInput("Adorable")
+        assert(text(R.string.no_results_catastrophes).assertIsDisplayed().place().left >= bar)
+    }
 }
+
+private const val UPRIGHT = "w411dp-h891dp-port-xxhdpi"
+private const val SIDEWAYS = "w800dp-h360dp-land-xhdpi"
 
 // As many columns as the cards tab has in the same room.
 @HiltAndroidTest
@@ -240,8 +335,8 @@ class CatastrophePickerWideWindowTest : ScoreBehaviorTest() {
     fun aTabletShowsSixColumns() = assertEquals(6, cardsInTheFirstRow("w1280dp-h800dp-land-xhdpi"))
 
     @Test
-    fun aPhoneOnItsSideShowsFive() = assertEquals(5, cardsInTheFirstRow("w800dp-h360dp-land-xhdpi"))
+    fun aPhoneOnItsSideShowsFive() = assertEquals(5, cardsInTheFirstRow(SIDEWAYS))
 
     @Test
-    fun aPhoneShowsTwo() = assertEquals(2, cardsInTheFirstRow("w411dp-h891dp-port-xxhdpi"))
+    fun aPhoneShowsTwo() = assertEquals(2, cardsInTheFirstRow(UPRIGHT))
 }

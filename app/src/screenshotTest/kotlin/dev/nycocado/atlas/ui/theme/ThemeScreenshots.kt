@@ -51,6 +51,7 @@ import dev.nycocado.atlas.carddetail.TreasureStoryExpandedDetailPreview
 import dev.nycocado.atlas.carddetail.TrinketBlocksPreview
 import dev.nycocado.atlas.carddetail.TrinketDetailPreview
 import dev.nycocado.atlas.cardpane.CardBesideListPreview
+import dev.nycocado.atlas.compendium.CardBrowserPreview
 import dev.nycocado.atlas.compendium.CardGroupCollapsedPreview
 import dev.nycocado.atlas.compendium.CardGroupOpenPreview
 import dev.nycocado.atlas.compendium.CardGroupOpenWidePreview
@@ -261,6 +262,11 @@ fun PlayerFormEditScreenshot() = NoCreatures { PlayerFormEditPreview() }
 @PreviewLightDark
 @Composable
 fun PlayerFormNewScreenshot() = NoCreatures { PlayerFormNewPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun CardBrowserScreenshot() = NoCreatures { CardBrowserPreview() }
 
 @PreviewTest
 @PreviewLightDark

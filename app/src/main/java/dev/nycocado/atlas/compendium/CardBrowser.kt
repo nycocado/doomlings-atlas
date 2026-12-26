@@ -10,12 +10,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -50,14 +54,18 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.Card
 import dev.nycocado.atlas.card.CardKind
+import dev.nycocado.atlas.card.Catastrophe
 import dev.nycocado.atlas.card.face
+import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.CardThumb
 import dev.nycocado.atlas.ui.component.HeaderCollapse
+import dev.nycocado.atlas.ui.component.TitleHeader
 import dev.nycocado.atlas.ui.component.colorName
 import dev.nycocado.atlas.ui.component.pointsText
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
@@ -114,7 +122,7 @@ internal fun CardBrowser(
     // Below what the browser says when nothing is found, and read out with it.
     nothingFoundNote: (@Composable () -> Unit)? = null,
     // Where the list goes under the header, with what sits beside or below it, which keeps clear of Android's navigation
-    // bar. null for the list alone: it runs under the bar, and ends above it.
+    // bar. null for the list alone: it runs under a bar below it, ends above it, and stays clear of the ones at its sides.
     body: (@Composable CardBrowserScope.(list: @Composable () -> Unit) -> Unit)? = null,
     collapsedAtStart: Float = 0f,
 ) {
@@ -175,10 +183,19 @@ internal fun CardBrowser(
         lent.header()
         Box(Modifier.weight(1f).fillMaxWidth(), propagateMinConstraints = true) {
             val list = @Composable {
-                Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-                    // Until the cards load there are only the filters to draw, and a grid with just them would lose the place
-                    // it comes back to.
-                    if (results != null || !restoredPlace) {
+                Box(
+                    if (body == null) {
+                        Modifier.fillMaxSize().windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+                        )
+                    } else {
+                        Modifier.fillMaxSize()
+                    },
+                    Alignment.TopCenter,
+                ) {
+                    // Until the cards load there are only the filters to draw. A grid with just them would lose the place it
+                    // comes back to, and one with nothing would have its first cards fade in.
+                    if (results != null || (filters != null && !restoredPlace)) {
                         CardGrid(
                             results,
                             grid,
@@ -329,7 +346,7 @@ private fun NothingFound(
         } else {
             message
         },
-        Modifier.widthIn(max = MaxWidth.compact),
+        Modifier.fillMaxWidth(),
         style = AtlasTypography.bodyMd.copy(color = AtlasTheme.colors.onSurfaceVariant, textAlign = TextAlign.Center),
     )
     note?.invoke()
@@ -402,3 +419,34 @@ private fun BrowserCard(
 
 // How far down the card the chip goes at most: the printed name starts just below.
 private val ChipReach = 22.dp
+
+// Alone, with the least a screen gives it: the cards and a header. One card has a mark.
+@PreviewLightDark
+@Composable
+internal fun CardBrowserPreview() =
+    AtlasTheme {
+        BlankCardImages {
+            val filter = CompendiumFilter(CardKind.Catastrophe)
+            val cards =
+                listOf("AI Takeover", "Deus Ex Machina", "Glacial Meltdown", "Grey Goo").map {
+                    CompendiumEntry.Single(Catastrophe(it, "classic", "", it, emptyList(), 0))
+                }
+            CardBrowser(
+                CardBrowsing(filter, SearchResults(filter, cards.toGridCells(emptySet())), {}, {}),
+                onCardClick = {},
+                header = { TitleHeader("Cards", collapse = collapse) },
+                mark = { card ->
+                    CardMark(
+                        chip = {
+                            BasicText(
+                                "Marked",
+                                Modifier.background(AtlasTheme.colors.surfaceSticker).padding(Space.s1),
+                                style = AtlasTypography.labelSm.copy(color = AtlasTheme.colors.onSurface),
+                            )
+                        },
+                        described = { it },
+                    ).takeIf { card.id == "Grey Goo" }
+                },
+            )
+        }
+    }

@@ -32,6 +32,8 @@ import dev.nycocado.atlas.card.CardSource
 import dev.nycocado.atlas.card.CardTranslations
 import dev.nycocado.atlas.compendium.CardBrowser
 import dev.nycocado.atlas.compendium.CardBrowserViewModel
+import dev.nycocado.atlas.compendium.GridCell
+import dev.nycocado.atlas.compendium.GroupCollapse
 import dev.nycocado.atlas.compendium.SearchField
 import dev.nycocado.atlas.compendium.browsing
 import dev.nycocado.atlas.ui.component.TitleHeader
@@ -162,6 +164,18 @@ class CardBrowserTest : AtlasBehaviorTest() {
         scrollListTo(hasContentDescription("Kidney, 6 variants, open"))
         compose.onNode(hasContentDescription("Kidney, 6 variants, open")).performClick()
         compose.onNode(kidneys).assertIsDisplayed()
+    }
+
+    // A made-up name in the card language: what TalkBack reads is what the title says.
+    @Test
+    fun aGroupGoesByTheNameItShows() {
+        launchPastNotice().onActivity {
+            it.setContent {
+                AtlasTheme { GroupCollapse(GridCell.Collapse("Kidney", 6, shownName = "Rim"), {}) }
+            }
+        }
+
+        compose.onNode(hasContentDescription("Rim, 6 variants, open")).assertIsDisplayed()
     }
 
     @Test
