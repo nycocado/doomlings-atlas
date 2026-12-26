@@ -8,18 +8,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -38,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
@@ -53,15 +47,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import dev.nycocado.atlas.R
+import dev.nycocado.atlas.ui.component.HeaderBandGap
 import dev.nycocado.atlas.ui.component.HeaderCollapse
+import dev.nycocado.atlas.ui.component.HeaderSurface
 import dev.nycocado.atlas.ui.component.RoundButton
 import dev.nycocado.atlas.ui.component.RoundButtonStyle
-import dev.nycocado.atlas.ui.component.SunsetBand
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
 import dev.nycocado.atlas.ui.theme.Motion
-import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
@@ -77,19 +71,9 @@ internal fun Header(
     showAbout: Boolean,
     onSearchFocusChange: (Boolean) -> Unit = {},
 ) {
-    val theme = AtlasTheme.colors
     // The title row, the part of the box that collapses. Set by the layout, read in the same pass.
     var titleHeight by remember { mutableIntStateOf(0) }
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                val radius = Radius.lg.bottomStart.toPx(size, this) * (1 - collapse.fraction())
-                shape = RoundedCornerShape(0f, 0f, radius, radius)
-                clip = true
-            }.background(theme.inverseSurface)
-            .windowInsetsPadding(WindowInsets.statusBars),
-    ) {
+    HeaderSurface(collapse, bandGap = HeaderBandGap) {
         Box(with(collapse) { Modifier.collapsingTitle { titleHeight } }) {
             HeaderParts(
                 rail,
@@ -100,8 +84,6 @@ internal fun Header(
                 about = { InfoButton(showAbout, onAboutClick) },
             )
         }
-        // Right below the content, so it moves with the header's edge without animating on its own.
-        SunsetBand(with(collapse) { Modifier.collapsingBand() }.padding(top = 6.dp))
     }
 }
 

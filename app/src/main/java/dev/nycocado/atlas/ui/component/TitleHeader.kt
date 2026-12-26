@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
@@ -31,10 +33,37 @@ import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
 
+// Between a search and the band.
+internal val HeaderBandGap = 6.dp
+
+// What every header is drawn on: the dark surface up to the window's edges, its content clear of the status bar, and the
+// sunset band below it. As it collapses the band goes and the bottom corners straighten.
+@Composable
+internal fun HeaderSurface(
+    collapse: HeaderCollapse,
+    // Between the content and the band, gone with it.
+    bandGap: Dp,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) = Column(
+    modifier
+        .fillMaxWidth()
+        .graphicsLayer {
+            val radius = Radius.lg.bottomStart.toPx(size, this) * (1 - collapse.fraction())
+            shape = RoundedCornerShape(0f, 0f, radius, radius)
+            clip = true
+        }.background(AtlasTheme.colors.inverseSurface)
+        .windowInsetsPadding(WindowInsets.statusBars),
+) {
+    content()
+    // Right below the content, so it moves with the header's edge without animating on its own.
+    SunsetBand(with(collapse) { Modifier.collapsingBand() }.padding(top = bandGap))
+}
+
 // The dark header of a screen with a title: a back button where the screen was pushed, an eyebrow over the title, what
 // the screen keeps below them (steps, a search) and the sunset band. Its title row is as tall as a button whether one
-// is there or not, so every header has the same metrics. As it collapses, the title row and the band slide
-// away, the bottom corners straighten and what is below stays.
+// is there or not, so every header has the same metrics. As it collapses, the title row slides away with the band and
+// what is below stays.
 @Composable
 internal fun TitleHeader(
     title: String,
@@ -47,18 +76,9 @@ internal fun TitleHeader(
     below: @Composable () -> Unit = {},
 ) {
     val theme = AtlasTheme.colors
-    Column(
-        modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                val radius = Radius.lg.bottomStart.toPx(size, this) * (1 - collapse.fraction())
-                shape = RoundedCornerShape(0f, 0f, radius, radius)
-                clip = true
-            }.background(theme.inverseSurface)
-            .windowInsetsPadding(WindowInsets.statusBars)
-            // As the compendium's: this much stays above what remains once the title row has collapsed.
-            .padding(top = Space.s2),
-    ) {
+    HeaderSurface(collapse, bandGap, modifier) {
+        // As the compendium's: this much stays above what remains once the title row has collapsed.
+        Spacer(Modifier.height(Space.s2))
         Box(with(collapse) { Modifier.collapsingTitle() }) {
             Row(
                 Modifier
@@ -95,7 +115,6 @@ internal fun TitleHeader(
             }
         }
         below()
-        SunsetBand(with(collapse) { Modifier.collapsingBand() }.padding(top = bandGap))
     }
 }
 

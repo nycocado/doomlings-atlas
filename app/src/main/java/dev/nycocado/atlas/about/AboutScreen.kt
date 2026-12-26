@@ -1,7 +1,6 @@
 package dev.nycocado.atlas.about
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -10,14 +9,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -36,7 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
@@ -52,7 +47,7 @@ import androidx.compose.ui.unit.offset
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nycocado.atlas.R
-import dev.nycocado.atlas.ui.component.TitleHeader
+import dev.nycocado.atlas.ui.component.ScreenFrame
 import dev.nycocado.atlas.ui.component.UnofficialSticker
 import dev.nycocado.atlas.ui.component.atTop
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
@@ -105,30 +100,29 @@ fun AboutContent(
     val list = rememberLazyListState(if (scrolledAtStart) 1 else 0)
     val collapse = rememberHeaderCollapse(list, loaded = licenses != null, if (scrolledAtStart) 1f else 0f)
     val scope = rememberCoroutineScope()
-    val navigationBar = WindowInsets.navigationBars.getBottom(LocalDensity.current)
     val items = remember(licenses, open) { licenses?.items(open).orEmpty() }
-    val toggle = { id: String ->
-        val wasAtTop = list.atTop
-        val opened = open
-        open = if (opened == id) null else id
-        licenses?.let { list.keepRowInPlace(id, before = items, after = it.items(open)) }
-        scope.launch {
-            // The list is measured with its new items by the end of the frame.
-            withFrameNanos {}
-            // Too little was left above the row to fill the room the closed header gave. It opens unless that would push the
-            // row out below.
-            if (!wasAtTop && list.atTop && list.showsAbove(id, collapse.given + navigationBar)) collapse.expand()
-        }
-    }
     // The list comes back to a place down the licenses. Without them it would be measured short and lose it.
     val restoredPlace = remember(list) { !list.atTop }
-    Column(Modifier.fillMaxSize().background(theme.surface).nestedScroll(collapse)) {
-        TitleHeader(stringResource(R.string.about), onBack = onBack, collapse = collapse)
-        if (licenses == null && restoredPlace) return@Column
+    ScreenFrame(stringResource(R.string.about), collapse, onBack = onBack) {
+        if (licenses == null && restoredPlace) return@ScreenFrame
+        val covered = with(LocalDensity.current) { below.roundToPx() }
+        val toggle = { id: String ->
+            val wasAtTop = list.atTop
+            val opened = open
+            open = if (opened == id) null else id
+            licenses?.let { list.keepRowInPlace(id, before = items, after = it.items(open)) }
+            scope.launch {
+                // The list is measured with its new items by the end of the frame.
+                withFrameNanos {}
+                // Too little was left above the row to fill the room the closed header gave. It opens unless that would push
+                // the row out below.
+                if (!wasAtTop && list.atTop && list.showsAbove(id, collapse.given + covered)) collapse.expand()
+            }
+        }
         LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(),
+            Modifier.fillMaxSize(),
             list,
-            contentPadding = PaddingValues(bottom = Space.s6),
+            contentPadding = PaddingValues(bottom = Space.s6 + below),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             item {
@@ -159,7 +153,6 @@ fun AboutContent(
                     is AboutItem.Paragraph -> LicenseParagraph(item, { toggle(item.id) }, width)
                 }
             }
-            item { Spacer(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) }
         }
     }
 }
