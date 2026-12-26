@@ -118,7 +118,7 @@
   "special/traits/rainbow-scutes": {
     "name": "Placas Arcoíris",
     "effects": [
-      "[rainbow]Elige un color.[/rainbow] Los oponentes deben mover 1 trait de valor positivo de ese [rainbow]color[/rainbow] de su pila de traits a la tuya."
+      "[rainbow]Elige un color.[/rainbow]\nLos oponentes deben mover 1 trait de valor positivo de ese [rainbow]color[/rainbow] de su pila de traits a la tuya."
     ],
     "flavor": "¡Tortugamente genial!"
   },

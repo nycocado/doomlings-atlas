@@ -951,7 +951,7 @@
       },
       {
         "kind": "worlds-end",
-        "text": "[rainbow]Choose a color[/rainbow]. Opponents discard 2 from their trait pile of that [rainbow]color[/rainbow]."
+        "text": "[rainbow]Choose a color[/rainbow].\nOpponents discard 2 from their trait pile of that [rainbow]color[/rainbow]."
       }
     ],
     "genePool": null,

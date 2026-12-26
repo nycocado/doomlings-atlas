@@ -375,7 +375,7 @@
     "flavor": "Turtley awesome!",
     "effects": [
       {
-        "text": "[rainbow]Choose a color.[/rainbow] Opponents must move 1 positive value trait of that [rainbow]color[/rainbow] from their trait pile to yours."
+        "text": "[rainbow]Choose a color.[/rainbow]\nOpponents must move 1 positive value trait of that [rainbow]color[/rainbow] from their trait pile to yours."
       }
     ],
     "genePool": null,
