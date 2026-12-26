@@ -162,7 +162,7 @@ These are identification numbers on synthetic photos, with perfect labelled corn
 
 The tuning half is every other query, and the check half the rest. Light and playmat are drawn for each photo on its own since #341, so both halves hold about the same mix. In scene A, each of the 4 lights has 24% to 27% of each half, and 88% of both halves have a playmat. In scene B, 43% of the tuning half and 42% of the check half have one, and three lights have 24% to 28%. What differs there, by chance, is the fourth light, `comfy_cafe` (27% against 18%), and the flash (23% against 16%). In the photos before #341, light and playmat alternated by photo number, so the halves were two different conditions.
 
-The thresholds of name, points and color, the order of the rule and the weights of the score come from the older photos. #342 compared them again, choosing by the present tuning half alone. A value was to change only if another one gained more than 0.5 points of top-1, averaged over both image setups. One did: the score now counts names from a similarity of 0.4, not 0.6 ([Combined Signals](#combined-signals-1)). The rest stay.
+The thresholds of name, points and color, the order of the rule and the weights of the score come from the older photos. #342 compared them again on the present tuning half. A value was to change only if another one gained more than 0.5 points of top-1, averaged over both image setups. One did, the name threshold of the score, where every value from 0 to 0.4 beats the old 0.6 by about as much. The tuning half doesn't choose among those: Gene Pools, which neither half has, ruled out 0, and 0.4 leaves the most margin over what is read on them ([Combined Signals](#combined-signals-1)). The rest stay.
 
 ### Image Similarity
 
@@ -385,7 +385,7 @@ A card with the true name under another id (Kidney, Swarm) counts as a miss here
 | tuning half | 49.6% | 87.2% | 61.0% | 4.7% | 6.1 | 2.1% (18) |
 | check half | 54.4% | 88.1% | 64.0% | 3.8% | 5.2 | 0.9% (8) |
 
-**The rule drops the true card** on 26 queries (1.5%): 20 by the name, 3 by color and 3 by points. It sets the name aside 8 times and color 17 times, for contradicting a more trusted signal. The score fixes 24 top-1 misses of the rule on the best setup and breaks 6; on step 1's setup it fixes 43 and breaks 10. A rule with a stricter name (threshold 0.7, margin 0.2, among the best on the tuning half with the best setup) reaches 95.8% on the check half there, against 96.4% for the score, but falls to 92.8% with step 1's setup, against 94.6%.
+**The rule drops the true card** on 26 queries (1.5%): 20 by the name, 3 by color and 3 by points. It sets the name aside 8 times and color 17 times, for contradicting a more trusted signal. The score fixes 23 top-1 misses of the rule on the best setup and breaks 6; on step 1's setup it fixes 43 and breaks 10. A rule with a stricter name (threshold 0.7, margin 0.2, among the best on the tuning half with the best setup) reaches 95.8% on the check half there, against 96.4% for the score, but falls to 92.8% with step 1's setup, against 94.6%.
 
 **Color,** added to the other signals: in the rule it fixes 24 top-1 misses and breaks 3 on step 1's setup, and fixes 12 and breaks 3 on the best one. In the score it fixes 16 and breaks 1, and fixes 10 and breaks 1.
 
@@ -432,15 +432,16 @@ With every signal, the small model passes the large one alone (94.5% against 84.
 
 On the tuning half, 0.4 gains 1.1 points over 0.6 (1.7 with step 1's setup, 0.5 with the best one), and from 0 to 0.4 the values are level. On the check half it gains 0.8 points with step 1's setup but loses 0.2 with the best one, where it fixes 3 queries and breaks 5. The rule and the name alone keep 0.6: no other threshold and margin gains more than 0.4 points there.
 
-**Gene Pools** decide between those level values. They have no name, so whatever is read on one can only raise the other cards. No query of scenes A and B is a Gene Pool, so a one-off check, which the script doesn't include, took the 784 of scene C that are face up, at least 50% visible and at least 150 px wide, on 283 tables. Half are under 173 px wide, and only 55 are 200 px or more:
+**Gene Pools** rule out 0 among those level values. They have no name, so whatever is read on one can only raise the other cards. No query of scenes A and B is a Gene Pool, so a one-off check, which the script doesn't include, took the 784 of scene C that are face up, at least 50% visible and at least 150 px wide, on 283 tables. Half are under 173 px wide, and only 55 are 200 px or more:
 
 | Name counts from | step 1 top-1 | top-5 | best of #305 top-1 | top-5 |
 | --- | --- | --- | --- | --- |
 | 0 (every reading) | 76.3% | 89.7% | 43.5% | 57.9% |
+| 0.3 | 76.4% | 89.7% | 44.0% | 58.7% |
 | 0.4 | 76.4% | 89.7% | 44.0% | 58.7% |
 | 0.6 (readable names only) | 76.4% | 89.7% | 44.0% | 58.7% |
 
-Only the numbers of a Gene Pool are read, so no name similarity on them passes 0.33. At 0.4 none of them counts, and Gene Pools do exactly as well as at 0.6; with no threshold they lose a few queries.
+A Gene Pool prints only numbers, but the reader also takes some for letters, such as F, D or T. That gives 184 of the 784 a name similarity above 0, and with no threshold a few queries are lost. From 0.3 up, Gene Pools do as well as at 0.6. The score takes 0.4 for its margin: the highest similarity measured on a Gene Pool is 0.33, and 12 of them reach 0.3, while none comes near 0.4.
 
 **The weights** hold with the new threshold: of 336 combinations of the three, compared at each threshold on the tuning half, none gains more than 0.1 points over them, averaged over both setups. They sit in a flat part of the sweep: with the name between 0.3 and 0.5, points between 0.05 and 0.3, or color between 0.05 and 0.15, one changed at a time, the top-1 moves by under 0.5 points on either half and setup.
 
