@@ -142,12 +142,62 @@ done
 
 Options: `--data`, `--out` (default `tools/recognition/out/corners`), `--detectors`, `--reuse` (take the detections an earlier run saved in `--out`, refused if they came from other photos; run without it after changing a detector), `--no-identify` (only the corners), `--sheet` (draw detected and labelled corners on some photos, local only), `--sizes` and `--seed` (of the corner error), `--every` (a subset, for a quick try), `--min-visible` and `--batch`. A run writes over the files of the last one in `--out`, so give another `--out` to a run with other options or on other data.
 
-## Lint and Tests
+## Trained Corner Detector
 
-CI runs the tests of `photo_set.py`, which need only the packages of `requirements-test.txt`, and checks the scripts with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. From `tools/recognition`:
+The first test of step 3 (#338): a small network trained on the synthetic photos to find the 4 corners of the main card, against SAM 2.
+
+- **Network** (`trained_corners.py`): MobileNetV3-Large without its classifier, a feature pyramid and a head that gives one map per corner, 3.1 million parameters in all. SAM 2.1 tiny has 31.4 million as loaded here. It sees 512 × 512 px (`--size`).
+- **Two looks:** it sees the whole photo first, then a close-up of the card it found there, whose corners count. In the whole photo, 2% of a median card's width is 1.7 px of what the network sees; in the close-up it is about 4 px. If the close-up gives no card, the first look counts.
+- **Main card:** the one nearest the middle, as in the photos it learns from.
+- **Orientation:** a card upside down counts as right in training, since the way from photo to card tries both.
+- **License:** the code of the network is torchvision's (BSD-3-Clause), and so are the starting weights, MobileNetV3-Large `IMAGENET1K_V2`, which are trained on ImageNet. torchvision gives the weights no license of their own and warns that the data they were trained on may add terms. BSD-3-Clause is compatible with GPL-3.0.
+
+**Photos to train on** (`training_photos.py`):
+
+- **From the measured folder** (`--data`): the main card of each photo in the tuning half, and every scene C photo. In scene C, each epoch takes one card at random among those that are face up, at least 50% visible, whole inside the photo and at least 60 px wide, and frames it as scenes A and B frame theirs.
+- **From more folders** (`--extra`): everything. Without any, the training uses the measured folder alone.
+- **Held out:** a tenth (`--held-out`) of the photos of each folder and scene decides when to stop and which epoch is kept. All views of one table go to the same side.
+- **The check half is never used.** The script stops if a photo to train on, or one held out, is a photo of the check half (same SHA-256) or has its number. The same goes for a photo in two folders. The weights file lists every photo it saw, and `photo_to_card.py` refuses one that saw the check half.
+
+**Training** (`train_corners.py`): up to 60 epochs, one view per photo in each, turned at random and with changed colors. It stops after 15 epochs (`--patience`) without a lower error on the photos held out: the mean of each card's worst corner, as a share of its width, at most 10%.
 
 ```sh
-pip install -r requirements-lint.txt -r requirements-test.txt
+export TORCH_HOME=~/.cache/atlas-recognition/torch
+systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
+  ~/.cache/atlas-recognition/venv/bin/python tools/recognition/train_corners.py --extra <folder>
+```
+
+It writes to `--out` (default `~/.cache/atlas-recognition/training/corners`, never in the repo): `best.pt`, the epoch that did best, `last.pt`, and `log.jsonl`, one line per epoch.
+
+- **To train again from the same seed:** the same command, photos and `--seed` (default 338), with another `--out`. The split, the order and every view depend only on the seed, whatever `--workers` is. On the CPU the network comes out the same. On the GPU the script asks PyTorch for repeatable operations, and warns about any that isn't.
+- **After an interruption:** the same command with `--resume`. It goes on from the last whole epoch and ends as it would have, and refuses other settings or other photos.
+- **For a quick try:** `--photos 32 --size 256 --epochs 12`, with another `--out`.
+
+## From Photo to Card
+
+`photo_to_card.py` measures the whole way with SAM 2 and with the trained detector (#338). Nothing comes from the labels but the scoring.
+
+- **Way:** the detector finds the corners in the photo, and the card is straightened in the two orientations that put its short side on top. Name, points, color and image are read on both, and the orientation with the highest weighted score ([Combined Signals](#combined-signals)) counts. A card not found is wrong, as in [Corner Error and Corner Detection](#corner-error-and-corner-detection).
+- **Report:** on the check half, by scene, and in scene B also by whether another card covers part of the main one (less than 98% visible). For SAM 2 also on all photos. The trained detector saw the tuning half, so there it isn't reported.
+- **Yes or no:** the difference in top-1 on the check half, with a 95% interval from 10,000 random draws of the same photos. It is a yes for an image model when the whole interval is above zero.
+- **How sure the app can be:** certainty is how far the first card's score is ahead of the second's. For several shares of wrong cards, the report takes the lowest certainty that stays within that share on the tuning half, and says how many photos open directly from there on, and how many of them wrong, on both halves. For the trained detector, the tuning half is one it learned from, so its points may be too low: the check half tells.
+
+```sh
+export TORCH_HOME=~/.cache/atlas-recognition/torch HF_HOME=~/.cache/atlas-recognition/hf
+export EASYOCR_MODULE_PATH=~/.cache/atlas-recognition/easyocr
+systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
+  ~/.cache/atlas-recognition/venv/bin/python tools/recognition/photo_to_card.py
+```
+
+Options: `--data`, `--out` (default `tools/recognition/out/photo-to-card`), `--detectors sam2 trained`, `--weights` (default the `best.pt` of the training), `--images`, `--batch` and `--reuse` (take the detections and signals an earlier run saved in `--out`; refused if they came from other photos, weights or corners; run without it after changing a detector or a signal).
+
+## Lint and Tests
+
+CI runs the tests, which need only the packages of `requirements-test.txt` and no photos or weights: they draw their own cards. It also checks the scripts with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. From `tools/recognition`:
+
+```sh
+pip install -r requirements-lint.txt -r requirements-test.txt \
+  --extra-index-url https://download.pytorch.org/whl/cpu
 python -m unittest discover -s tests
 ruff check . && ruff format --check .   # ruff format . applies the format
 ```
@@ -548,3 +598,7 @@ Limits:
 - `lines` takes the lines of the table for the card: in scene B it finds 51.3% on a playmat, 74.2% without one, and 25.2% on the checked cloth. `contours` often stops at the card's inner frame, which is why its error is large.
 - The random error moves each corner on its own, by the same distance. A detector's errors vary in size and can move all corners together, so an equal median doesn't mean equal accuracy. SAM 2's median corner is off by 0.9%, but all 4 corners are within 2% on only 45.7% of the cards it finds.
 - A wrong orientation can still give the right card, so the orientation is right less often than it costs top-5.
+
+### From Photo to Card
+
+Not measured yet: the detector of #338 isn't trained.

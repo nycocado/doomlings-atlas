@@ -218,6 +218,7 @@ def load_sam2(device):
                 outlines.append(max(found, key=cv2.contourArea))
         return largest_card(outlines, photo.shape)
 
+    detect.parameters = sum(p.numel() for p in model.parameters())
     return detect
 
 
@@ -236,9 +237,8 @@ def photos(data, queries, chunk=16):
             yield from list(pool.map(lambda q: ps.load_photo(data, q), part))
 
 
-def detect_all(name, data, queries, device):
+def detect_all(detect, data, queries):
     """The detected corners of each query, clockwise from an unknown one, or None; and the seconds per photo."""
-    detect = DETECTORS[name](device)
     found, seconds = [], 0.0
     # Only the photo reaches the detector.
     for photo in photos(data, queries):
@@ -262,7 +262,7 @@ def corner_errors(found, labelled):
     return min(errors, key=np.mean)
 
 
-def identify(model, galleries, data, queries, corners, device, batch):
+def identify(model, galleries, data, queries, corners, device, batch, pool=POOL):
     """Similarity of every query to every card for each of its corner sets, per setup, as sets x queries x cards.
     corners has the same number of corner sets for each query."""
     sims = {s: [] for s in galleries}
@@ -270,7 +270,7 @@ def identify(model, galleries, data, queries, corners, device, batch):
     for chunk in zs.batched(zip(photos(data, queries), corners), max(1, batch // n_sets)):
         crops = [zs.straighten(photo, c) for photo, sets in chunk for c in sets]
         for s, gallery in galleries.items():
-            x = zs.crop_similarities(model, crops, gallery, device, batch, [POOL])[POOL]
+            x = zs.crop_similarities(model, crops, gallery, device, batch, [pool])[pool]
             sims[s].append(x.reshape(len(chunk), n_sets, -1).transpose(0, 1))
         done += len(chunk)
         print(f"\r{done} of {len(queries)} photos, {n_sets} corner sets each", end="", flush=True)
@@ -310,7 +310,7 @@ def tolerance_report(queries, cards, sims, sizes):
     return result
 
 
-def corner_report(queries, found):
+def corner_report(queries, found, parts=None):
     """How often a detector finds the main card and, when it does, its corner error over the 4 corners."""
     ok = found_mask(queries, found)
     errors = np.full((len(queries), 4), np.nan)
@@ -333,7 +333,7 @@ def corner_report(queries, found):
             },
         }
 
-    return {n: row(p) for n, p in nr.splits(queries).items()}
+    return {n: row(p) for n, p in (parts or nr.splits(queries)).items()}
 
 
 def found_mask(queries, found):
@@ -461,7 +461,7 @@ def main():
                 found, extra = ps.load_results(saved, a.data, queries)
                 seconds = extra["seconds"]
             else:
-                found, seconds = detect_all(name, a.data, queries, device)
+                found, seconds = detect_all(DETECTORS[name](device), a.data, queries)
                 ps.save_results(saved, hashes, found, seconds=seconds)
             detections[name] = found
             corners = corner_report(queries, found)

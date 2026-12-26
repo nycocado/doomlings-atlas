@@ -1,5 +1,6 @@
-# Lints the recognition test in tools/recognition and tests how it loads photos and saved results. The recognition test
-# itself needs the synthetic photos and model weights, so CI doesn't run it.
+# Lints the recognition test in tools/recognition and tests how it loads photos and saved results, how it splits the photos
+# to train on, and a tiny training on drawn cards. The measurements and the real training need the synthetic photos and
+# model weights, so CI doesn't run them.
 name: Recognition
 
 on:
@@ -29,7 +30,10 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - run: pip install -r requirements-lint.txt -r requirements-test.txt
+      # The CPU builds of torch, without the CUDA libraries.
+      - run: >-
+          pip install -r requirements-lint.txt -r requirements-test.txt
+          --extra-index-url https://download.pytorch.org/whl/cpu
       - run: ruff check --output-format github .
       - run: ruff format --check .
       - run: python -m unittest discover -s tests
