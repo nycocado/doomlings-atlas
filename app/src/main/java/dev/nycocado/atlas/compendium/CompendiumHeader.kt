@@ -96,7 +96,7 @@ internal fun Header(
                 { titleHeight = it },
                 Modifier.fillMaxWidth(),
                 title = { HeaderTitle() },
-                search = { SearchField(search, Modifier.onFocusChanged { onSearchFocusChange(it.isFocused) }) },
+                search = { SearchField(search, Modifier.onFocusChanged { onSearchFocusChange(it.hasFocus) }) },
                 about = { InfoButton(showAbout, onAboutClick) },
             )
         }
