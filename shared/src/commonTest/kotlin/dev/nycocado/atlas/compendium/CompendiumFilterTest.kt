@@ -423,6 +423,34 @@ class CompendiumFilterTest {
     }
 
     @Test
+    fun aNameTypedJoinedRanksAsTheNameItself() {
+        val cards = listOf(trait("Tar Snap-Trap"), trait("Snap-Trap"), trait("Snap-Trapper"), trait("Oversnap Trap"))
+        val inOrder = listOf("Snap-Trap", "Snap-Trapper", "Tar Snap-Trap", "Oversnap Trap")
+        assertEquals(inOrder, found(cards, "snaptrap"))
+        assertEquals(listOf("Snap-Trap", "Snap-Trapper"), found(cards, "snap-trap").take(2))
+    }
+
+    @Test
+    fun aNameIsLookedForJoinedFromFourCharacters() {
+        val cards = listOf(trait("Hand-Wing"))
+        assertEquals(cards.map { it.name }, found(cards, "ndwi"))
+        assertEquals(emptyList(), found(cards, "dwi"))
+        assertEquals(emptyList(), found(cards, "d-wi g"))
+    }
+
+    @Test
+    fun anAmpersandIsNotSkippedInAJoinedName() {
+        val cards = listOf(trait("Fortune & Glory"))
+        assertEquals(listOf("Fortune & Glory"), found(cards, "fortune&glory"))
+        assertEquals(emptyList(), found(cards, "fortuneglory"))
+    }
+
+    @Test
+    fun aJoinedNameIsNotLookedForInTheEffect() {
+        assertEquals(emptyList(), found(listOf(trait("Aaa", effect = "Draw two cards.")), "twocards"))
+    }
+
+    @Test
     fun numbersMatchExactly() {
         val cards = listOf(trait("Aaa", effect = "Draw 12 cards."))
         assertEquals(listOf("Aaa"), found(cards, "12 cards"))

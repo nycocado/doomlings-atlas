@@ -87,4 +87,16 @@ class SearchDataTest {
 
         assertEquals(start + wordStart, names("pro").take(8))
     }
+
+    @Test
+    fun aCompoundNameIsFoundTypedAsOneWord() {
+        assertEquals("Hand-Wing", names("handwing").first())
+        assertEquals("Snap-Trap", names("snaptrap").first())
+        assertEquals("T.O.M. Four", names("tomfour", kind = CardKind.Trinket).first())
+        // "Chifre Arco-Íris", "Queratina Arco-Íris", "Magia do Arco-Íris", "Placas Arco-Íris".
+        assertEquals(
+            listOf("Rainbow Horn", "Rainbow Keratin", "Rainbow Magic", "Rainbow Scutes"),
+            names("arcoiris", CardLanguage.Portuguese),
+        )
+    }
 }

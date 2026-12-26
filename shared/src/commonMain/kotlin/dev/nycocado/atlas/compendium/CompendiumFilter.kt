@@ -96,9 +96,12 @@ private class SearchQuery(
     private val substring = substringRegex(text)
     private val words = words(text)
 
+    // Handwing for Hand-Wing. Shorter ones would match across the words of too many names.
+    private val joined = joined(text).takeIf { it.length >= 4 }?.let(::substringRegex)
+
     fun rank(face: CardFace): MatchRank? {
         val name = face.name?.let(::normalize)
-        name?.let { rankInName(substring, it) }?.let { return it }
+        name?.let(::rankInName)?.let { return it }
         val texts = face.searchable.map(::normalize)
         if (texts.any { substring.containsMatchIn(it) }) return MatchRank.Exact
         if (words.isEmpty()) return null
@@ -114,21 +117,38 @@ private class SearchQuery(
             else -> null
         }
     }
+
+    private fun rankInName(name: String): MatchRank? {
+        val wordStarts = wordRegex.findAll(name).map { it.range.first }.toSet()
+        return listOfNotNull(
+            rankInName(substring, name, wordStarts),
+            joined?.let { query ->
+                rankInName(query, joined(name), wordStarts.map { joined(name.take(it)).length }.toSet())
+            },
+        ).minOrNull()
+    }
 }
 
 private fun rankInName(
     query: Regex,
     name: String,
+    // Where the words of the name start.
+    wordStarts: Set<Int>,
 ): MatchRank? {
     val found = query.findAll(name).map { it.range }.toList()
     return when {
         found.isEmpty() -> null
         name.indices in found -> MatchRank.WholeName
         found.any { it.first == 0 } -> MatchRank.NameStart
-        found.any { !name[it.first - 1].isLetterOrDigit() } -> MatchRank.NameWordStart
+        found.any { it.first in wordStarts } -> MatchRank.NameWordStart
         else -> MatchRank.InsideName
     }
 }
+
+private val joiners = Regex("[\\s.-]+")
+
+// "&" stays: it stands for a word.
+private fun joined(text: String) = text.replace(joiners, "")
 
 // A number at either end of the query doesn't match inside a longer number.
 private fun substringRegex(query: String) =
