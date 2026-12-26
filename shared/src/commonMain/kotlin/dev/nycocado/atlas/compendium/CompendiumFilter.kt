@@ -39,7 +39,7 @@ fun CompendiumFilter.toggleColor(color: CardColor?): CompendiumFilter =
 // translation. The list runs in the order of MatchRank, then by printed name, with the cards found only in a translation
 // that isn't the card language's after all the others (ADR 0016). Gene Pools, which print no name, stay in data order
 // and leave the list with any query.
-fun List<Card>.filterCompendium(
+internal fun List<Card>.filterCompendium(
     filter: CompendiumFilter,
     translations: CardTranslations = CardTranslations(),
     language: CardLanguage = CardLanguage.English,

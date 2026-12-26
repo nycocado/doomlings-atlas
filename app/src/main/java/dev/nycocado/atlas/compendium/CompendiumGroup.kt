@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -79,7 +78,7 @@ internal fun GroupStack(
         tilt,
         onClick,
         stringResource(R.string.card_group_expand),
-        modifier.padding(CardMargin),
+        modifier,
     )
 }
 

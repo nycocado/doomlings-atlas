@@ -1,0 +1,318 @@
+package dev.nycocado.atlas.compendium
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clipScrollableContainer
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import dev.nycocado.atlas.R
+import dev.nycocado.atlas.card.Card
+import dev.nycocado.atlas.card.CardKind
+import dev.nycocado.atlas.card.face
+import dev.nycocado.atlas.ui.component.CardThumb
+import dev.nycocado.atlas.ui.component.HeaderCollapse
+import dev.nycocado.atlas.ui.component.colorName
+import dev.nycocado.atlas.ui.component.pointsText
+import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
+import dev.nycocado.atlas.ui.component.shownName
+import dev.nycocado.atlas.ui.theme.AtlasTheme
+import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.MaxWidth
+import dev.nycocado.atlas.ui.theme.Motion
+import dev.nycocado.atlas.ui.theme.Space
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
+
+// What a CardBrowser shows now, and the way to change it: CardBrowserViewModel.browsing().
+internal class CardBrowsing(
+    val filter: CompendiumFilter,
+    // null until the cards load.
+    val results: SearchResults?,
+    val onFilterChange: ((CompendiumFilter) -> CompendiumFilter) -> Unit,
+    val onGroupToggle: (String) -> Unit,
+)
+
+// What the browser lends to the screen around its list.
+internal class CardBrowserScope(
+    // For the header's SearchField.
+    val search: TextFieldState,
+    // For the header, which closes as the list scrolls.
+    val collapse: HeaderCollapse,
+    val backToStart: () -> Unit,
+)
+
+// Cards to look through, filling the screen under its header. The browser owns the search, the open card groups, the
+// place in the list, the columns, what it says when nothing is found and when the keyboard goes; the screen gives the
+// cards (browsing) and what a tap on one does.
+@Composable
+internal fun CardBrowser(
+    browsing: CardBrowsing,
+    onCardClick: (Card) -> Unit,
+    header: @Composable CardBrowserScope.() -> Unit,
+    // Scrolls with the cards, above everything. It can come and go, and moves nothing the player sees further down.
+    banner: (@Composable () -> Unit)? = null,
+    // Scrolls with the cards, right above them.
+    filters: @Composable () -> Unit = {},
+    // Where the list goes under the header, with what sits beside or below it.
+    body: @Composable CardBrowserScope.(list: @Composable () -> Unit) -> Unit = { it() },
+    collapsedAtStart: Float = 0f,
+) {
+    val results = browsing.results
+    // The text lives here, in Compose state, so no character typed waits for the ViewModel's round trip; the ViewModel
+    // only receives it.
+    val search = rememberTextFieldState(browsing.filter.query)
+    val onFilterChange by rememberUpdatedState(browsing.onFilterChange)
+    LaunchedEffect(search) {
+        snapshotFlow { search.text.toString() }.collect {
+            onFilterChange { filter -> if (filter.query == it) filter else filter.copy(query = it) }
+        }
+    }
+    val grid = rememberLazyGridState()
+    val collapse = rememberHeaderCollapse(grid, loaded = results != null, collapsedAtStart)
+    // The list comes back to a place down its cards. Seen once: scrolling while the cards load doesn't count.
+    val restoredPlace = remember(grid) { grid.firstVisibleItemIndex > 0 || grid.firstVisibleItemScrollOffset > 0 }
+    val scope = rememberCoroutineScope()
+    // A text field keeps focus until something takes it, so the search lets go when the player moves on: tapping
+    // outside it, scrolling the list or opening a card.
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(grid) {
+        snapshotFlow { grid.isScrollInProgress }.filter { it }.collect { focusManager.clearFocus() }
+    }
+    // The results of a new search start at the best match. Once they arrive, not as the player types, and with a jump: an
+    // animated scroll would count as the player's and close the keyboard. The search answered last is saved with the
+    // grid's place, so coming back to a search doesn't count as a new one.
+    var answered by rememberSaveable { mutableStateOf(browsing.filter.query) }
+    SideEffect {
+        if (results != null && results.filter.query != answered) {
+            answered = results.filter.query
+            grid.requestScrollToItem(0)
+            scope.launch { collapse.expand() }
+        }
+    }
+    // The list's place can be down the banner. Once the banner is gone, or not back yet in a list that is, the same place would
+    // be down the filters: the list goes to its start instead. Further down, the banner moves nothing.
+    var hadBanner by remember { mutableStateOf(true) }
+    SideEffect {
+        if (results == null) return@SideEffect
+        if (hadBanner && banner == null && grid.firstVisibleItemIndex == 0) grid.requestScrollToItem(0)
+        hadBanner = banner != null
+    }
+    val lent =
+        remember(search, collapse, grid) {
+            CardBrowserScope(search, collapse) {
+                scope.launch { grid.animateScrollToItem(0) }
+                scope.launch { collapse.expand() }
+            }
+        }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(AtlasTheme.colors.surface)
+            .nestedScroll(collapse)
+            .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } },
+    ) {
+        lent.header()
+        Box(Modifier.weight(1f).fillMaxWidth(), propagateMinConstraints = true) {
+            lent.body {
+                Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
+                    // Until the cards load there are only the filters to draw, and a grid with just them would lose the place
+                    // it comes back to.
+                    if (results != null || !restoredPlace) {
+                        CardGrid(
+                            results,
+                            grid,
+                            onCardClick = {
+                                focusManager.clearFocus()
+                                onCardClick(it)
+                            },
+                            onGroupToggle = {
+                                focusManager.clearFocus()
+                                browsing.onGroupToggle(it)
+                            },
+                            banner,
+                            filters,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CardGrid(
+    results: SearchResults?,
+    grid: LazyGridState,
+    onCardClick: (Card) -> Unit,
+    onGroupToggle: (String) -> Unit,
+    banner: (@Composable () -> Unit)?,
+    filters: @Composable () -> Unit,
+) = LazyVerticalGrid(
+    state = grid,
+    columns = GridCells.Adaptive(CellMinWidth),
+    // The grid's own clip leaves out the items fading out after a filter.
+    modifier = Modifier.widthIn(max = MaxWidth.wide).fillMaxSize().clipScrollableContainer(Orientation.Vertical),
+    contentPadding =
+        PaddingValues(
+            start = GridSidePadding,
+            end = GridSidePadding,
+            // The banner's item always takes the gap below it.
+            top = Space.s4 - CellGapDown,
+            bottom = Space.s5 - CardMargin,
+        ),
+    horizontalArrangement = Arrangement.spacedBy(CellGapAcross),
+    verticalArrangement = Arrangement.spacedBy(CellGapDown),
+) {
+    // Always there, empty with no banner: the grid keeps its first visible item in place, so an item of its own arriving
+    // after the list showed would land out of sight.
+    item("banner", span = { GridItemSpan(maxLineSpan) }) {
+        if (banner != null) {
+            Box(
+                Modifier.padding(
+                    start = CardMargin,
+                    end = CardMargin,
+                    top = CellGapDown,
+                    bottom = Space.s4 - CellGapDown,
+                ),
+                propagateMinConstraints = true,
+            ) { banner() }
+        }
+    }
+    fullWidth("filters") { filters() }
+    if (results != null && results.cells.isEmpty()) {
+        fullWidth("empty") { NothingFound(results) }
+    }
+    items(results?.cells.orEmpty(), key = { it.gridKey }) { cell ->
+        val modifier = Modifier.animateItem(Motion.spec(), Motion.spec(), Motion.spec())
+        when (cell) {
+            is GridCell.Single -> {
+                BrowserCard(cell.card, tiltAt(cell.index), { onCardClick(cell.card) }, modifier)
+            }
+
+            is GridCell.Stack -> {
+                GroupStack(cell, tiltAt(cell.index), { onGroupToggle(cell.name) }, modifier.padding(CardMargin))
+            }
+
+            is GridCell.Collapse -> {
+                GroupCollapse(cell, { onGroupToggle(cell.name) }, modifier.padding(CardMargin))
+            }
+
+            is GridCell.Variant -> {
+                BrowserCard(cell.card, tiltAt(cell.position - 1), { onCardClick(cell.card) }, modifier, cell)
+            }
+        }
+    }
+}
+
+private fun LazyGridScope.fullWidth(
+    key: String,
+    content: @Composable () -> Unit,
+) = item(key = key, span = { GridItemSpan(maxLineSpan) }) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .animateItem(Motion.spec(), placementSpec = null, Motion.spec())
+            .padding(start = CardMargin, end = CardMargin, bottom = CardMargin),
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun NothingFound(results: SearchResults) {
+    val message = stringResource(results.filter.noResults)
+    BasicText(
+        if (results.foundWithoutFilters) {
+            "$message ${stringResource(R.string.found_without_filters)}"
+        } else {
+            message
+        },
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = Space.s6)
+            // Read out as it appears, since the search field keeps the focus.
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        style = AtlasTypography.bodyMd.copy(color = AtlasTheme.colors.onSurfaceVariant, textAlign = TextAlign.Center),
+    )
+}
+
+// Says where the search looked. With nothing typed only the filters can leave the list empty, and only the list of traits:
+// a set with no card of a kind doesn't offer it.
+private val CompendiumFilter.noResults: Int
+    @StringRes get() =
+        if (query.isBlank()) {
+            R.string.no_results_filters
+        } else {
+            when (kind) {
+                CardKind.Trait -> R.string.no_results_traits
+                CardKind.Age -> R.string.no_results_ages
+                CardKind.Catastrophe -> R.string.no_results_catastrophes
+                CardKind.GenePool -> R.string.no_results_gene_pools
+                CardKind.MeaningOfLife -> R.string.no_results_meanings_of_life
+                CardKind.Treasure -> R.string.no_results_treasures
+                CardKind.Trinket -> R.string.no_results_trinkets
+                CardKind.Merchant -> R.string.no_results_merchants
+            }
+        }
+
+@Composable
+private fun BrowserCard(
+    card: Card,
+    tilt: Float,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    variant: GridCell.Variant? = null,
+) {
+    val face = card.face()
+    val name = card.shownName()
+    val description =
+        buildList {
+            add(name)
+            face.colors.forEach { add(stringResource(colorName(it))) }
+            face.faceValue?.let { add(LocalResources.current.pointsText(it)) }
+        }.joinToString(", ").let { described ->
+            variant?.let { stringResource(R.string.card_variant_position, described, it.position, it.count) }
+                ?: described
+        }
+    CardThumb(card.image, name, face.colors, description, tilt, onClick, modifier.padding(CardMargin))
+}
