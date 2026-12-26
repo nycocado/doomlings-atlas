@@ -1,0 +1,183 @@
+package dev.nycocado.atlas
+
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import dagger.hilt.android.testing.HiltAndroidTest
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+private const val SIDEWAYS = "w800dp-h360dp-land-xhdpi"
+private const val SMALL_SIDEWAYS = "w640dp-h360dp-land-xhdpi"
+private const val SHORT = "w711dp-h320dp-land-xhdpi"
+private const val TABLET = "w1280dp-h800dp-xhdpi"
+
+// The dock is one for both tabs, so it has the same items in the same place under each.
+@HiltAndroidTest
+class DockPlaceTest : ScoreBehaviorTest() {
+    private val names =
+        listOf(R.string.dock_cards, R.string.dock_score).map { string(it) } +
+            listOf(R.string.dock_scanner, R.string.dock_tutorial).map {
+                context.getString(R.string.coming_soon, string(it))
+            }
+
+    // Each of the dock's items that shows, by what TalkBack says of it.
+    private fun dock(): Map<String, Rect> =
+        compose
+            .onAllNodes(
+                SemanticsMatcher("is in the dock") { node ->
+                    node.config
+                        .getOrNull(SemanticsProperties.ContentDescription)
+                        .orEmpty()
+                        .any { it in names }
+                },
+            ).fetchSemanticsNodes()
+            .associate { it.config[SemanticsProperties.ContentDescription].single() to it.boundsInWindow }
+
+    // Only their place: which tab is on changes the width of the bar's items.
+    private fun Map<String, Rect>.places() = mapValues { (_, item) -> item.top to item.bottom }
+
+    private fun sameInBothTabs() {
+        val inCards = dock()
+        button(R.string.dock_score).performClick()
+        compose.waitForIdle()
+
+        assertEquals(inCards.places(), dock().places())
+        assertEquals(inCards.values.minOf { it.left }, dock().values.minOf { it.left })
+    }
+
+    @Test
+    fun onAPhone() {
+        showBars(NavigationBarSide.Below)
+        launchPastNotice()
+
+        // The bar's items spread by the width of the open label, so only the height counts.
+        val inCards = dock()
+        button(R.string.dock_score).performClick()
+        compose.waitForIdle()
+        assertEquals(inCards.places(), dock().places())
+    }
+
+    @Test
+    @Config(qualifiers = SIDEWAYS)
+    fun onAPhoneOnItsSide() {
+        showBars(NavigationBarSide.Right)
+        launchPastNotice()
+
+        sameInBothTabs()
+    }
+
+    @Test
+    @Config(qualifiers = SMALL_SIDEWAYS)
+    fun onAPhoneOnItsSideWithTheBarAtTheLeft() {
+        showBars(NavigationBarSide.Left)
+        launchPastNotice()
+
+        sameInBothTabs()
+    }
+
+    @Test
+    @Config(qualifiers = SHORT)
+    fun onAWindowTooShortForTheWholeDock() {
+        showBars(NavigationBarSide.Below)
+        launchPastNotice()
+
+        sameInBothTabs()
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun onAWideWindow() {
+        showBars(NavigationBarSide.Below)
+        launchPastNotice()
+
+        sameInBothTabs()
+    }
+
+    @Test
+    @Config(qualifiers = SIDEWAYS)
+    fun withLargeText() {
+        RuntimeEnvironment.setFontScale(2f)
+        launchPastNotice()
+
+        sameInBothTabs()
+    }
+
+    // The Score tab's header closes over its game; the compendium's doesn't beside the rail.
+    @Test
+    @Config(qualifiers = SIDEWAYS)
+    fun theRailStaysAsTheHeaderCloses() {
+        launchPastNotice()
+        val inCards = dock()
+        button(R.string.dock_score).performClick()
+
+        compose.onNode(scrollingList).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }
+        compose.waitForIdle()
+
+        assertEquals(inCards.places(), dock().places())
+    }
+
+    // The rail
+
+    // Each with its 48dp, one below the other, with at least 4dp of the rail around them and 4 around the rail.
+    private fun assertWhole(
+        count: Int,
+        navigationBar: Dp = 0.dp,
+    ) = with(compose.density) {
+        val items = dock().values.sortedBy { it.top }
+        assertEquals(count, items.size)
+        items.forEach {
+            assertEquals(48.dp.toPx(), it.height, 1f)
+            assertEquals(48.dp.toPx(), it.width, 1f)
+        }
+        items.zipWithNext { above, below -> assert(above.bottom <= below.top) }
+        // The sunset band ends the header: 16dp below the search's 52, a gap of 6 and its own 14.
+        val header =
+            compose
+                .onNode(hasSetTextAction())
+                .fetchSemanticsNode()
+                .boundsInWindow.bottom + 36.dp.toPx()
+        assert(items.first().top >= header + 8.dp.toPx())
+        val end = context.resources.displayMetrics.heightPixels - navigationBar.toPx()
+        assert(items.last().bottom <= end - 8.dp.toPx())
+    }
+
+    @Test
+    @Config(qualifiers = SIDEWAYS)
+    fun fourItemsAreWholeOnAPhoneOnItsSide() {
+        showBars(NavigationBarSide.Left)
+        launchPastNotice()
+
+        assertWhole(4)
+    }
+
+    @Test
+    @Config(qualifiers = SHORT)
+    fun whatIsComingSoonLeavesARailWithoutRoomForIt() {
+        showBars(NavigationBarSide.Below)
+        launchPastNotice()
+
+        assertWhole(2, navigationBar = 48.dp)
+        assertEquals(names.take(2).toSet(), dock().keys)
+    }
+
+    // The header grows with the text, and the room is what it leaves.
+    @Test
+    @Config(qualifiers = SMALL_SIDEWAYS)
+    fun whatIsComingSoonLeavesARailUnderATallHeader() {
+        RuntimeEnvironment.setFontScale(2f)
+        showBars(NavigationBarSide.Below)
+        launchPastNotice()
+
+        assertWhole(2, navigationBar = 48.dp)
+    }
+}

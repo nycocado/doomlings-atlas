@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
@@ -100,6 +101,7 @@ import dev.nycocado.atlas.ui.component.NoCreatures
 import dev.nycocado.atlas.ui.component.PlayerDiscsPreview
 import dev.nycocado.atlas.ui.component.PlayerTokenPreview
 import dev.nycocado.atlas.ui.component.RoundButtonPreview
+import dev.nycocado.atlas.ui.component.ScreenFramePreview
 import dev.nycocado.atlas.ui.component.SunsetBandPreview
 import dev.nycocado.atlas.ui.component.TitleHeaderPreview
 import dev.nycocado.atlas.ui.component.TraitGlyphPreview
@@ -119,20 +121,31 @@ private const val SHORT = "spec:width=411dp,height=640dp,dpi=420"
 @Preview(name = "Dark", device = SHORT, uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL)
 annotation class ShortWindowPreviews
 
-// Android's status bar without its icons, which a preview has no place for: its parent view answers for the window.
+// Android's bars without what they show, which a preview has no place for: its parent view answers for the window.
 @Composable
-private fun UnderStatusBar(content: @Composable () -> Unit) {
+private fun UnderBars(
+    status: Dp,
+    navigation: Dp,
+    content: @Composable () -> Unit,
+) {
     val view = LocalView.current
-    val height = with(LocalDensity.current) { 28.dp.roundToPx() }
+    val (above, below) = with(LocalDensity.current) { status.roundToPx() to navigation.roundToPx() }
     SideEffect {
-        val type = WindowInsetsCompat.Type.statusBars()
-        val bar = WindowInsetsCompat.Builder().setInsets(type, Insets.of(0, height, 0, 0)).build()
+        val bars =
+            WindowInsetsCompat
+                .Builder()
+                .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, above, 0, 0))
+                .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, below))
+                .build()
         val parent = view.parent as View
-        ViewCompat.setOnApplyWindowInsetsListener(parent) { _, _ -> bar }
-        ViewCompat.dispatchApplyWindowInsets(parent, bar)
+        ViewCompat.setOnApplyWindowInsetsListener(parent) { _, _ -> bars }
+        ViewCompat.dispatchApplyWindowInsets(parent, bars)
     }
     content()
 }
+
+@Composable
+private fun UnderStatusBar(content: @Composable () -> Unit) = UnderBars(28.dp, 0.dp, content)
 
 @PreviewTest
 @PreviewLightDark
@@ -342,6 +355,47 @@ fun PlayerFormEditFontScale200Screenshot() = NoCreatures { PlayerFormEditPreview
 @Preview(fontScale = 2f)
 @Composable
 fun CatastrophePickerFontScale200Screenshot() = NoCreatures { CatastrophePickerPreview() }
+
+// Phones on their side with Android's gesture bar, which leave the rail just the room it needs at the least.
+@Preview(name = "Light", device = "spec:width=800dp,height=360dp,dpi=320", locale = "pt")
+@Preview(
+    name = "Dark",
+    device = "spec:width=800dp,height=360dp,dpi=320",
+    locale = "pt",
+    uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL,
+)
+annotation class ShortRailPreviews
+
+// And too little for what is coming soon.
+@Preview(name = "Light", device = "spec:width=711dp,height=320dp,dpi=320", locale = "pt")
+@Preview(
+    name = "Dark",
+    device = "spec:width=711dp,height=320dp,dpi=320",
+    locale = "pt",
+    uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL,
+)
+annotation class ShortestRailPreviews
+
+@PreviewTest
+@ShortRailPreviews
+@Composable
+fun CompendiumShortRailScreenshot() = UnderBars(28.dp, 24.dp) { CompendiumPreview() }
+
+@PreviewTest
+@ShortestRailPreviews
+@Composable
+fun CompendiumShortestRailScreenshot() = UnderBars(28.dp, 24.dp) { CompendiumPreview() }
+
+@PreviewTest
+@ShortRailPreviews
+@Composable
+fun ScoreHomeShortRailScreenshot() = NoCreatures { UnderBars(28.dp, 24.dp) { ScoreHomeSummaryPreview() } }
+
+@PreviewTest
+@PreviewLightDark
+@SmallWindowPreviews
+@Composable
+fun ScreenFrameScreenshot() = ScreenFramePreview()
 
 @PreviewTest
 @PreviewLightDark

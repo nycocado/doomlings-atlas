@@ -86,6 +86,7 @@ internal fun TitleHeader(
     eyebrow: String? = null,
     onBack: (() -> Unit)? = null,
     collapse: HeaderCollapse = remember { HeaderCollapse() },
+    titleRow: Dp = Sizes.touchTarget,
     // Between what stays and the band, gone with it.
     bandGap: Dp = 0.dp,
     bars: WindowInsets = WindowInsets.androidBars,
@@ -111,7 +112,7 @@ internal fun TitleHeader(
                 if (onBack != null) {
                     RoundButton(R.drawable.ic_back, R.string.back, onBack, style = RoundButtonStyle.OnHeader)
                 }
-                Column(Modifier.heightIn(min = Sizes.touchTarget), verticalArrangement = Arrangement.Center) {
+                Column(Modifier.heightIn(min = titleRow), verticalArrangement = Arrangement.Center) {
                     if (eyebrow != null) {
                         BasicText(
                             eyebrow.uppercase(),

@@ -200,7 +200,7 @@ internal fun SearchField(
         decorator = { field ->
             Row(
                 Modifier
-                    .heightIn(min = 52.dp)
+                    .heightIn(min = Sizes.searchField)
                     .sticker(CircleShape, theme.surfaceSticker, theme.outline)
                     .padding(horizontal = Space.s4),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),

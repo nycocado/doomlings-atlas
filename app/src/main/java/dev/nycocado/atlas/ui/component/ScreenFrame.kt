@@ -14,13 +14,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import dev.nycocado.atlas.ui.theme.AtlasTheme
+import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
 
@@ -63,13 +70,16 @@ internal fun ScreenFrame(
     dock: FrameDock? = null,
     content: @Composable FrameScope.() -> Unit,
 ) = ScreenFrame(
-    header = { _, bars ->
+    header = { rail, bars ->
+        // Beside a rail, as tall as the compendium's, with its search in the title row: a rail sits by the height of the
+        // header above it, and it is the same rail under both.
         TitleHeader(
             title,
             eyebrow = eyebrow,
             onBack = onBack,
             collapse = collapse,
-            bandGap = bandGap,
+            titleRow = if (rail) Sizes.searchField else Sizes.touchTarget,
+            bandGap = if (rail) HeaderBandGap else bandGap,
             bars = bars,
             below = stays,
         )
@@ -97,12 +107,10 @@ internal fun ScreenFrame(
         // Nothing sits below a rail, so it keeps clear of the navigation bar itself.
         Row(Modifier.weight(1f).windowInsetsPadding(if (rail) sidesAndBelow else sides)) {
             if (dock != null && rail) {
-                Box(
-                    Modifier
-                        .fillMaxHeight()
-                        .padding(start = Space.s5, end = Space.s4, top = Space.s4, bottom = Space.s4),
+                BoxWithConstraints(
+                    Modifier.belowOpenHeader(collapse).fillMaxHeight().padding(start = Space.s5, end = Space.s4),
                     Alignment.Center,
-                ) { dock.Dock(rail = true) }
+                ) { dock.Dock(railRoom = maxHeight) }
             }
             Box(Modifier.weight(1f).fillMaxHeight(), propagateMinConstraints = true) {
                 FrameScope(
@@ -114,7 +122,7 @@ internal fun ScreenFrame(
         if (dock != null && !rail) {
             Box(Modifier.fillMaxWidth().windowInsetsPadding(sidesAndBelow), Alignment.Center) {
                 dock.Dock(
-                    rail = false,
+                    railRoom = null,
                     Modifier.padding(start = Space.s4, end = Space.s4, top = Space.s3, bottom = Space.s4),
                 )
             }
@@ -124,6 +132,35 @@ internal fun ScreenFrame(
 
 @Composable
 private fun FrameDock.Dock(
-    rail: Boolean,
+    railRoom: Dp?,
     modifier: Modifier = Modifier,
-) = Dock(highlight, onCardsClick, onScoreClick, modifier, vertical = rail)
+) = Dock(highlight, onCardsClick, onScoreClick, modifier, railRoom)
+
+// The room under the header when it is open, so the rail stays in its place as the header closes.
+private fun Modifier.belowOpenHeader(collapse: HeaderCollapse) =
+    layout { measurable, constraints ->
+        val given = collapse.given
+        val placeable = measurable.measure(constraints.offset(vertical = -given))
+        layout(placeable.width, placeable.height + given) { placeable.place(0, given) }
+    }
+
+@PreviewLightDark
+@Composable
+internal fun ScreenFramePreview() =
+    AtlasTheme {
+        val scroll = rememberScrollState()
+        ScreenFrame(
+            "Title",
+            rememberHeaderCollapse(scroll, loaded = true),
+            onBack = {},
+            dock = FrameDock(0f, {}, {}),
+        ) {
+            Box(Modifier.verticalScroll(scroll)) {
+                BasicText(
+                    "The content of the screen",
+                    Modifier.padding(Space.s5),
+                    style = AtlasTypography.bodyMd.copy(color = AtlasTheme.colors.onSurface),
+                )
+            }
+        }
+    }
