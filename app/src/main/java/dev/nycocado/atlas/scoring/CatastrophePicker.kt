@@ -27,9 +27,6 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
@@ -69,6 +66,7 @@ import dev.nycocado.atlas.ui.theme.Stroke
 fun CatastrophePickerScreen(
     viewModel: GameViewModel,
     slot: Int,
+    inUse: () -> Boolean,
     onBack: () -> Unit,
 ) {
     val game by viewModel.game.collectAsStateWithLifecycle()
@@ -82,15 +80,13 @@ fun CatastrophePickerScreen(
             .orEmpty()
             .filterIsInstance<Catastrophe>()
             .map { it.named(cards) }
-    // The screen leaves after a pick; a second tap while it fades out must not replace the first.
-    var picked by remember { mutableStateOf(false) }
     CatastrophePicker(
         slot,
         shown,
         game?.catastrophes.orEmpty(),
         onPick = {
-            if (!picked) {
-                picked = true
+            // The screen leaves after a pick or back: a tap while it does must not pick another.
+            if (inUse()) {
                 viewModel.pickCatastrophe(slot, it)
                 onBack()
             }

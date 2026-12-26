@@ -80,6 +80,8 @@ internal fun Filters(
     filter: CompendiumFilter,
     kinds: List<CardKind>,
     sets: List<CardSet>,
+    // Whether the screen may open the sheet of sets.
+    inUse: () -> Boolean = { true },
     onFilterChange: ((CompendiumFilter) -> CompendiumFilter) -> Unit,
 ) {
     val theme = AtlasTheme.colors
@@ -145,7 +147,7 @@ internal fun Filters(
             }
             // No set to offer while the cards load.
             if (sets.isNotEmpty()) {
-                SetsChip(filter.sets.size) { showSets = true }
+                SetsChip(filter.sets.size) { if (inUse()) showSets = true }
             }
         }
     }

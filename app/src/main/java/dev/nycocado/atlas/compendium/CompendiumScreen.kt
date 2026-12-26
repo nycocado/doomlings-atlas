@@ -98,7 +98,11 @@ fun CompendiumScreen(
     updateState: UpdateState,
     onInstallUpdate: () -> Unit,
     onDismissUpdate: () -> Unit,
+    // Brings the cards back when the other tab is over them; false when they are already there.
+    onShowCards: () -> Boolean,
     onScoreClick: (() -> Unit)?,
+    // A screen that is leaving opens no sheet.
+    inUse: () -> Boolean,
     dockHighlight: Float = 0f,
 ) {
     val filter by viewModel.filter.collectAsStateWithLifecycle()
@@ -119,7 +123,9 @@ fun CompendiumScreen(
         onDismissUpdate = onDismissUpdate,
         kinds = kinds,
         sets = cards.library.setsToChoose,
+        onShowCards = onShowCards,
         onScoreClick = onScoreClick,
+        inUse = inUse,
         dockHighlight = dockHighlight,
     )
 }
@@ -141,7 +147,9 @@ fun CompendiumContent(
     onDismissUpdate: () -> Unit = {},
     kinds: List<CardKind> = CardKind.entries,
     sets: List<CardSet> = emptyList(),
+    onShowCards: () -> Boolean = { false },
     onScoreClick: (() -> Unit)? = {},
+    inUse: () -> Boolean = { true },
     dockHighlight: Float = 0f,
 ) {
     val theme = AtlasTheme.colors
@@ -194,8 +202,10 @@ fun CompendiumContent(
     }
     // Tapping the current destination goes back to the top of the list.
     val onCardsClick: () -> Unit = {
-        scope.launch { grid.animateScrollToItem(0) }
-        scope.launch { collapse.expand() }
+        if (!onShowCards()) {
+            scope.launch { grid.animateScrollToItem(0) }
+            scope.launch { collapse.expand() }
+        }
     }
     BoxWithConstraints {
         // Decided by the compendium's own width, not the window's: beside a card on a foldable or a small tablet it
@@ -256,7 +266,7 @@ fun CompendiumContent(
                                 )
                             }
                         }
-                        fullWidth("filters") { Filters(filter, kinds, sets, onFilterChange) }
+                        fullWidth("filters") { Filters(filter, kinds, sets, inUse, onFilterChange) }
                         if (results?.cells?.isEmpty() == true) {
                             fullWidth("empty") {
                                 BasicText(

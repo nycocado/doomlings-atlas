@@ -1,0 +1,202 @@
+package dev.nycocado.atlas
+
+import androidx.activity.BackEventCompat
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performFirstLinkClick
+import androidx.compose.ui.test.performSemanticsAction
+import dagger.hilt.android.testing.HiltAndroidTest
+import org.junit.Test
+
+// While one screen gives way to another both are there, and only the one the player is going to may act. Card names come
+// from assets/doomlings/classic/cards.json.
+@HiltAndroidTest
+class LeavingScreenTest : ScoreBehaviorTest() {
+    private val vampirism get() = compose.onNode(hasText("Vampirism", substring = true))
+
+    private val newGame get() = button(R.string.new_game)
+
+    private fun openAgeOfDracula() {
+        text(R.string.kind_ages).performClick()
+        compose.onNode(hasContentDescription("Age of Dracula")).performClick()
+    }
+
+    // Lets the first act and its screen start to change, then the second one finds what is leaving.
+    private fun quickly(
+        first: () -> Unit,
+        second: () -> Unit,
+    ) {
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        first()
+        compose.mainClock.advanceTimeBy(50)
+        second()
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+    }
+
+    // As TalkBack and a keyboard press it, which reach a control another screen covers.
+    private fun SemanticsNodeInteraction.press() = performSemanticsAction(SemanticsActions.OnClick)
+
+    @Test
+    fun aCitedNameTappedTwiceNeedsOneBack() {
+        val scenario = launchPastNotice()
+        openAgeOfDracula()
+
+        quickly({ vampirism.performFirstLinkClick() }) {
+            compose.onNode(hasText("is in your trait pile", substring = true)).performFirstLinkClick()
+        }
+
+        detailOf("Vampirism").assertIsDisplayed()
+        pressBack(scenario)
+        detailOf("Age of Dracula").assertIsDisplayed()
+    }
+
+    @Test
+    fun twoSlotsTappedQuicklyOpenOnePickerAndPickingReturnsToTheGame() {
+        openScore()
+        startGame()
+
+        quickly({ slot(1).press() }, { slot(2).press() })
+
+        compose.onNodeWithContentDescription("AI Takeover").performClick()
+        text(R.string.game_title).assertIsDisplayed()
+        slot(1).assertContentDescriptionContains("AI Takeover")
+    }
+
+    @Test
+    fun aCatastropheTappedAfterGoingBackIsNotPicked() {
+        openScore()
+        startGame()
+        openPicker(1)
+
+        quickly({ button(R.string.back).press() }, { compose.onNodeWithContentDescription("AI Takeover").press() })
+
+        slot(1).assertContentDescriptionContains(string(R.string.pick_catastrophe))
+    }
+
+    @Test
+    fun aCardTappedAfterTheSwitchToTheScoreTabOpensNothing() {
+        val scenario = launchPastNotice()
+
+        quickly({ button(R.string.dock_score).performClick() }, { card("Adorable").press() })
+
+        text(R.string.unofficial_notice).assertDoesNotExist()
+        newGame.assertIsDisplayed()
+        pressBack(scenario)
+        card("Adorable").assertIsDisplayed()
+    }
+
+    @Test
+    fun aGameTappedAfterTheSwitchToTheCardsOpensNothing() {
+        openScore()
+
+        quickly({ button(R.string.dock_cards).performClick() }, { newGame.press() })
+
+        text(R.string.game_title).assertDoesNotExist()
+        card("Adorable").assertIsDisplayed()
+        button(R.string.dock_cards).assertIsSelected()
+    }
+
+    // The game slides in from the right, so the dock under it still takes taps.
+    @Test
+    fun theDockWorksFromATabThatIsLeavingForTheGame() {
+        openScore()
+
+        quickly({
+            newGame.press()
+        }, { compose.onAllNodes(hasContentDescription(string(R.string.dock_cards))).onFirst().press() })
+
+        text(R.string.game_title).assertDoesNotExist()
+        card("Adorable").assertIsDisplayed()
+        button(R.string.dock_cards).assertIsSelected()
+    }
+
+    @Test
+    fun theDockOfTheListWorksWhileTheListLeavesForTheScoreTab() {
+        launchPastNotice()
+        scrollListTo(cardNamed("Woody Stems"))
+
+        quickly({ button(R.string.dock_score).performClick() }) {
+            // The list's dock and the tab's are both there: each one has to bring the cards back.
+            compose.onAllNodes(hasContentDescription(string(R.string.dock_cards))).onFirst().press()
+        }
+
+        button(R.string.dock_cards).assertIsSelected()
+        card("Woody Stems").assertIsDisplayed()
+    }
+
+    @Test
+    fun theSetsAskedForByTheLeavingListAreNotThereOnTheWayBack() {
+        val scenario = launchPastNotice()
+        val sets = compose.onNode(hasClickAction() and hasText(string(R.string.sets_filter)))
+
+        quickly({ button(R.string.dock_score).performClick() }, { sets.press() })
+
+        button(R.string.close_sets).assertDoesNotExist()
+        pressBack(scenario)
+        card("Adorable").assertIsDisplayed()
+        button(R.string.close_sets).assertDoesNotExist()
+    }
+
+    @Test
+    fun aPlayerAskedForByTheLeavingGameIsNotThereOnTheWayBack() {
+        openScore()
+        startGame()
+
+        quickly({ slot(1).press() }, { button(R.string.add_player).press() })
+
+        nameField.assertExists()
+        button(R.string.back).performClick()
+        text(R.string.game_title).assertIsDisplayed()
+        nameField.assertDoesNotExist()
+    }
+
+    @Test
+    fun theQuestionAskedForByTheLeavingScoreTabIsNotThereOnTheWayBack() {
+        openScore()
+        startGame()
+        addPlayer("Ana", R.string.gene_pool_blue)
+        button(R.string.back).performClick()
+
+        quickly({ button(R.string.continue_game).press() }, { button(R.string.end_game).press() })
+
+        text(R.string.replace_game_question).assertDoesNotExist()
+        button(R.string.back).performClick()
+        text(R.string.replace_game_question).assertDoesNotExist()
+        token("Ana").assertExists()
+    }
+
+    @Test
+    fun goingBackByGestureToACardTheDataDoesNotHaveEndsOnTheList() {
+        val scenario = launchPastNotice()
+        openAgeOfDracula()
+        vampirism.performFirstLinkClick()
+        cardsLeftOutOfTheData += "classic/ages/age-of-dracula"
+
+        try {
+            val restored = killAndRestore(scenario)
+            detailOf("Vampirism").assertIsDisplayed()
+            restored.runOnUiThread {
+                val back = restored.onBackPressedDispatcher
+                back.dispatchOnBackStarted(BackEventCompat(0.1f, 0.5f, 0f, BackEventCompat.EDGE_LEFT))
+                back.dispatchOnBackProgressed(BackEventCompat(0.3f, 0.5f, 0.3f, BackEventCompat.EDGE_LEFT))
+            }
+            compose.waitForIdle()
+            restored.runOnUiThread { restored.onBackPressedDispatcher.onBackPressed() }
+            compose.waitForIdle()
+
+            text(R.string.search_placeholder).assertIsDisplayed()
+        } finally {
+            cardsLeftOutOfTheData.clear()
+        }
+    }
+}

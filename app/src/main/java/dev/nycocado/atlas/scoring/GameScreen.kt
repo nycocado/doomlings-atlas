@@ -113,6 +113,8 @@ fun GameScreen(
     viewModel: GameViewModel,
     onBack: () -> Unit,
     onPickCatastrophe: (slot: Int) -> Unit,
+    // A screen that is leaving opens no sheet.
+    inUse: () -> Boolean,
 ) {
     val game by viewModel.game.collectAsStateWithLifecycle()
     val cards by viewModel.cards.collectAsStateWithLifecycle()
@@ -140,6 +142,7 @@ fun GameScreen(
         },
         MatchActions(viewModel::addPlayer, viewModel::editPlayer, viewModel::removePlayer, onPickCatastrophe),
         loading = cards.loading,
+        inUse = inUse,
         message = { covered, modifier -> GameNotSaved(viewModel, covered, modifier) },
     )
 }
@@ -173,6 +176,7 @@ fun GameContent(
     actions: MatchActions,
     // The cards are loading: nothing shows until they can name the game's cards.
     loading: Boolean = false,
+    inUse: () -> Boolean = { true },
     // Over the screen, clear of what is at its bottom with the modifier it gets.
     message: @Composable (covered: Boolean, modifier: Modifier) -> Unit = { _, _ -> },
 ) {
@@ -225,7 +229,7 @@ fun GameContent(
                                 collapse,
                                 buttonRoom,
                                 { messageRoom },
-                                { editing = it },
+                                { if (inUse()) editing = it },
                             ) {
                                 onStep(GameStep.Piles)
                             }
