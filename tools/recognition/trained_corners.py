@@ -5,6 +5,7 @@ per corner. It looks twice: at the whole photo, then at a close-up of the card i
 it and photo_to_card.py measures it.
 """
 
+import sys
 from functools import partial
 
 import cv2
@@ -20,6 +21,9 @@ import zero_shot as zs
 # torchvision's own weights. How many blocks each stage of it has, as timm names them.
 WEIGHTS = ("timm/mobilenetv3_large_100.ra_in1k", "96f46a1c52932f27492dff66c72378eb99b443a7")
 STAGES = (1, 2, 3, 4, 2, 3)
+EPS = 1e-5
+# Saved with the settings of a training: a network with another eps takes the same values and computes something else.
+NETWORK = {"starting weights": "@".join(WEIGHTS), "batch norm eps": EPS}
 # The side of the square view the network gets, in pixels, and how many of them one cell of its maps covers.
 SIZE, STRIDE = 512, 4
 # How far the target of a corner spreads, in cells, and how many cells around the highest one its place is read from.
@@ -118,7 +122,7 @@ def find(scores_of, photo, size):
 
 def mobilenet():
     """torchvision's MobileNetV3-Large as timm's weights expect it: only the eps of the batch norms differs."""
-    return mobilenet_v3_large(weights=None, norm_layer=partial(nn.BatchNorm2d, eps=1e-5, momentum=0.01))
+    return mobilenet_v3_large(weights=None, norm_layer=partial(nn.BatchNorm2d, eps=EPS, momentum=0.01))
 
 
 def timm_names(net):
@@ -210,6 +214,8 @@ def detector(net, size, device):
 def load(path, device):
     """The detector of a weights file of train_corners.py, and the file's content."""
     saved = torch.load(path, map_location=device, weights_only=True)
+    if other := [k for k in NETWORK if saved["settings"].get(k) != NETWORK[k]]:
+        sys.exit(f"{path} doesn't have the {' and '.join(other)} of this network: train it again")
     net = CornerNet().to(device).eval()
     net.load_state_dict(saved["net"])
     return detector(net, saved["settings"]["size"], device), saved

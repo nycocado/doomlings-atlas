@@ -157,7 +157,7 @@ def start(out, settings, photos, resume):
         sys.exit(f"{out} has a training already: go on with it with --resume, or give another --out")
     state = torch.load(last, map_location="cpu", weights_only=True)
     if other := [k for k in settings if state["settings"].get(k) != settings[k]]:
-        sys.exit(f"{out} was trained with another {', '.join(other)}: {state['settings']}")
+        sys.exit(f"{out} was trained without the same {', '.join(other)}: {state['settings']}")
     if state["photos"] != photos:
         sys.exit(f"{out} was trained on other photos")
     return state
@@ -167,6 +167,7 @@ def train(fit, held_out, settings, out, device, workers, resume=False, pretraine
     """Trains until the last epoch, or until the held out photos have got no better for a number of epochs
     (patience). Returns one row per epoch. stop_after ends the run after that epoch, as an interruption would."""
     os.makedirs(out, exist_ok=True)
+    settings = {**settings, **tc.NETWORK}
     sides = {"training": fit, "held out": held_out}
     photos = {side: {p["image"]: p["sha256"] for p in side_photos} for side, side_photos in sides.items()}
     state = start(out, settings, photos, resume)
