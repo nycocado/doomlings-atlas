@@ -21,6 +21,7 @@ import dev.nycocado.atlas.carddetail.CardDetailScreen
 import dev.nycocado.atlas.leave
 import dev.nycocado.atlas.ui.theme.StatusBarIcons
 import kotlinx.serialization.Serializable
+import kotlin.random.Random
 
 @Serializable
 data class CardKey(
@@ -28,7 +29,8 @@ data class CardKey(
     // How many cards sit under this one, each opened from a name cited in the one below.
     val depth: Int = 0,
     // Tells one opening from the next, so each card starts at its top, with a tilt of its own: a card opened from the
-    // list takes over the saved state of the one before it at its depth.
+    // list takes over the saved state of the one before it at its depth. Random, so it never repeats one of a card that
+    // is still leaving the screen.
     val opening: Int = 0,
 ) : NavKey
 
@@ -60,20 +62,17 @@ class CardPane internal constructor(
     fun open(id: String) {
         // The card already open stays as it is.
         if (openCards.singleOrNull()?.id == id) return
-        val key = CardKey(id, opening = nextOpening())
+        val key = CardKey(id, opening = Random.nextInt())
         backStack.removeAll { it is CardKey }
         backStack.add(key)
     }
 
     // On top of the open card, which back returns to.
     fun openCited(id: String) {
-        backStack.add(CardKey(id, openCards.size, nextOpening()))
+        backStack.add(CardKey(id, openCards.size, Random.nextInt()))
     }
 
     private val openCards get() = backStack.filterIsInstance<CardKey>()
-
-    // The last card counts once closed too, as its pane keeps its state while it fades.
-    private fun nextOpening() = (openCards + listOfNotNull(lastCard)).maxOfOrNull { it.opening + 1 } ?: 0
 
     fun close(key: CardKey) = backStack.leave(key)
 
