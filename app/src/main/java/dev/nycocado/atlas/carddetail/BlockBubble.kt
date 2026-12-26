@@ -533,8 +533,8 @@ private val HyperIntelligence =
         listOf(
             Effect(
                 EffectKind.WorldsEnd,
-                "[rainbow]Choose a color.[/rainbow] Opponents discard 1 trait of that color from their trait pile at " +
-                    "random.",
+                "[rainbow]Choose a color.[/rainbow]\nOpponents discard 1 trait of that color from their trait pile " +
+                    "at random.",
             ),
         ),
         null,

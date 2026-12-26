@@ -21,6 +21,6 @@
 ## Consequences
 
 - The app requests `INTERNET` and `REQUEST_INSTALL_PACKAGES`.
-- The check on each cold start, and each download, reveal the device's IP address to GitHub.
+- The check on each cold start, and each download, reveal the device's IP address to GitHub. They name only the app, not the phone's model or Android version, which Android would add by default.
 - A Google Play build would have to drop `REQUEST_INSTALL_PACKAGES`, since Play updates the app itself.
 - Any other network access still needs a new ADR.

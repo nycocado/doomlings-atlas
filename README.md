@@ -33,7 +33,7 @@ Doomlings Atlas is a free and open-source companion app for the Doomlings card g
 - **Linked cards:** a card named in another card's text opens with a tap, and back returns to where you were.
 - **Card groups:** cards that share a name, like the Kidneys, stack into one and open in place.
 - **Day and Game night:** light and dark themes, and a layout for tablets and foldables.
-- **Offline:** everything ships inside the app.
+- **Offline:** everything ships inside the app. Each time it starts, it asks GitHub whether there is a new version; updating itself is its only use of the network.
 
 ## Screenshots
 

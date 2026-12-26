@@ -508,6 +508,7 @@
     "dominant": false,
     "subspecies": [],
     "icons": [
+      "drop-of-life",
       "fish"
     ],
     "image": "castle-glass/traits/mucous-coating.webp"

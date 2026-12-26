@@ -111,7 +111,7 @@
     "type": "trait",
     "set": "shadow-puppets",
     "name": "Cracked",
-    "flavor": "I had a great fall! Thanks for asking!",
+    "flavor": "I HAD A GREAT FALL! THANKS FOR ASKING!",
     "effects": [
       {
         "kind": "action",
@@ -219,7 +219,7 @@
     ],
     "dominant": false,
     "subspecies": [
-      "Deepling"
+      "Moonling"
     ],
     "icons": [],
     "image": "shadow-puppets/traits/fumboh.webp"
@@ -243,7 +243,7 @@
     ],
     "dominant": false,
     "subspecies": [
-      "Deepling"
+      "Moonling"
     ],
     "icons": [
       "action"
@@ -280,7 +280,10 @@
     "flavor": "I don't know why you won't change your mind to the way I see it.",
     "effects": [
       {
-        "text": "Excluding dominants, if you have 6 or fewer traits in your trait pile, they cannot be swapped or stolen.\nStart of your turns:\nYou may suppress 1 trait in your trait pile."
+        "text": "Excluding dominants, if you have 6 or fewer traits in your trait pile, they cannot be swapped or stolen."
+      },
+      {
+        "text": "Start of your turns:\nYou may suppress 1 trait in your trait pile."
       }
     ],
     "genePool": null,
@@ -563,7 +566,7 @@
     "flavor": "Nothing is what it seams.",
     "effects": [
       {
-        "text": "Start of your turns: You may discard a positive trait from your trait pile to play 1.\nIgnore its action ({action})."
+        "text": "Start of your turns:\nYou may discard a positive trait from your trait pile to play 1.\n[small]Ignore its action ({action}).[/small]"
       }
     ],
     "genePool": null,
