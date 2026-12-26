@@ -157,7 +157,7 @@ fun AtlasApp(flags: FeatureFlags) {
     // Here and not in the compendium, which isn't there to close its sheet while a card covers it: turned upright beside an
     // open card, the sheet would come back by itself with the list.
     var showSets by rememberSaveable { mutableStateOf(false) }
-    if (layout.cardCoversList) SideEffect { showSets = false }
+    if (layout.cardCoversList && showSets) SideEffect { showSets = false }
     // The dock's highlight, shared by the dock of every screen: it slides when the Score tab opens or closes, by the dock
     // or by back.
     val tab = if (ScoreKey in backStack) DockTab.Score else DockTab.Cards

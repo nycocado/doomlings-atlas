@@ -193,11 +193,27 @@ class SearchFieldTest : ScoreBehaviorTest() {
             }
         }
 
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun scrollingTheCardTakesTheFocusOfTheButtonThatClearsTheSearch() =
+        withAPhysicalKeyboard {
+            launchPastNotice()
+            card("Adorable").performClick()
+            field.performTextInput("Adorable")
+            val clear = button(R.string.clear_search)
+            clear.requestFocus().assertIsFocused()
+
+            text(R.string.unofficial_notice).performMouseInput {
+                moveTo(center)
+                scroll(1f)
+            }
+
+            clear.assertIsNotFocused()
+        }
+
     // Age of Dracula cites Vampirism (assets/doomlings/classic/cards.json).
-    private fun keepsTheFocusOfACitedName(touch: () -> Unit) {
-        // A link takes the focus only from a physical keyboard.
-        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
-        try {
+    private fun keepsTheFocusOfACitedName(touch: () -> Unit) =
+        withAPhysicalKeyboard {
             launchPastNotice()
             text(R.string.kind_ages).performClick()
             compose.onNode(hasContentDescription("Age of Dracula")).performClick()
@@ -207,6 +223,13 @@ class SearchFieldTest : ScoreBehaviorTest() {
             touch()
 
             cited.assertIsFocused()
+        }
+
+    // Links and buttons take the focus only from one.
+    private fun withAPhysicalKeyboard(test: () -> Unit) {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        try {
+            test()
         } finally {
             InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
         }

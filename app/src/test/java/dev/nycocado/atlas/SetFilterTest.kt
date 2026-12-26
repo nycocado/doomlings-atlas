@@ -2,6 +2,7 @@ package dev.nycocado.atlas
 
 import androidx.activity.compose.setContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getBoundsInRoot
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -190,6 +192,25 @@ class SetFilterTest : AtlasBehaviorTest() {
 
         text(R.string.sets_filter).assertExists()
         detailOf("Adorable").assertExists()
+        button(R.string.close_sets).assertDoesNotExist()
+    }
+
+    // The list can still take a tap while the card comes over it, or while a back gesture shows it.
+    @Test
+    fun aSheetOpenedUnderACardIsClosedWhenTheCardCloses() {
+        launchPastNotice()
+        card("Adorable").assertIsDisplayed()
+        compose.mainClock.autoAdvance = false
+        card("Adorable").performClick()
+        compose.mainClock.advanceTimeBy(50)
+        detailOf("Adorable").assertExists()
+        text(R.string.sets_filter).performSemanticsAction(SemanticsActions.OnClick)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        button(R.string.back).performClick()
+
+        card("Adorable").assertIsDisplayed()
         button(R.string.close_sets).assertDoesNotExist()
     }
 
