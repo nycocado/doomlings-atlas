@@ -31,6 +31,7 @@ object FakeLatestRelease : LatestRelease {
 fun releaseJson(
     version: String,
     withApk: Boolean = true,
+    sha256: String = "ab".repeat(32),
 ) = """
     {
       "tag_name": "v$version",
@@ -38,17 +39,19 @@ fun releaseJson(
       "draft": false,
       "prerelease": false,
       "assets": [
-        ${if (withApk) apkAsset(version) else ""}
+        ${if (withApk) apkAsset(version, sha256) else ""}
       ]
     }
     """.trimIndent()
 
-private fun apkAsset(version: String) =
-    """
+private fun apkAsset(
+    version: String,
+    sha256: String,
+) = """
     {
       "name": "doomlings-atlas-v$version.apk",
       "browser_download_url": "https://github.com/nycocado/doomlings-atlas/releases/download/v$version/doomlings-atlas-v$version.apk",
-      "digest": "sha256:${"ab".repeat(32)}"
+      "digest": "sha256:$sha256"
     }
     """.trimIndent()
 
