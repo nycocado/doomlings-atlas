@@ -270,7 +270,7 @@
   "legends-of-enderas/traits/gizmo": {
     "name": "Artilugio",
     "effects": [
-      "Adjunta.\nElige 1. Si el huésped es:\n[green]Verde[/green]: Prevé la siguiente age.\n[purple]Morado[/purple]: Estabiliza hasta 6.\n[blue]Azul[/blue]: Roba 2 cartas.\n[red]Rojo[/red]: +2.",
+      "Adjunta.\nElige 1. Si el huésped es:\n[green]Verde[/green]: Prevé la siguiente age.\n[purple]Morado[/purple]: Estabiliza hasta 6.\n[blue]Azul[/blue]: Roba 2 cartas.\n[red]Rojo[/red]: +2",
       "Luego, juega otro trait."
     ],
     "flavor": "¡Hace lo que tú quieras! ¡O lo que él quiera! ¡O lo que sea!"
