@@ -5,19 +5,28 @@ import android.app.DownloadManager
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.Signature
+import android.database.Cursor
+import android.database.CursorWrapper
+import android.os.Environment
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowDownloadManager
+import org.robolectric.shadows.ShadowStatFs
 import org.robolectric.util.ReflectionHelpers
 import java.io.File
+import java.util.concurrent.CountDownLatch
 
 // The SHA-256 of "abc", from FIPS 180-2's worked example.
 internal const val ABC_SHA256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
@@ -26,6 +35,7 @@ internal val OUR_SIGNATURE = Signature("0a")
 internal val OTHER_SIGNATURE = Signature("0b")
 
 // The update from its button on, against a Release whose APK is the text "abc". Robolectric stands in for Download Manager.
+@Config(shadows = [ExplainingDownloadManager::class])
 abstract class UpdateBehaviorTest : AtlasBehaviorTest() {
     protected val app get() = shadowOf(context as Application)
 
@@ -44,10 +54,19 @@ abstract class UpdateBehaviorTest : AtlasBehaviorTest() {
         // Both are static, so they outlive a test: the permission, and FileProvider's folders, which change with each.
         allowInstalls(false)
         ReflectionHelpers.getStaticField<HashMap<*, *>>(FileProvider::class.java, "sCache").clear()
+        roomOnThePhone(blocks = 1_000)
     }
 
     @After
-    fun clearRelease() = FakeLatestRelease.reset()
+    fun clearRelease() {
+        FakeLatestRelease.reset()
+        ExplainingDownloadManager.reason = 0
+        ExplainingDownloadManager.held?.countDown()
+        ExplainingDownloadManager.held = null
+    }
+
+    // Free blocks of 4 KB where the app keeps its files.
+    protected fun roomOnThePhone(blocks: Int) = ShadowStatFs.registerStats(context.cacheDir, 1_000, blocks, blocks)
 
     protected val installedPackage: PackageInfo
         get() = shadowOf(context.packageManager).getInternalMutablePackageInfo(context.packageName)
@@ -64,13 +83,23 @@ abstract class UpdateBehaviorTest : AtlasBehaviorTest() {
         },
     )
 
+    protected fun describeNoApk() = shadowOf(context.packageManager).setPackageArchiveInfo(keptApk.path, null)
+
     protected fun allowInstalls(allowed: Boolean = true) =
         shadowOf(context.packageManager).setCanRequestPackageInstalls(allowed)
 
     protected fun launchWithBanner() =
-        launchPastNotice().also {
+        launchWithSticker().also {
             compose.waitUntil(5_000) {
                 compose.onAllNodes(installButton).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+
+    // Whatever its button says.
+    protected fun launchWithSticker() =
+        launchPastNotice().also {
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithText(string(R.string.release_notes)).fetchSemanticsNodes().isNotEmpty()
             }
             app.clearNextStartedActivities()
         }
@@ -111,7 +140,11 @@ abstract class UpdateBehaviorTest : AtlasBehaviorTest() {
         return file
     }
 
-    protected fun failDownload(id: Long) {
+    protected fun failDownload(
+        id: Long,
+        reason: Int = 0,
+    ) {
+        ExplainingDownloadManager.reason = reason
         awaitDownload(id).status = DownloadManager.STATUS_FAILED
         announceEnd(id)
     }
@@ -120,6 +153,22 @@ abstract class UpdateBehaviorTest : AtlasBehaviorTest() {
         context.sendBroadcast(
             Intent(DownloadManager.ACTION_DOWNLOAD_COMPLETE).putExtra(DownloadManager.EXTRA_DOWNLOAD_ID, id),
         )
+
+    // A download an earlier run of the app started.
+    protected fun leftDownload(
+        version: String,
+        status: Int,
+    ): File {
+        val name = "doomlings-atlas-v$version.apk"
+        val file = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), name).apply { writeText("abc") }
+        val request =
+            DownloadManager
+                .Request("https://example.com/$name".toUri())
+                .setTitle(name)
+                .setDestinationUri(file.toUri())
+        download(downloadManager.enqueue(request))!!.status = status
+        return file
+    }
 
     protected open fun awaitText(text: String) {
         compose.waitUntil("\"$text\"", 6_000) {
@@ -133,5 +182,35 @@ abstract class UpdateBehaviorTest : AtlasBehaviorTest() {
             app.peekNextStartedActivity() != null
         }
         return app.nextStartedActivity
+    }
+}
+
+// Robolectric's Download Manager with what it lacks: why a download is paused or failed.
+@Implements(DownloadManager::class)
+open class ExplainingDownloadManager : ShadowDownloadManager() {
+    @Implementation
+    override fun query(query: DownloadManager.Query): Cursor {
+        held?.await()
+        return object : CursorWrapper(super.query(query)) {
+            private val reasonColumn = getColumnIndexOrThrow(DownloadManager.COLUMN_REASON)
+
+            override fun getInt(columnIndex: Int) =
+                if (columnIndex ==
+                    reasonColumn
+                ) {
+                    reason
+                } else {
+                    super.getInt(columnIndex)
+                }
+        }
+    }
+
+    companion object {
+        @Volatile
+        var reason = 0
+
+        // While set, Download Manager takes its time to answer.
+        @Volatile
+        var held: CountDownLatch? = null
     }
 }

@@ -9,6 +9,7 @@
     <string name="update_available">Saiu a versão %1$s</string>
     <string name="update_install">Fazer download e instalar</string>
     <string name="update_install_size">Fazer download e instalar · %1$s</string>
+    <string name="update_checking">Conferindo…</string>
     <string name="update_downloading">Baixando…</string>
     <string name="update_progress">Baixando… %1$s\u00A0de\u00A0%2$s</string>
     <string name="update_waiting">Esperando a internet…</string>
@@ -16,6 +17,8 @@
     <string name="update_dismiss">Ocultar a atualização</string>
     <string name="release_notes">Novidades</string>
     <string name="update_corrupt">O download veio corrompido e foi apagado. Tente de novo.</string>
+    <string name="update_no_room">Falta espaço no celular para a atualização.</string>
+    <string name="update_unsupported">Esta versão não roda neste celular.</string>
     <string name="no_web_links">Nenhum app abre links da web.</string>
     <string name="licenses_app">App</string>
     <string name="licenses_fonts">Fontes</string>

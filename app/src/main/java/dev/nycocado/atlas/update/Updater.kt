@@ -2,6 +2,7 @@ package dev.nycocado.atlas.update
 
 import android.content.Context
 import android.net.Uri
+import android.os.StatFs
 import androidx.core.content.FileProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +40,12 @@ sealed interface UpdateState {
     // The download wasn't the Release's APK and was deleted.
     data object Corrupt : Failure
 
+    // What was downloaded stays on the phone for the next try.
+    data object NoRoom : Failure
+
+    // The Release's APK, but Android can't read it, as when it needs a newer one.
+    data object Unsupported : Failure
+
     // What only an activity can do, which InstallUpdate takes up once.
     sealed interface Step : UpdateState
 
@@ -54,7 +61,7 @@ sealed interface UpdateState {
 }
 
 // The update from the tap on its button to the system installer, one per process. Where it stopped is read from the
-// phone at each tap, never remembered: Android 11 ends the app when the player lets it install others.
+// phone, never remembered: Android 11 ends the app when the player lets it install others.
 @Singleton
 class Updater
     @Inject
@@ -73,11 +80,23 @@ class Updater
         private val cleaning = scope.launch { deleteInstalled() }
 
         fun install(update: AppUpdate) {
-            if (mutableState.value != UpdateState.Idle && mutableState.value !is UpdateState.Failure) return
-            mutableState.value = UpdateState.Checking
+            val resting = mutableState.value
+            if (resting != UpdateState.Idle && resting !is UpdateState.Failure) return
+            if (!mutableState.compareAndSet(resting, UpdateState.Checking)) return
             scope.launch {
                 cleaning.join()
                 mutableState.value = get(update)
+            }
+        }
+
+        // Follows the download that an earlier run of the app left unfinished, and removes any of another version.
+        fun resume(update: AppUpdate) {
+            scope.launch {
+                cleaning.join()
+                downloads.clear { versionOf(it) != update.version }
+                val download = downloads.unfinished(update.version) ?: return@launch
+                if (!mutableState.compareAndSet(UpdateState.Idle, download.progress(update))) return@launch
+                mutableState.value = follow(download.id, update)
             }
         }
 
@@ -91,16 +110,32 @@ class Updater
         }
 
         private suspend fun get(update: AppUpdate): UpdateState {
-            val apk = File(folder, apkName(update.version))
-            if (isUpdate(apk, update)) return handOver(apk)
+            handOver(update).let { if (it != null && it != UpdateState.Corrupt) return it }
             // One that ended while the app was closed.
-            downloads.finished(update.version)?.let { if (keep(it, apk) && isUpdate(apk, update)) return handOver(apk) }
-            val id = downloads.start(update) ?: return UpdateState.OpenReleasePage
-            val download = ended(id, update.size) ?: return UpdateState.Idle
+            downloads.finished(update.version)?.let { file ->
+                (keep(file, update) ?: handOver(update)).let { if (it != null && it != UpdateState.Corrupt) return it }
+            }
+            downloads.unfinished(update.version)?.let { return follow(it.id, update) }
+            mutableState.value = UpdateState.Downloading(0, update.size)
+            val id =
+                try {
+                    downloads.start(update) ?: return UpdateState.OpenReleasePage
+                } catch (_: IOException) {
+                    return UpdateState.Failed
+                }
+            return follow(id, update)
+        }
+
+        private suspend fun follow(
+            id: Long,
+            update: AppUpdate,
+        ): UpdateState {
+            val download = ended(id, update) ?: return UpdateState.Idle
+            mutableState.value = UpdateState.Checking
             return when {
-                !download.succeeded || download.file == null || !keep(download.file, apk) -> UpdateState.Failed
-                isUpdate(apk, update) -> handOver(apk)
-                else -> UpdateState.Corrupt
+                download.outOfRoom -> UpdateState.NoRoom
+                !download.succeeded || download.file == null -> UpdateState.Failed
+                else -> keep(download.file, update) ?: handOver(update) ?: UpdateState.Failed
             }
         }
 
@@ -108,7 +143,7 @@ class Updater
         // ended before the download is gone, and never says how far one is.
         private suspend fun ended(
             id: Long,
-            size: Long?,
+            update: AppUpdate,
         ): ApkDownload? {
             var pendingPolls = 0
             while (true) {
@@ -118,42 +153,69 @@ class Updater
                 val download = downloads.find(id) ?: return null
                 if (download.ended) return download
                 pendingPolls = if (download.pending) pendingPolls + 1 else 0
-                mutableState.value =
-                    UpdateState.Downloading(
-                        download.downloaded,
-                        download.total ?: size,
-                        download.paused || pendingPolls > PENDING_POLLS,
-                    )
+                mutableState.value = download.progress(update, stuck = pendingPolls > PENDING_POLLS)
                 delay(POLL_MILLIS)
             }
         }
 
         // Moves the APK to the app's own cache folder, and takes the download and its notification out of Download Manager.
+        // Null when it did.
         private fun keep(
             download: File,
-            apk: File,
+            update: AppUpdate,
+        ): UpdateState.Failure? {
+            folder.deleteRecursively()
+            val kept = hasRoomFor(download) && copy(download, apk(update))
+            // It stays in Download Manager, for the next try.
+            if (!kept && !hasRoomFor(download)) return UpdateState.NoRoom
+            downloads.clear()
+            return if (kept) null else UpdateState.Failed
+        }
+
+        private fun hasRoomFor(file: File) = StatFs(context.cacheDir.path).availableBytes >= file.length()
+
+        private fun copy(
+            from: File,
+            to: File,
         ): Boolean =
             try {
-                folder.deleteRecursively()
-                download.copyTo(apk)
+                from.copyTo(to)
                 true
             } catch (_: IOException) {
+                to.delete()
                 false
-            } finally {
-                downloads.clear()
             }
 
-        private fun isUpdate(
-            apk: File,
-            update: AppUpdate,
-        ): Boolean = (apk.isFile && apk.hasDigest(update.sha256) && apk.isAtlas(context)).also { if (!it) apk.delete() }
+        private fun apk(update: AppUpdate) = File(folder, apkName(update.version))
 
-        private fun handOver(apk: File): UpdateState =
-            if (context.packageManager.canRequestPackageInstalls()) {
-                UpdateState.OpenInstaller(FileProvider.getUriForFile(context, "${context.packageName}.updates", apk))
-            } else {
-                UpdateState.AskPermission
+        // Checks the APK kept on the phone; null when there is none.
+        private fun handOver(update: AppUpdate): UpdateState? {
+            val apk = apk(update)
+            if (!apk.isFile) return null
+            val intact = apk.hasDigest(update.sha256)
+            val contents = if (intact) apk.readPackage(context) else null
+            return when {
+                // Kept, so that the next tap says so again with no download.
+                intact && contents == null -> {
+                    UpdateState.Unsupported
+                }
+
+                contents == null || !contents.isAtlas(context) -> {
+                    apk.delete()
+                    UpdateState.Corrupt
+                }
+
+                context.packageManager.canRequestPackageInstalls() -> {
+                    UpdateState.OpenInstaller(
+                        FileProvider.getUriForFile(context, "${context.packageName}.updates", apk),
+                    )
+                }
+
+                else -> {
+                    UpdateState.AskPermission
+                }
             }
+        }
 
         private fun deleteInstalled() {
             val installed =
@@ -167,6 +229,11 @@ class Updater
             if (downloads.files().any { old(it.name) }) downloads.clear(old)
         }
     }
+
+private fun ApkDownload.progress(
+    update: AppUpdate,
+    stuck: Boolean = false,
+) = UpdateState.Downloading(downloaded, total ?: update.size, waitingForNetwork || stuck)
 
 private const val POLL_MILLIS = 500L
 

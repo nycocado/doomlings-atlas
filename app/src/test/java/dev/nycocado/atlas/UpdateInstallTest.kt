@@ -3,10 +3,8 @@ package dev.nycocado.atlas
 import android.app.Activity
 import android.app.DownloadManager
 import android.content.Intent
-import android.os.Environment
 import android.provider.Settings
 import androidx.compose.ui.test.performClick
-import androidx.core.net.toUri
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,7 +13,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
-import java.io.File
 
 // The update from the tap on its button to what opens the installer.
 @HiltAndroidTest
@@ -156,16 +153,45 @@ class UpdateInstallTest : UpdateBehaviorTest() {
     }
 
     @Test
-    fun anUnfinishedDownloadIsRemovedBeforeAnotherStarts() {
-        val left = leftDownload("1.2.0", DownloadManager.STATUS_RUNNING)
+    fun anUnfinishedDownloadIsFollowedFromTheStartOfTheApp() {
+        allowInstalls()
+        leftDownload("1.2.0", DownloadManager.STATUS_RUNNING)
+        launchWithSticker()
+
+        awaitText(string(R.string.update_downloading))
+        text(R.string.update_downloading).performClick()
+        assertNoDownload(1)
+        finishDownload(0)
+
+        assertInstallerOpened()
+    }
+
+    @Test
+    fun anUnfinishedDownloadOfAnotherVersionIsRemoved() {
+        installedPackage.versionName = "1.0.0"
+        val left = leftDownload("1.1.0", DownloadManager.STATUS_RUNNING)
         launchWithBanner()
+
+        compose.waitUntil(5_000) { download(0) == null }
+        assertFalse(left.exists())
+        tapInstall()
+
+        awaitDownload(1)
+    }
+
+    // Download Manager may still be closing a removed download's file, and deletes it once it does.
+    @Test
+    fun eachDownloadHasAFileOfItsOwn() {
+        launchWithBanner()
+        tapInstall()
+        val first = awaitDownload(0).destination
+        failDownload(0)
+        awaitText(string(R.string.update_failed))
 
         tapInstall()
 
-        val started = awaitDownload(1)
+        assertNotEquals(first, awaitDownload(1).destination)
         assertNull(download(0))
-        // Download Manager may still be closing the first one's file, and deletes it once it does.
-        assertNotEquals(left.path, started.destination.path)
     }
 
     @Test
@@ -226,6 +252,51 @@ class UpdateInstallTest : UpdateBehaviorTest() {
         assertNotHandedOver()
     }
 
+    // As when its minimum Android is newer than the phone's.
+    @Test
+    fun anApkThatAndroidCannotReadIsKeptAndSaidNotToRunHere() {
+        allowInstalls()
+        describeNoApk()
+        launchWithBanner()
+
+        tapInstall()
+        finishDownload(0)
+        awaitText("This version doesn't run on this phone.")
+        tapInstall()
+
+        assertNoDownload(1)
+        awaitText("This version doesn't run on this phone.")
+        assertNull(app.nextStartedActivity)
+    }
+
+    @Test
+    fun withNoRoomForTheCopyTheDownloadStaysForTheNextTry() {
+        allowInstalls()
+        launchWithBanner()
+        roomOnThePhone(blocks = 0)
+
+        tapInstall()
+        val file = finishDownload(0)
+        awaitText("There's no room for the update on this phone.")
+        assertTrue(file.exists())
+        assertNull(app.nextStartedActivity)
+        roomOnThePhone(blocks = 1_000)
+        tapInstall()
+
+        assertInstallerOpened()
+        assertNoDownload(1)
+    }
+
+    @Test
+    fun aDownloadThatDoesNotFitSaysSoToo() {
+        launchWithBanner()
+
+        tapInstall()
+        failDownload(0, DownloadManager.ERROR_INSUFFICIENT_SPACE)
+
+        awaitText("There's no room for the update on this phone.")
+    }
+
     private fun assertNotHandedOver() {
         allowInstalls()
         launchWithBanner()
@@ -253,21 +324,5 @@ class UpdateInstallTest : UpdateBehaviorTest() {
     ) = keptApk.resolveSibling("doomlings-atlas-v$version.apk").apply {
         parentFile!!.mkdirs()
         writeText(content)
-    }
-
-    // A download an earlier run of the app started.
-    private fun leftDownload(
-        version: String,
-        status: Int,
-    ): File {
-        val name = "doomlings-atlas-v$version.apk"
-        val file = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), name).apply { writeText("abc") }
-        val request =
-            DownloadManager
-                .Request("https://example.com/$name".toUri())
-                .setTitle(name)
-                .setDestinationUri(file.toUri())
-        download(downloadManager.enqueue(request))!!.status = status
-        return file
     }
 }

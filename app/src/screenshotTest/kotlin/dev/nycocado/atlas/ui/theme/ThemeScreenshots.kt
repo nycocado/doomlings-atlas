@@ -380,8 +380,18 @@ fun AboutScreenshot() = AboutPreview()
 @Composable
 fun AboutUpdateScreenshot() = AboutUpdatePreview()
 
+// Tall enough for every state of the update, at 100% and at 200%.
+private const val STATES_HEIGHT = 1250
+private const val STATES_HEIGHT_FONT_SCALE_200 = 2750
+
 @PreviewTest
-@PreviewLightDark
+@Preview(name = "Light", widthDp = 360, heightDp = STATES_HEIGHT)
+@Preview(
+    name = "Dark",
+    widthDp = 360,
+    heightDp = STATES_HEIGHT,
+    uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL,
+)
 @Composable
 fun UpdateStickerScreenshot() = UpdateStickerPreview()
 
@@ -471,15 +481,12 @@ fun CompendiumTabletScreenshot() = CompendiumPreview()
 @Composable
 fun CompendiumUpdateTabletScreenshot() = CompendiumUpdatePreview()
 
-// Tall enough for every state at 200%.
-private const val STATES_HEIGHT = 1750
-
 @PreviewTest
-@Preview(name = "Light", widthDp = 360, heightDp = STATES_HEIGHT, fontScale = 2f, locale = "pt")
+@Preview(name = "Light", widthDp = 360, heightDp = STATES_HEIGHT_FONT_SCALE_200, fontScale = 2f, locale = "pt")
 @Preview(
     name = "Dark",
     widthDp = 360,
-    heightDp = STATES_HEIGHT,
+    heightDp = STATES_HEIGHT_FONT_SCALE_200,
     fontScale = 2f,
     locale = "pt",
     uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL,
@@ -489,8 +496,8 @@ fun UpdateStickerFontScale200PortugueseScreenshot() = UpdateStickerPreview()
 
 // The language with the longest title, which takes two lines at 200%.
 @PreviewTest
-@Preview(name = "Default", widthDp = 360, locale = "es")
-@Preview(name = "FontScale200", widthDp = 360, heightDp = STATES_HEIGHT, fontScale = 2f, locale = "es")
+@Preview(name = "Default", widthDp = 360, heightDp = STATES_HEIGHT, locale = "es")
+@Preview(name = "FontScale200", widthDp = 360, heightDp = STATES_HEIGHT_FONT_SCALE_200, fontScale = 2f, locale = "es")
 @Composable
 fun UpdateStickerSpanishScreenshot() = UpdateStickerPreview()
 

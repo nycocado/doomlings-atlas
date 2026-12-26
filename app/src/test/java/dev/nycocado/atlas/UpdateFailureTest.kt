@@ -4,6 +4,7 @@ import android.app.DownloadManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.performClick
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
@@ -14,7 +15,6 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
-import org.robolectric.shadows.ShadowDownloadManager
 import org.robolectric.shadows.ShadowToast
 
 private const val RELEASE_PAGE = "https://github.com/nycocado/doomlings-atlas/releases/tag/v1.2.0"
@@ -47,6 +47,24 @@ class UpdateFailureTest : UpdateBehaviorTest() {
         text(R.string.update_install).performClick()
 
         assertNoWebLinksMessage()
+    }
+
+    @Test
+    @Config(shadows = [RefusingDownloadManager::class])
+    fun aDownloadThatAndroidDoesNotAcceptIsAFailure() = assertTapFails()
+
+    @Test
+    @Config(shadows = [BrokenDownloadManager::class])
+    fun aDownloadThatAnOlderAndroidDoesNotAcceptIsAFailure() = assertTapFails()
+
+    private fun assertTapFails() {
+        launchWithBanner()
+
+        tapInstall()
+
+        awaitText(string(R.string.update_failed))
+        compose.onNode(installButton).assertIsEnabled()
+        assertNull(app.nextStartedActivity)
     }
 
     @Test
@@ -111,8 +129,21 @@ class UpdateFailureTest : UpdateBehaviorTest() {
 
 // What enqueue does when the player or a company disabled Download Manager: its provider isn't there.
 @Implements(DownloadManager::class)
-class DisabledDownloadManager : ShadowDownloadManager() {
+class DisabledDownloadManager : ExplainingDownloadManager() {
     @Implementation
     override fun enqueue(request: DownloadManager.Request): Long =
         throw IllegalArgumentException("Unknown URL content://downloads/my_downloads")
+}
+
+// What enqueue does when Download Manager's provider doesn't take the download, now and before.
+@Implements(DownloadManager::class)
+class RefusingDownloadManager : ExplainingDownloadManager() {
+    @Implementation
+    override fun enqueue(request: DownloadManager.Request): Long = -1
+}
+
+@Implements(DownloadManager::class)
+class BrokenDownloadManager : ExplainingDownloadManager() {
+    @Implementation
+    override fun enqueue(request: DownloadManager.Request): Long = throw NullPointerException()
 }

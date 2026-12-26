@@ -7,11 +7,13 @@ import android.os.Environment
 import androidx.core.net.toFile
 import androidx.core.net.toUri
 import java.io.File
+import java.io.IOException
 
 internal class ApkDownload(
     val id: Long,
     val name: String,
     private val status: Int,
+    private val reason: Int,
     val file: File?,
     val downloaded: Long,
     // Null until the server says it.
@@ -21,8 +23,17 @@ internal class ApkDownload(
     val ended get() = succeeded || status == DownloadManager.STATUS_FAILED
     val pending get() = status == DownloadManager.STATUS_PENDING
 
-    // By Download Manager itself, always for the network: it is gone, or didn't answer and will be tried again.
-    val paused get() = status == DownloadManager.STATUS_PAUSED
+    // Download Manager also pauses one to try it again, as when the server didn't answer.
+    val waitingForNetwork
+        get() =
+            status == DownloadManager.STATUS_PAUSED &&
+                (
+                    reason == DownloadManager.PAUSED_WAITING_FOR_NETWORK ||
+                        reason == DownloadManager.PAUSED_QUEUED_FOR_WIFI
+                )
+
+    val outOfRoom
+        get() = status == DownloadManager.STATUS_FAILED && reason == DownloadManager.ERROR_INSUFFICIENT_SPACE
 }
 
 // Download Manager, which goes on with a download after the app is closed. It holds only the update's: at most one.
@@ -38,7 +49,7 @@ internal class ApkDownloads(
 
     fun files(): List<File> = folder?.listFiles().orEmpty().toList()
 
-    // Null where the phone can't download it.
+    // Null where the phone can't download it. Throws IOException when Download Manager doesn't take this download.
     fun start(update: AppUpdate): Long? {
         clear()
         val folder = folder ?: return null
@@ -53,18 +64,27 @@ internal class ApkDownloads(
                 .setMimeType(APK_TYPE)
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setDestinationUri(file.toUri())
-        return try {
-            manager.enqueue(request)
-        } catch (_: IllegalArgumentException) {
-            null
-        }
+        val id =
+            try {
+                manager.enqueue(request)
+            } catch (_: IllegalArgumentException) {
+                return null
+            } catch (e: RuntimeException) {
+                // Older versions trip over the missing id instead of giving -1.
+                throw IOException(e)
+            }
+        if (id < 0) throw IOException("No download")
+        return id
     }
 
     // Null when the download is gone, as when the player cancels it from its notification.
     fun find(id: Long): ApkDownload? = query(DownloadManager.Query().setFilterById(id)).firstOrNull()
 
-    fun finished(version: String): File? =
-        query(DownloadManager.Query()).firstOrNull { it.succeeded && it.name == apkName(version) }?.file
+    fun finished(version: String): File? = all(version).firstOrNull { it.succeeded && it.file?.isFile == true }?.file
+
+    fun unfinished(version: String): ApkDownload? = all(version).firstOrNull { !it.ended }
+
+    private fun all(version: String) = query(DownloadManager.Query()).filter { it.name == apkName(version) }
 
     // Takes the downloads out of Download Manager, running or not, with their notifications and files.
     fun clear(which: (name: String) -> Boolean = { true }) {
@@ -89,6 +109,7 @@ internal class ApkDownloads(
             getLong(getColumnIndexOrThrow(DownloadManager.COLUMN_ID)),
             getString(getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE)).orEmpty(),
             getInt(getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)),
+            getInt(getColumnIndexOrThrow(DownloadManager.COLUMN_REASON)),
             getString(getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI))?.toUri()?.toFile(),
             getLong(getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)),
             getLong(getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)).takeIf { it > 0 },

@@ -4,26 +4,35 @@ import android.app.DownloadManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.requestFocus
+import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.testing.HiltAndroidTest
+import dev.nycocado.atlas.update.UpdateCheck
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.robolectric.annotation.Config
+import java.util.concurrent.CountDownLatch
+import javax.inject.Inject
 
 private const val APK_SIZE = 47_213_828L
 
 // What the update sticker says from the tap on, on the compendium and on About.
 @HiltAndroidTest
 class UpdateStickerTest : UpdateBehaviorTest() {
+    @Inject
+    lateinit var check: UpdateCheck
+
     @Before
     fun aReleaseThatSaysItsSize() {
         FakeLatestRelease.body = releaseJson("1.2.0", sha256 = ABC_SHA256, size = APK_SIZE)
@@ -75,12 +84,26 @@ class UpdateStickerTest : UpdateBehaviorTest() {
         launchWithBanner()
 
         tapInstall()
+        ExplainingDownloadManager.reason = DownloadManager.PAUSED_WAITING_FOR_NETWORK
         progress(DownloadManager.STATUS_PAUSED, 23_400_000)
 
         awaitText("Waiting for the internet…")
         onBothScreens { said("Waiting for the internet…").assertIsDisplayed().assertIsNotEnabled() }
         progress(DownloadManager.STATUS_RUNNING, 30_000_000)
         awaitText("Downloading… 30 of 47 MB")
+    }
+
+    // As when the server didn't answer and Download Manager will try again.
+    @Test
+    fun aPauseForAnotherReasonIsStillADownload() {
+        launchWithBanner()
+
+        tapInstall()
+        ExplainingDownloadManager.reason = DownloadManager.PAUSED_WAITING_TO_RETRY
+        progress(DownloadManager.STATUS_PAUSED, 23_400_000)
+
+        awaitText("Downloading… 23 of 47 MB")
+        said("Waiting for the internet…").assertDoesNotExist()
     }
 
     // Android doesn't start a download with no network, nor says why.
@@ -141,32 +164,76 @@ class UpdateStickerTest : UpdateBehaviorTest() {
         }
     }
 
-    // TalkBack reads out what changes in a live region: the title carries what the download is doing, and the steps of the
-    // progress are left for whoever goes to the button.
+    // The steps of the progress are left for whoever goes to the button.
     @Test
     fun talkBackHearsWhatChangesButNotEachStep() {
         launchWithBanner()
-        assertNull(title().state())
+        assertEquals("", spoken())
 
         tapInstall()
         progress(DownloadManager.STATUS_RUNNING, 10_000_000)
         awaitText("Downloading… 10 of 47 MB")
-        assertEquals("Downloading…", title().state())
-        assertEquals(LiveRegionMode.Polite, title().liveRegion())
-        assertNull(said("Downloading… 10 of 47 MB").liveRegion())
+        assertEquals("Downloading…", spoken())
 
         progress(DownloadManager.STATUS_RUNNING, 20_000_000)
         awaitText("Downloading… 20 of 47 MB")
-        assertEquals("Downloading…", title().state())
+        assertEquals("Downloading…", spoken())
 
+        ExplainingDownloadManager.reason = DownloadManager.PAUSED_WAITING_FOR_NETWORK
         progress(DownloadManager.STATUS_PAUSED, 20_000_000)
         awaitText("Waiting for the internet…")
-        assertEquals("Waiting for the internet…", title().state())
+        assertEquals("Waiting for the internet…", spoken())
 
         failDownload(0)
         awaitText("The download failed. Try again.")
-        assertEquals(LiveRegionMode.Polite, said("The download failed. Try again.").liveRegion())
-        assertNull(title().state())
+        assertEquals("The download failed. Try again.", spoken())
+    }
+
+    @Test
+    fun talkBackHearsItWithTheBannerOutOfSightOrHidden() {
+        launchWithBanner()
+        tapInstall()
+        progress(DownloadManager.STATUS_RUNNING, 10_000_000)
+        awaitText("Downloading… 10 of 47 MB")
+
+        scrollListTo(cardNamed("Woody Stems"))
+        ExplainingDownloadManager.reason = DownloadManager.PAUSED_WAITING_FOR_NETWORK
+        progress(DownloadManager.STATUS_PAUSED, 10_000_000)
+        compose.waitUntil(5_000) { spoken() == "Waiting for the internet…" }
+
+        scrollListTo(hasText(string(R.string.release_notes)))
+        button(R.string.update_dismiss).performClick()
+        failDownload(0)
+        compose.waitUntil(5_000) { spoken() == "The download failed. Try again." }
+    }
+
+    @Test
+    fun theButtonKeepsTheFocusWhileItDownloads() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        launchWithBanner()
+        compose.onNode(installButton).requestFocus().assertIsFocused()
+
+        tapInstall()
+        progress(DownloadManager.STATUS_RUNNING, 10_000_000)
+        awaitText("Downloading… 10 of 47 MB")
+
+        said("Downloading… 10 of 47 MB").assertIsFocused().assertIsNotEnabled()
+        failDownload(0)
+        awaitText("The download failed. Try again.")
+        compose.onNode(installButton).assertIsFocused().assertIsEnabled()
+    }
+
+    @Test
+    fun whileItLooksForTheUpdateOnThePhoneTheButtonSaysSo() {
+        launchWithBanner()
+        ExplainingDownloadManager.held = CountDownLatch(1)
+
+        tapInstall()
+
+        awaitText("Checking…")
+        onBothScreens { said("Checking…").assertIsDisplayed().assertIsNotEnabled() }
+        ExplainingDownloadManager.held!!.countDown()
+        awaitDownload(0)
     }
 
     @Test
@@ -203,11 +270,15 @@ class UpdateStickerTest : UpdateBehaviorTest() {
         val before = card("Woody Stems").fetchSemanticsNode().boundsInRoot
 
         answer.complete(Unit)
-        compose.waitUntil(5_000) { FakeLatestRelease.asked.get() > 0 }
+        compose.waitUntil(5_000) { check.update.value != null }
+        // From there to the screen.
         Thread.sleep(500)
         compose.waitForIdle()
 
         assertEquals(before, card("Woody Stems").fetchSemanticsNode().boundsInRoot)
+        // No waiting here: the banner has to have been there all along.
+        scrollListTo(installButton)
+        compose.onNode(installButton).assertIsDisplayed()
     }
 
     private fun onBothScreens(check: () -> Unit) {
@@ -231,13 +302,15 @@ class UpdateStickerTest : UpdateBehaviorTest() {
     // The app keeps a number and its unit on one line, with spaces that don't break.
     private fun said(text: String): SemanticsNodeInteraction = compose.onNodeWithText(text.withFirmSpaces())
 
-    private fun title() = compose.onNode(hasText(context.getString(R.string.update_available, "1.2.0")))
-
-    private fun SemanticsNodeInteraction.state() =
-        fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
-
-    private fun SemanticsNodeInteraction.liveRegion() =
-        fetchSemanticsNode().config.getOrNull(SemanticsProperties.LiveRegion)
+    // What the one live region on screen says.
+    private fun spoken(): String =
+        compose
+            .onNode(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+            .fetchSemanticsNode()
+            .config
+            .getOrNull(SemanticsProperties.ContentDescription)
+            .orEmpty()
+            .joinToString()
 
     override fun awaitText(text: String) = super.awaitText(text.withFirmSpaces())
 

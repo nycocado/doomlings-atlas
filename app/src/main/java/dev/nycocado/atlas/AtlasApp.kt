@@ -52,6 +52,7 @@ import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.StatusBarIcons
 import dev.nycocado.atlas.update.InstallUpdate
+import dev.nycocado.atlas.update.UpdateAnnouncement
 import dev.nycocado.atlas.update.UpdateViewModel
 import kotlinx.serialization.Serializable
 
@@ -268,4 +269,6 @@ fun AtlasApp(flags: FeatureFlags) {
             )
         }
     }
+    // Last, so no screen covers it.
+    UpdateAnnouncement(updateState)
 }

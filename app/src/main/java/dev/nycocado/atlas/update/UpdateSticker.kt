@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
@@ -33,9 +34,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -80,7 +82,7 @@ fun UpdateSticker(
             ),
         ) {
             Heading(update, state, dismissible = onDismiss != null)
-            InstallButton(update, state as? UpdateState.Downloading, onInstall)
+            InstallButton(update, state, onInstall)
         }
         if (onDismiss != null) {
             DismissButton(onDismiss, Modifier.align(Alignment.TopEnd).padding(top = Space.s1, end = DismissEnd))
@@ -99,29 +101,11 @@ private fun Heading(
     val theme = AtlasTheme.colors
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
-    // Read out as it changes, with no step of the progress: those are only in the button.
-    val doing =
-        (state as? UpdateState.Downloading)?.let {
-            stringResource(if (it.waitingForNetwork) R.string.update_waiting else R.string.update_downloading)
-        }
-    val error =
-        when (state) {
-            UpdateState.Failed -> stringResource(R.string.update_failed)
-            UpdateState.Corrupt -> stringResource(R.string.update_corrupt)
-            else -> null
-        }
+    val error = errorText(state)
     Layout(
         {
             BasicText(
                 stringResource(R.string.update_available, update.version),
-                if (doing == null) {
-                    Modifier
-                } else {
-                    Modifier.semantics {
-                        liveRegion = LiveRegionMode.Polite
-                        stateDescription = doing
-                    }
-                },
                 style = AtlasTypography.titleMd.copy(color = theme.onSurface),
             )
             BasicText(
@@ -139,7 +123,7 @@ private fun Heading(
             if (error != null) {
                 BasicText(
                     error,
-                    Modifier.padding(bottom = Space.s2).semantics { liveRegion = LiveRegionMode.Polite },
+                    Modifier.padding(bottom = Space.s2),
                     style = AtlasTypography.bodySm.copy(color = theme.error),
                 )
             }
@@ -190,11 +174,11 @@ private fun DismissButton(
     }
 }
 
-// While the update downloads, the button is the progress bar, of the same size.
+// While the update downloads or is checked, the button is the progress bar, of the same size.
 @Composable
 private fun InstallButton(
     update: AppUpdate,
-    download: UpdateState.Downloading?,
+    state: UpdateState,
     onInstall: () -> Unit,
 ) {
     val theme = AtlasTheme.colors
@@ -202,21 +186,29 @@ private fun InstallButton(
     val install =
         update.size?.let { stringResource(R.string.update_install_size, sizeText(context, it)) }
             ?: stringResource(R.string.update_install)
+    val progress =
+        when (state) {
+            UpdateState.Checking -> stringResource(R.string.update_checking)
+            is UpdateState.Downloading -> progressText(context, state)
+            else -> null
+        }
     Box(
         Modifier
             .fillMaxWidth()
             .sticker(
                 CircleShape,
-                if (download == null) theme.primary else theme.surfaceSunk,
+                if (progress == null) theme.primary else theme.surfaceSunk,
                 theme.outline,
-                shadow = if (download == null) Shadow.sticker else 0.dp,
-            ).clickable(enabled = download == null, role = Role.Button, onClick = onInstall),
+                shadow = if (progress == null) Shadow.sticker else 0.dp,
+            )
+            // A clickable that isn't enabled would lose the focus of a keyboard as the download starts.
+            .semantics { if (progress != null) disabled() }
+            .clickable(role = Role.Button) { if (progress == null) onInstall() },
         Alignment.Center,
     ) {
-        if (download == null) {
+        if (progress == null) {
             ButtonLabel(install, theme.onPrimary)
         } else {
-            val progress = progressText(context, download)
             // Only for its height.
             ButtonLabel(install, Color.Transparent, Modifier.clearAndSetSemantics {})
             ButtonLabel(progress, theme.onSurface)
@@ -225,7 +217,7 @@ private fun InstallButton(
                 Modifier
                     .matchParentSize()
                     .clip(CircleShape)
-                    .fill(download.fraction, theme.highlight)
+                    .fill((state as? UpdateState.Downloading)?.fraction ?: 1f, theme.highlight)
                     .clearAndSetSemantics {},
                 Alignment.Center,
             ) { ButtonLabel(progress, theme.onHighlight) }
@@ -255,6 +247,43 @@ private fun Modifier.fill(
         drawRect(color)
         this@drawWithContent.drawContent()
     }
+}
+
+@Composable
+private fun errorText(state: UpdateState): String? =
+    when (state) {
+        UpdateState.Failed -> stringResource(R.string.update_failed)
+        UpdateState.Corrupt -> stringResource(R.string.update_corrupt)
+        UpdateState.NoRoom -> stringResource(R.string.update_no_room)
+        UpdateState.Unsupported -> stringResource(R.string.update_unsupported)
+        else -> null
+    }
+
+// What TalkBack reads out as it changes, with no step of the progress: those are only in the button. It is on every screen,
+// always: TalkBack only hears a change in a node that was there before, and the sticker scrolls away or is hidden.
+@Composable
+fun UpdateAnnouncement(state: UpdateState) {
+    val text =
+        when (state) {
+            UpdateState.Checking -> {
+                stringResource(R.string.update_checking)
+            }
+
+            is UpdateState.Downloading -> {
+                stringResource(if (state.waitingForNetwork) R.string.update_waiting else R.string.update_downloading)
+            }
+
+            else -> {
+                errorText(state)
+            }
+        }
+    // Android leaves a node with no size out of what TalkBack knows.
+    Box(
+        Modifier.safeDrawingPadding().size(1.dp).semantics {
+            liveRegion = LiveRegionMode.Polite
+            if (text != null) contentDescription = text
+        },
+    )
 }
 
 @Composable
@@ -307,10 +336,13 @@ internal fun UpdateStickerPreview() =
         ) {
             listOf(
                 UpdateState.Idle,
+                UpdateState.Checking,
                 SampleDownload,
                 SampleDownload.copy(waitingForNetwork = true),
                 UpdateState.Failed,
                 UpdateState.Corrupt,
+                UpdateState.NoRoom,
+                UpdateState.Unsupported,
             ).forEach { UpdateSticker(SampleUpdate, it, {}, onDismiss = {}) }
             UpdateSticker(SampleUpdate, UpdateState.Idle, {})
         }
