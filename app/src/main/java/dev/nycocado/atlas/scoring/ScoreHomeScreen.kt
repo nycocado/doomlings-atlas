@@ -178,34 +178,31 @@ fun ScoreHomeContent(
                     ) { dock(Modifier) }
                 }
                 Box(Modifier.weight(1f).fillMaxHeight()) {
-                    Column(
-                        Modifier
-                            .fillMaxSize()
-                            .verticalScroll(scroll)
-                            // The invitation keeps its button down by the dock, and scrolls only when it doesn't fit.
-                            .then(
-                                with(collapse) {
-                                    Modifier.page(if (summary == null) Alignment.Bottom else Alignment.Top)
-                                },
-                            ).wrapContentWidth()
-                            .widthIn(max = MaxWidth.compact)
-                            .fillMaxWidth()
-                            // The bottom gap and the dock's own make the compendium's.
-                            .padding(start = Space.s5, end = Space.s5, top = Space.s4, bottom = Space.s3),
-                    ) {
-                        when {
-                            loading -> {}
-
-                            summary == null -> {
+                    // No page while loading: an empty one would cut the place its scroll comes back to.
+                    if (!loading) {
+                        Column(
+                            Modifier
+                                .fillMaxSize()
+                                .verticalScroll(scroll)
+                                // The invitation keeps its button down by the dock, and scrolls only when it doesn't fit.
+                                .then(
+                                    with(collapse) {
+                                        Modifier.page(if (summary == null) Alignment.Bottom else Alignment.Top)
+                                    },
+                                ).wrapContentWidth()
+                                .widthIn(max = MaxWidth.compact)
+                                .fillMaxWidth()
+                                // The bottom gap and the dock's own make the compendium's.
+                                .padding(start = Space.s5, end = Space.s5, top = Space.s4, bottom = Space.s3),
+                        ) {
+                            if (summary == null) {
                                 Invitation(scoredSetNames, onNewGame)
-                            }
-
-                            else -> {
+                            } else {
                                 Summary(summary, onContinue) { confirming = true }
                             }
+                            // The page's end scrolls clear of the message while it shows.
+                            Spacer(Modifier.layout { _, _ -> layout(0, messageRoom) {} })
                         }
-                        // The page's end scrolls clear of the message while it shows.
-                        Spacer(Modifier.layout { _, _ -> layout(0, messageRoom) {} })
                     }
                     Box(Modifier.align(Alignment.BottomCenter).onSizeChanged { messageRoom = it.height }) {
                         message(

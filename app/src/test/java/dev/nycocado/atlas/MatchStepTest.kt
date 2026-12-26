@@ -230,6 +230,23 @@ class MatchStepTest : ScoreBehaviorTest() {
         assertEquals(place, slot(3).getBoundsInRoot())
     }
 
+    // Its page is empty while the cards load, and would cut the place it comes back to.
+    @Test
+    @Config(qualifiers = "w411dp-h560dp-xxhdpi")
+    fun theScoreTabComesBackAtItsPlaceAfterAndroidClosesTheApp() {
+        val scenario = openScore()
+        button(R.string.new_game).performScrollTo()
+        startGame()
+        addPlayer("Ana", R.string.gene_pool_blue)
+        pressBack(scenario)
+        compose.onNode(scrollingList).performTouchInput { repeat(3) { swipeUp() } }
+        val place = button(R.string.end_game).assertIsDisplayed().getBoundsInRoot()
+
+        killAndRestore(scenario)
+
+        assertEquals(place, button(R.string.end_game).assertIsDisplayed().getBoundsInRoot())
+    }
+
     @Test
     @Config(qualifiers = SHORT_PHONE)
     fun anotherStepOpensWithTheHeaderWhole() {
