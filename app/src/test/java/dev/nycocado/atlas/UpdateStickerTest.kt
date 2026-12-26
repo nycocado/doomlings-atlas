@@ -241,6 +241,18 @@ class UpdateStickerTest : UpdateBehaviorTest() {
         compose.waitUntil(5_000) { spoken() == "The download failed. Try again." }
     }
 
+    @Test
+    fun aScreenThatOpensWhileTheUpdateSpeaksIsSaidBesideIt() {
+        launchWithBanner()
+        tapInstall()
+        progress(DownloadManager.STATUS_RUNNING, 10_000_000)
+        awaitText("Downloading… 10 of 47 MB")
+
+        button(R.string.about).performClick()
+
+        assertEquals(listOf(string(R.string.about), "Downloading…"), announcements())
+    }
+
     // The scoring screens say so at their bottom, in a live region of its own.
     @Test
     fun theGameThatIsNotSavedAndTheUpdateAreSaidApart() {

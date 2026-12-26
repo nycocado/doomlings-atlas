@@ -140,8 +140,9 @@ class SpokenNamesTest : ScoreBehaviorTest() {
         compose.mainClock.autoAdvance = false
         during()
         val said = mutableListOf(before)
-        repeat(200) {
-            compose.mainClock.advanceTimeByFrame()
+        // As often as Compose looks for changes to tell TalkBack.
+        repeat(33) {
+            compose.mainClock.advanceTimeBy(100)
             // None while the activity is made again.
             val now = announcementTexts().firstOrNull() ?: return@repeat
             if (now != said.last()) said += now
@@ -186,6 +187,20 @@ class SpokenNamesTest : ScoreBehaviorTest() {
 
         // The list was there all along.
         announced { pressBackNow(scenario) }.assertSaid()
+    }
+
+    // Classic has 6 Kidneys.
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun anotherVariantWithTheSameNameIsAnnouncedToo() {
+        launchPastNotice()
+        compose.onNode(hasSetTextAction()).performTextInput("Kidney")
+        compose.onNode(collapsedStack("Kidney", 6)).performClick()
+        val variants = compose.onAllNodes(cardNamed("Kidney") and described("6", substring = true))
+
+        announced { variants[1].performClick() }.assertSaid("Kidney")
+        // Right after, while the name is still there to be said.
+        announced { variants[2].performClick() }.assertSaid("Kidney")
     }
 
     @Test

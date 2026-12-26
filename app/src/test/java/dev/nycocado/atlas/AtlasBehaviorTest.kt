@@ -180,12 +180,16 @@ abstract class AtlasBehaviorTest {
                 node.size.height <= with(node.layoutInfo.density) { 1.dp.roundToPx() }
         }
 
-    // What each one says, empty while it says nothing.
+    // What each one says, empty while it says nothing. Only those that get to TalkBack: Compose keeps from it what another node
+    // covers, and answers with an empty node.
     protected fun announcementTexts(): List<AnnotatedString> =
         compose
             .onAllNodes(isAnnouncement)
             .fetchSemanticsNodes(atLeastOneRootRequired = false)
-            .map { it.config.getOrNull(SemanticsProperties.Text)?.single() ?: AnnotatedString("") }
+            .filter { node ->
+                val provider = (node.root as ViewRootForTest).view.accessibilityNodeProvider
+                provider.createAccessibilityNodeInfo(node.id)?.className != null
+            }.map { it.config.getOrNull(SemanticsProperties.Text)?.single() ?: AnnotatedString("") }
 
     protected fun announcements(): List<String> = announcementTexts().map { it.text }
 

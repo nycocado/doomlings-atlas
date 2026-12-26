@@ -16,6 +16,7 @@ import dev.nycocado.atlas.cardpane.CardKey
 import dev.nycocado.atlas.scoring.pickerTitle
 import dev.nycocado.atlas.ui.component.Announcement
 import dev.nycocado.atlas.ui.component.SAYING_MILLIS
+import dev.nycocado.atlas.ui.component.SILENCE_MILLIS
 import dev.nycocado.atlas.ui.component.spokenName
 import kotlinx.coroutines.delay
 
@@ -42,6 +43,11 @@ internal fun ScreenAnnouncement(
             said = opened
             saidCard = top is CardKey
             if (!listStayed) {
+                // Two variants have the same name, and TalkBack only hears a change.
+                if (saying == title) {
+                    saying = null
+                    delay(SILENCE_MILLIS)
+                }
                 saying = title
                 delay(SAYING_MILLIS)
             }
