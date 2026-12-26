@@ -84,8 +84,11 @@ jobs:
       contents: write # the release branch
       pull-requests: write # the release PR
     steps:
+      # The newest main, not this run's commit: of two pushes close together, the older one's run can start this job
+      # last and cancel the newer one's.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: main
           fetch-depth: 0 # git-cliff reads the commits since the previous tag
           persist-credentials: false
       # Before git-cliff, which would offer again a version that is in the changelog but has no tag.
@@ -109,7 +112,7 @@ jobs:
           VERSION: ${{ steps.cliff.outputs.version }}
         run: |
           # The release PR may have been merged while this ran, and pushing now would open it again.
-          if [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$GITHUB_SHA" ]; then
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$(git rev-parse HEAD)" ]; then
             echo "main has a newer commit, whose own run updates the release PR"
             exit 0
           fi
