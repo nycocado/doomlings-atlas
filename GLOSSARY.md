@@ -40,7 +40,7 @@ The words this project uses for its concepts, in code, docs, issues and chat. Ga
 - **Scored sets**: the sets whose scoring is done (`scoredSets`), the only sets a game's cards come from. Today, Classic.
 - **Score tab**: the dock's tab for scoring a game. It starts a game or sums up the one in progress, and opens its three steps.
 - **Match step**: the first step of entering a game: its players and its 3 catastrophes. _Avoid_: match, for the game itself.
-- **Piles step**: the second step: each player's trait pile, and the hand, Gene Pool size and choices their cards ask for.
+- **Piles step**: the second step: each player's trait pile, the hand, Gene Pool size and choices their cards ask for, and their manual adjustment.
 - **Result step**: the last step: the ranking and each player's breakdown.
 - **Player token**: the round picture of a player, with the creature of their Gene Pool card and their name below. _Avoid_: token alone, which is the icon in an effect's text.
 
