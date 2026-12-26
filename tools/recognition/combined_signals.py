@@ -1,8 +1,9 @@
 """Combined identification signals against image similarity alone: what name, points and color add when used together.
 
 Takes the same queries as zero_shot.py (see README.md) and the signals of name_reading.py and points_color.py at their
-default thresholds. Combines them in two ways: a rule, where the readable signals narrow the cards and image similarity
-ranks what is left, and a weighted score. Prints the report and writes it to the output folder as JSON and Markdown.
+default thresholds, except that the weighted score has its own for the name. Combines them in two ways: a rule, where the
+readable signals narrow the cards and image similarity ranks what is left, and a weighted score. Prints the report and
+writes it to the output folder as JSON and Markdown.
 """
 
 import argparse
@@ -18,11 +19,14 @@ import photo_set as ps
 import points_color as pc
 import zero_shot as zs
 
-# Both were chosen on the tuning half (see README.md). ORDER is from the most to the least trusted signal.
+# All were chosen on the tuning half (see README.md). ORDER is from the most to the least trusted signal.
 ORDER = ("points", "name", "color")
 # What a signal adds to the cosine similarity of a card: the name times its similarity, the others when they match.
 WEIGHTS = {"name": 0.4, "points": 0.2, "color": 0.1}
+# The score counts a name reading from this similarity up: every one, also those the rule takes as unreadable.
+SCORE_NAME_THRESHOLD = 0
 SWEEP_NAME = tuple(itertools.product((0.5, 0.6, 0.7, 0.8), (0.1, 0.2, 0.3)))
+SWEEP_SCORE_NAME = (0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7)
 SWEEP_WEIGHTS = {
     "name": (0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 1),
     "points": (0, 0.05, 0.1, 0.2, 0.3),
@@ -44,11 +48,11 @@ def narrow(matches, order=ORDER):
     return left, used
 
 
-def weighted(image_sims, name_sims, matches, weights=WEIGHTS, every_name=False):
-    """Image similarity plus a bonus per signal. An unreadable signal adds nothing, except that every_name also counts
-    the readings below the name threshold."""
-    readable = True if every_name else matches["name"].any(1, keepdims=True)
-    bonus = weights["name"] * name_sims * readable
+def weighted(image_sims, name_sims, matches, weights=WEIGHTS, name_threshold=SCORE_NAME_THRESHOLD):
+    """Image similarity plus a bonus per signal. Unreadable points or color add nothing, nor does a name whose best
+    similarity is below the threshold."""
+    counted = name_sims.max(1, keepdims=True) >= name_threshold
+    bonus = weights["name"] * name_sims * counted
     bonus = bonus + weights["points"] * matches["points"] + weights["color"] * matches["color"]
     return image_sims + torch.from_numpy(bonus.astype(np.float32))
 
@@ -59,8 +63,8 @@ def outcomes(queries, cards, image_sims, name_sims, matches):
     def by_rule(*order):
         return nr.outcome(queries, cards, image_sims, narrow(matches, order)[0])
 
-    def by_score(weights=WEIGHTS, every_name=False):
-        return nr.outcome(queries, cards, weighted(image_sims, name_sims, matches, weights, every_name))
+    def by_score(**options):
+        return nr.outcome(queries, cards, weighted(image_sims, name_sims, matches, **options))
 
     return {
         "image alone": nr.outcome(queries, cards, image_sims),
@@ -69,9 +73,9 @@ def outcomes(queries, cards, image_sims, name_sims, matches):
         "color": by_rule("color"),
         "rule without color": by_rule(*(s for s in ORDER if s != "color")),
         "rule": by_rule(*ORDER),
-        "weighted score without color": by_score({**WEIGHTS, "color": 0}),
+        "weighted score without color": by_score(weights={**WEIGHTS, "color": 0}),
         "weighted score": by_score(),
-        "weighted score, every name reading": by_score(every_name=True),
+        "weighted score, readable names only": by_score(name_threshold=nr.THRESHOLD),
     }
 
 
@@ -203,6 +207,9 @@ def sweeps(queries, cards, images, name_sims, matches):
             for s, tried in SWEEP_WEIGHTS.items()
             for w in tried
         ],
+        "Weighted score, name threshold": [
+            (f"{t}", row(lambda i, t=t: weighted(i, name_sims, matches, name_threshold=t))) for t in SWEEP_SCORE_NAME
+        ],
     }
 
 
@@ -291,7 +298,13 @@ def main():
     }
     images = {s: nr.image_similarities(s, a.data, queries, cards, device, a.batch) for s in a.images}
     result = {
-        "settings": {**vars(a), "queries": len(queries), "order": ORDER, "weights": WEIGHTS},
+        "settings": {
+            **vars(a),
+            "queries": len(queries),
+            "order": ORDER,
+            "weights": WEIGHTS,
+            "score name threshold": SCORE_NAME_THRESHOLD,
+        },
         "skipped": dict(skipped),
         "usage": usage_report(queries, cards, matches),
         "setups": {s: setup_report(queries, cards, i, name_sims, matches) for s, i in images.items()},
