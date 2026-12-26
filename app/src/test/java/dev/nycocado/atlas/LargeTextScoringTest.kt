@@ -1,11 +1,14 @@
 package dev.nycocado.atlas
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -41,6 +44,12 @@ class LargeTextScoringTest : ScoreBehaviorTest() {
 
         val end = text(R.string.replace_game).assertIsDisplayed()
         assertTrue("${end.getBoundsInRoot()} is cut", end.getBoundsInRoot().height >= 48.dp)
+        // The warning comes last in the question, so all of it has to show beside the button.
+        val layouts = mutableListOf<TextLayoutResult>()
+        val question = text(R.string.replace_game_question)
+        question.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val shown = with(compose.density) { question.getBoundsInRoot().height.toPx() }
+        assertTrue("$shown px show of ${layouts.single().size.height}", shown >= layouts.single().size.height - 1)
         end.performClick()
 
         text(R.string.replace_game_question).assertDoesNotExist()
