@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -85,12 +86,14 @@ internal fun GameNotSaved(
     // From hidden, so that it rises also on a screen that opens with it.
     val visible = remember { MutableTransitionState(false) }
     visible.targetState = showing
+    // Only through the room between the message and what is below it, so that it never passes over the button or the dock.
+    val slide = with(LocalDensity.current) { Space.s2.roundToPx() }
     AnimatedVisibility(
         visible,
         // The fade cuts off what is outside the message's bounds, so they take in its shadow, without moving it.
         Modifier.offset(y = Shadow.sticker),
-        enter = slideInVertically(Motion.spec()) { it } + fadeIn(Motion.spec()),
-        exit = slideOutVertically(Motion.spec()) { it } + fadeOut(Motion.spec()),
+        enter = slideInVertically(Motion.spec()) { slide } + fadeIn(Motion.spec()),
+        exit = slideOutVertically(Motion.spec()) { slide } + fadeOut(Motion.spec()),
     ) {
         MessageSticker(
             stringResource(R.string.game_not_saved),

@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
@@ -32,6 +33,7 @@ import dev.nycocado.atlas.card.CardKind
 import dev.nycocado.atlas.card.Catastrophe
 import dev.nycocado.atlas.compendium.CardBrowser
 import dev.nycocado.atlas.compendium.CardBrowsing
+import dev.nycocado.atlas.compendium.CardMargin
 import dev.nycocado.atlas.compendium.CardMark
 import dev.nycocado.atlas.compendium.CompendiumEntry
 import dev.nycocado.atlas.compendium.CompendiumFilter
@@ -171,7 +173,17 @@ internal fun CatastrophePicker(
 internal fun SlotChip(
     ordinal: String,
     modifier: Modifier = Modifier,
-) = BoxWithConstraints(modifier) {
+) = BoxWithConstraints(
+    modifier
+        // Over the card's top edge, and no further down than where the printed "CATASTROPHE" starts. One that large text
+        // makes taller goes up as far as there is room, which keeps it off the printed name.
+        .layout { measurable, constraints ->
+            val chip = measurable.measure(constraints)
+            val reach = minOf(ChipReach.toPx(), constraints.maxWidth * PRINT_START).toInt()
+            val up = (chip.height - reach).coerceAtMost(ChipRoom.roundToPx())
+            layout(chip.width, chip.height) { chip.place(0, -up) }
+        }.padding(start = Space.s1),
+) {
     val theme = AtlasTheme.colors
     val style = AtlasTypography.labelSm.copy(color = theme.onSurface)
     val sentence = stringResource(R.string.already_slot, ordinal)
@@ -194,6 +206,15 @@ internal fun SlotChip(
         BasicText(if (fits) sentence else ordinal, style = style, maxLines = 1, softWrap = false)
     }
 }
+
+// How far down the card the chip goes at most, on the widest cards.
+private val ChipReach = 13.dp
+
+// Where the printed "CATASTROPHE" starts on a tilted card, as a share of the card's width.
+private const val PRINT_START = 0.075f
+
+// The room over a card: its margin and the grid's.
+private val ChipRoom = CardMargin + Space.s3
 
 private val ChipStart = 9.dp
 private val ChipEnd = 11.dp
