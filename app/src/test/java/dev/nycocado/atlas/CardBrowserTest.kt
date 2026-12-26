@@ -84,7 +84,12 @@ class CardBrowserTest : AtlasBehaviorTest() {
                                 viewModel.browsing(),
                                 onCardClick = tapped::add,
                                 frame = { list ->
-                                    ScreenFrame("Cards", collapse, stays = { SearchField(search) }, content = list)
+                                    ScreenFrame(
+                                        "Cards",
+                                        collapse,
+                                        stays = { SearchField(search, onSearchFocusChange) },
+                                        content = list,
+                                    )
                                 },
                             )
                         }

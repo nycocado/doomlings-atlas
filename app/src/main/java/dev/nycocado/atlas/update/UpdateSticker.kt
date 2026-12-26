@@ -53,6 +53,7 @@ import dev.nycocado.atlas.R
 import dev.nycocado.atlas.ui.component.describedButton
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Sizes
@@ -123,8 +124,9 @@ private fun Heading(
             BasicText(
                 stringResource(R.string.release_notes),
                 Modifier
-                    .clickable { uriHandler.openReleasePage(context, update.releaseUrl) }
-                    .heightIn(min = Sizes.touchTarget)
+                    .clickable(null, FocusRing.AroundText) {
+                        uriHandler.openReleasePage(context, update.releaseUrl)
+                    }.heightIn(min = Sizes.touchTarget)
                     .wrapContentHeight(),
                 style =
                     AtlasTypography.bodyMd.copy(
@@ -172,7 +174,7 @@ private fun DismissButton(
             .describedButton(
                 stringResource(R.string.update_dismiss),
                 remember { MutableInteractionSource() },
-                shape = CircleShape,
+                ring = FocusRing.inside(),
                 onClick = onDismiss,
             ),
         Alignment.Center,

@@ -53,6 +53,8 @@ import dev.nycocado.atlas.ui.component.atTop
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.CardLgRadius
+import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.MaxWidth
 import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Radius
@@ -251,6 +253,8 @@ private fun LicenseRow(
         } else {
             Modifier
                 .clickable(
+                    null,
+                    FocusRing.inside(CardLgRadius, Stroke.sticker),
                     onClickLabel = stringResource(if (expanded) R.string.hide_license else R.string.show_license),
                     role = Role.Button,
                     onClick = onClick,

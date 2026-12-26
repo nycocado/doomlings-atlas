@@ -46,6 +46,7 @@ import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.MaxWidth
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
@@ -258,7 +259,7 @@ private fun DockItem(
     Row(
         Modifier
             .height(Sizes.touchTarget)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(null, FocusRing.inside(), onClick = onClick) else Modifier)
             .clearAndSetSemantics {
                 if (onClick != null) {
                     contentDescription = label

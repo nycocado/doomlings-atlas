@@ -156,16 +156,6 @@ class CardGroupTest : AtlasBehaviorTest() {
         compose.onNode(variant(name, position, count)).assertExists()
     }
 
-    private fun collapsedStack(
-        name: String,
-        count: Int,
-    ) = hasContentDescription(context.resources.getQuantityString(R.plurals.card_group_collapsed, count, name, count))
-
-    private fun openGroup(
-        name: String,
-        count: Int,
-    ) = hasContentDescription(context.resources.getQuantityString(R.plurals.card_group_open, count, name, count))
-
     // A variant is described as the card is, followed by its position in the group.
     private fun variant(
         name: String,

@@ -118,5 +118,9 @@ From 840dp wide (tablets, unfolded foldables, phones on their side):
 
 - Text ≥4.5:1 against its background in both themes; borders, glyphs and focus ring ≥3:1.
 - Trait color is never the only cue: glyph + name, double ring on selection, color in `contentDescription`.
-- Focus: `focus-ring` of 3 with a 3 gap.
+- **Focus ring** (`FocusRing`), only for a keyboard, a D-pad or switch access: two lines of 3 side by side, `focus-ring-outer` (ink) outside and `focus-ring-inner` (cream) inside, the same in both themes, so one of the two reads on every surface. It is always whole, in the shape of its control:
+  - **Around the control**, with a gap of 3: buttons, cards (with the name, following the tilt), stickers and chips. What takes the focus scrolls into view with its ring.
+  - **Inside it**, from its edge inwards, where what contains it would cut the ring: a header's round buttons (inside their outline), the dock, the kinds, a card's languages, a license's row, a sheet's handle. A set's row takes it as tall as the row and 8 past its sides, a color with its name, with no gap, and a text on its own as a pill in the height of its touch target.
+- **A cited name with the focus** can't have a ring, as the link is cut to its text: it is inverted. Its ink becomes one shape behind the name and its arrow, which take the bubble's `surface-sticker`, with the name underlined.
+- **Keyboard:** a list or a page scrolls to what takes the focus, which stays there, also as a card or a card group opens; only the search field lets go of it, to close the on-screen keyboard. A collapsed header opens for a button of its own that takes the focus. The notice's text takes the focus where it doesn't fit, and the arrows scroll it.
 - Card tilts are static; nothing moves without user action.

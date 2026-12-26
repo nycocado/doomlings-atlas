@@ -152,6 +152,16 @@ abstract class AtlasBehaviorTest {
 
     protected fun card(name: String): SemanticsNodeInteraction = compose.onNode(cardNamed(name))
 
+    protected fun collapsedStack(
+        name: String,
+        count: Int,
+    ) = hasContentDescription(context.resources.getQuantityString(R.plurals.card_group_collapsed, count, name, count))
+
+    protected fun openGroup(
+        name: String,
+        count: Int,
+    ) = hasContentDescription(context.resources.getQuantityString(R.plurals.card_group_open, count, name, count))
+
     protected fun detailOf(name: String): SemanticsNodeInteraction = compose.onNodeWithText(name)
 
     // The green color filter of the compendium.

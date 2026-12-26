@@ -57,6 +57,7 @@ import dev.nycocado.atlas.ui.component.RoundButtonStyle
 import dev.nycocado.atlas.ui.component.androidBars
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.MaxWidth
 import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Shadow
@@ -73,7 +74,7 @@ internal fun Header(
     // When hidden, the search takes the button's place.
     showAbout: Boolean,
     bars: WindowInsets = WindowInsets.androidBars,
-    onSearchFocusChange: (Boolean) -> Unit = {},
+    onSearchFocusChange: (Boolean) -> Unit,
 ) {
     // The title row, the part of the box that collapses. Set by the layout, read in the same pass.
     var titleHeight by remember { mutableIntStateOf(0) }
@@ -84,8 +85,8 @@ internal fun Header(
                 { titleHeight = it },
                 Modifier.fillMaxWidth(),
                 title = { HeaderTitle() },
-                search = { SearchField(search, Modifier.onFocusChanged { onSearchFocusChange(it.hasFocus) }) },
-                about = { InfoButton(showAbout, onAboutClick) },
+                search = { SearchField(search, onSearchFocusChange) },
+                about = { InfoButton(showAbout, with(collapse) { Modifier.opensForFocus() }, onAboutClick) },
             )
         }
     }
@@ -166,6 +167,7 @@ private fun HeaderParts(
 @Composable
 private fun InfoButton(
     show: Boolean,
+    modifier: Modifier,
     onClick: () -> Unit,
 ) {
     if (!show) return
@@ -174,7 +176,7 @@ private fun InfoButton(
         R.drawable.ic_info,
         R.string.about,
         onClick,
-        Modifier.padding(end = Shadow.sticker, bottom = Shadow.sticker),
+        modifier.padding(end = Shadow.sticker, bottom = Shadow.sticker),
         style = RoundButtonStyle.QuietOnHeader,
     )
 }
@@ -182,6 +184,7 @@ private fun InfoButton(
 @Composable
 internal fun SearchField(
     search: TextFieldState,
+    onFocusChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     label: String = stringResource(R.string.search_label),
     placeholder: String = stringResource(R.string.search_placeholder),
@@ -190,7 +193,12 @@ internal fun SearchField(
     val focusManager = LocalFocusManager.current
     BasicTextField(
         state = search,
-        modifier = modifier.fillMaxWidth().semantics { contentDescription = label },
+        modifier =
+            modifier
+                // Its clear button's focus is the search's too.
+                .onFocusChanged { onFocusChange(it.hasFocus) }
+                .fillMaxWidth()
+                .semantics { contentDescription = label },
         lineLimits = TextFieldLineLimits.SingleLine,
         // Results already update while typing: the search key only closes the keyboard.
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -242,7 +250,7 @@ private fun RowScope.ClearButton(search: TextFieldState) {
         Box(
             Modifier
                 .size(Sizes.touchTarget)
-                .clickable(role = Role.Button) { search.clearText() }
+                .clickable(null, FocusRing.inside(), role = Role.Button) { search.clearText() }
                 .semantics { contentDescription = clear },
             contentAlignment = Alignment.Center,
         ) {
@@ -270,11 +278,11 @@ internal fun HeaderRailPreview() = HeaderSample("Adorable", rail = true)
 
 @PreviewLightDark
 @Composable
-internal fun SearchFieldPreview() = AtlasTheme { Frame { SearchField(rememberTextFieldState()) } }
+internal fun SearchFieldPreview() = AtlasTheme { Frame { SearchField(rememberTextFieldState(), {}) } }
 
 @PreviewLightDark
 @Composable
-internal fun SearchFieldTypedPreview() = AtlasTheme { Frame { SearchField(rememberTextFieldState("Adorable")) } }
+internal fun SearchFieldTypedPreview() = AtlasTheme { Frame { SearchField(rememberTextFieldState("Adorable"), {}) } }
 
 @Composable
 private fun Frame(content: @Composable () -> Unit) =
@@ -288,6 +296,6 @@ private fun HeaderSample(
 ) = AtlasTheme {
     val collapse = remember { HeaderCollapse(initial = collapsed, rail = rail) }
     Box(Modifier.background(AtlasTheme.colors.surface)) {
-        Header(rememberTextFieldState(query), collapse, rail, {}, showAbout = true)
+        Header(rememberTextFieldState(query), collapse, rail, {}, showAbout = true) {}
     }
 }

@@ -1,46 +1,93 @@
 package dev.nycocado.atlas.ui.theme
 
 import androidx.compose.foundation.IndicationNodeFactory
+import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.InteractionSource
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.drawscope.Stroke as StrokeStyle
 
+// From a control to the ring around it.
 private val Gap = 3.dp
+private val AroundReach = Gap + Stroke.strong * 2
 
-// How far past its control the ring reaches.
-internal val FocusRingReach = Gap + Stroke.strong
+// The farthest any ring of the app reaches past its control.
+internal val FocusRingReach = 12.dp
+
+// focus-ring-outer and focus-ring-inner, the same in both themes: side by side, one of the two reads on any surface.
+private val Ink = Color(0xFF23173B)
+private val Cream = Color(0xFFFFF4E8)
 
 // The app's default indication (see AtlasTheme): a ring only while focused by keyboard or switch access.
 // Touch shows nothing, since every control has its own feedback.
-class FocusRing(
-    private val color: Color,
-    private val shape: Shape = CircleShape,
+data class FocusRing(
+    // Of the ring's outer edge; infinite for a pill or a disc.
+    private val corner: Dp,
+    // How far that edge runs past the control's, or inside it where negative.
+    private val sides: Dp,
+    private val top: Dp = sides,
+    private val bottom: Dp = top,
+    // Farther past the sides and the top, where what is inside grows while the control has the focus: another ring in its place
+    // wouldn't know that it does.
+    private val more: () -> Dp = { 0.dp },
 ) : IndicationNodeFactory {
-    override fun create(interactionSource: InteractionSource): DelegatableNode =
-        FocusRingNode(interactionSource, color, shape)
+    override fun create(interactionSource: InteractionSource): DelegatableNode = FocusRingNode(interactionSource, this)
 
-    override fun equals(other: Any?) = other is FocusRing && other.color == color && other.shape == shape
+    internal fun ContentDrawScope.drawRing() {
+        val line = Stroke.strong.toPx()
+        val sides = sides + more()
+        val top = top + more()
+        val topLeft = Offset(-sides.toPx(), -top.toPx())
+        val ring = Size(size.width + sides.toPx() * 2, size.height + (top + bottom).toPx())
+        val radius = minOf(corner.toPx(), ring.minDimension / 2)
+        listOf(Ink, Cream).forEachIndexed { i, color ->
+            // A stroke is drawn on both sides of its path.
+            val inset = line * (i + 0.5f)
+            drawRoundRect(
+                color,
+                topLeft + Offset(inset, inset),
+                Size(ring.width - inset * 2, ring.height - inset * 2),
+                CornerRadius((radius - inset).coerceAtLeast(0f)),
+                StrokeStyle(line),
+            )
+        }
+    }
 
-    override fun hashCode() = 31 * color.hashCode() + shape.hashCode()
+    companion object {
+        // With a gap between the two. corner is the control's own.
+        fun around(corner: Dp = Dp.Infinity) = FocusRing(corner + AroundReach, AroundReach)
+
+        // For a control in something that would cut a ring around it. A sticker's ring goes inside its border.
+        fun inside(
+            corner: Dp = Dp.Infinity,
+            border: Dp = 0.dp,
+        ) = FocusRing(corner - border, -border)
+
+        // For a text alone in the height of a touch target, which has the room above and below it.
+        val AroundText = FocusRing(Dp.Infinity, sides = 10.dp, top = (-4).dp)
+
+        // For a round picture with its name below, clear of the double ring it wears once chosen.
+        val AroundToken = FocusRing(MdRadius, sides = 8.dp, top = FocusRingReach, bottom = 8.dp)
+    }
 }
 
 private class FocusRingNode(
     private val interactionSource: InteractionSource,
-    private val color: Color,
-    private val shape: Shape,
+    private val ring: FocusRing,
 ) : Modifier.Node(),
     DrawModifierNode {
     private var focused = false
@@ -59,13 +106,32 @@ private class FocusRingNode(
 
     override fun ContentDrawScope.draw() {
         drawContent()
-        if (!focused) return
-        val stroke = Stroke.strong.toPx()
-        // 3dp gap around the element, then the 3dp ring (docs/design.md).
-        val inset = Gap.toPx() + stroke / 2
-        translate(-inset, -inset) {
-            val ring = Size(size.width + inset * 2, size.height + inset * 2)
-            drawOutline(shape.createOutline(ring, layoutDirection, this), color, style = StrokeStyle(stroke))
+        if (focused) with(ring) { drawRing() }
+    }
+}
+
+// How a page scrolls to what takes the focus: with the ring in sight too, and clear of what covers the page's ends.
+@Composable
+internal fun focusInView(
+    below: Dp = 0.dp,
+    above: Dp = 0.dp,
+): BringIntoViewSpec {
+    val density = LocalDensity.current
+    return remember(density, below, above) {
+        with(density) {
+            IntoViewWith((above + FocusRingReach).roundToPx(), (below + FocusRingReach).roundToPx())
         }
     }
+}
+
+// With this much more in sight on each side, in pixels.
+private class IntoViewWith(
+    private val before: Int,
+    private val after: Int,
+) : BringIntoViewSpec {
+    override fun calculateScrollDistance(
+        offset: Float,
+        size: Float,
+        containerSize: Float,
+    ) = super.calculateScrollDistance(offset - before, size + before + after, containerSize)
 }

@@ -21,9 +21,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.ui.theme.AtlasTheme
+import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
+import dev.nycocado.atlas.ui.theme.Stroke
 import dev.nycocado.atlas.ui.theme.pressSink
 import dev.nycocado.atlas.ui.theme.sinkingSticker
 
@@ -58,12 +60,15 @@ fun RoundButton(
                 Triple(theme.inverseSurface, theme.onInverseSurfaceVariant, theme.onInverseSurface)
             }
         }
+    // A header cuts what goes past the button.
+    val ring =
+        if (style == RoundButtonStyle.OnSurface) FocusRing.around() else FocusRing.inside(border = Stroke.sticker)
     val interactions = remember { MutableInteractionSource() }
     val sink = pressSink(interactions, Shadow.sticker)
     Box(
         modifier
             .size(Sizes.touchTarget)
-            .describedButton(description, interactions, onClickLabel, CircleShape, onClick = onClick),
+            .describedButton(description, interactions, onClickLabel, ring, onClick = onClick),
     ) {
         Box(
             Modifier

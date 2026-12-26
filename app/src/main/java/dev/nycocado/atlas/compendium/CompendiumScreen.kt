@@ -11,7 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -106,19 +105,6 @@ fun CompendiumContent(
     onShowSetsChange: (Boolean) -> Unit = {},
     onSearchFocusChange: (Boolean) -> Unit = {},
 ) {
-    // The search lets go of the keyboard as another screen opens.
-    val focusManager = LocalFocusManager.current
-    val openAbout = {
-        focusManager.clearFocus()
-        onAboutClick()
-    }
-    val openScore: (() -> Unit)? =
-        onScoreClick?.let {
-            {
-                focusManager.clearFocus()
-                it()
-            }
-        }
     // None to show while the cards load.
     if (showSets && sets.isNotEmpty()) {
         SetsSheet(
@@ -134,17 +120,26 @@ fun CompendiumContent(
         CardBrowsing(filter, results, onFilterChange, onGroupToggle),
         onCardClick = { onCardClick(it.id) },
         frame = { list ->
+            // The search lets go of the keyboard as another screen opens.
+            fun opening(open: () -> Unit) =
+                {
+                    leaveSearch()
+                    open()
+                }
             ScreenFrame(
                 header = { rail, bars ->
                     SideEffect { collapse.layout(rail) }
-                    Header(search, collapse, rail, openAbout, layout.showAbout, bars, onSearchFocusChange)
+                    Header(search, collapse, rail, opening(onAboutClick), layout.showAbout, bars) {
+                        this@CardBrowser.onSearchFocusChange(it)
+                        onSearchFocusChange(it)
+                    }
                 },
                 collapse,
                 FrameDock(
                     dockHighlight,
                     // Tapping the current destination goes back to the top of the list.
                     onCardsClick = { if (!onShowCards()) backToStart() },
-                    openScore,
+                    onScoreClick?.let(::opening),
                 ),
                 // Beside a card, what Android has at that side of the window is over the card.
                 if (layout.besideCard) {

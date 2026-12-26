@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +38,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
@@ -86,6 +90,11 @@ internal class CardBrowserScope(
     // For the frame, whose header closes as the list scrolls.
     val collapse: HeaderCollapse,
     val backToStart: () -> Unit,
+    // From the header's SearchField, as it takes the focus or loses it.
+    val onSearchFocusChange: (Boolean) -> Unit,
+    // For when the player moves on to something the browser doesn't see: the search closes the keyboard. Anything else keeps its
+    // focus.
+    val leaveSearch: () -> Unit,
 )
 
 // What the screen has to say on one card, as that a slot of the game already has it.
@@ -133,10 +142,13 @@ internal fun CardBrowser(
     val restoredPlace = remember(grid) { grid.firstVisibleItemIndex > 0 || grid.firstVisibleItemScrollOffset > 0 }
     val scope = rememberCoroutineScope()
     // A text field keeps focus until something takes it, so the search lets go when the player moves on: tapping
-    // outside it, scrolling the list or opening a card.
+    // outside it, scrolling the list or opening a card. Only the search: the list also scrolls to a card that takes a
+    // keyboard's focus.
     val focusManager = LocalFocusManager.current
+    var searchHasFocus by remember { mutableStateOf(false) }
+    val leaveSearch = { if (searchHasFocus) focusManager.clearFocus() }
     LaunchedEffect(grid) {
-        snapshotFlow { grid.isScrollInProgress }.filter { it }.collect { focusManager.clearFocus() }
+        snapshotFlow { grid.isScrollInProgress }.filter { it }.collect { leaveSearch() }
     }
     // The results of a new search start at the best match. Once they arrive, not as the player types, and with a jump: an
     // animated scroll would count as the player's and close the keyboard. The search answered last is saved with the
@@ -159,12 +171,18 @@ internal fun CardBrowser(
     }
     val lent =
         remember(search, collapse, grid) {
-            CardBrowserScope(search, collapse) {
-                scope.launch { grid.animateScrollToItem(0) }
-                scope.launch { collapse.expand() }
-            }
+            CardBrowserScope(
+                search,
+                collapse,
+                backToStart = {
+                    scope.launch { grid.animateScrollToItem(0) }
+                    scope.launch { collapse.expand() }
+                },
+                onSearchFocusChange = { searchHasFocus = it },
+                leaveSearch = leaveSearch,
+            )
         }
-    Box(Modifier.pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }) {
+    Box(Modifier.pointerInput(Unit) { detectTapGestures { leaveSearch() } }) {
         lent.frame {
             Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
                 // Until the cards load there are only the filters to draw. A grid with just them would lose the place it
@@ -174,11 +192,11 @@ internal fun CardBrowser(
                         results,
                         grid,
                         onCardClick = {
-                            focusManager.clearFocus()
+                            leaveSearch()
                             onCardClick(it)
                         },
                         onGroupToggle = {
-                            focusManager.clearFocus()
+                            leaveSearch()
                             browsing.onGroupToggle(it)
                         },
                         mark,
@@ -243,7 +261,9 @@ private fun CardGrid(
         }
     }
     items(results?.cells.orEmpty(), key = { it.gridKey }) { cell ->
-        val modifier = Modifier.animateItem(Motion.spec(), Motion.spec(), Motion.spec())
+        val groupFocus = rememberGroupFocus(open = cell is GridCell.Collapse)
+        val modifier =
+            Modifier.animateItem(Motion.spec(), Motion.spec(), Motion.spec()).then(groupFocus.modifier)
         when (cell) {
             is GridCell.Single -> {
                 BrowserCard(
@@ -257,11 +277,16 @@ private fun CardGrid(
             }
 
             is GridCell.Stack -> {
-                GroupStack(cell, tiltAt(cell.index), { onGroupToggle(cell.name) }, modifier.padding(CardMargin))
+                GroupStack(
+                    cell,
+                    tiltAt(cell.index),
+                    groupFocus.kept { onGroupToggle(cell.name) },
+                    modifier.padding(CardMargin),
+                )
             }
 
             is GridCell.Collapse -> {
-                GroupCollapse(cell, { onGroupToggle(cell.name) }, modifier.padding(CardMargin))
+                GroupCollapse(cell, groupFocus.kept { onGroupToggle(cell.name) }, modifier.padding(CardMargin))
             }
 
             is GridCell.Variant -> {
@@ -277,6 +302,39 @@ private fun CardGrid(
             }
         }
     }
+}
+
+// A card group that opens or closes has another cell drawn in its item, and the focus a keyboard had on the one before goes to
+// it.
+private class GroupFocus {
+    private val requester = FocusRequester()
+    private var here = false
+    private var moves = false
+
+    val modifier = Modifier.focusRequester(requester).onFocusChanged { here = it.hasFocus }
+
+    // Around what opens or closes the group.
+    fun kept(onToggle: () -> Unit) =
+        {
+            moves = here
+            onToggle()
+        }
+
+    fun arrive() {
+        if (moves) requester.requestFocus()
+        moves = false
+    }
+}
+
+@Composable
+private fun rememberGroupFocus(open: Boolean): GroupFocus {
+    val focus = remember { GroupFocus() }
+    // Right as the cells change, or the focus would first go to the top of the screen.
+    DisposableEffect(open) {
+        focus.arrive()
+        onDispose {}
+    }
+    return focus
 }
 
 private fun LazyGridScope.fullWidth(

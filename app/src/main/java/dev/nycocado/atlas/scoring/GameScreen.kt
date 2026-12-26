@@ -15,6 +15,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,6 +35,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.getValue
@@ -80,13 +82,16 @@ import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.component.withMinusSigns
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.MaxWidth
+import dev.nycocado.atlas.ui.theme.MdRadius
 import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.PlayerCard
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.Stroke
+import dev.nycocado.atlas.ui.theme.focusInView
 import dev.nycocado.atlas.ui.theme.pressSink
 import dev.nycocado.atlas.ui.theme.sinkingSticker
 import kotlinx.serialization.Serializable
@@ -376,58 +381,62 @@ private fun MatchList(
     room: () -> Int,
     onEditing: (Editing) -> Unit,
 ) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(scroll)
-            .then(with(collapse) { Modifier.page() })
-            .wrapContentWidth()
-            .widthIn(max = MaxWidth.content)
-            .fillMaxWidth()
-            .padding(horizontal = Space.s5, vertical = Space.s4),
-    ) {
-        SectionTitle(
-            stringResource(R.string.who_played),
-            Modifier.padding(top = Space.s1, bottom = Space.s3),
-            hint = stringResource(R.string.clockwise),
-        )
-        PlayerTable(
-            match.players,
-            (editing as? Editing.Existing)?.id,
-            onPlayer = { onEditing(Editing.Existing(it)) },
-            onAdd = { onEditing(Editing.New) },
-            Modifier.padding(top = Space.s1, bottom = Space.s3),
-        )
-        AnimatedVisibility(
-            match.players.size < MIN_PLAYERS,
-            enter = expandVertically(Motion.spec()) + fadeIn(Motion.spec()),
-            exit = shrinkVertically(Motion.spec()) + fadeOut(Motion.spec()),
+    // What takes the focus stops above the button.
+    val covered = with(LocalDensity.current) { room().toDp() }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(covered)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(scroll)
+                .then(with(collapse) { Modifier.page() })
+                .wrapContentWidth()
+                .widthIn(max = MaxWidth.content)
+                .fillMaxWidth()
+                .padding(horizontal = Space.s5, vertical = Space.s4),
         ) {
-            BasicText(
-                stringResource(R.string.at_least_two_players),
-                Modifier.padding(bottom = Space.s3),
-                style = AtlasTypography.bodySm.copy(color = AtlasTheme.colors.onSurfaceVariant),
+            SectionTitle(
+                stringResource(R.string.who_played),
+                Modifier.padding(top = Space.s1, bottom = Space.s3),
+                hint = stringResource(R.string.clockwise),
             )
-        }
-        SectionTitle(
-            stringResource(R.string.catastrophes_in_order),
-            Modifier.padding(top = Space.s2, bottom = Space.s3),
-            hint = stringResource(R.string.third_ends),
-        )
-        match.catastrophes.forEachIndexed { slot, catastrophe ->
-            CatastropheSlot(slot, catastrophe, Modifier.padding(bottom = Space.s4)) { onPickCatastrophe(slot) }
-        }
-        if (match.scoredSetNames.isNotEmpty()) {
-            InfoLine(
-                LocalResources.current.getQuantityString(
-                    R.plurals.scored_sets_notice,
-                    match.scoredSetNames.size,
-                    match.scoredSetNames.joinToString(),
-                ),
-                Modifier.padding(top = Space.s1),
+            PlayerTable(
+                match.players,
+                (editing as? Editing.Existing)?.id,
+                onPlayer = { onEditing(Editing.Existing(it)) },
+                onAdd = { onEditing(Editing.New) },
+                Modifier.padding(top = Space.s1, bottom = Space.s3),
             )
+            AnimatedVisibility(
+                match.players.size < MIN_PLAYERS,
+                enter = expandVertically(Motion.spec()) + fadeIn(Motion.spec()),
+                exit = shrinkVertically(Motion.spec()) + fadeOut(Motion.spec()),
+            ) {
+                BasicText(
+                    stringResource(R.string.at_least_two_players),
+                    Modifier.padding(bottom = Space.s3),
+                    style = AtlasTypography.bodySm.copy(color = AtlasTheme.colors.onSurfaceVariant),
+                )
+            }
+            SectionTitle(
+                stringResource(R.string.catastrophes_in_order),
+                Modifier.padding(top = Space.s2, bottom = Space.s3),
+                hint = stringResource(R.string.third_ends),
+            )
+            match.catastrophes.forEachIndexed { slot, catastrophe ->
+                CatastropheSlot(slot, catastrophe, Modifier.padding(bottom = Space.s4)) { onPickCatastrophe(slot) }
+            }
+            if (match.scoredSetNames.isNotEmpty()) {
+                InfoLine(
+                    LocalResources.current.getQuantityString(
+                        R.plurals.scored_sets_notice,
+                        match.scoredSetNames.size,
+                        match.scoredSetNames.joinToString(),
+                    ),
+                    Modifier.padding(top = Space.s1),
+                )
+            }
+            Spacer(Modifier.layout { _, _ -> layout(0, room()) {} })
         }
-        Spacer(Modifier.layout { _, _ -> layout(0, room()) {} })
     }
 }
 
@@ -459,7 +468,7 @@ private fun CatastropheSlot(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 96.dp)
-                .describedButton(description, interactions, shape = Radius.md, onClick = onClick)
+                .describedButton(description, interactions, ring = FocusRing.around(MdRadius), onClick = onClick)
                 .sinkingSticker(sink, Radius.md, theme.surfaceSticker, theme.outline, Shadow.stickerLg)
                 .padding(start = Space.s3, end = Space.s3, top = Space.s3 + clearance, bottom = Space.s3),
             verticalAlignment = Alignment.CenterVertically,

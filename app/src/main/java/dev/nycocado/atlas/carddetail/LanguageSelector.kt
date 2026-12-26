@@ -18,7 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -39,6 +38,7 @@ import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.CardLanguage
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Space
 
@@ -89,8 +89,7 @@ internal fun LanguageSelector(
                     .weight(1f)
                     .height(30.dp)
                     .widthIn(min = 44.dp)
-                    .clip(CircleShape)
-                    .selectable(active, role = Role.RadioButton) { onSelect(language) }
+                    .selectable(active, null, FocusRing.inside(), role = Role.RadioButton) { onSelect(language) }
                     .clearAndSetSemantics {
                         text = tagged(language.endonym, language)
                         this.selected = active

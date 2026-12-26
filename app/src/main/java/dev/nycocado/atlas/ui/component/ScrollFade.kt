@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
-private val fadeDepth = 24.dp
+internal val fadeDepth = 24.dp
 
 // The content fades out at an edge while there is more that way. Compose has no fading edge, unlike the View system.
 // Erases the content rather than painting the color behind it over it, and reads the state while drawing, where the

@@ -36,6 +36,7 @@ import dev.nycocado.atlas.ui.component.AtlasSheet
 import dev.nycocado.atlas.ui.component.SheetHandle
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
@@ -109,7 +110,14 @@ private fun SetRow(
         Modifier
             .fillMaxWidth()
             .heightIn(min = Sizes.touchTarget)
-            .toggleable(checked, role = Role.Checkbox, onValueChange = { onToggle() }),
+            .toggleable(
+                checked,
+                null,
+                // As tall as the row, as the next one starts right below, and past its sides, clear of the checkbox.
+                FocusRing(corner = 12.dp, sides = Space.s2, top = 0.dp),
+                role = Role.Checkbox,
+                onValueChange = { onToggle() },
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.s3),
     ) {

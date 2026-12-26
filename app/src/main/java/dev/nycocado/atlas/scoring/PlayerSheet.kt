@@ -54,6 +54,8 @@ import dev.nycocado.atlas.ui.component.SheetHandle
 import dev.nycocado.atlas.ui.component.takesFirstFocus
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.FocusRing
+import dev.nycocado.atlas.ui.theme.MdRadius
 import dev.nycocado.atlas.ui.theme.PlayerCard
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
@@ -162,7 +164,7 @@ internal fun PlayerForm(
                     .align(Alignment.CenterHorizontally)
                     .padding(top = Space.s2)
                     .heightIn(min = Sizes.touchTarget)
-                    .clickable(role = Role.Button, onClick = onRemove)
+                    .clickable(null, FocusRing.inside(MdRadius), role = Role.Button, onClick = onRemove)
                     .padding(horizontal = Space.s3, vertical = Space.s3),
                 style = AtlasTypography.labelLg.copy(color = theme.error, textDecoration = TextDecoration.Underline),
             )

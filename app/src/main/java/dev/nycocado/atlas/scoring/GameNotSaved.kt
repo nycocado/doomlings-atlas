@@ -44,6 +44,7 @@ import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.MaxWidth
+import dev.nycocado.atlas.ui.theme.MdRadius
 import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
@@ -121,7 +122,7 @@ internal fun MessageSticker(
                 .sticker(Radius.md, theme.primary, theme.outline, shadow = Shadow.sticker)
                 .clickable(
                     interactions,
-                    FocusRing(theme.focusRing, Radius.md),
+                    FocusRing.around(MdRadius),
                     onClickLabel = stringResource(R.string.close_message),
                     onClick = onClose,
                 )

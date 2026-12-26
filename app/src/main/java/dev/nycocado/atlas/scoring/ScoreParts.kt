@@ -43,6 +43,7 @@ import dev.nycocado.atlas.ui.component.describedButton
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.CardSmRadius
+import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.PlayerCard
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
@@ -100,7 +101,7 @@ internal fun ForwardButton(
         modifier
             .fillMaxWidth()
             .heightIn(min = 60.dp)
-            .describedButton(label, interactions, shape = CircleShape, enabled = enabled, onClick = onClick),
+            .describedButton(label, interactions, ring = FocusRing.around(), enabled = enabled, onClick = onClick),
     ) {
         Row(
             Modifier
@@ -144,7 +145,7 @@ internal fun QuietButton(
         modifier
             .fillMaxWidth()
             .heightIn(min = 54.dp)
-            .describedButton(label, interactions, shape = CircleShape, onClick = onClick),
+            .describedButton(label, interactions, ring = FocusRing.around(), onClick = onClick),
     ) {
         Box(
             Modifier

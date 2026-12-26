@@ -1,6 +1,7 @@
 package dev.nycocado.atlas.ui.component
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -30,6 +32,7 @@ import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
+import dev.nycocado.atlas.ui.theme.focusInView
 
 internal val RailMinWidth = 600.dp
 
@@ -118,10 +121,10 @@ internal fun ScreenFrame(
                 ) { dock.Dock(room) }
             }
             Box(Modifier.weight(1f).fillMaxHeight(), propagateMinConstraints = true) {
-                FrameScope(
-                    rail,
-                    below = if (dock == null) bars.asPaddingValues().calculateBottomPadding() else 0.dp,
-                ).content()
+                val below = if (dock == null) bars.asPaddingValues().calculateBottomPadding() else 0.dp
+                CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(below)) {
+                    FrameScope(rail, below).content()
+                }
             }
         }
         if (dock != null && !rail) {

@@ -2,7 +2,9 @@ package dev.nycocado.atlas.ui.component
 
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.ZeroCornerSize
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,9 +35,13 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import dev.nycocado.atlas.ui.theme.AtlasTheme
+import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Space
@@ -55,7 +62,7 @@ fun AtlasSheet(
     // AtlasTheme provides no MaterialTheme (ADR 0006), so everything the sheet would take from it is passed here. Its
     // motion has no parameter: only the theme gives it, and the theme brings Material's ripple and selection colors.
     MaterialTheme(motionScheme = SheetMotion) {
-        CompositionLocalProvider(LocalIndication provides indication, LocalTextSelectionColors provides selection) {
+        CompositionLocalProvider(LocalIndication provides HandleRing, LocalTextSelectionColors provides selection) {
             ModalBottomSheet(
                 onDismissRequest = onDismiss,
                 // However tall, it stops under the status bar: what is behind the icons is always the darkened header of
@@ -73,11 +80,15 @@ fun AtlasSheet(
                         isAppearanceLightNavigationBars = theme.onSurface.luminance() < 0.5f,
                     ),
                 contentWindowInsets = { BottomSheetDefaults.modalWindowInsets.union(barsOverTheSides()) },
-                content = content,
+                content = { CompositionLocalProvider(LocalIndication provides indication) { content() } },
             )
         }
     }
 }
+
+// The sheet makes its handle a clickable as wide as the sheet itself, and takes its ring from the default one: inside it, clear
+// of what is below and of the sheet's round corners.
+private val HandleRing = FocusRing(Dp.Infinity, sides = -Space.s6 - Space.s2, top = 0.dp)
 
 // How much Android's bars at the sides cover of a sheet, which is centered and no wider than Material's limit.
 @OptIn(ExperimentalMaterial3Api::class)
@@ -108,3 +119,18 @@ fun SheetHandle(closeLabel: String) {
         Box(Modifier.size(width = 36.dp, height = 4.dp).background(AtlasTheme.colors.outline, CircleShape))
     }
 }
+
+@PreviewLightDark
+@Composable
+internal fun SheetHandlePreview() =
+    AtlasTheme {
+        Column(Modifier.background(AtlasTheme.colors.surface)) {
+            // As the sheet has it.
+            Box(Modifier.clickable(null, HandleRing) {}) { SheetHandle("Close") }
+            BasicText(
+                "A title",
+                Modifier.padding(horizontal = Space.s5),
+                style = AtlasTypography.titleMd.copy(color = AtlasTheme.colors.onSurface),
+            )
+        }
+    }

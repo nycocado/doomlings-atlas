@@ -119,7 +119,13 @@ internal fun TitleHeader(
                 horizontalArrangement = Arrangement.spacedBy(Space.s4),
             ) {
                 if (onBack != null) {
-                    RoundButton(R.drawable.ic_back, R.string.back, onBack, style = RoundButtonStyle.OnHeader)
+                    RoundButton(
+                        R.drawable.ic_back,
+                        R.string.back,
+                        onBack,
+                        with(collapse) { Modifier.opensForFocus() },
+                        RoundButtonStyle.OnHeader,
+                    )
                 }
                 Column(Modifier.heightIn(min = Sizes.touchTarget), verticalArrangement = Arrangement.Center) {
                     if (eyebrow != null) {

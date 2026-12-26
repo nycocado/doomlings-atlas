@@ -235,8 +235,8 @@ class StatusBarTest : AtlasBehaviorTest() {
             button(R.string.back).requestFocus().assertIsFocused()
             compose.waitForIdle()
 
-            // The ring reaches 6dp past the control.
-            button(R.string.back).assertClearOfTheBar(scenario, ring = 12)
+            // The ring reaches 9dp past the control.
+            button(R.string.back).assertClearOfTheBar(scenario, ring = 18)
         } finally {
             InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
         }
