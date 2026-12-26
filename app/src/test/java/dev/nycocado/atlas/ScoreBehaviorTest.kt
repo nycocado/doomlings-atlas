@@ -9,7 +9,6 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
@@ -67,7 +66,7 @@ abstract class ScoreBehaviorTest : AtlasBehaviorTest() {
         openPicker(n)
         // The picker's search, as the grid only holds the cards in sight.
         compose.onNode(hasSetTextAction()).performTextInput(name)
-        compose.onNodeWithContentDescription(name).performClick()
+        compose.onNode(described(name)).performClick()
     }
 
     protected fun SemanticsNodeInteraction.assertContentDescriptionContains(text: String) =

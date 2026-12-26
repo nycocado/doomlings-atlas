@@ -10,7 +10,6 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performSemanticsAction
@@ -32,7 +31,7 @@ class LeavingScreenTest : ScoreBehaviorTest() {
 
     private fun openAgeOfDracula() {
         text(R.string.kind_ages).performClick()
-        compose.onNode(hasContentDescription("Age of Dracula")).performClick()
+        compose.onNode(described("Age of Dracula")).performClick()
     }
 
     // Lets the first act and its screen start to change, then the second one finds what is leaving.
@@ -73,7 +72,7 @@ class LeavingScreenTest : ScoreBehaviorTest() {
 
         quickly({ slot(1).press() }, { slot(2).press() })
 
-        compose.onNodeWithContentDescription("AI Takeover").performClick()
+        compose.onNode(described("AI Takeover")).performClick()
         text(R.string.game_title).assertIsDisplayed()
         slot(1).assertContentDescriptionContains("AI Takeover")
     }
@@ -84,7 +83,7 @@ class LeavingScreenTest : ScoreBehaviorTest() {
         startGame()
         openPicker(1)
 
-        quickly({ button(R.string.back).press() }, { compose.onNodeWithContentDescription("AI Takeover").press() })
+        quickly({ button(R.string.back).press() }, { compose.onNode(described("AI Takeover")).press() })
 
         slot(1).assertContentDescriptionContains(string(R.string.pick_catastrophe))
     }

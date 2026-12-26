@@ -56,6 +56,7 @@ import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.Card
 import dev.nycocado.atlas.card.CardKind
 import dev.nycocado.atlas.card.Catastrophe
+import dev.nycocado.atlas.card.GenePool
 import dev.nycocado.atlas.card.face
 import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.CardThumb
@@ -66,6 +67,7 @@ import dev.nycocado.atlas.ui.component.colorName
 import dev.nycocado.atlas.ui.component.pointsText
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.component.shownName
+import dev.nycocado.atlas.ui.component.spokenName
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
@@ -411,7 +413,7 @@ private fun BrowserCard(
     val name = shownName ?: card.shownName()
     val described =
         buildList {
-            add(name)
+            add(if (card is GenePool) card.spokenName().text else name)
             face.colors.forEach { add(stringResource(colorName(it))) }
             face.faceValue?.let { add(LocalResources.current.pointsText(it)) }
         }.joinToString(", ").let { described ->

@@ -1,7 +1,6 @@
 package dev.nycocado.atlas
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.performClick
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Test
@@ -12,9 +11,9 @@ import org.robolectric.annotation.Config
 @Config(qualifiers = "w1280dp-h800dp-xhdpi")
 class CardGroupWideWindowTest : AtlasBehaviorTest() {
     private val stack =
-        hasContentDescription(context.resources.getQuantityString(R.plurals.card_group_collapsed, 6, "Kidney", 6))
+        described(context.resources.getQuantityString(R.plurals.card_group_collapsed, 6, "Kidney", 6))
     private val open =
-        hasContentDescription(context.resources.getQuantityString(R.plurals.card_group_open, 6, "Kidney", 6))
+        described(context.resources.getQuantityString(R.plurals.card_group_open, 6, "Kidney", 6))
 
     @Test
     fun theCompendiumIsAccessibleWithAGroupCollapsedAndOpen() {
@@ -36,8 +35,8 @@ class CardGroupWideWindowTest : AtlasBehaviorTest() {
 
         compose
             .onNode(
-                hasContentDescription("Kidney,", substring = true) and
-                    hasContentDescription(
+                described("Kidney,", substring = true) and
+                    described(
                         context.getString(R.string.card_variant_position, "", 3, 6),
                         substring = true,
                     ),

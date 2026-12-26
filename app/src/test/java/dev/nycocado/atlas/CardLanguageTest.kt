@@ -5,12 +5,10 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -76,7 +74,7 @@ class CardLanguageTest : AtlasBehaviorTest() {
         portuguese.performClick()
 
         detailOf("Baba.").assertIsDisplayed()
-        compose.onAllNodesWithText("Saliva").assertCountEquals(1)
+        compose.onAllNodes(hasText("Saliva") and !isAnnouncement).assertCountEquals(1)
     }
 
     @Test
@@ -107,8 +105,8 @@ class CardLanguageTest : AtlasBehaviorTest() {
     fun aCatastropheShowsItsTranslatedEffectAndWorldsEnd() {
         launchPastNotice()
         compose.onNode(isSelectable() and hasText(string(R.string.kind_catastrophes))).performClick()
-        scrollListTo(hasContentDescription("Ice Age"))
-        compose.onNode(hasContentDescription("Ice Age")).performClick()
+        scrollListTo(described("Ice Age"))
+        compose.onNode(described("Ice Age")).performClick()
 
         portuguese.performClick()
 
@@ -138,8 +136,8 @@ class CardLanguageTest : AtlasBehaviorTest() {
         assertEquals(listOf("pt"), languagesOf("Gota de Vida"))
         button(R.string.back).performClick()
         compose.onNode(isSelectable() and hasText(string(R.string.kind_catastrophes))).performClick()
-        scrollListTo(hasContentDescription("Ice Age"))
-        compose.onNode(hasContentDescription("Ice Age")).performClick()
+        scrollListTo(described("Ice Age"))
+        compose.onNode(described("Ice Age")).performClick()
 
         detailOf("FIM DO MUNDO").assertIsDisplayed()
         detailOf(string(R.string.worlds_end).uppercase()).assertDoesNotExist()
@@ -258,8 +256,8 @@ class CardLanguageTest : AtlasBehaviorTest() {
     fun aCatastropheHasOneSelectorOnItsEffectBubble() {
         launchPastNotice()
         compose.onNode(isSelectable() and hasText(string(R.string.kind_catastrophes))).performClick()
-        scrollListTo(hasContentDescription("Ice Age"))
-        compose.onNode(hasContentDescription("Ice Age")).performClick()
+        scrollListTo(described("Ice Age"))
+        compose.onNode(described("Ice Age")).performClick()
         portuguese.performClick()
 
         compose.onAllNodesWithContentDescription(string(R.string.card_language)).assertCountEquals(1)
@@ -283,8 +281,7 @@ class CardLanguageTest : AtlasBehaviorTest() {
     }
 
     private fun languagesOf(text: String): List<String> =
-        compose
-            .onNodeWithText(text)
+        shown(text)
             .fetchSemanticsNode()
             .config
             .getOrNull(SemanticsProperties.Text)

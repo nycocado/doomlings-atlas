@@ -11,7 +11,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -228,7 +227,7 @@ class PhoneBrowsingTest : AtlasBehaviorTest() {
         text(R.string.kind_catastrophes).performClick()
 
         // A catastrophe has no color or points: its description is just the name.
-        compose.onNode(hasContentDescription("AI Takeover")).performClick()
+        compose.onNode(described("AI Takeover")).performClick()
 
         detailOf("AI Takeover").assertIsDisplayed()
         assertAccessible()

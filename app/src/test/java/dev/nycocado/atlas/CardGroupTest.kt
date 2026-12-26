@@ -99,16 +99,16 @@ class CardGroupTest : AtlasBehaviorTest() {
     @Test
     fun talkBackReadsTheStackAndEachVariantInWords() {
         launchPastNotice()
-        scrollListTo(hasContentDescription("Kidney, 6 variants, collapsed"))
-        assertEquals("Open", clickLabel(hasContentDescription("Kidney, 6 variants, collapsed")))
-        compose.onNode(hasContentDescription("Kidney, 6 variants, collapsed")).performClick()
+        scrollListTo(described("Kidney, 6 variants, collapsed"))
+        assertEquals("Open", clickLabel(described("Kidney, 6 variants, collapsed")))
+        compose.onNode(described("Kidney, 6 variants, collapsed")).performClick()
 
-        scrollListTo(hasContentDescription("Kidney, 6 variants, open"))
-        compose.onNode(hasContentDescription("Kidney, 6 variants, open")).assertExists()
+        scrollListTo(described("Kidney, 6 variants, open"))
+        compose.onNode(described("Kidney, 6 variants, open")).assertExists()
         // What TalkBack says a double tap does.
-        assertEquals("Collapse", clickLabel(hasContentDescription("Kidney, 6 variants, open")))
-        scrollListTo(hasContentDescription("Kidney, Red, variant 2 of 6"))
-        compose.onNode(hasContentDescription("Kidney, Red, variant 2 of 6")).assertExists()
+        assertEquals("Collapse", clickLabel(described("Kidney, 6 variants, open")))
+        scrollListTo(described("Kidney, Red, variant 2 of 6"))
+        compose.onNode(described("Kidney, Red, variant 2 of 6")).assertExists()
     }
 
     @Test
@@ -161,7 +161,7 @@ class CardGroupTest : AtlasBehaviorTest() {
         name: String,
         position: Int,
         count: Int,
-    ) = hasContentDescription("$name,", substring = true) and
+    ) = described("$name,", substring = true) and
         hasContentDescription(context.getString(R.string.card_variant_position, "", position, count), substring = true)
 
     private fun variants(

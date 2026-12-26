@@ -16,7 +16,6 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
@@ -40,7 +39,7 @@ class CatastrophePickerTest : ScoreBehaviorTest() {
                 isHeading() and hasText(context.getString(R.string.nth_catastrophe, string(R.string.ordinal_1))),
             )
 
-    private fun catastrophe(name: String) = compose.onNodeWithContentDescription(name)
+    private fun catastrophe(name: String) = compose.onNode(described(name))
 
     private fun openThePicker() =
         openScore().also {
@@ -115,7 +114,7 @@ class CatastrophePickerTest : ScoreBehaviorTest() {
         compose.onNode(scrollingList).performTouchInput { swipeUp() }
 
         search.assertIsNotFocused()
-        scrollToEnd(hasContentDescription("The Four Horsemen"))
+        scrollToEnd(described("The Four Horsemen"))
         catastrophe("The Four Horsemen").assertIsDisplayed()
     }
 
@@ -166,7 +165,7 @@ class CatastrophePickerTest : ScoreBehaviorTest() {
     @Test
     fun theListComesBackToItsPlaceAfterAndroidClosesTheApp() {
         val scenario = openThePicker()
-        scrollToEnd(hasContentDescription("The Four Horsemen"))
+        scrollToEnd(described("The Four Horsemen"))
         val place = catastrophe("The Four Horsemen").place()
 
         killAndRestore(scenario) { title.assertIsNotDisplayed() }
@@ -272,7 +271,7 @@ class CatastrophePickerTest : ScoreBehaviorTest() {
         openOnItsSide(NavigationBarSide.Right)
 
         assertClearOfBars()
-        scrollToEnd(hasContentDescription("The Four Horsemen"))
+        scrollToEnd(described("The Four Horsemen"))
         assertClearOfBars()
     }
 

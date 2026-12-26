@@ -78,6 +78,9 @@ fun CatastrophePickerScreen(
 }
 
 @Composable
+internal fun pickerTitle(slot: Int) = stringResource(R.string.nth_catastrophe, ordinal(slot))
+
+@Composable
 internal fun ordinal(slot: Int) =
     stringResource(
         when (slot) {
@@ -109,7 +112,7 @@ internal fun CatastrophePicker(
         onCardClick = { onPick(it.id) },
         frame = { list ->
             ScreenFrame(
-                stringResource(R.string.nth_catastrophe, ordinal(slot)),
+                pickerTitle(slot),
                 collapse,
                 eyebrow =
                     stringResource(

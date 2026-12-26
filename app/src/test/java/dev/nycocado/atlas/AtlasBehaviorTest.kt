@@ -9,6 +9,8 @@ import android.view.KeyEvent
 import androidx.annotation.StringRes
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.ScrollAxisRange
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -24,11 +26,12 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
@@ -141,28 +144,58 @@ abstract class AtlasBehaviorTest {
 
     protected fun text(
         @StringRes id: Int,
-    ): SemanticsNodeInteraction = compose.onNodeWithText(string(id))
+    ): SemanticsNodeInteraction = shown(string(id))
+
+    // A text on the screen, and not the same one as TalkBack is told it.
+    protected fun shown(text: String): SemanticsNodeInteraction = compose.onNode(hasText(text) and !isAnnouncement)
 
     protected fun button(
         @StringRes id: Int,
     ): SemanticsNodeInteraction = compose.onNodeWithContentDescription(string(id))
 
+    // What TalkBack says a control is. Where that has a card's name it is a text, the only one that can say its language.
+    protected fun described(
+        description: String,
+        substring: Boolean = false,
+    ): SemanticsMatcher =
+        hasContentDescription(description, substring) or (isButton and hasText(description, substring))
+
+    private val isButton = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+
+    // Something the app has on every screen for TalkBack to read out as it changes: it has a place but nothing to see.
+    protected val isAnnouncement =
+        SemanticsMatcher("is an announcement") { node ->
+            node.config.getOrNull(SemanticsProperties.LiveRegion) == LiveRegionMode.Polite &&
+                node.size.height <= with(node.layoutInfo.density) { 1.dp.roundToPx() }
+        }
+
+    // What each one says, empty while it says nothing.
+    protected fun announcementTexts(): List<AnnotatedString> =
+        compose
+            .onAllNodes(isAnnouncement)
+            .fetchSemanticsNodes(atLeastOneRootRequired = false)
+            .map { it.config.getOrNull(SemanticsProperties.Text)?.single() ?: AnnotatedString("") }
+
+    protected fun announcements(): List<String> = announcementTexts().map { it.text }
+
     // A card in the list is described as "Name, color, points": matched by the name it starts with.
-    protected fun cardNamed(name: String): SemanticsMatcher = hasContentDescription("$name,", substring = true)
+    protected fun cardNamed(name: String): SemanticsMatcher = described("$name,", substring = true)
 
     protected fun card(name: String): SemanticsNodeInteraction = compose.onNode(cardNamed(name))
 
     protected fun collapsedStack(
         name: String,
         count: Int,
-    ) = hasContentDescription(context.resources.getQuantityString(R.plurals.card_group_collapsed, count, name, count))
+    ) = described(context.resources.getQuantityString(R.plurals.card_group_collapsed, count, name, count))
 
     protected fun openGroup(
         name: String,
         count: Int,
-    ) = hasContentDescription(context.resources.getQuantityString(R.plurals.card_group_open, count, name, count))
+    ) = described(context.resources.getQuantityString(R.plurals.card_group_open, count, name, count))
 
-    protected fun detailOf(name: String): SemanticsNodeInteraction = compose.onNodeWithText(name)
+    // Not a card in the list, whose description is a text too.
+    protected fun detailOf(name: String): SemanticsNodeInteraction =
+        compose.onNode(hasText(name) and !isButton and !isAnnouncement)
 
     // The green color filter of the compendium.
     protected val green: SemanticsMatcher get() = isSelectable() and hasText(string(R.string.color_green))

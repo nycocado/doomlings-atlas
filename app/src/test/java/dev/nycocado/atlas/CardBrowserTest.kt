@@ -12,7 +12,6 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -103,7 +102,7 @@ class CardBrowserTest : AtlasBehaviorTest() {
     private val search get() = compose.onNode(hasSetTextAction())
     private val title get() = compose.onNode(isHeading() and hasText("Cards"))
     private val list get() = compose.onNode(scrollingList)
-    private val kidneys = hasContentDescription("Kidney, 6 variants, collapsed")
+    private val kidneys = described("Kidney, 6 variants, collapsed")
 
     @Test
     fun aSearchLeavesTheCardsItFindsAndClearingItBringsAllBack() {
@@ -146,8 +145,8 @@ class CardBrowserTest : AtlasBehaviorTest() {
         search.performTextInput("i")
         scrollListTo(kidneys)
         compose.onNode(kidneys).performClick()
-        scrollListTo(hasContentDescription("Kidney, Red, variant 6 of 6"))
-        val last = compose.onNode(hasContentDescription("Kidney, Red, variant 6 of 6"))
+        scrollListTo(described("Kidney, Red, variant 6 of 6"))
+        val last = compose.onNode(described("Kidney, Red, variant 6 of 6"))
         val place = last.getBoundsInRoot()
 
         shown = false
@@ -165,11 +164,11 @@ class CardBrowserTest : AtlasBehaviorTest() {
         scrollListTo(kidneys)
 
         compose.onNode(kidneys).performClick()
-        scrollListTo(hasContentDescription("Kidney, Red, variant 1 of 6"))
+        scrollListTo(described("Kidney, Red, variant 1 of 6"))
         assertEquals(emptyList<Card>(), tapped)
 
-        scrollListTo(hasContentDescription("Kidney, 6 variants, open"))
-        compose.onNode(hasContentDescription("Kidney, 6 variants, open")).performClick()
+        scrollListTo(described("Kidney, 6 variants, open"))
+        compose.onNode(described("Kidney, 6 variants, open")).performClick()
         compose.onNode(kidneys).assertIsDisplayed()
     }
 
@@ -182,7 +181,7 @@ class CardBrowserTest : AtlasBehaviorTest() {
             }
         }
 
-        compose.onNode(hasContentDescription("Rim, 6 variants, open")).assertIsDisplayed()
+        compose.onNode(described("Rim, 6 variants, open")).assertIsDisplayed()
     }
 
     @Test

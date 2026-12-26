@@ -2,7 +2,6 @@ package dev.nycocado.atlas
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
@@ -64,7 +63,7 @@ class ThirdCardTest : AtlasBehaviorTest() {
 
     private fun openInTheList(name: String) {
         val list = compose.onNode(hasScrollToNodeAction() and scrollingList)
-        list.performScrollToNode(hasContentDescription(name))
-        compose.onNode(hasContentDescription(name)).performClick()
+        list.performScrollToNode(described(name))
+        compose.onNode(described(name)).performClick()
     }
 }

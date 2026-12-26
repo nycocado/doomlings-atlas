@@ -53,10 +53,8 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.TextUnit
@@ -368,60 +366,62 @@ private fun EffectText(
     var laidOut by remember { mutableStateOf<TextLayoutResult?>(null) }
     val text =
         buildAnnotatedString {
-            withStyle(SpanStyle(localeList = LocaleList(language.code))) {
-                parts.forEachIndexed { i, part ->
-                    val partStart = length
-                    when (part) {
-                        is TextPart.Words -> {
-                            val start = length
-                            val words = withMinusSigns(part.text)
-                            val cited = mutableListOf<IntRange>()
-                            var at = 0
-                            for ((range, citedCard) in library.citations(card, part.text)) {
-                                append(words.substring(at, range.first))
-                                val from = length
-                                // No-break spaces keep the name on one line, in the displayed text only.
-                                append(words.substring(range).replace(' ', '\u00A0'))
-                                // A word joiner keeps the arrow beside the name: an invisible format character, with
-                                // nothing for TalkBack to say. It must be text of its own, as a line can still break
-                                // before an inline content whose alternate text is the joiner.
-                                append('\u2060')
-                                appendInlineContent(ARROW + citedCard.id, "\u2060")
-                                val nameAndArrow = from until length
-                                cited += nameAndArrow
-                                val ink = citedInk(citedCard, theme)
-                                citations += Citation(citedCard.id, nameAndArrow, ink, part.style.fontSize)
-                                addLink(
-                                    LinkAnnotation.Clickable(
-                                        citedCard.id,
-                                        TextLinkStyles(
-                                            SpanStyle(color = ink),
-                                            focusedStyle = SpanStyle(color = theme.surfaceSticker),
-                                        ),
-                                    ) { onCardClick(citedCard.id) },
-                                    nameAndArrow.first,
-                                    nameAndArrow.last + 1,
-                                )
-                                at = range.last + 1
-                            }
-                            append(words.substring(at))
-                            brushes[i]?.let { brush ->
-                                val span = start until length
-                                val style = SpanStyle(brush = brush)
-                                if (brush is GradientBrush) gradients += span to brush
-                                // A cited name keeps its citation style, which an ink drawn over it would hide.
-                                span.without(cited).forEach { addStyle(style, it.first, it.last + 1) }
-                            }
+            parts.forEachIndexed { i, part ->
+                val partStart = length
+                when (part) {
+                    is TextPart.Words -> {
+                        val start = length
+                        val words = withMinusSigns(part.text)
+                        val cited = mutableListOf<IntRange>()
+                        var at = 0
+                        for ((range, citedCard) in library.citations(card, part.text)) {
+                            append(words.substring(at, range.first))
+                            val from = length
+                            // No-break spaces keep the name on one line, in the displayed text only.
+                            append(words.substring(range).replace(' ', '\u00A0'))
+                            // A word joiner keeps the arrow beside the name: an invisible format character, with
+                            // nothing for TalkBack to say. It must be text of its own, as a line can still break
+                            // before an inline content whose alternate text is the joiner.
+                            append('\u2060')
+                            appendInlineContent(ARROW + citedCard.id, "\u2060")
+                            val nameAndArrow = from until length
+                            cited += nameAndArrow
+                            val ink = citedInk(citedCard, theme)
+                            citations += Citation(citedCard.id, nameAndArrow, ink, part.style.fontSize)
+                            addLink(
+                                LinkAnnotation.Clickable(
+                                    citedCard.id,
+                                    TextLinkStyles(
+                                        SpanStyle(color = ink),
+                                        focusedStyle = SpanStyle(color = theme.surfaceSticker),
+                                    ),
+                                ) { onCardClick(citedCard.id) },
+                                nameAndArrow.first,
+                                nameAndArrow.last + 1,
+                            )
+                            at = range.last + 1
                         }
-
-                        // The name is the inline content's alternate text, which TalkBack reads in its place.
-                        is TextPart.Icon -> {
-                            appendInlineContent(part.token.code, titles.getValue(part.token))
+                        append(words.substring(at))
+                        brushes[i]?.let { brush ->
+                            val span = start until length
+                            val style = SpanStyle(brush = brush)
+                            if (brush is GradientBrush) gradients += span to brush
+                            // A cited name keeps its citation style, which an ink drawn over it would hide.
+                            span.without(cited).forEach { addStyle(style, it.first, it.last + 1) }
                         }
                     }
-                    if (part.small) addStyle(SpanStyle(fontSize = part.style.fontSize), partStart, length)
+
+                    // The name is the inline content's alternate text, which TalkBack reads in its place.
+                    is TextPart.Icon -> {
+                        appendInlineContent(part.token.code, titles.getValue(part.token))
+                    }
                 }
+                if (part.small) addStyle(SpanStyle(fontSize = part.style.fontSize), partStart, length)
             }
+            // Each place in the text has one language, and a cited name is the printed one in a translation too.
+            val names = citations.map { it.span }
+            names.forEach { addStyle(CardLanguage.English.style, it.first, it.last + 1) }
+            (0 until length).without(names).forEach { addStyle(language.style, it.first, it.last + 1) }
         }
     val inline =
         tokens.associate { token ->

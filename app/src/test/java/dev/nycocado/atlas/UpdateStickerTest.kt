@@ -1,17 +1,13 @@
 package dev.nycocado.atlas
 
 import android.app.DownloadManager
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.requestFocus
 import androidx.test.platform.app.InstrumentationRegistry
@@ -408,19 +404,10 @@ class UpdateStickerTest : UpdateBehaviorTest() {
     }
 
     // The app keeps a number and its unit on one line, with spaces that don't break.
-    private fun said(text: String): SemanticsNodeInteraction = compose.onNodeWithText(text.withFirmSpaces())
+    private fun said(text: String): SemanticsNodeInteraction = shown(text.withFirmSpaces())
 
-    // What the live region over every screen says. It has no text: other live regions do.
-    private fun spoken(): String =
-        compose
-            .onNode(
-                SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite) and
-                    SemanticsMatcher.keyNotDefined(SemanticsProperties.Text),
-            ).fetchSemanticsNode()
-            .config
-            .getOrNull(SemanticsProperties.ContentDescription)
-            .orEmpty()
-            .joinToString()
+    // What TalkBack reads out about the update, after what it says as a screen opens.
+    private fun spoken(): String = announcements().last()
 
     override fun awaitText(text: String) = super.awaitText(text.withFirmSpaces())
 

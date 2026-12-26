@@ -7,7 +7,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
@@ -96,7 +95,7 @@ abstract class ClearOfBarsTest(
         openPicker(3)
 
         assertClearOfBars()
-        scrollListTo(hasContentDescription("The Four Horsemen"))
+        scrollListTo(described("The Four Horsemen"))
         assertClearOfBars()
     }
 }

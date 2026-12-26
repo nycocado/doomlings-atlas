@@ -8,7 +8,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasAnyDescendant
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
@@ -102,7 +101,7 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
         openScore()
         startGame()
         openPicker(1)
-        compose.onNode(hasContentDescription(Catastrophes.first())).requestFocus()
+        compose.onNode(described(Catastrophes.first())).requestFocus()
 
         repeat(7) { press(Key.DirectionDown) }
 

@@ -13,9 +13,7 @@ import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -119,7 +117,7 @@ class SearchFieldTest : ScoreBehaviorTest() {
     // Ice Age is a catastrophe (assets/doomlings/classic/cards.json).
     @Test
     fun pickingACatastropheClosesTheKeyboard() =
-        closesTheKeyboardOfThePicker { compose.onNodeWithContentDescription("Ice Age").performClick() }
+        closesTheKeyboardOfThePicker { compose.onNode(described("Ice Age")).performClick() }
 
     private fun closesTheKeyboardOfThePicker(leave: () -> Unit) {
         openScore()
@@ -220,7 +218,7 @@ class SearchFieldTest : ScoreBehaviorTest() {
         withAPhysicalKeyboard {
             launchPastNotice()
             text(R.string.kind_ages).performClick()
-            compose.onNode(hasContentDescription("Age of Dracula")).performClick()
+            compose.onNode(described("Age of Dracula")).performClick()
             val cited = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.LinkTestMarker))
             cited.requestFocus().assertIsFocused()
 

@@ -144,10 +144,11 @@ fun AtlasApp(flags: FeatureFlags) {
             noticeSeen = true
         }
     }
+    val cards = viewModel.cards.collectAsStateWithLifecycle()
     val cardPane =
         rememberCardPane(
             backStack,
-            viewModel.cards.collectAsStateWithLifecycle(),
+            cards,
             viewModel::chooseCardLanguage,
         )
     val layout = rememberListDetailLayout(windowDirective, cardPane.isOpen)
@@ -274,7 +275,8 @@ fun AtlasApp(flags: FeatureFlags) {
             )
         }
     }
-    // Last, so no screen covers it.
+    // Last, so no screen covers them.
+    ScreenAnnouncement(backStack.keys.last(), layout.sideBySide, cards.value)
     UpdateAnnouncement(updateState)
 }
 

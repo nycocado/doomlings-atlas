@@ -8,7 +8,6 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -62,7 +61,7 @@ class ScoringScreensTest : AtlasBehaviorTest() {
         button(R.string.gene_pool_blue).performClick()
         button(R.string.add).performClick()
         val ana = context.getString(R.string.gene_pool_blue).let { "Ana, $it" }
-        compose.onAllNodesWithContentDescription(ana).assertCountEquals(2)
+        compose.onAllNodes(described(ana)).assertCountEquals(2)
 
         button(R.string.step_result).performClick()
         val result = context.getString(R.string.game_progress, 3, 3, string(R.string.step_result))

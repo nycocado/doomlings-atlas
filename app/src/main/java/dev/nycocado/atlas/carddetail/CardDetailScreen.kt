@@ -118,6 +118,7 @@ import dev.nycocado.atlas.ui.component.androidBars
 import dev.nycocado.atlas.ui.component.pointsText
 import dev.nycocado.atlas.ui.component.shownName
 import dev.nycocado.atlas.ui.component.signed
+import dev.nycocado.atlas.ui.component.spokenName
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.Motion
@@ -238,6 +239,7 @@ fun CardDetailContent(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Column {
+                        val spokenName = card.spokenName()
                         BasicText(
                             if (card is NamedCard) {
                                 tagged(
@@ -247,7 +249,10 @@ fun CardDetailContent(
                             } else {
                                 AnnotatedString(card.shownName())
                             },
-                            Modifier.semantics { heading() },
+                            Modifier.semantics {
+                                heading()
+                                if (card is GenePool) text = spokenName
+                            },
                             style = AtlasTypography.display.copy(color = theme.onSurface),
                         )
                         AnimatedContent(
@@ -519,7 +524,10 @@ internal fun cardString(
 internal fun tagged(
     text: String,
     language: CardLanguage,
-) = buildAnnotatedString { withStyle(SpanStyle(localeList = LocaleList(language.code))) { append(text) } }
+) = buildAnnotatedString { withStyle(language.style) { append(text) } }
+
+// For a part of a text.
+internal val CardLanguage.style get() = SpanStyle(localeList = LocaleList(code))
 
 @PreviewLightDark
 @Composable

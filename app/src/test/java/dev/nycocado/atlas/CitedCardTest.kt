@@ -7,7 +7,6 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onRoot
@@ -32,7 +31,7 @@ import org.robolectric.annotation.Config
 class CitedCardTest : AtlasBehaviorTest() {
     private fun openAgeOfDracula() {
         text(R.string.kind_ages).performClick()
-        compose.onNode(hasContentDescription("Age of Dracula")).performClick()
+        compose.onNode(described("Age of Dracula")).performClick()
     }
 
     private fun tapVampirism() = compose.onNode(hasText("Vampirism", substring = true)).performFirstLinkClick()

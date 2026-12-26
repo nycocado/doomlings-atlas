@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -36,11 +37,14 @@ import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.CARD_RATIO
 import dev.nycocado.atlas.card.Card
 import dev.nycocado.atlas.card.CardColor
+import dev.nycocado.atlas.card.CardLanguage
 import dev.nycocado.atlas.card.GenePool
 import dev.nycocado.atlas.card.NamedCard
 import dev.nycocado.atlas.card.cardImage
+import dev.nycocado.atlas.carddetail.tagged
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.PlayerCard
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Space
@@ -78,6 +82,14 @@ fun Card.shownName(): String =
     when (this) {
         is NamedCard -> name
         is GenePool -> stringResource(R.string.type_gene_pool)
+    }
+
+// What TalkBack calls a card. The Gene Pools of the list differ only by their art, so each has the name a player picks it by.
+@Composable
+internal fun Card.spokenName(): AnnotatedString =
+    when (this) {
+        is NamedCard -> tagged(name, CardLanguage.English)
+        is GenePool -> AnnotatedString(PlayerCard.of(id)?.let { stringResource(it.label) } ?: shownName())
     }
 
 // One glyph per entry of colors, null drawing the colorless one; a card that is not a trait passes none. What goes behind the
