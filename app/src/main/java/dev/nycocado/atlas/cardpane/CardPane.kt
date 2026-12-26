@@ -15,9 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import dev.nycocado.atlas.card.CardLanguage
-import dev.nycocado.atlas.card.CardLibrary
 import dev.nycocado.atlas.card.CardLookup
-import dev.nycocado.atlas.card.CardTranslations
+import dev.nycocado.atlas.card.CardsInLanguage
 import dev.nycocado.atlas.carddetail.CardDetailScreen
 import dev.nycocado.atlas.leave
 import dev.nycocado.atlas.ui.theme.StatusBarIcons
@@ -34,12 +33,10 @@ data class CardKey(
 @Composable
 fun rememberCardPane(
     backStack: NavBackStack<NavKey>,
-    library: State<CardLibrary>,
-    translations: State<CardTranslations>,
-    language: State<CardLanguage>,
+    cards: State<CardsInLanguage>,
     onLanguageChange: (CardLanguage) -> Unit,
 ): CardPane {
-    val pane = remember(backStack) { CardPane(backStack, library, translations, language, onLanguageChange) }
+    val pane = remember(backStack) { CardPane(backStack, cards, onLanguageChange) }
     backStack.lastOrNull { it is CardKey }?.let { open -> SideEffect { pane.lastCard = open as CardKey } }
     return pane
 }
@@ -47,9 +44,7 @@ fun rememberCardPane(
 @Stable
 class CardPane internal constructor(
     private val backStack: NavBackStack<NavKey>,
-    private val library: State<CardLibrary>,
-    private val translations: State<CardTranslations>,
-    private val language: State<CardLanguage>,
+    private val cards: State<CardsInLanguage>,
     private val onLanguageChange: (CardLanguage) -> Unit,
 ) {
     // The card's pane takes the card with it as it fades out: the card leaves the back stack before the pane hides,
@@ -78,18 +73,19 @@ class CardPane internal constructor(
         contents.getOrPut(depth) {
             movableContentOf { id: String, layout: ListDetailLayout, interactive: Boolean, onAboutClick: () -> Unit ->
                 val key = CardKey(id, depth)
-                val lookup = library.value.lookup(id)
+                val (language, library, translations) = cards.value
+                val lookup = library.lookup(id)
                 if (lookup == CardLookup.Missing && interactive) LaunchedEffect(id) { close(key) }
                 // The sheet shows beside the list even while the cards load.
                 Box(if (layout.sideBySide) Modifier.sheet() else Modifier) {
                     if (lookup is CardLookup.Found) {
                         CardDetailScreen(
                             lookup.card,
-                            translations.value,
-                            language.value,
+                            translations,
+                            language,
                             onLanguageChange,
                             layout,
-                            library.value,
+                            library,
                             onBack = if (interactive) ({ close(key) }) else ({}),
                             onAboutClick = onAboutClick,
                             onCardClick = if (interactive) ::openCited else ({}),
