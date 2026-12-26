@@ -192,6 +192,8 @@ fun PlayerToken(
     editing: Boolean = false,
     // null for a token that only shows the player, as in the game's summary.
     onClick: (() -> Unit)? = null,
+    // What a tap does, for TalkBack.
+    onClickLabel: String? = null,
 ) {
     val theme = AtlasTheme.colors
     val interactions = remember { MutableInteractionSource() }
@@ -200,7 +202,12 @@ fun PlayerToken(
             .width(size + Space.s4)
             .then(
                 if (onClick != null) {
-                    Modifier.clickable(interactions, FocusRing(theme.focusRing, CircleShape), onClick = onClick)
+                    Modifier.clickable(
+                        interactions,
+                        FocusRing(theme.focusRing, CircleShape),
+                        onClickLabel = onClickLabel,
+                        onClick = onClick,
+                    )
                 } else {
                     Modifier
                 },
@@ -208,7 +215,7 @@ fun PlayerToken(
                 contentDescription = description
                 if (onClick != null) {
                     role = Role.Button
-                    onClick { onClick().let { true } }
+                    onClick(onClickLabel) { onClick().let { true } }
                 }
             },
         horizontalAlignment = Alignment.CenterHorizontally,

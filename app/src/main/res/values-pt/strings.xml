@@ -115,6 +115,10 @@
     <string name="cancel">Cancelar</string>
     <string name="save">Salvar</string>
     <string name="who_played">Quem jogou?</string>
+    <string name="clockwise">em sentido horário</string>
+    <string name="start_with_anyone">Comece por qualquer pessoa</string>
+    <string name="next_to_the_left">O próximo é quem está à esquerda</string>
+    <string name="player_to_the_left">à esquerda está %1$s</string>
     <string name="edit_player">Editar jogador</string>
     <string name="player_name">Nome</string>
     <string name="at_least_two_players">Uma partida tem de 2 a 6 jogadores: adicione pelo menos 2.</string>

@@ -66,6 +66,7 @@ import dev.nycocado.atlas.scoring.GameMatchPreview
 import dev.nycocado.atlas.scoring.GamePilesPreview
 import dev.nycocado.atlas.scoring.PlayerFormEditPreview
 import dev.nycocado.atlas.scoring.PlayerFormNewPreview
+import dev.nycocado.atlas.scoring.PlayerTablePreview
 import dev.nycocado.atlas.scoring.ScoreHomeEmptyPreview
 import dev.nycocado.atlas.scoring.ScoreHomeSummaryPreview
 import dev.nycocado.atlas.scoring.ScorePartsPreview
@@ -173,6 +174,16 @@ fun GameMatchScreenshot() = NoCreatures { GameMatchPreview() }
 @Preview(fontScale = 2f)
 @Composable
 fun GameMatchFontScale200Screenshot() = NoCreatures { GameMatchPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun PlayerTableScreenshot() = NoCreatures { PlayerTablePreview() }
+
+@PreviewTest
+@Preview(fontScale = 2f, locale = "pt", widthDp = 360)
+@Composable
+fun PlayerTableFontScale200Screenshot() = NoCreatures { PlayerTablePreview() }
 
 @PreviewTest
 @PreviewLightDark

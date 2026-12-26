@@ -130,6 +130,10 @@
     <string name="cancel">Cancel</string>
     <string name="save">Save</string>
     <string name="who_played">Who played?</string>
+    <string name="clockwise">clockwise</string>
+    <string name="start_with_anyone">Start with anyone</string>
+    <string name="next_to_the_left">Next is whoever sits to the left</string>
+    <string name="player_to_the_left">%1$s is to the left</string>
     <string name="edit_player">Edit player</string>
     <string name="player_name">Name</string>
     <string name="at_least_two_players">A game has 2 to 6 players: add at least 2.</string>

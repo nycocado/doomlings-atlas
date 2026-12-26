@@ -75,9 +75,11 @@ class HeaderOverContentTest : AtlasBehaviorTest() {
         heading(R.string.score_title).assertIsDisplayed()
     }
 
+    // Tall enough for the list with no players, and not for a full table.
     @Test
+    @Config(qualifiers = "w411dp-h1000dp-xhdpi")
     fun theGamesHeaderOpensOnceItsListFits() {
-        var players by mutableStateOf(twelvePlayers)
+        var players by mutableStateOf(twelvePlayers.take(6))
         show {
             val match = MatchState(players, listOf(null, null, null), emptyList(), emptyList())
             GameContent(GameStep.Match, {}, {}, null, match, NoActions)
