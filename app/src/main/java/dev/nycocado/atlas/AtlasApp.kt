@@ -7,7 +7,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -84,7 +83,10 @@ private const val LIST_PANE_SHARE = 0.5f
 private fun crossfade() = fadeIn(Motion.spec()) togetherWith fadeOut(Motion.spec())
 
 // Between the dock's tabs the back gesture crossfades too, as the dock and its highlight stay.
-private val TabSwitch = NavDisplay.predictivePopTransitionSpec { crossfade() }
+private val TabSwitch =
+    NavDisplay.predictivePopTransitionSpec {
+        fadeIn(Motion.underFinger()) togetherWith fadeOut(Motion.underFinger())
+    }
 
 // A flow slides in over the screen it starts from, which drifts a little the other way, and slides back out.
 private val Push =
@@ -99,9 +101,9 @@ private val Push =
                 slideOutHorizontally(Motion.spec()) { it }
         } +
         NavDisplay.predictivePopTransitionSpec {
-            slideInHorizontally(Motion.spec()) { -it / 4 } +
-                fadeIn(Motion.spec(), initialAlpha = 0.6f) togetherWith
-                slideOutHorizontally(Motion.spec()) { it }
+            slideInHorizontally(Motion.underFinger()) { -it / 4 } +
+                fadeIn(Motion.underFinger(), initialAlpha = 0.6f) togetherWith
+                slideOutHorizontally(Motion.underFinger()) { it }
         }
 
 // A screen fading out keeps its back button, which can fire again after the screen left: it must not take the screen
@@ -183,10 +185,8 @@ fun AtlasApp(flags: FeatureFlags) {
                 onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
                 transitionSpec = { crossfade() },
                 popTransitionSpec = { crossfade() },
-                // The library's own, a screen that shrinks away under the finger, in the app's motion.
-                predictivePopTransitionSpec = {
-                    fadeIn(Motion.spec()) togetherWith scaleOut(Motion.spec(), targetScale = 0.7f)
-                },
+                // The predictive one stays the library's: the finger drives it, and the app's easing barely moves the screen
+                // in the first part of a swipe.
                 sceneStrategies = listOf(listDetail),
                 entryProvider =
                     entryProvider {
