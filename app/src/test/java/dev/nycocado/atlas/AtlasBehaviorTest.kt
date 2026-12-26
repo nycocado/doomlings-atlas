@@ -42,6 +42,7 @@ import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.drawAndroidBars
 import org.robolectric.shadows.removeAndroidBars
@@ -70,7 +71,18 @@ abstract class AtlasBehaviorTest {
         hilt.inject()
     }
 
-    protected fun launch(): ActivityScenario<MainActivity> = ActivityScenario.launch(MainActivity::class.java)
+    private val scenarios = mutableListOf<ActivityScenario<MainActivity>>()
+    private val restored = mutableListOf<ActivityController<MainActivity>>()
+
+    // Compose keeps every screen still attached in a static list, so one left open stays in memory for all the tests after.
+    @After
+    fun closeScreens() {
+        scenarios.filter { it.state != Lifecycle.State.DESTROYED }.forEach { it.close() }
+        restored.forEach { it.close() }
+    }
+
+    protected fun launch(): ActivityScenario<MainActivity> =
+        ActivityScenario.launch(MainActivity::class.java).also { scenarios += it }
 
     protected fun launchPastNotice(): ActivityScenario<MainActivity> {
         context
@@ -168,6 +180,7 @@ abstract class AtlasBehaviorTest {
             val activity =
                 Robolectric
                     .buildActivity(MainActivity::class.java)
+                    .also { this.restored += it }
                     .setup(restored)
                     .windowFocusChanged(true)
                     .get()
