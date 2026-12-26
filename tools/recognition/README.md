@@ -152,7 +152,7 @@ The first test of step 3 (#338): a small network trained on the synthetic photos
 - **Two looks:** it sees the whole photo first, then a close-up of the card it found there, whose corners count. In the whole photo, 2% of a median card's width is 1.7 px of what the network sees; in the close-up it is about 4 px. If the close-up gives no card, the first look counts.
 - **Main card:** the one nearest the middle, as in the photos it learns from.
 - **Orientation:** a card upside down counts as right in training, since the way from photo to card tries both.
-- **License:** the code of the network is torchvision's (BSD-3-Clause), and so are the starting weights, MobileNetV3-Large `IMAGENET1K_V2`, which are trained on ImageNet. torchvision gives the weights no license of their own and warns that the data they were trained on may add terms. BSD-3-Clause is compatible with GPL-3.0.
+- **License:** the code of the network is torchvision's, under BSD-3-Clause, which is compatible with GPL-3.0. The starting weights, MobileNetV3-Large `IMAGENET1K_V2`, are published by the same project without a license of their own, and it warns that the data they were trained on, here ImageNet, may add terms.
 
 **Photos to train on** (`training_photos.py`):
 
