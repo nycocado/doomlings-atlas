@@ -143,7 +143,7 @@ private fun Heading(
     ) { measurables, constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val dismissRoom = if (dismissible) DismissEnd + Sizes.touchTarget + DismissEnd - Space.s4 else 0.dp
-        val beside = loose.copy(maxWidth = constraints.maxWidth - dismissRoom.roundToPx())
+        val beside = loose.copy(maxWidth = (constraints.maxWidth - dismissRoom.roundToPx()).coerceAtLeast(0))
         val title = measurables[0].measure(beside)
         val link = measurables[1].measure(beside)
         val message = measurables.getOrNull(2)?.measure(loose)
@@ -151,7 +151,7 @@ private fun Heading(
         val titleTop = if (oneRow) (link.height - title.height) / 2 else LoneTitleTop.roundToPx()
         val linkTop = if (oneRow) 0 else titleTop + title.height
         val bottom = linkTop + link.height
-        val messageTop = if (oneRow) bottom - ErrorRise.roundToPx() else bottom
+        val messageTop = if (oneRow) (bottom - ErrorRise.roundToPx()).coerceAtLeast(0) else bottom
         layout(constraints.maxWidth, if (message == null) bottom else messageTop + message.height) {
             title.placeRelative(0, titleTop)
             link.placeRelative(if (oneRow) beside.maxWidth - link.width else 0, linkTop)
@@ -282,7 +282,7 @@ fun UpdateAnnouncement(state: UpdateState) {
             }
 
             is UpdateState.Downloading -> {
-                stringResource(if (state.waitingForNetwork) R.string.update_waiting else R.string.update_downloading)
+                waitingText(state) ?: stringResource(R.string.update_downloading)
             }
 
             else -> {
@@ -311,16 +311,21 @@ fun UpdateAnnouncement(state: UpdateState) {
 }
 
 @Composable
+private fun waitingText(download: UpdateState.Downloading): String? =
+    when (download.waiting) {
+        UpdateState.Waiting.Network -> stringResource(R.string.update_waiting)
+        UpdateState.Waiting.Retry -> stringResource(R.string.update_retrying)
+        null -> null
+    }
+
+@Composable
 private fun progressText(
     context: Context,
     download: UpdateState.Downloading,
 ): String {
     val total = download.total
+    waitingText(download)?.let { return it }
     return when {
-        download.waitingForNetwork -> {
-            stringResource(R.string.update_waiting)
-        }
-
         total == null -> {
             stringResource(R.string.update_downloading)
         }
@@ -369,7 +374,8 @@ internal fun UpdateStickerPreview() =
                 UpdateState.Idle,
                 UpdateState.Checking,
                 SampleDownload,
-                SampleDownload.copy(waitingForNetwork = true),
+                SampleDownload.copy(waiting = UpdateState.Waiting.Network),
+                SampleDownload.copy(waiting = UpdateState.Waiting.Retry),
                 UpdateState.Failed,
                 UpdateState.Corrupt,
                 UpdateState.NoRoom,
