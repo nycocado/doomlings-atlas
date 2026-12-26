@@ -237,7 +237,8 @@ fun GameContent(
                                 below,
                                 short,
                                 buttonRoom,
-                                { messageRoom },
+                                // Over the button, lifted from it too.
+                                { if (messageRoom > 0 && !short) messageRoom + Space.s2.roundToPx() else messageRoom },
                                 { if (stays() && inUse()) editing = it },
                             ) {
                                 if (stays()) onStep(GameStep.Piles)
@@ -332,7 +333,7 @@ private fun Match(
     // The height of the button over the list's end, written here: 0 in a short window, where it is the end of the list.
     buttonRoom: MutableIntState,
     // The height of the message over the button, 0 while none shows.
-    messageRoom: () -> Int,
+    messageRoom: Density.() -> Int,
     onEditing: (Editing) -> Unit,
     onBuildPiles: () -> Unit,
 ) {
