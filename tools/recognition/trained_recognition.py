@@ -248,7 +248,7 @@ def main():
     ap.add_argument("--epochs", type=int, default=30)
     ap.add_argument("--patience", type=int, default=6, help="stop after this many epochs without a better one")
     ap.add_argument("--batch", type=int, default=32, help="photos per step")
-    ap.add_argument("--lr", type=float, default=1e-5, help="the highest learning rate")
+    ap.add_argument("--lr", type=float, default=5e-5, help="the highest learning rate")
     ap.add_argument("--held-out", type=float, default=0.1, help="share of the photos that decides when to stop")
     ap.add_argument("--workers", type=int, default=6, help="processes that load photos")
     ap.add_argument("--photos", type=int, help="take only this many photos to train on, for a quick try")
