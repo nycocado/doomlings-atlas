@@ -207,7 +207,7 @@
     "id": "overlush/ages/ramblin-river-markets",
     "type": "age",
     "set": "overlush",
-    "name": "Ramblin' RIver Markets",
+    "name": "Ramblin' River Markets",
     "effects": [
       {
         "text": "In turn order, choose a color.\nNeither you nor the player to your left may play that color this age."

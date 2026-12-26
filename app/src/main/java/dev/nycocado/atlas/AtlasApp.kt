@@ -131,6 +131,7 @@ fun AtlasApp(flags: FeatureFlags) {
     val banner by updates.banner.collectAsStateWithLifecycle()
     InstallUpdate(
         updates.download.collectAsStateWithLifecycle().value,
+        update?.releaseUrl,
         updates::awaitPermission,
         updates::resetDownload,
     )

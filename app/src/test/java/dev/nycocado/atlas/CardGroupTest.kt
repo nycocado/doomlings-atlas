@@ -13,7 +13,7 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-// Classic has 6 Kidneys and 5 Swarms (assets/doomlings/cards.json); the other names in these tests are unique.
+// Classic has 6 Kidneys and 5 Swarms (assets/doomlings/classic/cards.json); the other names in these tests are unique.
 @HiltAndroidTest
 class CardGroupTest : AtlasBehaviorTest() {
     private val kidneyStack get() = collapsedStack("Kidney", 6)
@@ -74,12 +74,12 @@ class CardGroupTest : AtlasBehaviorTest() {
     }
 
     @Test
-    fun openGroupsSurviveActivityRecreation() {
+    fun openGroupsSurviveProcessDeath() {
         val scenario = launchPastNotice()
         scrollListTo(kidneyStack)
         compose.onNode(kidneyStack).performClick()
 
-        scenario.recreate()
+        killAndRestore(scenario)
 
         scrollListTo(openGroup("Kidney", 6))
         assertAllVariants("Kidney", 6)
