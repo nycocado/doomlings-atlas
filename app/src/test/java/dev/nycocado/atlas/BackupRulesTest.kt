@@ -6,8 +6,8 @@ import androidx.test.core.app.ApplicationProvider
 import dev.nycocado.atlas.scoring.GameStoreModule
 import dev.nycocado.atlas.scoring.SavedGame
 import dev.nycocado.atlas.scoring.SavedPlayer
+import dev.nycocado.atlas.update.ApkDownloads
 import dev.nycocado.atlas.update.SampleUpdate
-import dev.nycocado.atlas.update.UpdateDownload
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -24,9 +24,9 @@ private const val ANDROID = "http://schemas.android.com/apk/res/android"
 class BackupRulesTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
-    // Where UpdateDownload asks Download Manager to save it.
+    // Where ApkDownloads asks Download Manager to save it.
     private val apk by lazy {
-        UpdateDownload(context).start(SampleUpdate)
+        ApkDownloads(context).start(SampleUpdate)
         val downloads = shadowOf(context.getSystemService(DownloadManager::class.java))
         // The shadow numbers its downloads from 0.
         File(requireNotNull(shadowOf(downloads.getRequest(0)).destination.path))

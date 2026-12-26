@@ -2,7 +2,9 @@ package dev.nycocado.atlas.update
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class AppUpdateTest {
     @Test
@@ -33,6 +35,14 @@ class AppUpdateTest {
     fun versionsCompareByNumberNotText() {
         assertEquals("0.10.0", availableUpdate(release("v0.10.0"), installedVersion = "0.9.0")?.version)
         assertNull(availableUpdate(release("v0.9.0"), installedVersion = "0.10.0"))
+    }
+
+    @Test
+    fun onlyALaterVersionIsNewer() {
+        assertTrue(isNewerVersion("0.10.0", installedVersion = "0.9.0"))
+        assertFalse(isNewerVersion("0.9.0", installedVersion = "0.9.0"))
+        assertFalse(isNewerVersion("0.8.9", installedVersion = "0.9.0"))
+        assertFalse(isNewerVersion("nightly", installedVersion = "0.9.0"))
     }
 
     @Test

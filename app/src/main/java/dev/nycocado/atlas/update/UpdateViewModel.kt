@@ -8,7 +8,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import java.io.File
 import javax.inject.Inject
 
 // The banner's dismissal lives with the activity: it survives recreation, and a new launch shows the banner again.
@@ -17,7 +16,7 @@ class UpdateViewModel
     @Inject
     constructor(
         check: UpdateCheck,
-        private val downloads: UpdateDownload,
+        private val updater: Updater,
     ) : ViewModel() {
         private val dismissed = MutableStateFlow(false)
 
@@ -27,15 +26,17 @@ class UpdateViewModel
             combine(update, dismissed) { update, dismissed -> update.takeUnless { dismissed } }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-        val download: StateFlow<DownloadState> = downloads.state
+        val state: StateFlow<UpdateState> = updater.state
 
         fun install() {
-            update.value?.let(downloads::start)
+            update.value?.let(updater::install)
         }
 
-        fun awaitPermission(apk: File) = downloads.awaitPermission(apk)
+        fun backFromSetting() {
+            update.value?.let(updater::backFromSetting)
+        }
 
-        fun resetDownload() = downloads.reset()
+        fun taken() = updater.taken()
 
         fun dismiss() {
             dismissed.value = true

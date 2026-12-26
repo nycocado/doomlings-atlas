@@ -18,7 +18,6 @@ fun availableUpdate(
     latestRelease: String,
     installedVersion: String,
 ): AppUpdate? {
-    val installed = requireNotNull(versionOf(installedVersion)) { "Not MAJOR.MINOR.PATCH: $installedVersion" }
     val release =
         try {
             json.decodeFromString<Release>(latestRelease)
@@ -26,10 +25,19 @@ fun availableUpdate(
             return null
         }
     val version = release.tagName.removePrefix("v")
-    if ((versionOf(version) ?: return null) <= installed) return null
+    if (!isNewerVersion(version, installedVersion)) return null
     val apk = release.assets.find { it.name == "doomlings-atlas-${release.tagName}.apk" } ?: return null
     val sha256 = apk.digest?.takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:") ?: return null
     return AppUpdate(version, apk.browserDownloadUrl, sha256, release.htmlUrl)
+}
+
+// A version that can't be read is not newer.
+fun isNewerVersion(
+    version: String,
+    installedVersion: String,
+): Boolean {
+    val installed = requireNotNull(versionOf(installedVersion)) { "Not MAJOR.MINOR.PATCH: $installedVersion" }
+    return (versionOf(version) ?: return false) > installed
 }
 
 // KotlinVersion is the standard library's comparable MAJOR.MINOR.PATCH. It caps each part at 255, which our own tags

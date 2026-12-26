@@ -130,10 +130,10 @@ fun AtlasApp(flags: FeatureFlags) {
     val update by updates.update.collectAsStateWithLifecycle()
     val banner by updates.banner.collectAsStateWithLifecycle()
     InstallUpdate(
-        updates.download.collectAsStateWithLifecycle().value,
+        updates.state.collectAsStateWithLifecycle().value,
         update?.releaseUrl,
-        updates::awaitPermission,
-        updates::resetDownload,
+        updates::taken,
+        updates::backFromSetting,
     )
     if (!noticeSeen) {
         NoticeDialog {

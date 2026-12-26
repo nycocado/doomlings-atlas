@@ -1,0 +1,157 @@
+package dev.nycocado.atlas.update
+
+import android.content.Context
+import android.net.Uri
+import androidx.core.content.FileProvider
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import java.io.File
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
+
+sealed interface UpdateState {
+    data object Idle : UpdateState
+
+    // Looking for this version's APK on the phone, or checking it.
+    data object Checking : UpdateState
+
+    data object Downloading : UpdateState
+
+    // The download wasn't the Release's APK and was deleted.
+    data object Corrupt : UpdateState
+
+    // What only an activity can do, which InstallUpdate takes up once.
+    sealed interface Step : UpdateState
+
+    data class OpenInstaller(
+        val apk: Uri,
+    ) : Step
+
+    // The player has to let the app install others first.
+    data object AskPermission : Step
+
+    // The phone can't download the update, as when Download Manager is disabled.
+    data object OpenReleasePage : Step
+}
+
+// The update from the tap on its button to the system installer, one per process. Where it stopped is read from the
+// phone at each tap, never remembered: Android 11 ends the app when the player lets it install others.
+@Singleton
+class Updater
+    @Inject
+    constructor(
+        @ApplicationContext private val context: Context,
+    ) {
+        private val mutableState = MutableStateFlow<UpdateState>(UpdateState.Idle)
+        val state: StateFlow<UpdateState> = mutableState.asStateFlow()
+
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        private val downloads = ApkDownloads(context)
+
+        // Matches res/xml/update_paths.xml. Android leaves cacheDir out of its backup.
+        private val folder = File(context.cacheDir, "updates")
+
+        private val cleaning = scope.launch { deleteInstalled() }
+
+        fun install(update: AppUpdate) {
+            if (mutableState.value != UpdateState.Idle) return
+            mutableState.value = UpdateState.Checking
+            scope.launch {
+                cleaning.join()
+                mutableState.value = get(update)
+            }
+        }
+
+        // The setting gives no result: what the player chose is read again.
+        fun backFromSetting(update: AppUpdate) {
+            if (context.packageManager.canRequestPackageInstalls()) install(update)
+        }
+
+        // The activity took the step, or told the player that the download was damaged.
+        fun taken() {
+            mutableState.value = UpdateState.Idle
+        }
+
+        private suspend fun get(update: AppUpdate): UpdateState {
+            val apk = File(folder, apkName(update.version))
+            if (isUpdate(apk, update)) return handOver(apk)
+            // One that ended while the app was closed.
+            downloads.finished(update.version)?.let { if (keep(it, apk) && isUpdate(apk, update)) return handOver(apk) }
+            val id = downloads.start(update) ?: return UpdateState.OpenReleasePage
+            mutableState.value = UpdateState.Downloading
+            val file = finished(id)
+            return when {
+                file == null || !keep(file, apk) -> UpdateState.Idle
+                isUpdate(apk, update) -> handOver(apk)
+                else -> UpdateState.Corrupt
+            }
+        }
+
+        // Null when the download failed or the player cancelled it. Download Manager is asked again and again: it says that
+        // a cancelled download ended before the download is gone, and never says how far one is.
+        private suspend fun finished(id: Long): File? {
+            while (true) {
+                // Only with a screen to act on the end: Android doesn't let a backgrounded app open the installer.
+                mutableState.subscriptionCount.first { it > 0 }
+                val download = downloads.find(id) ?: return null
+                if (download.ended) return download.file.takeIf { download.succeeded }
+                delay(POLL_MILLIS)
+            }
+        }
+
+        // Moves the APK to the app's own cache folder, and takes the download and its notification out of Download Manager.
+        private fun keep(
+            download: File,
+            apk: File,
+        ): Boolean =
+            try {
+                folder.deleteRecursively()
+                download.copyTo(apk)
+                true
+            } catch (_: IOException) {
+                false
+            } finally {
+                downloads.clear()
+            }
+
+        private fun isUpdate(
+            apk: File,
+            update: AppUpdate,
+        ): Boolean = (apk.isFile && apk.hasDigest(update.sha256) && apk.isAtlas(context)).also { if (!it) apk.delete() }
+
+        private fun handOver(apk: File): UpdateState =
+            if (context.packageManager.canRequestPackageInstalls()) {
+                UpdateState.OpenInstaller(FileProvider.getUriForFile(context, "${context.packageName}.updates", apk))
+            } else {
+                UpdateState.AskPermission
+            }
+
+        private fun deleteInstalled() {
+            val installed =
+                context.packageManager
+                    .getPackageInfo(context.packageName, 0)
+                    .versionName
+                    .orEmpty()
+            val old = { name: String -> !isNewerVersion(versionOf(name), installed) }
+            folder.listFiles { file -> old(file.name) }?.forEach(File::delete)
+            // At every start of the app, so Download Manager is only asked when it left something.
+            if (downloads.files().any { old(it.name) }) downloads.clear(old)
+        }
+    }
+
+private const val POLL_MILLIS = 500L
+
+private const val APK_PREFIX = "doomlings-atlas-v"
+
+internal fun apkName(version: String) = "$APK_PREFIX$version.apk"
+
+private fun versionOf(fileName: String) = fileName.substringAfter(APK_PREFIX).removeSuffix(".apk")
