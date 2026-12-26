@@ -15,4 +15,7 @@ data class CardsInLanguage(
 
     // The printed text when the card has no translation in the language.
     fun face(card: Card): CardFace = translations.face(card, language)
+
+    fun name(card: NamedCard): CardName =
+        translations.translatedFace(card, language)?.name?.let { CardName(it, language) } ?: card.printedName
 }

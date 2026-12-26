@@ -25,7 +25,9 @@ import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.SavedStateHandle
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.card.Card
+import dev.nycocado.atlas.card.CardLanguage
 import dev.nycocado.atlas.card.CardLibrary
+import dev.nycocado.atlas.card.CardName
 import dev.nycocado.atlas.card.CardRepository
 import dev.nycocado.atlas.card.CardSource
 import dev.nycocado.atlas.card.CardTranslations
@@ -177,7 +179,12 @@ class CardBrowserTest : AtlasBehaviorTest() {
     fun aGroupGoesByTheNameItShows() {
         launchPastNotice().onActivity {
             it.setContent {
-                AtlasTheme { GroupCollapse(GridCell.Collapse("Kidney", 6, shownName = "Rim"), {}) }
+                AtlasTheme {
+                    GroupCollapse(
+                        GridCell.Collapse("Kidney", 6, CardName("Rim", CardLanguage.Portuguese)),
+                        {},
+                    )
+                }
             }
         }
 

@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
-internal val fadeDepth = 24.dp
+internal val FadeDepth = 24.dp
 
 // The content fades out at an edge while there is more that way. Compose has no fading edge, unlike the View system.
 // Erases the content rather than painting the color behind it over it, and reads the state while drawing, where the
@@ -29,11 +29,11 @@ internal fun Modifier.scrollFade(
         drawContent()
         val mirrored = orientation == Orientation.Horizontal && layoutDirection == LayoutDirection.Rtl
         if (if (mirrored) state.canScrollForward else state.canScrollBackward) {
-            eraseTowards(0f, fadeDepth.toPx(), orientation)
+            eraseTowards(0f, FadeDepth.toPx(), orientation)
         }
         if (if (mirrored) state.canScrollBackward else state.canScrollForward) {
             val end = if (orientation == Orientation.Vertical) size.height else size.width
-            eraseTowards(end, end - fadeDepth.toPx(), orientation)
+            eraseTowards(end, end - FadeDepth.toPx(), orientation)
         }
     }
 

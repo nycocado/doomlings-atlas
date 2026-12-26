@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
@@ -35,6 +36,7 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -170,7 +172,15 @@ private fun DockItems(
         },
         modifier = modifier,
     ) { measurables, constraints ->
-        val placeables = measurables.drop(1).map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        // The open item has what the others leave: its label shrinks to fit there.
+        val room = constraints.maxWidth - Sizes.touchTarget.roundToPx() * (measurables.size - 2)
+        val loose =
+            constraints.copy(
+                minWidth = 0,
+                maxWidth = if (vertical) constraints.maxWidth else room,
+                minHeight = 0,
+            )
+        val placeables = measurables.drop(1).map { it.measure(loose) }
         val gap = railGap?.roundToPx() ?: 0
         val width =
             if (vertical) {
@@ -256,6 +266,8 @@ private fun DockItem(
     val label = stringResource(destination.label)
     val comingSoon = stringResource(R.string.coming_soon, label)
     val content = lerp(theme.onInverseSurface, theme.onHighlight, selected)
+    val closedSide = (Sizes.touchTarget - Sizes.icon) / 2
+    val side = if (vertical) closedSide else lerp(closedSide, Space.s4, selected)
     Row(
         Modifier
             .height(Sizes.touchTarget)
@@ -270,14 +282,7 @@ private fun DockItem(
                     contentDescription = comingSoon
                     disabled()
                 }
-            }.padding(
-                horizontal =
-                    if (vertical) {
-                        (Sizes.touchTarget - Sizes.icon) / 2
-                    } else {
-                        lerp((Sizes.touchTarget - Sizes.icon) / 2, Space.s4, selected)
-                    },
-            ),
+            }.padding(horizontal = side),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
@@ -302,38 +307,41 @@ private fun DockItem(
                     .padding(start = Space.s2 * selected)
                     .alpha(selected)
                     .layout { measurable, constraints ->
-                        val placeable =
-                            measurable.measure(
-                                constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity),
-                            )
+                        // The room of the open label from the start, so that it keeps one size as it opens.
+                        val stillToOpen = (Space.s4 - side) * 2 + Space.s2 * (1 - selected)
+                        val room = (constraints.maxWidth - stillToOpen.roundToPx()).coerceAtLeast(0)
+                        val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = room))
                         layout((placeable.width * selected).roundToInt(), placeable.height) { placeable.place(0, 0) }
                     },
                 style = AtlasTypography.labelLg.copy(color = content),
                 maxLines = 1,
-                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                autoSize =
+                    TextAutoSize.StepBased(
+                        minFontSize = minLabelSize,
+                        maxFontSize = AtlasTypography.labelLg.fontSize,
+                    ),
             )
         }
     }
 }
 
+// The bar as wide as the frame leaves it: each tab open, and halfway from one to the other.
 @PreviewLightDark
 @Composable
 internal fun DockPreview() =
     AtlasTheme {
-        Row(
+        androidx.compose.foundation.layout.Column(
             Modifier.background(AtlasTheme.colors.surface).padding(Space.s4),
-            horizontalArrangement = Arrangement.spacedBy(Space.s4),
+            verticalArrangement = Arrangement.spacedBy(Space.s4),
         ) {
-            androidx.compose.foundation.layout.Column(
-                Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(Space.s4),
-            ) {
-                Dock(0f, {}, {})
-                Dock(0.5f, {}, {})
-                Dock(1f, {}, {})
+            Dock(0f, {}, {})
+            Dock(0.5f, {}, {})
+            Dock(1f, {}, {})
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.s4)) {
+                Dock(0f, {}, {}, railRoom = Dp.Infinity)
+                Dock(1f, {}, {}, railRoom = Dp.Infinity)
             }
-            Dock(0f, {}, {}, railRoom = Dp.Infinity)
-            Dock(1f, {}, {}, railRoom = Dp.Infinity)
         }
     }
 

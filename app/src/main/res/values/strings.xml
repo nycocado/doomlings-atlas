@@ -170,8 +170,8 @@
     <string name="gene_pool_orange">Orange Gene Pool</string>
     <string name="score_title">Score</string>
     <string name="game_title">New count</string>
-    <string name="game_today">Today\'s game · %1$s</string>
-    <string name="game_on_day">Game from %1$s · %2$s</string>
+    <string name="game_today">Today\'s game\u00A0· %1$s</string>
+    <string name="game_on_day">Game from %1$s\u00A0· %2$s</string>
     <string name="started_today">today, %1$s</string>
     <string name="started_on_day">%1$s, %2$s</string>
     <string name="score_empty_title">Game over?\nLet\'s count the points.</string>
@@ -182,7 +182,7 @@
     <string name="end_game">End it and start another</string>
     <string name="replace_game_question">End this game and start another? The one in progress will be lost.</string>
     <string name="replace_game">End game</string>
-    <string name="game_progress">Step %1$d of %2$d · %3$s</string>
+    <string name="game_progress">Step %1$d of %2$d\u00A0· %3$s</string>
     <string name="no_players_yet">No players yet</string>
     <string name="game_not_saved">The game isn\'t being saved. Check your device\'s free space.</string>
     <string name="close_message">close</string>

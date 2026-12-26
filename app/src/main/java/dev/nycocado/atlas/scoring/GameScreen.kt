@@ -60,9 +60,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -76,9 +78,11 @@ import dev.nycocado.atlas.card.GenePool
 import dev.nycocado.atlas.card.cardImage
 import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.HeaderCollapse
+import dev.nycocado.atlas.ui.component.NameText
 import dev.nycocado.atlas.ui.component.ScreenFrame
 import dev.nycocado.atlas.ui.component.describedButton
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
+import dev.nycocado.atlas.ui.component.tagged
 import dev.nycocado.atlas.ui.component.withMinusSigns
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
@@ -97,10 +101,8 @@ import dev.nycocado.atlas.ui.theme.sinkingSticker
 import kotlinx.serialization.Serializable
 
 // Catastrophes go by their name and text in the card language, as in the compendium.
-internal fun Catastrophe.named(cards: CardsInLanguage): NamedCatastrophe {
-    val face = cards.face(this)
-    return NamedCatastrophe(id, face.name ?: name, image, face.effects.firstOrNull())
-}
+internal fun Catastrophe.named(cards: CardsInLanguage) =
+    NamedCatastrophe(id, cards.name(this), image, cards.face(this).effects.firstOrNull())
 
 // A screen of the game brought back with no game to show, as when its file no longer reads, gives way to the one below.
 @Composable
@@ -184,6 +186,8 @@ fun GameContent(
     inUse: () -> Boolean = { true },
     // Over the screen, clear of what is at its bottom with the modifier it gets.
     message: @Composable (covered: Boolean, modifier: Modifier) -> Unit = { _, _ -> },
+    // Of the Match step.
+    scroll: ScrollState = rememberScrollState(),
 ) {
     // null with the sheet closed.
     var editing by rememberSerializable { mutableStateOf<Editing?>(null) }
@@ -191,7 +195,6 @@ fun GameContent(
     val player = match?.players?.find { open == Editing.Existing(it.player.id) }?.player
     // A player who is no longer in the game has no sheet.
     val sheetShows = open == Editing.New || player != null
-    val scroll = rememberScrollState()
     val collapse = rememberHeaderCollapse(scroll.takeIf { step == GameStep.Match }, loaded = match != null && !loading)
     val buttonRoom = remember { mutableIntStateOf(0) }
     var messageRoom by remember { mutableIntStateOf(0) }
@@ -232,6 +235,7 @@ fun GameContent(
                                 scroll,
                                 collapse,
                                 below,
+                                short,
                                 buttonRoom,
                                 { messageRoom },
                                 { if (stays() && inUse()) editing = it },
@@ -245,18 +249,19 @@ fun GameContent(
                         }
                     }
                 }
+                val overButton = step == GameStep.Match && !short
                 Box(
                     Modifier
                         .align(Alignment.BottomCenter)
                         // Lifted here and not by the message itself, whose fade cuts off what is outside its bounds.
                         .offset {
-                            val lift = if (step == GameStep.Match) buttonRoom.intValue + Space.s2.roundToPx() else 0
+                            val lift = if (overButton) buttonRoom.intValue + Space.s2.roundToPx() else 0
                             IntOffset(0, -lift)
                         }.onSizeChanged { messageRoom = it.height },
                 ) {
                     message(
                         sheetShows,
-                        if (step == GameStep.Match) {
+                        if (overButton) {
                             Modifier
                         } else {
                             Modifier.padding(bottom = below + Space.s4)
@@ -322,7 +327,8 @@ private fun Match(
     collapse: HeaderCollapse,
     // As the frame's.
     below: Dp,
-    // The height of the button over the list's end, written here.
+    short: Boolean,
+    // The height of the button over the list's end, written here: 0 in a short window, where it is the end of the list.
     buttonRoom: MutableIntState,
     // The height of the message over the button, 0 while none shows.
     messageRoom: () -> Int,
@@ -330,6 +336,13 @@ private fun Match(
     onBuildPiles: () -> Unit,
 ) {
     val theme = AtlasTheme.colors
+    val button: @Composable () -> Unit = {
+        ForwardButton(
+            stringResource(R.string.build_piles),
+            onBuildPiles,
+            Modifier.widthIn(max = MaxWidth.content),
+        )
+    }
     // Handwritten, as a Box measures its list before the button on top of it: the button goes first, so the list has its
     // room from the first frame. Without it the list would seem to fit, and its place would be cut short.
     Layout(
@@ -340,27 +353,26 @@ private fun Match(
                 editing,
                 scroll,
                 collapse,
-                { buttonRoom.intValue + messageRoom() },
+                { if (short) maxOf(below.roundToPx(), messageRoom()) else buttonRoom.intValue + messageRoom() },
                 onEditing,
+                end = { if (short) Box(Modifier.padding(top = Space.s5)) { button() } },
             )
             // Sticky at the bottom, the list fading out behind it.
             Box(
-                Modifier
-                    .fillMaxWidth()
-                    .background(Brush.verticalGradient(0f to Color.Transparent, 0.3f to theme.surface))
-                    .padding(start = Space.s5, end = Space.s5, top = Space.s3, bottom = below + Space.s4),
+                if (short) {
+                    Modifier
+                } else {
+                    Modifier
+                        .fillMaxWidth()
+                        .background(Brush.verticalGradient(0f to Color.Transparent, 0.3f to theme.surface))
+                        .padding(start = Space.s5, end = Space.s5, top = Space.s3, bottom = below + Space.s4)
+                },
                 Alignment.Center,
-            ) {
-                ForwardButton(
-                    stringResource(R.string.build_piles),
-                    onBuildPiles,
-                    Modifier.widthIn(max = MaxWidth.content),
-                )
-            }
+            ) { if (!short) button() }
         },
         Modifier.fillMaxSize(),
-    ) { (list, button), constraints ->
-        val over = button.measure(constraints.copy(minHeight = 0))
+    ) { (list, atTheBottom), constraints ->
+        val over = atTheBottom.measure(constraints.copy(minWidth = 0, minHeight = 0))
         buttonRoom.intValue = over.height
         val under = list.measure(constraints)
         layout(under.width, under.height) {
@@ -378,8 +390,9 @@ private fun MatchList(
     scroll: ScrollState,
     collapse: HeaderCollapse,
     // Kept clear at the end.
-    room: () -> Int,
+    room: Density.() -> Int,
     onEditing: (Editing) -> Unit,
+    end: @Composable () -> Unit,
 ) {
     // What takes the focus stops above the button.
     val covered = with(LocalDensity.current) { room().toDp() }
@@ -435,6 +448,7 @@ private fun MatchList(
                     Modifier.padding(top = Space.s1),
                 )
             }
+            end()
             Spacer(Modifier.layout { _, _ -> layout(0, room()) {} })
         }
     }
@@ -451,7 +465,7 @@ private fun CatastropheSlot(
 ) {
     val theme = AtlasTheme.colors
     val ends = slot == CATASTROPHES - 1
-    val description = spokenCatastrophe(slot, catastrophe?.name ?: stringResource(R.string.pick_catastrophe))
+    val description = spokenCatastrophe(slot, catastrophe?.name?.text ?: stringResource(R.string.pick_catastrophe))
     val interactions = remember { MutableInteractionSource() }
     val sink = pressSink(interactions, Shadow.stickerLg)
     // The label reaches into the row as far as large text makes it taller than its line at 100%.
@@ -475,7 +489,7 @@ private fun CatastropheSlot(
             horizontalArrangement = Arrangement.spacedBy(Space.s3),
         ) {
             Box(Modifier.size(30.dp).background(theme.primary, CircleShape), contentAlignment = Alignment.Center) {
-                BasicText("${slot + 1}", style = AtlasTypography.titleMd.copy(color = theme.onPrimary))
+                DiscNumber(slot + 1, theme.onPrimary)
             }
             AnimatedContent(
                 catastrophe,
@@ -516,8 +530,8 @@ private fun SlotFace(catastrophe: NamedCatastrophe?) {
             )
         }
         Column(Modifier.weight(1f)) {
-            BasicText(
-                catastrophe?.name ?: stringResource(R.string.pick_catastrophe),
+            NameText(
+                catastrophe?.name?.tagged() ?: AnnotatedString(stringResource(R.string.pick_catastrophe)),
                 style =
                     AtlasTypography.titleMd.copy(
                         color = if (catastrophe == null) theme.onSurfaceVariant else theme.onSurface,
@@ -571,6 +585,24 @@ internal fun GameMatchPreview() =
                 stringResource(R.string.game_today, sampleTime()),
                 SampleMatch,
                 NoActions,
+            )
+        }
+    }
+
+@PreviewLightDark
+@Composable
+internal fun GameMatchScrolledPreview() =
+    AtlasTheme {
+        BlankCardImages {
+            GameContent(
+                GameStep.Match,
+                {},
+                {},
+                stringResource(R.string.game_today, sampleTime()),
+                SampleMatch,
+                NoActions,
+                // Past the end, where it stops.
+                scroll = rememberScrollState(10_000),
             )
         }
     }

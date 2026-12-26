@@ -80,6 +80,8 @@ import dev.nycocado.atlas.card.TraitIcon
 import dev.nycocado.atlas.card.Trinket
 import dev.nycocado.atlas.card.face
 import dev.nycocado.atlas.ui.component.signed
+import dev.nycocado.atlas.ui.component.style
+import dev.nycocado.atlas.ui.component.tagged
 import dev.nycocado.atlas.ui.component.withMinusSigns
 import dev.nycocado.atlas.ui.theme.AtlasColors
 import dev.nycocado.atlas.ui.theme.AtlasTheme

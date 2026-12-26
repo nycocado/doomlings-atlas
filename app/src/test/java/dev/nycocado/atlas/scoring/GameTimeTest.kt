@@ -36,7 +36,7 @@ class GameTimeTest {
         val now = at("2026-11-29T21:05:00")
 
         assertEquals("hoje, 14:32", gameStarted(context, started, now))
-        assertEquals("Partida de hoje · 14:32", gameEyebrow(context, started, now))
+        assertEquals("Partida de hoje\u00A0· 14:32", gameEyebrow(context, started, now))
     }
 
     @Test
@@ -44,7 +44,7 @@ class GameTimeTest {
         val now = at("2026-11-30T09:00:00")
 
         assertEquals("29/11/2026, 14:32", gameStarted(context, started, now))
-        assertEquals("Partida de 29/11/2026 · 14:32", gameEyebrow(context, started, now))
+        assertEquals("Partida de 29/11/2026\u00A0· 14:32", gameEyebrow(context, started, now))
     }
 
     @Test
@@ -54,7 +54,7 @@ class GameTimeTest {
 
         Settings.System.putString(context.contentResolver, Settings.System.TIME_12_24, "24")
         assertEquals("today, 14:32", gameStarted(context, started, started))
-        assertEquals("Game from 11/29/26 · 14:32", gameEyebrow(context, started, now))
+        assertEquals("Game from 11/29/26\u00A0· 14:32", gameEyebrow(context, started, now))
 
         Settings.System.putString(context.contentResolver, Settings.System.TIME_12_24, "12")
         assertEquals("today, 2:32 PM", gameStarted(context, started, started))

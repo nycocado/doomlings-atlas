@@ -1,0 +1,159 @@
+package dev.nycocado.atlas.ui.component
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import dev.nycocado.atlas.R
+import dev.nycocado.atlas.card.Card
+import dev.nycocado.atlas.card.CardLanguage
+import dev.nycocado.atlas.card.CardName
+import dev.nycocado.atlas.card.GenePool
+import dev.nycocado.atlas.card.NamedCard
+import dev.nycocado.atlas.card.printedName
+import dev.nycocado.atlas.ui.theme.AtlasTheme
+import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.PlayerCard
+import dev.nycocado.atlas.ui.theme.Space
+
+// Text tagged with its language: TalkBack reads it and Android hyphenates it in that language, not the interface's.
+internal fun tagged(
+    text: String,
+    language: CardLanguage,
+) = AnnotatedString(text, language.style)
+
+// For a part of a text.
+internal val CardLanguage.style get() = SpanStyle(localeList = LocaleList(code))
+
+internal fun CardName.tagged() = tagged(text, language)
+
+// What the app calls a card: a Gene Pool prints no name, so it goes by its type's.
+@Composable
+fun Card.shownName(): CardName =
+    when (this) {
+        is NamedCard -> printedName
+        is GenePool -> CardName(stringResource(R.string.type_gene_pool), CardLanguage.English)
+    }
+
+// What TalkBack calls a card. The Gene Pools of the list differ only by their art, so each has the name a player picks it by.
+@Composable
+internal fun Card.spokenName(): AnnotatedString =
+    when (this) {
+        is NamedCard -> printedName.tagged()
+        is GenePool -> PlayerCard.of(id)?.let { AnnotatedString(stringResource(it.label)) } ?: shownName().tagged()
+    }
+
+// A name with its words whole. Only one wider than the line breaks, with a hyphen: Android, once it can hyphenate, also
+// breaks words that fit, to fill the line before. A word with a hyphen of its own breaks there alone, and shrinks until
+// its parts fit.
+@Composable
+internal fun NameText(
+    name: AnnotatedString,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+) = BoxWithConstraints(modifier, propagateMinConstraints = true) {
+    val room = constraints.maxWidth
+    val broken = name.text.split(' ').filter { widest(listOf(it), style) > room }
+    val atHyphens = broken.any { '-' in it }
+    val fits =
+        when {
+            broken.isEmpty() -> style
+            atHyphens -> style.shrunk(room / widest(broken.flatMap { it.afterHyphens() }, style))
+            else -> style.shrunk(room / with(LocalDensity.current) { style.fontSize.toPx() * SYLLABLE_EMS })
+        }
+    when {
+        broken.isEmpty() -> BasicText(name, style = fits)
+        atHyphens -> BasicText(name.breakingAfterHyphens(), style = fits)
+        else -> BasicText(name, style = fits.copy(hyphens = Hyphens.Auto))
+    }
+}
+
+// The pieces of a word with hyphens of its own, each with the hyphen it ends in.
+internal fun String.afterHyphens() = split(AfterHyphen)
+
+private val AfterHyphen = Regex("(?<=-)")
+
+// With a zero-width space after each hyphen: on its own Android doesn't break there, and its hyphenation, in Portuguese,
+// also breaks the pieces.
+internal fun AnnotatedString.breakingAfterHyphens() =
+    buildAnnotatedString {
+        var from = 0
+        this@breakingAfterHyphens.text.afterHyphens().forEach {
+            if (from > 0) append('\u200B')
+            append(this@breakingAfterHyphens.subSequence(from, from + it.length))
+            from += it.length
+        }
+    }
+
+// What a hyphenated name has for each line, or its syllables would break too.
+private const val SYLLABLE_EMS = 2.5f
+
+// A text of the interface with its words whole, never hyphenated: it shrinks until the widest fits.
+@Composable
+internal fun WholeWordsText(
+    text: String,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+) = BoxWithConstraints(modifier, propagateMinConstraints = true) {
+    val widest = widest(text.split(' '), style)
+    BasicText(text, style = style.shrunk(constraints.maxWidth / widest))
+}
+
+// In pixels, a pixel more for the rounding of a shrunk text.
+@Composable
+internal fun widest(
+    words: List<String>,
+    style: TextStyle,
+): Float {
+    val measurer = rememberTextMeasurer(words.size)
+    return words.maxOf { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width } + 1f
+}
+
+@Composable
+internal fun TextStyle.shrunk(by: Float): TextStyle {
+    if (by >= 1f) return this
+    // Through pixels: large text grows less than small text, so a share of the sp isn't that share of the width.
+    return with(LocalDensity.current) {
+        val size = fontSize.toPx()
+        val scale = by.coerceIn(minOf(MinLabel.toPx() / size, 1f), 1f)
+        copy(fontSize = (size * scale).toSp(), lineHeight = (lineHeight.toPx() * scale).toSp())
+    }
+}
+
+private val MinLabel = 10.dp
+
+// The smallest a color's name, the search's hint or the dock's label shrinks to fit, fixed in dp: a 10sp minimum grows with
+// the font scale, and at 200% long names (Colorless, Vermelho) don't fit even at that minimum.
+internal val minLabelSize: TextUnit
+    @Composable get() = with(LocalDensity.current) { MinLabel.toSp() }
+
+@PreviewLightDark
+@Composable
+internal fun NameTextPreview() =
+    AtlasTheme {
+        Column(Modifier.background(AtlasTheme.colors.surface).padding(Space.s4)) {
+            listOf("Random Fertilization", "Countershading", "Hyper-Intelligence").forEach {
+                NameText(
+                    tagged(it, CardLanguage.English),
+                    AtlasTypography.titleMd.copy(color = AtlasTheme.colors.onSurface),
+                    Modifier.width(100.dp),
+                )
+            }
+        }
+    }

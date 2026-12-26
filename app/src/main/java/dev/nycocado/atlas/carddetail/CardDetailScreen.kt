@@ -76,11 +76,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.intl.LocaleList
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -112,6 +107,7 @@ import dev.nycocado.atlas.card.face
 import dev.nycocado.atlas.cardpane.CardStatusBarIcons
 import dev.nycocado.atlas.cardpane.ListDetailLayout
 import dev.nycocado.atlas.ui.component.BlankCardImages
+import dev.nycocado.atlas.ui.component.NameText
 import dev.nycocado.atlas.ui.component.RoundButton
 import dev.nycocado.atlas.ui.component.UnofficialFooter
 import dev.nycocado.atlas.ui.component.androidBars
@@ -119,6 +115,7 @@ import dev.nycocado.atlas.ui.component.pointsText
 import dev.nycocado.atlas.ui.component.shownName
 import dev.nycocado.atlas.ui.component.signed
 import dev.nycocado.atlas.ui.component.spokenName
+import dev.nycocado.atlas.ui.component.tagged
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.Motion
@@ -240,20 +237,17 @@ fun CardDetailContent(
                 ) {
                     Column {
                         val spokenName = card.spokenName()
-                        BasicText(
-                            if (card is NamedCard) {
-                                tagged(
-                                    card.name,
-                                    CardLanguage.English,
-                                )
+                        NameText(
+                            card.shownName().tagged(),
+                            AtlasTypography.display.copy(color = theme.onSurface),
+                            if (card is GenePool) {
+                                Modifier.clearAndSetSemantics {
+                                    heading()
+                                    text = spokenName
+                                }
                             } else {
-                                AnnotatedString(card.shownName())
+                                Modifier.semantics(mergeDescendants = true) { heading() }
                             },
-                            Modifier.semantics {
-                                heading()
-                                if (card is GenePool) text = spokenName
-                            },
-                            style = AtlasTypography.display.copy(color = theme.onSurface),
                         )
                         AnimatedContent(
                             face.name
@@ -263,9 +257,9 @@ fun CardDetailContent(
                             label = "translated name",
                         ) { shown ->
                             shown?.let { (name, shownLanguage) ->
-                                BasicText(
+                                NameText(
                                     tagged(name, shownLanguage),
-                                    style = AtlasTypography.titleLg.copy(color = theme.onSurfaceVariant),
+                                    AtlasTypography.titleLg.copy(color = theme.onSurfaceVariant),
                                 )
                             }
                         }
@@ -519,15 +513,6 @@ internal fun cardString(
             ).getString(id, *args)
     }
 }
-
-// Text tagged with its language, so TalkBack reads a translation in its own language, not the interface's.
-internal fun tagged(
-    text: String,
-    language: CardLanguage,
-) = buildAnnotatedString { withStyle(language.style) { append(text) } }
-
-// For a part of a text.
-internal val CardLanguage.style get() = SpanStyle(localeList = LocaleList(code))
 
 @PreviewLightDark
 @Composable
