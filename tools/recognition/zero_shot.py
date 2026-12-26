@@ -18,6 +18,8 @@ import torch
 import torchvision
 from PIL import Image
 
+import photo_set as ps
+
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 ASSETS = os.path.join(ROOT, "assets", "doomlings")
 # The card art is 541 x 757 px (LABELS.md); 224 x 308 keeps the 63:88 card shape in multiples of DINOv2's 14 px patch.
@@ -41,43 +43,14 @@ MIN_ART = 0.2
 CORRECT, SAME_NAME, WRONG = "correct", "same name, other id", "wrong"
 
 
-def read_json(path):
-    with open(path) as f:
-        return json.load(f)
-
-
-def older_than_photos(path, data, queries):
-    """Whether results saved per photo are from before the photos: tools/synth writes a new data set under the same
-    names, so the names alone don't show it."""
-    return os.path.getmtime(path) < max(os.path.getmtime(f"{data}/final/{q['image']}") for q in queries)
-
-
 def load_cards():
-    cards = [c for f in sorted(glob.glob(f"{ASSETS}/*/cards.json")) for c in read_json(f)]
+    cards = [c for f in sorted(glob.glob(f"{ASSETS}/*/cards.json")) for c in ps.read_json(f)]
     return {c["id"]: c for c in cards}
 
 
 def name_of(card):
     # Gene Pools have no name in cards.json: their id is their only identity.
     return card.get("name", card["id"])
-
-
-def load_queries(data, min_visible):
-    """The main card of each A and B photo: scene.py labels it first (the held card, or the one placed on the table)."""
-    queries, skipped = [], collections.Counter()
-    for path in sorted(glob.glob(f"{data}/labels/[ab]_*.json")):
-        lab = read_json(path)
-        if not lab["cards"]:
-            skipped["no card"] += 1
-            continue
-        c = lab["cards"][0]
-        if not c["face_up"]:
-            skipped["face down"] += 1
-        elif c["visible_fraction"] < min_visible:
-            skipped[f"visible_fraction < {min_visible}"] += 1
-        else:
-            queries.append({"image": lab["image"], "scene": lab["scene"], "flash": lab["flash"], **c})
-    return queries, skipped
 
 
 def straighten(img, corners, scale=1):
@@ -88,13 +61,9 @@ def straighten(img, corners, scale=1):
     return cv2.warpPerspective(img, m, (w, h), flags=cv2.INTER_LINEAR)
 
 
-def load_photo(data, query):
-    return cv2.cvtColor(cv2.imread(f"{data}/final/{query['image']}"), cv2.COLOR_BGR2RGB)
-
-
 def query_photo(data, query, scale=1):
     """The straightened main card of a query's photo, as RGB."""
-    return straighten(load_photo(data, query), query["corners"], scale)
+    return straighten(ps.load_photo(data, query), query["corners"], scale)
 
 
 def card_art(card):
@@ -393,11 +362,10 @@ def contact_sheet(data, queries_by_image, cards, failures, path, n=12):
     tiles = []
     for f in failures[:n]:
         q = queries_by_image[f["image"]]
-        photo = straighten(cv2.imread(f"{data}/final/{f['image']}"), q["corners"])
-        p, t = (cv2.cvtColor(card_art(cards[i]), cv2.COLOR_RGB2BGR) for i in (f["pred"], f["true"]))
-        tiles.append(np.hstack([cv2.resize(x, (ART_W // 2, ART_H // 2)) for x in (photo, p, t)]))
+        images = (query_photo(data, q), card_art(cards[f["pred"]]), card_art(cards[f["true"]]))
+        tiles.append(np.hstack([cv2.resize(x, (ART_W // 2, ART_H // 2)) for x in images]))
     if tiles:
-        cv2.imwrite(path, np.vstack(tiles), [cv2.IMWRITE_JPEG_QUALITY, 80])
+        cv2.imwrite(path, cv2.cvtColor(np.vstack(tiles), cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 80])
 
 
 def main():
@@ -416,7 +384,7 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     cards = load_cards()
     ids = list(cards)
-    queries, skipped = load_queries(a.data, a.min_visible)
+    queries, skipped = ps.load_queries(a.data, a.min_visible)
     result = {"device": device, "gallery": len(ids), "queries": len(queries), "skipped": dict(skipped), "models": {}}
     print(f"{len(ids)} card images, {len(queries)} queries, skipped {dict(skipped)}, on {device}")
     boxes = art_boxes(cards) if a.art else None
@@ -424,15 +392,19 @@ def main():
         result["art_boxes"] = boxes
         print("art boxes:", {k: [round(x, 3) for x in b] for k, b in boxes.items()})
     for m in a.models:
-        t0 = time.time()
         model = load_model(m, device)
         pools = a.pool if m in DINOV2 else [None]
-        for pool, sims in similarities(model, a.data, queries, cards, device, a.batch, boxes, pools).items():
+        t0 = time.perf_counter()
+        by_pool = similarities(model, a.data, queries, cards, device, a.batch, boxes, pools)
+        # One pass gives every summary of a model, so it counts in the time of each of them.
+        shared = time.perf_counter() - t0
+        for pool, sims in by_pool.items():
+            t0 = time.perf_counter()
             name = "-".join([m] + ([pool] if pool not in (None, "cls") else []) + (["art"] if boxes else []))
             r = report(score(queries, ids, cards, sims), cards)
             if a.gallery_sizes:
                 r["gallery_sizes"] = gallery_sizes(queries, ids, cards, sims)
-            r["seconds"] = round(time.time() - t0, 1)
+            r["seconds"] = round(shared + time.perf_counter() - t0, 1)
             result["models"][name] = r
             if a.sheet:
                 sheet = f"{a.out}/failures-{name}.jpg"
