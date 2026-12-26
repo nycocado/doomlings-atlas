@@ -299,7 +299,7 @@ private fun Match(
                 item(key = "add") {
                     Box(
                         Modifier
-                            .animateItem(placementSpec = Motion.spec())
+                            .animateItem(Motion.spec(), Motion.spec(), Motion.spec())
                             .padding(bottom = Space.s3),
                         Alignment.Center,
                     ) {
@@ -362,7 +362,7 @@ private fun LazyGridScope.fullWidth(
     key: String,
     content: @Composable () -> Unit,
 ) = item(key = key, span = { GridItemSpan(maxLineSpan) }) {
-    Box(Modifier.animateItem(placementSpec = Motion.spec())) { content() }
+    Box(Modifier.animateItem(Motion.spec(), Motion.spec(), Motion.spec())) { content() }
 }
 
 // Keys that follow each player through what the Match step does to the list (a player added at the end, one edited,

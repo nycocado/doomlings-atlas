@@ -16,6 +16,8 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -86,6 +88,38 @@ class ScoreTest : AtlasBehaviorTest() {
 
         button(R.string.dock_cards).assertIsSelected()
         card("Altruistic").assertIsDisplayed()
+    }
+
+    @Test
+    fun quickTapsOnTheTabsEndOnTheLastOneTapped() {
+        launchPastNotice()
+
+        tapQuickly(R.string.dock_score, R.string.dock_cards)
+        button(R.string.dock_cards).assertIsSelected()
+        card("Altruistic").assertIsDisplayed()
+
+        tapQuickly(R.string.dock_score, R.string.dock_cards, R.string.dock_score)
+        button(R.string.dock_score).assertIsSelected()
+        button(R.string.new_game).assertIsDisplayed()
+
+        tapQuickly(R.string.dock_cards, R.string.dock_score)
+        button(R.string.dock_score).assertIsSelected()
+        button(R.string.new_game).assertIsDisplayed()
+    }
+
+    // Each tap lands while the screens still change for the one before.
+    private fun tapQuickly(
+        @StringRes vararg tabs: Int,
+    ) {
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        tabs.forEach {
+            // Both screens draw the dock at the same place while they change: the touch goes to the one on top.
+            compose.onAllNodesWithContentDescription(string(it)).onFirst().performClick()
+            compose.mainClock.advanceTimeBy(100)
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
     }
 
     @Test

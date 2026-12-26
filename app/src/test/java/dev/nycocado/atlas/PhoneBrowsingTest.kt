@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -55,6 +56,37 @@ class PhoneBrowsingTest : AtlasBehaviorTest() {
         tapBackAgainMidFade()
 
         text(R.string.search_placeholder).assertIsDisplayed()
+    }
+
+    @Test
+    fun aCardTappedRightAfterGoingBackFromAnotherOpens() {
+        launchPastNotice()
+        card("Adorable").performClick()
+
+        tapAfterGoingBack(card("Altruistic"))
+
+        detailOf("Altruistic").assertIsDisplayed()
+    }
+
+    @Test
+    fun aCardTappedRightAfterGoingBackFromAboutOpens() {
+        launchPastNotice()
+        button(R.string.about).performClick()
+
+        tapAfterGoingBack(card("Altruistic"))
+
+        detailOf("Altruistic").assertIsDisplayed()
+    }
+
+    // 400ms after the tap on back, when the list already looks ready.
+    private fun tapAfterGoingBack(target: SemanticsNodeInteraction) {
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        button(R.string.back).performClick()
+        compose.mainClock.advanceTimeBy(400)
+        target.performClick()
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
     }
 
     @Test

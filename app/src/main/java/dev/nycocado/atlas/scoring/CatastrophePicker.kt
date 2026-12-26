@@ -56,6 +56,7 @@ import dev.nycocado.atlas.ui.component.collapsing
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
+import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.Stroke
 
@@ -170,7 +171,14 @@ internal fun CatastrophePicker(
             ) {
                 itemsIndexed(catastrophes, key = { _, it -> it.id }) { index, catastrophe ->
                     val usedAt = picked.indexOf(catastrophe.id).takeIf { it >= 0 && it != slot }
-                    PickerCard(catastrophe, usedAt, tiltAt(index), Modifier.animateItem()) { onPick(catastrophe.id) }
+                    PickerCard(
+                        catastrophe,
+                        usedAt,
+                        tiltAt(index),
+                        Modifier.animateItem(Motion.spec(), Motion.spec(), Motion.spec()),
+                    ) {
+                        onPick(catastrophe.id)
+                    }
                 }
             }
         }

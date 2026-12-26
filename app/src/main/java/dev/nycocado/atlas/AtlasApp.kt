@@ -76,11 +76,9 @@ data class CatastropheKey(
 // The list's share of the window when a card opens beside it.
 private const val LIST_PANE_SHARE = 0.5f
 
-// Between the dock's tabs the screens crossfade, as the dock and its highlight stay.
-private val TabSwitch =
-    NavDisplay.transitionSpec { fadeIn(Motion.spec()) togetherWith fadeOut(Motion.spec()) } +
-        NavDisplay.popTransitionSpec { fadeIn(Motion.spec()) togetherWith fadeOut(Motion.spec()) } +
-        NavDisplay.predictivePopTransitionSpec { fadeIn(Motion.spec()) togetherWith fadeOut(Motion.spec()) }
+// How screens change unless their entry says otherwise. The library's own fade takes 700ms, and the screen leaving takes
+// every tap until it ends.
+private fun crossfade() = fadeIn(Motion.spec()) togetherWith fadeOut(Motion.spec())
 
 // A flow slides in over the screen it starts from, which drifts a little the other way, and slides back out.
 private val Push =
@@ -179,6 +177,9 @@ fun AtlasApp(flags: FeatureFlags) {
                 // Shows wherever the panes leave room, like around the fold.
                 modifier = Modifier.background(AtlasTheme.colors.surface),
                 onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+                transitionSpec = { crossfade() },
+                popTransitionSpec = { crossfade() },
+                predictivePopTransitionSpec = { crossfade() },
                 sceneStrategies = listOf(listDetail),
                 entryProvider =
                     entryProvider {
@@ -211,14 +212,14 @@ fun AtlasApp(flags: FeatureFlags) {
                             metadata =
                                 ListDetailSceneStrategy.detailPane() +
                                     ListDetailSceneStrategy.paneAnimation(
-                                        enterTransition = fadeIn(),
-                                        exitTransition = fadeOut(),
+                                        enterTransition = fadeIn(Motion.spec()),
+                                        exitTransition = fadeOut(Motion.spec()),
                                         boundsAnimationSpec = snap(),
                                     ),
                         ) { key ->
                             cardPane.Detail(key, layout) { backStack.open(AboutKey) }
                         }
-                        entry<ScoreKey>(metadata = TabSwitch) {
+                        entry<ScoreKey> {
                             StatusBarIcons(dark = false)
                             ScoreHomeScreen(
                                 hiltViewModel(),
@@ -227,6 +228,8 @@ fun AtlasApp(flags: FeatureFlags) {
                                 dockHighlight.value,
                                 dockRail,
                                 onCardsClick = { backStack.leave(ScoreKey) },
+                                // Tapped while this screen leaves for the cards, the tab comes back.
+                                onScoreClick = { if (ScoreKey !in backStack) backStack.open(ScoreKey) },
                                 onOpenGame = { backStack.open(GameKey) },
                             )
                         }

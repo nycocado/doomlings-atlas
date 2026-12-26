@@ -3,6 +3,10 @@ package dev.nycocado.atlas.about
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +48,7 @@ import dev.nycocado.atlas.ui.component.UnofficialSticker
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
+import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
@@ -192,7 +197,11 @@ private fun LicenseRow(
             )
             BasicText(entry.license, style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant))
         }
-        AnimatedVisibility(expanded) {
+        AnimatedVisibility(
+            expanded,
+            enter = fadeIn(Motion.spec()) + expandVertically(Motion.spec()),
+            exit = fadeOut(Motion.spec()) + shrinkVertically(Motion.spec()),
+        ) {
             BasicText(
                 entry.text.orEmpty(),
                 Modifier.padding(top = Space.s3),

@@ -72,6 +72,7 @@ import dev.nycocado.atlas.ui.component.colorName
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
+import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.Stroke
@@ -100,8 +101,8 @@ internal fun Filters(
         Column(Modifier.widthIn(max = MaxWidth.content).align(Alignment.CenterHorizontally)) {
             AnimatedVisibility(
                 visible = filter.kind == CardKind.Trait,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically(),
+                enter = fadeIn(Motion.spec()) + expandVertically(Motion.spec()),
+                exit = fadeOut(Motion.spec()) + shrinkVertically(Motion.spec()),
             ) {
                 Row(
                     Modifier.fillMaxWidth().padding(bottom = Space.s4),
@@ -136,8 +137,8 @@ internal fun Filters(
                 )
                 AnimatedVisibility(
                     visible = filter.kind == CardKind.Trait && filter.colors.isEmpty(),
-                    enter = fadeIn(),
-                    exit = fadeOut(),
+                    enter = fadeIn(Motion.spec()),
+                    exit = fadeOut(Motion.spec()),
                 ) {
                     BasicText(
                         stringResource(R.string.color_hint),
@@ -303,10 +304,12 @@ private fun KindSegments(
                 val active = kind == selected
                 val textColor by animateColorAsState(
                     if (active) theme.onPrimary else theme.onSurface,
+                    Motion.spec(),
                     label = "segment text",
                 )
                 val fill by animateColorAsState(
                     if (active) theme.primary else Color.Transparent,
+                    Motion.spec(),
                     label = "segment fill",
                 )
                 Box(
