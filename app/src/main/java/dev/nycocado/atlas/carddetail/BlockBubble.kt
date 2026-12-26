@@ -220,7 +220,7 @@ private fun StoryToggle(
     expanded: Boolean,
     onToggle: () -> Unit,
 ) {
-    val state = stringResource(if (expanded) R.string.story_expanded else R.string.story_collapsed)
+    val state = stringResource(if (expanded) R.string.state_expanded else R.string.state_collapsed)
     Box(
         Modifier
             .heightIn(min = Sizes.touchTarget)

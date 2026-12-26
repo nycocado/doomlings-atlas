@@ -54,7 +54,7 @@ class TreasureStoryTest : AtlasBehaviorTest() {
                 hasText(string(R.string.story_less)) and
                     SemanticsMatcher.expectValue(
                         SemanticsProperties.StateDescription,
-                        string(R.string.story_expanded),
+                        string(R.string.state_expanded),
                     ),
             )
 

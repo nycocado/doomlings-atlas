@@ -69,8 +69,8 @@
     <string name="card_group_collapse">Contraer</string>
     <string name="story_more">Leer más</string>
     <string name="story_less">Leer menos</string>
-    <string name="story_collapsed">Contraída</string>
-    <string name="story_expanded">Expandida</string>
+    <string name="state_collapsed">Contraída</string>
+    <string name="state_expanded">Expandida</string>
 
     <string name="color_blue">Azul</string>
     <string name="color_green">Verde</string>
