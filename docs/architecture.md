@@ -40,6 +40,7 @@ A map of the code at the level of modules and data flow. The decisions behind it
 ## Screens and UI
 
 - Screens live in feature packages (`compendium/`, `carddetail/`, `scoring/`, `about/`, `update/`), with the card pane and the list-detail layout in `cardpane/`; shared components in `ui/component/`; the theme (`AtlasTheme`, colors, type, dimensions, stickers) in `ui/theme/`, following `design/tokens.json`.
+- The **interface language** is the one Android gives the app: the player's choice for it, then the phone's languages in order, among those in `localeFilters` (`app/build.gradle.kts`), which leaves out the ones only the libraries have. With none of them, the texts found are the English ones, and `MainActivity` puts all its resources in English, so plurals, digits, dates and direction match. Format with the locale of the activity's resources, never with `Locale.getDefault()`, which stays the phone's.
 - A feature unfinished on `main` sits behind a flag in `FeatureFlags`: [Unfinished Features](development.md#unfinished-features).
 - Components are the project's own, on Compose Foundation; Material 3 only for the bottom sheets and the list-detail scene ([ADR 0006](adr/0006-own-design-system.md)).
 - The unofficial notice shows once, on first launch; whether it was seen is a `SharedPreferences` flag.

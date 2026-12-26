@@ -1,4 +1,5 @@
 <resources>
+    <string name="interface_language">es</string>
     <string name="unofficial_notice">No oficial, sin afiliación con Doomlings LLC ni respaldo de su parte</string>
     <string name="unofficial_label">No oficial</string>
     <string name="unofficial_explanation">Doomlings Atlas es una app complementaria gratuita y de código abierto, hecha por un fan. Las imágenes y los textos de las cartas y el nombre Doomlings son © Doomlings LLC, usados con permiso.</string>
