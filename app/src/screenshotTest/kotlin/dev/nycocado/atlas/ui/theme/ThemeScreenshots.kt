@@ -83,6 +83,7 @@ import dev.nycocado.atlas.scoring.CatastrophePickerPreview
 import dev.nycocado.atlas.scoring.CatastrophePickerScrolledPreview
 import dev.nycocado.atlas.scoring.ConfirmQuestionPreview
 import dev.nycocado.atlas.scoring.GameMatchPreview
+import dev.nycocado.atlas.scoring.GameMatchScrolledPreview
 import dev.nycocado.atlas.scoring.GameNotSavedPreview
 import dev.nycocado.atlas.scoring.GamePilesPreview
 import dev.nycocado.atlas.scoring.PlayerFormEditPreview
@@ -90,6 +91,7 @@ import dev.nycocado.atlas.scoring.PlayerFormNewPreview
 import dev.nycocado.atlas.scoring.PlayerTableLongNamesPreview
 import dev.nycocado.atlas.scoring.PlayerTablePreview
 import dev.nycocado.atlas.scoring.ScoreHomeEmptyPreview
+import dev.nycocado.atlas.scoring.ScoreHomeLastStepPreview
 import dev.nycocado.atlas.scoring.ScoreHomeNotSavedPreview
 import dev.nycocado.atlas.scoring.ScoreHomeSummaryPreview
 import dev.nycocado.atlas.scoring.ScorePartsPreview
@@ -102,7 +104,6 @@ import dev.nycocado.atlas.ui.component.DockScoreDisabledPreview
 import dev.nycocado.atlas.ui.component.GenePoolChoicesPreview
 import dev.nycocado.atlas.ui.component.HeaderSurfacePreview
 import dev.nycocado.atlas.ui.component.NameTextPreview
-import dev.nycocado.atlas.ui.component.NoCreatures
 import dev.nycocado.atlas.ui.component.PlayerDiscsPreview
 import dev.nycocado.atlas.ui.component.PlayerTokenPreview
 import dev.nycocado.atlas.ui.component.RoundButtonPreview
@@ -187,17 +188,17 @@ fun DockScoreDisabledScreenshot() = DockScoreDisabledPreview()
 @PreviewTest
 @PreviewLightDark
 @Composable
-fun PlayerTokenScreenshot() = NoCreatures { PlayerTokenPreview() }
+fun PlayerTokenScreenshot() = PlayerTokenPreview()
 
 @PreviewTest
 @PreviewLightDark
 @Composable
-fun PlayerDiscsScreenshot() = NoCreatures { PlayerDiscsPreview() }
+fun PlayerDiscsScreenshot() = PlayerDiscsPreview()
 
 @PreviewTest
 @PreviewLightDark
 @Composable
-fun GenePoolChoicesScreenshot() = NoCreatures { GenePoolChoicesPreview() }
+fun GenePoolChoicesScreenshot() = GenePoolChoicesPreview()
 
 @PreviewTest
 @PreviewLightDark
@@ -212,87 +213,87 @@ fun TitleHeaderScreenshot() = TitleHeaderPreview()
 @PreviewTest
 @PreviewLightDark
 @Composable
-fun ScorePartsScreenshot() = NoCreatures { ScorePartsPreview() }
+fun ScorePartsScreenshot() = ScorePartsPreview()
 
 @PreviewTest
 @PreviewLightDark
 @SmallWindowPreviews
 @Composable
-fun ScoreHomeEmptyScreenshot() = NoCreatures { ScoreHomeEmptyPreview() }
+fun ScoreHomeEmptyScreenshot() = ScoreHomeEmptyPreview()
 
 @PreviewTest
 @PreviewLightDark
 @SmallWindowPreviews
 @Composable
-fun ScoreHomeSummaryScreenshot() = NoCreatures { ScoreHomeSummaryPreview() }
+fun ScoreHomeSummaryScreenshot() = ScoreHomeSummaryPreview()
 
 @PreviewTest
 @PreviewLightDark
 @SmallWindowPreviews
 @Composable
-fun GameMatchScreenshot() = NoCreatures { GameMatchPreview() }
+fun GameMatchScreenshot() = GameMatchPreview()
 
 @PreviewTest
 @Preview(fontScale = 2f)
 @Composable
-fun GameMatchFontScale200Screenshot() = NoCreatures { GameMatchPreview() }
+fun GameMatchFontScale200Screenshot() = GameMatchPreview()
 
 @PreviewTest
 @PreviewLightDark
 @SmallWindowPreviews
 @Composable
-fun GameNotSavedScreenshot() = NoCreatures { GameNotSavedPreview() }
+fun GameNotSavedScreenshot() = GameNotSavedPreview()
 
 @PreviewTest
 @PreviewLightDark
 @SmallWindowPreviews
 @Composable
-fun ScoreHomeNotSavedScreenshot() = NoCreatures { ScoreHomeNotSavedPreview() }
+fun ScoreHomeNotSavedScreenshot() = ScoreHomeNotSavedPreview()
 
 @PreviewTest
 @PreviewLightDark
 @Composable
-fun PlayerTableScreenshot() = NoCreatures { PlayerTablePreview() }
+fun PlayerTableScreenshot() = PlayerTablePreview()
 
 @PreviewTest
 @Preview(fontScale = 2f, locale = "pt", widthDp = 360, heightDp = 1000)
 @Composable
-fun PlayerTableFontScale200Screenshot() = NoCreatures { PlayerTablePreview() }
+fun PlayerTableFontScale200Screenshot() = PlayerTablePreview()
 
 @PreviewTest
 @Preview(name = "360dp", widthDp = 360, heightDp = 1200)
 @Preview(name = "FontScale200", widthDp = 360, heightDp = 1600, fontScale = 2f)
 @Preview(name = "RightToLeft", widthDp = 360, heightDp = 1200, locale = "ar")
 @Composable
-fun PlayerTableLongNamesScreenshot() = NoCreatures { PlayerTableLongNamesPreview() }
+fun PlayerTableLongNamesScreenshot() = PlayerTableLongNamesPreview()
 
 @PreviewTest
 @PreviewLightDark
 @SmallWindowPreviews
 @Composable
-fun GamePilesScreenshot() = NoCreatures { GamePilesPreview() }
+fun GamePilesScreenshot() = GamePilesPreview()
 
 @PreviewTest
 @PreviewLightDark
 @SmallWindowPreviews
 @Composable
-fun PlayerFormEditScreenshot() = NoCreatures { PlayerFormEditPreview() }
+fun PlayerFormEditScreenshot() = PlayerFormEditPreview()
 
 @PreviewTest
 @PreviewLightDark
 @Composable
-fun PlayerFormNewScreenshot() = NoCreatures { PlayerFormNewPreview() }
+fun PlayerFormNewScreenshot() = PlayerFormNewPreview()
 
 @PreviewTest
 @PreviewLightDark
 @Composable
-fun CardBrowserScreenshot() = NoCreatures { CardBrowserPreview() }
+fun CardBrowserScreenshot() = CardBrowserPreview()
 
 @PreviewTest
 @PreviewLightDark
 @SmallWindowPreviews
 @Composable
-fun CatastrophePickerScreenshot() = NoCreatures { CatastrophePickerPreview() }
+fun CatastrophePickerScreenshot() = CatastrophePickerPreview()
 
 @PreviewTest
 @PreviewLightDark
@@ -300,7 +301,7 @@ fun CatastrophePickerScreenshot() = NoCreatures { CatastrophePickerPreview() }
 @Preview(name = "Portuguese", locale = "pt")
 @Preview(name = "Spanish", locale = "es")
 @Composable
-fun CatastrophePickerNothingFoundScreenshot() = NoCreatures { CatastrophePickerNothingFoundPreview() }
+fun CatastrophePickerNothingFoundScreenshot() = CatastrophePickerNothingFoundPreview()
 
 @PreviewTest
 @Preview(name = "Light", device = "spec:width=1280dp,height=800dp,dpi=240")
@@ -310,7 +311,7 @@ fun CatastrophePickerNothingFoundScreenshot() = NoCreatures { CatastrophePickerN
     uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL,
 )
 @Composable
-fun CatastrophePickerTabletScreenshot() = NoCreatures { CatastrophePickerFullPreview() }
+fun CatastrophePickerTabletScreenshot() = CatastrophePickerFullPreview()
 
 @PreviewTest
 @Preview(name = "Light", device = "spec:width=800dp,height=360dp,dpi=240")
@@ -320,7 +321,7 @@ fun CatastrophePickerTabletScreenshot() = NoCreatures { CatastrophePickerFullPre
     uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL,
 )
 @Composable
-fun CatastrophePickerSidewaysScreenshot() = NoCreatures { CatastrophePickerFullPreview() }
+fun CatastrophePickerSidewaysScreenshot() = CatastrophePickerFullPreview()
 
 @PreviewTest
 @Preview(name = "Light", device = "spec:width=800dp,height=360dp,dpi=240")
@@ -330,38 +331,38 @@ fun CatastrophePickerSidewaysScreenshot() = NoCreatures { CatastrophePickerFullP
     uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL,
 )
 @Composable
-fun CatastrophePickerSidewaysScrolledScreenshot() = NoCreatures { CatastrophePickerScrolledPreview() }
+fun CatastrophePickerSidewaysScrolledScreenshot() = CatastrophePickerScrolledPreview()
 
 @PreviewTest
 @PreviewLightDark
 @SmallWindowPreviews
 @Composable
-fun ConfirmQuestionScreenshot() = NoCreatures { ConfirmQuestionPreview() }
+fun ConfirmQuestionScreenshot() = ConfirmQuestionPreview()
 
 @PreviewTest
 @Preview(fontScale = 2f)
 @Composable
-fun PlayerTokenFontScale200Screenshot() = NoCreatures { PlayerTokenPreview() }
+fun PlayerTokenFontScale200Screenshot() = PlayerTokenPreview()
 
 @PreviewTest
 @Preview(fontScale = 2f)
 @Composable
-fun ScoreHomeEmptyFontScale200Screenshot() = NoCreatures { ScoreHomeEmptyPreview() }
+fun ScoreHomeEmptyFontScale200Screenshot() = ScoreHomeEmptyPreview()
 
 @PreviewTest
 @Preview(fontScale = 2f)
 @Composable
-fun ScoreHomeSummaryFontScale200Screenshot() = NoCreatures { ScoreHomeSummaryPreview() }
+fun ScoreHomeSummaryFontScale200Screenshot() = ScoreHomeSummaryPreview()
 
 @PreviewTest
 @Preview(fontScale = 2f)
 @Composable
-fun PlayerFormEditFontScale200Screenshot() = NoCreatures { PlayerFormEditPreview() }
+fun PlayerFormEditFontScale200Screenshot() = PlayerFormEditPreview()
 
 @PreviewTest
 @Preview(fontScale = 2f)
 @Composable
-fun CatastrophePickerFontScale200Screenshot() = NoCreatures { CatastrophePickerPreview() }
+fun CatastrophePickerFontScale200Screenshot() = CatastrophePickerPreview()
 
 // Phones on their side with Android's gesture bar, which leave the rail just the room it needs at the least.
 @Preview(name = "Light", device = "spec:width=800dp,height=360dp,dpi=320", locale = "pt")
@@ -401,7 +402,7 @@ fun CompendiumShortestRailScreenshot() = UnderBars(28.dp, 24.dp) { CompendiumPre
 @PreviewTest
 @ShortRailPreviews
 @Composable
-fun ScoreHomeShortRailScreenshot() = NoCreatures { UnderBars(28.dp, 24.dp) { ScoreHomeSummaryPreview() } }
+fun ScoreHomeShortRailScreenshot() = UnderBars(28.dp, 24.dp) { ScoreHomeSummaryPreview() }
 
 @PreviewTest
 @PreviewLightDark
@@ -1067,3 +1068,106 @@ fun KindSegmentsNarrowScreenshot() = KindSegmentsPreview()
 @PreviewLightDark
 @Composable
 fun NameTextScreenshot() = NameTextPreview()
+
+@PreviewTest
+@Preview(name = "320dp", device = "spec:width=320dp,height=640dp,dpi=240")
+@Preview(name = "360dp", device = "spec:width=360dp,height=640dp,dpi=240")
+@Composable
+fun ScoreHomeEmptyNarrowScreenshot() = ScoreHomeEmptyPreview()
+
+// Whole, however long the page, in the widths and languages where it breaks first.
+@Preview(name = "Portuguese", device = "spec:width=360dp,height=900dp,dpi=240", locale = "pt")
+@Preview(name = "Spanish", device = "spec:width=360dp,height=900dp,dpi=240", locale = "es")
+@Preview(name = "FontScale130", device = "spec:width=360dp,height=1000dp,dpi=240", fontScale = 1.3f, locale = "pt")
+@Preview(name = "FontScale200", device = "spec:width=360dp,height=1400dp,dpi=240", fontScale = 2f, locale = "pt")
+@Preview(name = "Spanish200", device = "spec:width=360dp,height=1400dp,dpi=240", fontScale = 2f, locale = "es")
+@Preview(name = "320dp", device = "spec:width=320dp,height=900dp,dpi=240", locale = "pt")
+@Preview(name = "320dp200", device = "spec:width=320dp,height=1500dp,dpi=240", fontScale = 2f, locale = "pt")
+annotation class LongPagePreviews
+
+@PreviewTest
+@LongPagePreviews
+@Composable
+fun ScoreHomeSummaryWholeScreenshot() = ScoreHomeSummaryPreview()
+
+@PreviewTest
+@LongPagePreviews
+@Composable
+fun ScoreHomeLastStepScreenshot() = ScoreHomeLastStepPreview()
+
+@PreviewTest
+@LongPagePreviews
+@Composable
+fun GameMatchWholeScreenshot() = GameMatchPreview()
+
+@PreviewTest
+@LongPagePreviews
+@Composable
+fun PlayerFormEditWholeScreenshot() = PlayerFormEditPreview()
+
+@Preview(name = "Light", device = "spec:width=1280dp,height=800dp,dpi=240")
+@Preview(
+    name = "Dark",
+    device = "spec:width=1280dp,height=800dp,dpi=240",
+    uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL,
+)
+annotation class TabletPreviews
+
+@PreviewTest
+@TabletPreviews
+@Composable
+fun ScoreHomeEmptyTabletScreenshot() = ScoreHomeEmptyPreview()
+
+@PreviewTest
+@TabletPreviews
+@Composable
+fun ScoreHomeSummaryTabletScreenshot() = ScoreHomeSummaryPreview()
+
+@PreviewTest
+@TabletPreviews
+@Composable
+fun GameMatchTabletScreenshot() = GameMatchPreview()
+
+// The smallest phone on its side.
+@Preview(name = "Default", device = "spec:width=640dp,height=360dp,dpi=240", locale = "pt")
+@Preview(name = "FontScale200", device = "spec:width=640dp,height=360dp,dpi=240", fontScale = 2f, locale = "pt")
+@Preview(name = "Spanish200", device = "spec:width=640dp,height=360dp,dpi=240", fontScale = 2f, locale = "es")
+annotation class SmallSidewaysPreviews
+
+@PreviewTest
+@SmallSidewaysPreviews
+@Composable
+fun ConfirmQuestionSidewaysScreenshot() = ConfirmQuestionPreview()
+
+@PreviewTest
+@SmallSidewaysPreviews
+@Composable
+fun NoticeSidewaysScreenshot() = NoticePreview()
+
+@PreviewTest
+@SmallSidewaysPreviews
+@Composable
+fun GameMatchSidewaysScreenshot() = GameMatchPreview()
+
+@PreviewTest
+@SmallSidewaysPreviews
+@Preview(name = "Wider", device = "spec:width=914dp,height=411dp,dpi=240", locale = "pt")
+@Composable
+fun GameMatchSidewaysScrolledScreenshot() = GameMatchScrolledPreview()
+
+@PreviewTest
+@SmallSidewaysPreviews
+@Composable
+fun GameNotSavedSidewaysScreenshot() = GameNotSavedPreview()
+
+@PreviewTest
+@Preview(name = "FontScale200", widthDp = 320, heightDp = 1800, fontScale = 2f)
+@Composable
+fun PlayerTableLongNamesNarrowScreenshot() = PlayerTableLongNamesPreview()
+
+@PreviewTest
+@Preview(name = "Portuguese", widthDp = 360, locale = "pt")
+@Preview(name = "Spanish", widthDp = 360, locale = "es")
+@Preview(name = "320dp", widthDp = 320, locale = "pt")
+@Composable
+fun StepsHeaderNarrowScreenshot() = StepsHeaderPreview()

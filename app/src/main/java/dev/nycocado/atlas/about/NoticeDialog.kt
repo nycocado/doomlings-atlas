@@ -4,6 +4,7 @@ import android.os.Build
 import android.view.WindowManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -24,6 +25,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import dev.nycocado.atlas.R
+import dev.nycocado.atlas.ui.component.ShortWindow
 import dev.nycocado.atlas.ui.component.UnofficialSticker
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
@@ -59,25 +61,30 @@ fun NoticeDialog(onAccept: () -> Unit) {
 }
 
 @Composable
-private fun NoticeContent(onAccept: () -> Unit) {
-    val theme = AtlasTheme.colors
-    Column(
-        Modifier.widthIn(max = MaxWidth.compact).padding(Space.s6),
-        verticalArrangement = Arrangement.spacedBy(Space.s5),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        // Measured after the button, so it takes the room left, and its text scrolls when it needs more.
-        UnofficialSticker(Modifier.weight(1f, fill = false), rememberScrollState())
-        BasicText(
-            stringResource(R.string.got_it),
+private fun NoticeContent(onAccept: () -> Unit) =
+    BoxWithConstraints(contentAlignment = Alignment.Center) {
+        val theme = AtlasTheme.colors
+        // Large text in a phone on its side takes the whole window, so that some of the explanation shows below the title.
+        val tight = maxHeight < ShortWindow && LocalDensity.current.fontScale > 1f
+        Column(
             Modifier
-                .sticker(CircleShape, theme.sunsetYellow, theme.outline, shadow = Shadow.sticker)
-                .clickable(role = Role.Button, onClick = onAccept)
-                .padding(horizontal = Space.s6, vertical = 14.dp),
-            style = AtlasTypography.labelLg.copy(color = theme.onSunset),
-        )
+                .widthIn(max = if (tight) MaxWidth.content else MaxWidth.compact)
+                .padding(if (tight) Space.s3 else Space.s6),
+            verticalArrangement = Arrangement.spacedBy(if (tight) Space.s3 else Space.s5),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // Measured after the button, so it takes the room left, and its text scrolls when it needs more.
+            UnofficialSticker(Modifier.weight(1f, fill = false), rememberScrollState())
+            BasicText(
+                stringResource(R.string.got_it),
+                Modifier
+                    .sticker(CircleShape, theme.sunsetYellow, theme.outline, shadow = Shadow.sticker)
+                    .clickable(role = Role.Button, onClick = onAccept)
+                    .padding(horizontal = Space.s6, vertical = 14.dp),
+                style = AtlasTypography.labelLg.copy(color = theme.onSunset),
+            )
+        }
     }
-}
 
 @PreviewLightDark
 @Composable

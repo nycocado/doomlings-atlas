@@ -7,12 +7,14 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -22,9 +24,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -51,6 +55,7 @@ import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.Stroke
 import dev.nycocado.atlas.ui.theme.pressSink
 import dev.nycocado.atlas.ui.theme.sinkingSticker
+import dev.nycocado.atlas.ui.theme.sticker
 import kotlin.math.ceil
 
 // A catastrophe as the game shows it: its name and first effect in the card language.
@@ -102,23 +107,24 @@ internal fun ForwardButton(
             .fillMaxWidth()
             .heightIn(min = 60.dp)
             .describedButton(label, interactions, shape = CircleShape, enabled = enabled, onClick = onClick),
+        propagateMinConstraints = true,
     ) {
         Row(
             Modifier
-                .matchParentSize()
                 .sinkingSticker(
                     sink,
                     CircleShape,
                     if (enabled) theme.sunsetSea else theme.surfaceSunk,
                     theme.outline,
                     if (enabled) Shadow.stickerLg else 0.dp,
-                ).padding(horizontal = Space.s5),
+                ).padding(horizontal = Space.s5, vertical = Space.s3),
             horizontalArrangement = Arrangement.spacedBy(Space.s2, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val ink = if (enabled) theme.onSunset else theme.onSurfaceVariant
             BasicText(
                 label,
+                Modifier.weight(1f, fill = false),
                 style = AtlasTypography.titleLg.copy(color = ink, textAlign = TextAlign.Center),
             )
             Image(
@@ -146,16 +152,16 @@ internal fun QuietButton(
             .fillMaxWidth()
             .heightIn(min = 54.dp)
             .describedButton(label, interactions, shape = CircleShape, onClick = onClick),
+        propagateMinConstraints = true,
     ) {
         Box(
             Modifier
-                .matchParentSize()
                 .sinkingSticker(sink, CircleShape, theme.surfaceSticker, theme.outline, Shadow.sticker),
             contentAlignment = Alignment.Center,
         ) {
             BasicText(
                 label,
-                Modifier.padding(horizontal = Space.s4),
+                Modifier.padding(horizontal = Space.s4, vertical = Space.s3),
                 style = AtlasTypography.labelLg.copy(color = theme.onSurface, textAlign = TextAlign.Center),
             )
         }
@@ -171,8 +177,8 @@ internal fun SectionTitle(
     small: Boolean = false,
 ) {
     val theme = AtlasTheme.colors
-    // The hint goes below the title when the line can't hold both, and a word too long for the line breaks with a
-    // hyphen, never bare.
+    // The hint goes below the title when the line can't hold both whole. A word too long for the line breaks with a hyphen,
+    // never bare.
     FlowRow(
         modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(Space.s3, Alignment.Start),
@@ -189,6 +195,7 @@ internal fun SectionTitle(
             Box(Modifier.weight(1f), Alignment.BottomEnd) {
                 BasicText(
                     hint,
+                    Modifier.width(IntrinsicSize.Max),
                     style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant),
                 )
             }
@@ -256,21 +263,41 @@ internal fun DashedRule(modifier: Modifier = Modifier) {
     )
 }
 
+// A number in one of the 30dp discs, which don't grow with the text.
+@Composable
+internal fun DiscNumber(
+    number: Int,
+    ink: Color,
+) = with(LocalDensity.current) {
+    val style = AtlasTypography.titleMd
+    BasicText(
+        "$number",
+        style =
+            style.copy(
+                color = ink,
+                fontSize =
+                    style.fontSize.value.dp
+                        .toSp(),
+                lineHeight =
+                    style.lineHeight.value.dp
+                        .toSp(),
+            ),
+    )
+}
+
 // The sticker label of the catastrophe that ends the game, tilted.
 @Composable
 internal fun WorldsEndBadge(
     text: String,
     modifier: Modifier = Modifier,
-    small: Boolean = false,
-    tilt: Float = 3f,
 ) {
     val theme = AtlasTheme.colors
     BasicText(
         text.uppercase(),
         modifier
-            .rotate(tilt)
-            .sinkingSticker(0.dp, CircleShape, theme.highlight, theme.outline, if (small) 0.dp else 2.dp)
-            .padding(horizontal = if (small) Space.s2 else Space.s3, vertical = if (small) 1.dp else 3.dp),
+            .rotate(3f)
+            .sticker(CircleShape, theme.highlight, theme.outline, shadow = 2.dp)
+            .padding(horizontal = Space.s3, vertical = 3.dp),
         style = AtlasTypography.labelSm.copy(color = theme.onHighlight, textAlign = TextAlign.Center),
     )
 }
@@ -331,7 +358,6 @@ internal fun ScorePartsPreview() =
             ) {
                 EmptyCardPlace(52.dp, 72.dp)
                 WorldsEndBadge("World's End")
-                WorldsEndBadge("World's End", small = true, tilt = -4f)
             }
             InfoLine("The count covers the Classic set.")
         }

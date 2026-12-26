@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.em
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.GenePool
 import dev.nycocado.atlas.ui.component.AtlasSheet
+import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.GenePoolChoice
 import dev.nycocado.atlas.ui.component.SheetHandle
 import dev.nycocado.atlas.ui.component.takesFirstFocus
@@ -225,15 +226,17 @@ private val SheetPools = PlayerCard.entries.map(::sampleGenePool)
 @Composable
 internal fun PlayerFormEditPreview() =
     AtlasTheme {
-        Column(Modifier.background(AtlasTheme.colors.surface)) {
-            SheetHandle(stringResource(R.string.cancel))
-            PlayerForm(
-                SavedPlayer(1, "Bruno", "classic/gene-pools/orange"),
-                SheetPools,
-                mapOf("classic/gene-pools/blue" to "Ana", "classic/gene-pools/pink" to "Carla"),
-                { _, _ -> },
-                {},
-            )
+        BlankCardImages {
+            Column(Modifier.background(AtlasTheme.colors.surface)) {
+                SheetHandle(stringResource(R.string.cancel))
+                PlayerForm(
+                    SavedPlayer(1, "Bruno", "classic/gene-pools/orange"),
+                    SheetPools,
+                    mapOf("classic/gene-pools/blue" to "Ana", "classic/gene-pools/pink" to "Carla"),
+                    { _, _ -> },
+                    {},
+                )
+            }
         }
     }
 
@@ -241,8 +244,10 @@ internal fun PlayerFormEditPreview() =
 @Composable
 internal fun PlayerFormNewPreview() =
     AtlasTheme {
-        Column(Modifier.background(AtlasTheme.colors.surface)) {
-            SheetHandle(stringResource(R.string.cancel))
-            PlayerForm(null, SheetPools, mapOf("classic/gene-pools/blue" to "Ana"), { _, _ -> }, {})
+        BlankCardImages {
+            Column(Modifier.background(AtlasTheme.colors.surface)) {
+                SheetHandle(stringResource(R.string.cancel))
+                PlayerForm(null, SheetPools, mapOf("classic/gene-pools/blue" to "Ana"), { _, _ -> }, {})
+            }
         }
     }

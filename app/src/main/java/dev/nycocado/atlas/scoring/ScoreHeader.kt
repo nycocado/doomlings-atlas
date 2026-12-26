@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -24,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -34,6 +36,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import dev.nycocado.atlas.R
@@ -56,14 +59,31 @@ internal fun GameStep.label() =
 
 // The game's three steps, centered and joined by short lines; each one can be opened at any time. They stay when the
 // header collapses: they are the way between the steps, and the flow's back stays one gesture away. A step before the
-// current one is shown done. When the row can't fit them (large text), a step wraps with its line.
+// current one is shown done. Where the row can't fit them, the lines between them give way first, and then (large text)
+// a step wraps with its line.
 @Composable
 internal fun StepsRow(
     current: GameStep,
     onStep: (GameStep) -> Unit,
-) {
+) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val measurer = rememberTextMeasurer()
+    val labels =
+        GameStep.entries.map {
+            // As the current one's, so that the row keeps its lines from step to step.
+            val label = AtlasTypography.bodyMd.copy(fontWeight = FontWeight.Bold)
+            measurer.measure(stringResource(it.label()), label, maxLines = 1).size.width
+        }
+    val stepsWidth =
+        with(LocalDensity.current) { labels.sum().toDp() } + (StepDisc + Space.s2 + Space.s1 * 2) * labels.size
+    // Between two steps: a line and its margins.
+    val roomy = (maxWidth - Space.s5 * 2 - stepsWidth) / (labels.size - 1)
+    val tight = (maxWidth - Space.s3 * 2 - stepsWidth) / (labels.size - 1)
+    val whole = roomy >= FullLink + Space.s2 * 2 || tight < ShortestLink + Space.s1 * 2
+    val side = if (whole) Space.s5 else Space.s3
+    val margin = if (whole) Space.s2 else Space.s1
+    val link = if (whole) FullLink else minOf(tight - margin * 2, FullLink)
     FlowRow(
-        Modifier.fillMaxWidth().padding(start = Space.s5, end = Space.s5, bottom = Space.s2),
+        Modifier.fillMaxWidth().padding(start = side, end = side, bottom = Space.s2),
         horizontalArrangement = Arrangement.Center,
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
@@ -72,8 +92,8 @@ internal fun StepsRow(
                 if (step.ordinal > 0) {
                     Box(
                         Modifier
-                            .padding(horizontal = Space.s2)
-                            .size(width = Space.s5, height = Stroke.sticker)
+                            .padding(horizontal = margin)
+                            .size(width = link, height = Stroke.sticker)
                             .background(AtlasTheme.colors.onInverseSurfaceVariant.copy(alpha = 0.7f), CircleShape),
                     )
                 }
@@ -82,6 +102,12 @@ internal fun StepsRow(
         }
     }
 }
+
+private val StepDisc = 30.dp
+
+// The line between two steps.
+private val FullLink = Space.s5
+private val ShortestLink = 6.dp
 
 @Composable
 private fun StepItem(
@@ -131,7 +157,7 @@ private fun StepItem(
     ) {
         Box(
             Modifier
-                .size(30.dp)
+                .size(StepDisc)
                 .background(fill, CircleShape)
                 .border(Stroke.sticker, edge, CircleShape),
             contentAlignment = Alignment.Center,
@@ -144,7 +170,7 @@ private fun StepItem(
                     colorFilter = ColorFilter.tint(ink),
                 )
             } else {
-                BasicText("${step.ordinal + 1}", style = AtlasTypography.titleMd.copy(color = ink))
+                DiscNumber(step.ordinal + 1, ink)
             }
         }
         BasicText(

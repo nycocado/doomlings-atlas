@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.Hyphens
@@ -47,8 +48,8 @@ fun Card.shownName(): CardName =
     }
 
 // A name with its words whole. Only one wider than the line breaks, with a hyphen: Android, once it can hyphenate, also
-// breaks words that fit, to fill the line before. Android breaks a name with a hyphen of its own there alone, or
-// anywhere without a hyphen, so that one shrinks until its parts fit.
+// breaks words that fit, to fill the line before. A word with a hyphen of its own breaks there alone, and shrinks until
+// its parts fit.
 @Composable
 internal fun NameText(
     name: AnnotatedString,
@@ -57,16 +58,36 @@ internal fun NameText(
 ) = BoxWithConstraints(modifier, propagateMinConstraints = true) {
     val room = constraints.maxWidth
     val broken = name.text.split(' ').filter { widest(listOf(it), style) > room }
+    val atHyphens = broken.any { '-' in it }
     val fits =
         when {
             broken.isEmpty() -> style
-            broken.any { '-' in it } -> style.shrunk(room / widest(broken.flatMap { it.split(AfterHyphen) }, style))
+            atHyphens -> style.shrunk(room / widest(broken.flatMap { it.afterHyphens() }, style))
             else -> style.shrunk(room / with(LocalDensity.current) { style.fontSize.toPx() * SYLLABLE_EMS })
         }
-    BasicText(name, style = if (broken.isEmpty()) fits else fits.copy(hyphens = Hyphens.Auto))
+    when {
+        broken.isEmpty() -> BasicText(name, style = fits)
+        atHyphens -> BasicText(name.breakingAfterHyphens(), style = fits)
+        else -> BasicText(name, style = fits.copy(hyphens = Hyphens.Auto))
+    }
 }
 
+// The pieces of a word with hyphens of its own, each with the hyphen it ends in.
+internal fun String.afterHyphens() = split(AfterHyphen)
+
 private val AfterHyphen = Regex("(?<=-)")
+
+// With a zero-width space after each hyphen: on its own Android doesn't break there, and its hyphenation, in Portuguese,
+// also breaks the pieces.
+internal fun AnnotatedString.breakingAfterHyphens() =
+    buildAnnotatedString {
+        var from = 0
+        this@breakingAfterHyphens.text.afterHyphens().forEach {
+            if (from > 0) append('\u200B')
+            append(this@breakingAfterHyphens.subSequence(from, from + it.length))
+            from += it.length
+        }
+    }
 
 // What a hyphenated name has for each line, or its syllables would break too.
 private const val SYLLABLE_EMS = 2.5f
@@ -84,7 +105,7 @@ internal fun WholeWordsText(
 
 // In pixels, a pixel more for the rounding of a shrunk text.
 @Composable
-private fun widest(
+internal fun widest(
     words: List<String>,
     style: TextStyle,
 ): Float {
@@ -93,7 +114,7 @@ private fun widest(
 }
 
 @Composable
-private fun TextStyle.shrunk(by: Float): TextStyle {
+internal fun TextStyle.shrunk(by: Float): TextStyle {
     if (by >= 1f) return this
     // Through pixels: large text grows less than small text, so a share of the sp isn't that share of the width.
     return with(LocalDensity.current) {

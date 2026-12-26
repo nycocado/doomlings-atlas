@@ -33,6 +33,8 @@ import dev.nycocado.atlas.ui.theme.Space
 
 internal val RailMinWidth = 600.dp
 
+internal val ShortWindow = 480.dp
+
 // Starts at the header's side margin, so the rail lines up with the title above it.
 internal val RailWidth = Space.s5 + Sizes.dock + Space.s4
 
@@ -52,6 +54,8 @@ internal class FrameScope(
     val rail: Boolean,
     // How much of the content's end Android's navigation bar covers. What scrolls runs under it and ends above it.
     val below: Dp,
+    // The window leaves little height, as a phone's on its side does: nothing but the header and the dock stays fixed.
+    val short: Boolean,
 )
 
 // The frame of every screen with a dark header: the header over the content, closing as the content scrolls, and the dock
@@ -121,6 +125,7 @@ internal fun ScreenFrame(
                 FrameScope(
                     rail,
                     below = if (dock == null) bars.asPaddingValues().calculateBottomPadding() else 0.dp,
+                    short = this@BoxWithConstraints.maxHeight < ShortWindow,
                 ).content()
             }
         }

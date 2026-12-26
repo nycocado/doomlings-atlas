@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.ui.component.AddPlayerToken
+import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.PlayerToken
 import dev.nycocado.atlas.ui.component.TokenSize
 import dev.nycocado.atlas.ui.theme.AtlasTheme
@@ -52,9 +53,11 @@ import dev.nycocado.atlas.ui.theme.PlayerCard
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.Stroke
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 import androidx.compose.ui.graphics.drawscope.Stroke as StrokeStyle
 
 // How far a seat is around the table, in turns clockwise from the bottom, and how much of its token shows.
@@ -115,6 +118,13 @@ private val TableGap = 14.dp
 // The farthest the seats spread to the sides, and the least room they keep to the screen's edge.
 private val MaxSpread = 120.dp
 private val EdgeRoom = TokenSize.match / 2
+
+// A token with its name, and how tall it gets at 100%, with the name on two lines.
+private val TokenWidth = TokenSize.match + Space.s4
+private val TallToken = 114.dp
+
+// Where a window narrower than any phone leaves no room at the sides.
+private const val MAX_LIFT = 1.6f
 
 // The players around the table seen from above, as they sit: the first at the bottom, by whoever holds the phone, and
 // each next one to the left of the one before, clockwise. The free seat, which adds a player, always comes last.
@@ -253,16 +263,33 @@ private fun Seats(
         val across = minOf(MaxSpread.toPx(), centerX - EdgeRoom.toPx())
         val beside = table.height / 2f + TableGap.toPx() + token / 2f
         val down = beside + full * (token + TableGap.toPx() - beside).coerceAtLeast(0f)
-        val centerY = maxOf(table.height / 2f, down * highest + token / 2f)
+        // The seats above the table have their names on its side: large text lifts them until those clear its edge.
+        val clear = table.width / 2f + Space.s1.toPx()
+        val up =
+            if (token <= TallToken.toPx()) {
+                down
+            } else {
+                seats
+                    .take(count)
+                    .maxOf { seat ->
+                        val angle = turn(seat.turn.value)
+                        val beyond = (across * abs(sin(angle)) - TokenWidth.toPx() / 2).coerceAtLeast(0f)
+                        val above = -cos(angle)
+                        val besideTable = above <= 0f || beyond >= clear
+                        if (besideTable) 0f else (token / 2f + sqrt(clear * clear - beyond * beyond)) / above
+                    }.coerceIn(down, down * MAX_LIFT)
+            }
+        val centerY = maxOf(table.height / 2f, up * highest + token / 2f)
         layout(constraints.maxWidth, (centerY + down + token / 2f).roundToInt()) {
             // Never mirrored: clockwise is clockwise in every language.
             table.place((centerX - table.width / 2f).roundToInt(), (centerY - table.height / 2f).roundToInt())
             tokens.forEachIndexed { i, it ->
                 val angle = turn(seats[i].turn.value)
+                val away = if (cos(angle) < 0) up else down
                 it.place(
                     (centerX - across * sin(angle) - it.width / 2f).roundToInt(),
                     // A seat on its way around can be higher than the height animating beside it: never over the title.
-                    (centerY + down * cos(angle) - token / 2f).roundToInt().coerceAtLeast(0),
+                    (centerY + away * cos(angle) - token / 2f).roundToInt().coerceAtLeast(0),
                 )
             }
         }
@@ -313,9 +340,11 @@ private fun DrawScope.arrowhead(
 @Composable
 internal fun PlayerTablePreview() =
     AtlasTheme {
-        Column(Modifier.background(AtlasTheme.colors.surface).padding(Space.s4)) {
-            listOf(0, 6).forEach {
-                PlayerTable(SixPlayers.take(it), editing = 1, {}, {}, Modifier.padding(bottom = Space.s5))
+        BlankCardImages {
+            Column(Modifier.background(AtlasTheme.colors.surface).padding(Space.s4)) {
+                listOf(0, 6).forEach {
+                    PlayerTable(SixPlayers.take(it), editing = 1, {}, {}, Modifier.padding(bottom = Space.s5))
+                }
             }
         }
     }
@@ -325,10 +354,12 @@ internal fun PlayerTablePreview() =
 @Composable
 internal fun PlayerTableLongNamesPreview() =
     AtlasTheme {
-        val long = SixPlayers.mapIndexed { i, it -> it.copy(player = it.player.copy(name = LongNames[i % 2])) }
-        Column(Modifier.background(AtlasTheme.colors.surface).padding(horizontal = Space.s5, vertical = Space.s4)) {
-            listOf(6, 4, 2).forEach {
-                PlayerTable(long.take(it), editing = null, {}, {}, Modifier.padding(bottom = Space.s5))
+        BlankCardImages {
+            val long = SixPlayers.mapIndexed { i, it -> it.copy(player = it.player.copy(name = LongNames[i % 2])) }
+            Column(Modifier.background(AtlasTheme.colors.surface).padding(horizontal = Space.s5, vertical = Space.s4)) {
+                listOf(6, 4, 2).forEach {
+                    PlayerTable(long.take(it), editing = null, {}, {}, Modifier.padding(bottom = Space.s5))
+                }
             }
         }
     }

@@ -116,16 +116,14 @@ fun CardThumb(
     }
 }
 
-// Card images live in the generated assets, so previews show a blank card.
+// The images live in the generated assets, so previews show a blank card, and a player token without its creature.
 @OptIn(ExperimentalCoilApi::class)
 @Composable
 internal fun BlankCardImages(content: @Composable () -> Unit) {
     val blank = AtlasTheme.colors.surfaceSticker.toArgb()
     CompositionLocalProvider(
         LocalAsyncImagePreviewHandler provides
-            AsyncImagePreviewHandler {
-                ColorImage(blank)
-            },
+            AsyncImagePreviewHandler { ColorImage(if ("/creatures/" in it.data.toString()) 0 else blank) },
         content = content,
     )
 }
