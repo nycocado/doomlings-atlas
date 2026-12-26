@@ -355,6 +355,18 @@ class UpdateInstallTest : UpdateBehaviorTest() {
         awaitText("There's no room for the update on this phone.")
     }
 
+    // Download Manager gives other reasons too on a phone with no room at all.
+    @Test
+    fun aDownloadThatFailsOnAFullPhoneSaysSoToo() {
+        launchWithBanner()
+        roomOnThePhone(blocks = 0)
+
+        tapInstall()
+        failDownload(0, DownloadManager.ERROR_FILE_ERROR)
+
+        awaitText("There's no room for the update on this phone.")
+    }
+
     private fun assertNotHandedOver() {
         allowInstalls()
         launchWithBanner()

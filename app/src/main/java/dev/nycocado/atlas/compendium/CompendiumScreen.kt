@@ -194,14 +194,16 @@ fun CompendiumContent(
         if (hadBanner && update == null && grid.firstVisibleItemIndex == 0) grid.requestScrollToItem(0)
         hadBanner = update != null
     }
-    // The cards the list has already drawn. Cards slide to their places only as what is listed changes: as the layout does, the
-    // banner above them for one, they would slide over the filters, which move at once.
+    // Cards slide to their places only when what is listed changes. When only the layout does, as with the banner, they would
+    // slide over the filters, which move at once.
     val cells = results?.cells
     var drawn by remember { mutableStateOf(cells) }
     LaunchedEffect(cells) {
         withFrameNanos {}
         drawn = cells
     }
+    // By content: a search that finds the same cards makes a new list.
+    val listingChanged = cells != drawn
     // Tapping the current destination goes back to the top of the list.
     val onCardsClick: () -> Unit = {
         scope.launch { grid.animateScrollToItem(0) }
@@ -285,7 +287,7 @@ fun CompendiumContent(
                             }
                         }
                         items(results?.cells.orEmpty(), key = { it.gridKey }) { cell ->
-                            val placement = if (cells === drawn) null else Motion.spec<IntOffset>()
+                            val placement = if (listingChanged) Motion.spec<IntOffset>() else null
                             val modifier = Modifier.animateItem(Motion.spec(), placement, Motion.spec())
                             when (cell) {
                                 is GridCell.Single -> {

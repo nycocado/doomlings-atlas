@@ -166,12 +166,27 @@ class BannerOverTheListTest : UpdateBehaviorTest() {
     }
 
     @Test
-    fun theCardsMoveTogetherWithTheFiltersAsAHalfHiddenBannerLeaves() {
+    fun theCardsMoveTogetherWithTheFiltersAsABannerUnderAHalfClosedHeaderLeaves() = assertLeavesAtOnceAfter(-30)
+
+    @Test
+    fun theCardsMoveTogetherWithTheFiltersAsABannerPartlyOutOfSightLeaves() = assertLeavesAtOnceAfter(-80)
+
+    private fun assertLeavesAtOnceAfter(drag: Int) {
         update = SampleUpdate
         show(MANY)
-        drag(-130)
+        drag(drag)
 
         assertMovesAtOnce { update = null }
+    }
+
+    // As when another letter in the search finds the same cards.
+    @Test
+    fun theCardsMoveTogetherWithTheFiltersAfterAResultWithTheSameCards() {
+        show(MANY)
+        results = traits(0..<MANY).copy(query = "Trait")
+        compose.waitForIdle()
+
+        assertMovesAtOnce { update = SampleUpdate }
     }
 
     @Test
