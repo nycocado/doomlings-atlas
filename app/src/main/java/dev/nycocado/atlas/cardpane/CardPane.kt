@@ -140,5 +140,5 @@ fun CardStatusBarIcons(
     layout: ListDetailLayout,
     darkIcons: Boolean,
 ) {
-    if (layout.cardSetsStatusBarIcons) StatusBarIcons(darkIcons)
+    if (layout.cardOwnsStatusBar) StatusBarIcons(darkIcons)
 }

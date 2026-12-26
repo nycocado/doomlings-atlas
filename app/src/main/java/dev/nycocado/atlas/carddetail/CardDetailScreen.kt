@@ -37,12 +37,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -53,13 +55,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -194,9 +199,11 @@ fun CardDetailContent(
     val colored = face.colors.isNotEmpty()
     val fills = if (colored) face.colors.map { theme.trait(it).fill } else listOf(theme.surfaceSunk)
     val dots = if (colored) theme.inkOver(face.colors) else theme.outlineSoft
-    // Status bar icons take the color the design puts on the panel, unless the list's header shares the bar.
+    // Status bar icons take the color the design puts on the panel, then on the page once the panel has scrolled past.
     val onPanel = if (colored) dots else theme.onSurface
-    CardStatusBarIcons(layout, onPanel.luminance() < 0.5f)
+    val panelHeight = with(LocalDensity.current) { PanelHeight.roundToPx() }
+    val panelPassed by remember(scroll, panelHeight) { derivedStateOf { scroll.value >= panelHeight } }
+    CardStatusBarIcons(layout, (if (panelPassed) theme.onSurface else onPanel).luminance() < 0.5f)
 
     BoxWithConstraints(Modifier.fillMaxSize().background(theme.surface)) {
         // At least screen-tall, so the notice sits at the bottom of short cards and right after long ones.
@@ -279,11 +286,38 @@ fun CardDetailContent(
                     .padding(horizontal = Space.s2, vertical = Space.s4),
             )
         }
+        if (layout.cardOwnsStatusBar) StatusBarStrip(scroll, fills) { panelPassed }
     }
 }
 
 private val CardWidth = 228.dp
+
+// Below the status bar.
+private val PanelHeight = 420.dp
 private val PanelShape = RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp)
+
+// Keeps what scrolls away from behind the status bar's icons: the top of the panel's own paint, without its dots, as if
+// the panel's edge stayed in place, then the page's color. Not there before the first scroll.
+@Composable
+private fun StatusBarStrip(
+    scroll: ScrollState,
+    fills: List<Color>,
+    panelPassed: () -> Boolean,
+) {
+    val page = AtlasTheme.colors.surface
+    Spacer(
+        Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).drawBehind {
+            if (scroll.value == 0) return@drawBehind
+            if (panelPassed()) return@drawBehind drawRect(page)
+            // The panel's size and place before any scroll, past the screen's sides and top.
+            val bleed = Stroke.strong.toPx()
+            val end = Offset(size.width + bleed * 2, size.height + PanelHeight.toPx() + bleed)
+            translate(-bleed, -bleed) {
+                drawRect(traitPaint(fills, end), size = Size(end.x, size.height + bleed))
+            }
+        },
+    )
+}
 
 @Composable
 private fun Panel(
@@ -316,7 +350,7 @@ private fun Panel(
             }.border(Stroke.strong, theme.outline, PanelShape)
             .padding(top = Stroke.strong, start = Stroke.strong, end = Stroke.strong)
             .windowInsetsPadding(WindowInsets.statusBars)
-            .height(420.dp),
+            .height(PanelHeight),
     ) {
         val scope = rememberCoroutineScope()
         val drag = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
@@ -453,9 +487,17 @@ internal fun CardDetailSample(
     layout: ListDetailLayout = ListDetailLayout.Single,
     card: Card = SampleTrait,
     initialStoryExpanded: Boolean = false,
+    scrolledBy: Dp = 0.dp,
 ) = BlankCardImages {
-    CardDetailContent(card, tilt = -3f, onBack = {
-    }, onAboutClick = {}, layout = layout, initialStoryExpanded = initialStoryExpanded)
+    CardDetailContent(
+        card,
+        tilt = -3f,
+        onBack = {},
+        onAboutClick = {},
+        layout = layout,
+        initialStoryExpanded = initialStoryExpanded,
+        scroll = rememberScrollState(with(LocalDensity.current) { scrolledBy.roundToPx() }),
+    )
 }
 
 private val SampleTrait =
@@ -490,6 +532,10 @@ internal val LongNameTrait =
         emptyList(),
         listOf(TraitIcon.DropOfLife),
     )
+
+@PreviewLightDark
+@Composable
+internal fun CardDetailScrolledPreview() = AtlasTheme { CardDetailSample(scrolledBy = 120.dp) }
 
 @PreviewLightDark
 @Composable
@@ -722,6 +768,10 @@ private val Awesome =
 @Composable
 internal fun FourColorDetailPreview() = AtlasTheme { CardDetailSample(card = Awesome) }
 
+@PreviewLightDark
+@Composable
+internal fun FourColorScrolledPreview() = AtlasTheme { CardDetailSample(card = Awesome, scrolledBy = 120.dp) }
+
 // Eloquence as in assets/doomlings/classic/cards.json: a trait prints its World's End in the normal text color.
 private val Eloquence =
     Trait(
@@ -806,6 +856,12 @@ internal fun TreasureDetailPreview() = AtlasTheme { CardDetailSample(card = Arde
 @Composable
 internal fun TreasureStoryExpandedDetailPreview() =
     AtlasTheme { CardDetailSample(card = ArdentGrip, initialStoryExpanded = true) }
+
+// Past its panel, which only a long card scrolls.
+@PreviewLightDark
+@Composable
+internal fun CardDetailPastPanelPreview() =
+    AtlasTheme { CardDetailSample(card = ArdentGrip, initialStoryExpanded = true, scrolledBy = 440.dp) }
 
 @PreviewLightDark
 @Composable

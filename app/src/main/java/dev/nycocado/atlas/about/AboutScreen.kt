@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -45,6 +47,7 @@ import com.mikepenz.aboutlibraries.util.withJson
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.ui.component.TitleHeader
 import dev.nycocado.atlas.ui.component.UnofficialSticker
+import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
@@ -110,38 +113,45 @@ fun AboutContent(
     update: AppUpdate? = null,
     updateState: UpdateState = UpdateState.Idle,
     onInstallUpdate: () -> Unit = {},
+    // Down at the licenses, under the closed header.
+    scrolledAtStart: Boolean = false,
 ) {
     val theme = AtlasTheme.colors
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     val toggle = { id: String -> open = if (open == id) null else id }
-    LazyColumn(
-        Modifier.fillMaxSize().background(theme.surface),
-        contentPadding = PaddingValues(bottom = Space.s6),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        item { Header(onBack) }
-        item {
-            Column(
-                Modifier.widthIn(max = MaxWidth.content).padding(horizontal = Space.s5, vertical = Space.s6),
-                verticalArrangement = Arrangement.spacedBy(Space.s3),
-            ) {
-                UnofficialSticker()
-                BasicText(
-                    stringResource(R.string.version, version),
-                    Modifier.padding(top = Space.s2),
-                    style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant),
-                )
-                if (update != null) {
-                    UpdateSticker(update, updateState, onInstallUpdate)
+    val list = rememberLazyListState(if (scrolledAtStart) 1 else 0)
+    val collapse = rememberHeaderCollapse(list, loaded = licenses != null, if (scrolledAtStart) 1f else 0f)
+    Column(Modifier.fillMaxSize().background(theme.surface).nestedScroll(collapse)) {
+        TitleHeader(stringResource(R.string.about), onBack = onBack, collapse = collapse)
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            list,
+            contentPadding = PaddingValues(bottom = Space.s6),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            item {
+                Column(
+                    Modifier.widthIn(max = MaxWidth.content).padding(horizontal = Space.s5, vertical = Space.s6),
+                    verticalArrangement = Arrangement.spacedBy(Space.s3),
+                ) {
+                    UnofficialSticker()
+                    BasicText(
+                        stringResource(R.string.version, version),
+                        Modifier.padding(top = Space.s2),
+                        style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant),
+                    )
+                    if (update != null) {
+                        UpdateSticker(update, updateState, onInstallUpdate)
+                    }
                 }
             }
+            if (licenses != null) {
+                section(R.string.licenses_app, listOf(licenses.app), open, toggle)
+                section(R.string.licenses_fonts, licenses.fonts, open, toggle)
+                section(R.string.licenses_libraries, licenses.libraries, open, toggle)
+            }
+            item { Spacer(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) }
         }
-        if (licenses != null) {
-            section(R.string.licenses_app, listOf(licenses.app), open, toggle)
-            section(R.string.licenses_fonts, licenses.fonts, open, toggle)
-            section(R.string.licenses_libraries, licenses.libraries, open, toggle)
-        }
-        item { Spacer(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) }
     }
 }
 
@@ -214,9 +224,6 @@ private fun LicenseRow(
     }
 }
 
-@Composable
-private fun Header(onBack: () -> Unit) = TitleHeader(stringResource(R.string.about), onBack = onBack)
-
 @PreviewLightDark
 @Composable
 internal fun AboutPreview() =
@@ -229,6 +236,22 @@ internal fun AboutPreview() =
                 listOf(LicenseEntry("lib", "A library", "Apache-2.0", null)),
             ),
             onBack = {},
+        )
+    }
+
+@PreviewLightDark
+@Composable
+internal fun AboutScrolledPreview() =
+    AtlasTheme {
+        AboutContent(
+            "1.0.0",
+            Licenses(
+                LicenseEntry("app", "Doomlings Atlas", "GPL-3.0", "License text."),
+                listOf(LicenseEntry("font", "A font", "OFL-1.1", "License text.")),
+                (1..20).map { LicenseEntry("lib $it", "Library $it", "Apache-2.0", "License text.") },
+            ),
+            onBack = {},
+            scrolledAtStart = true,
         )
     }
 

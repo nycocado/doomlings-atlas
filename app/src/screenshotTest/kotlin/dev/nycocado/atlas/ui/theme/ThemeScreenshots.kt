@@ -2,22 +2,34 @@ package dev.nycocado.atlas.ui.theme
 
 import android.content.res.Configuration.UI_MODE_NIGHT_YES
 import android.content.res.Configuration.UI_MODE_TYPE_NORMAL
+import android.view.View
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.android.tools.screenshot.PreviewTest
 import dev.nycocado.atlas.about.AboutPreview
+import dev.nycocado.atlas.about.AboutScrolledPreview
 import dev.nycocado.atlas.about.AboutUpdatePreview
 import dev.nycocado.atlas.about.NoticePreview
 import dev.nycocado.atlas.carddetail.ActionSmallTokenDetailPreview
 import dev.nycocado.atlas.carddetail.BirthOfLifeDetailPreview
 import dev.nycocado.atlas.carddetail.CardDetailLongNamePreview
+import dev.nycocado.atlas.carddetail.CardDetailPastPanelPreview
 import dev.nycocado.atlas.carddetail.CardDetailPreview
+import dev.nycocado.atlas.carddetail.CardDetailScrolledPreview
 import dev.nycocado.atlas.carddetail.CatastropheDetailPreview
 import dev.nycocado.atlas.carddetail.CitedCardDetailPreview
 import dev.nycocado.atlas.carddetail.DecorInkBlocksPreview
 import dev.nycocado.atlas.carddetail.DualColorDetailPreview
 import dev.nycocado.atlas.carddetail.FourColorDetailPreview
+import dev.nycocado.atlas.carddetail.FourColorScrolledPreview
 import dev.nycocado.atlas.carddetail.GenePoolDetailPreview
 import dev.nycocado.atlas.carddetail.InkBlocksPreview
 import dev.nycocado.atlas.carddetail.InkBlocksSample
@@ -94,6 +106,28 @@ import dev.nycocado.atlas.update.UpdateStickerPreview
 @Preview(name = "Small", device = "spec:width=360dp,height=640dp,dpi=240", fontScale = 2f, locale = "pt")
 @Preview(name = "Sideways", device = "spec:width=800dp,height=360dp,dpi=240")
 annotation class SmallWindowPreviews
+
+// Short enough for a card to scroll.
+private const val SHORT = "spec:width=411dp,height=640dp,dpi=420"
+
+@Preview(name = "Light", device = SHORT)
+@Preview(name = "Dark", device = SHORT, uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL)
+annotation class ShortWindowPreviews
+
+// Android's status bar without its icons, which a preview has no place for: its parent view answers for the window.
+@Composable
+private fun UnderStatusBar(content: @Composable () -> Unit) {
+    val view = LocalView.current
+    val height = with(LocalDensity.current) { 28.dp.roundToPx() }
+    SideEffect {
+        val type = WindowInsetsCompat.Type.statusBars()
+        val bar = WindowInsetsCompat.Builder().setInsets(type, Insets.of(0, height, 0, 0)).build()
+        val parent = view.parent as View
+        ViewCompat.setOnApplyWindowInsetsListener(parent) { _, _ -> bar }
+        ViewCompat.dispatchApplyWindowInsets(parent, bar)
+    }
+    content()
+}
 
 @PreviewTest
 @PreviewLightDark
@@ -299,6 +333,21 @@ fun CardGroupOpenFontScale200Screenshot() = CardGroupOpenPreview()
 fun CardDetailScreenshot() = CardDetailPreview()
 
 @PreviewTest
+@ShortWindowPreviews
+@Composable
+fun CardDetailScrolledScreenshot() = UnderStatusBar { CardDetailScrolledPreview() }
+
+@PreviewTest
+@ShortWindowPreviews
+@Composable
+fun FourColorScrolledScreenshot() = UnderStatusBar { FourColorScrolledPreview() }
+
+@PreviewTest
+@ShortWindowPreviews
+@Composable
+fun CardDetailPastPanelScreenshot() = UnderStatusBar { CardDetailPastPanelPreview() }
+
+@PreviewTest
 @PreviewLightDark
 @Composable
 fun CatastropheDetailScreenshot() = CatastropheDetailPreview()
@@ -407,6 +456,11 @@ fun NoticeShortWindowFontScale200Screenshot() = NoticePreview()
 @SmallWindowPreviews
 @Composable
 fun AboutScreenshot() = AboutPreview()
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun AboutScrolledScreenshot() = UnderStatusBar { AboutScrolledPreview() }
 
 @PreviewTest
 @PreviewLightDark
@@ -549,7 +603,7 @@ fun CompendiumBesideCardScreenshot() = CompendiumBesideCardPreview()
 @PreviewTest
 @PanePreviews
 @Composable
-fun CardBesideListScreenshot() = CardBesideListPreview()
+fun CardBesideListScreenshot() = UnderStatusBar { CardBesideListPreview() }
 
 @PreviewTest
 @Preview(device = PANE, locale = "pt")

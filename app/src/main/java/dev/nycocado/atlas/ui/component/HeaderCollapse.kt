@@ -3,6 +3,8 @@ package dev.nycocado.atlas.ui.component
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.lazy.LazyListLayoutInfo
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridLayoutInfo
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
@@ -36,7 +38,7 @@ import kotlin.math.roundToInt
 
 private val CollapseDistance = 96.dp
 
-// The collapse of the header over content, a lazy grid or a page (HeaderCollapse.page), kept across recreation; null
+// The collapse of the header over content, a lazy grid or list or a page (HeaderCollapse.page), kept across recreation; null
 // while nothing under the header scrolls. The header reads from the content all it needs: it collapses only while the
 // content can scroll on, and opens by itself once the content fits under it.
 @Composable
@@ -120,6 +122,10 @@ internal class HeaderCollapse(
 
             // Not before it is measured.
             is LazyGridState -> {
+                layoutInfo.viewportSize.height > 0 && atTop && !canScrollForward && layoutInfo.roomLeft >= given
+            }
+
+            is LazyListState -> {
                 layoutInfo.viewportSize.height > 0 && atTop && !canScrollForward && layoutInfo.roomLeft >= given
             }
 
@@ -229,6 +235,7 @@ private val ScrollableState?.atTop get() =
     when (this) {
         null -> true
         is LazyGridState -> firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0
+        is LazyListState -> firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0
         is ScrollState -> value == 0
         else -> unreadable()
     }
@@ -240,3 +247,6 @@ private val LazyGridLayoutInfo.roomLeft: Int
     get() =
         viewportEndOffset - afterContentPadding -
             (visibleItemsInfo.maxOfOrNull { it.offset.y + it.size.height } ?: 0)
+
+private val LazyListLayoutInfo.roomLeft: Int
+    get() = viewportEndOffset - afterContentPadding - (visibleItemsInfo.lastOrNull()?.let { it.offset + it.size } ?: 0)

@@ -1,0 +1,281 @@
+package dev.nycocado.atlas
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.view.Window
+import androidx.activity.BackEventCompat
+import androidx.activity.compose.setContent
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.core.graphics.ColorUtils
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.test.core.app.ActivityScenario
+import dagger.hilt.android.testing.HiltAndroidTest
+import dev.nycocado.atlas.carddetail.CardDetailContent
+import dev.nycocado.atlas.carddetail.FishCollector
+import dev.nycocado.atlas.ui.theme.AtlasTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
+import kotlin.math.abs
+
+private const val SHORT = "w360dp-h640dp-port-xhdpi"
+private const val SHORT_AT_NIGHT = "w360dp-h640dp-port-night-xhdpi"
+private const val WIDE = "w1280dp-h800dp-xhdpi"
+
+// The clock and the battery read over what is drawn behind them. The icons themselves only show on a device: here it is
+// the tone the app asks for, against the pixels under the bar. Card names come from assets/doomlings/classic/cards.json.
+@HiltAndroidTest
+@Config(qualifiers = SHORT)
+class StatusBarTest : AtlasBehaviorTest() {
+    @Test
+    fun aboutKeepsItsHeaderUnderTheIconsOnceScrolled() {
+        val scenario = launchBehindTheBar()
+        button(R.string.about).performClick()
+        // They load off the main thread.
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasText("Doomlings Atlas") and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        scrollBy(3_000f)
+
+        scenario.assertIcons(dark = false)
+        scenario.assertIconsRead()
+    }
+
+    // Purple asks for light icons, and the page of the light theme for dark ones.
+    @Test
+    fun aDarkPanelHandsTheIconsToALightPage() {
+        val scenario = open("Vampirism")
+        scenario.assertIcons(dark = false)
+
+        scrollBy(PASSING)
+        scenario.assertIcons(dark = false)
+        scenario.assertIconsRead()
+
+        scrollBy(PAST)
+        scenario.assertIcons(dark = true)
+        scenario.assertIconsRead()
+
+        scrollBy(-10 * PAST)
+        scenario.assertIcons(dark = false)
+    }
+
+    @Test
+    @Config(qualifiers = SHORT_AT_NIGHT)
+    fun aLightPanelHandsTheIconsToADarkPage() {
+        val scenario = open("Apex Predator")
+        scenario.assertIcons(dark = true)
+
+        scrollBy(PASSING)
+        scenario.assertIcons(dark = true)
+        scenario.assertIconsRead()
+
+        scrollBy(PAST)
+        scenario.assertIcons(dark = false)
+        scenario.assertIconsRead()
+    }
+
+    // Only Classic is packaged in the tests, which has no trait of several colors.
+    @Test
+    fun theStripOfATraitOfSeveralColorsIsTheTopOfItsPanel() {
+        RuntimeEnvironment.setFontScale(2f)
+        val scenario = launchBehindTheBar()
+        scenario.onActivity {
+            it.setContent {
+                AtlasTheme { CardDetailContent(FishCollector, tilt = -3f, onBack = {}, onAboutClick = {}) }
+            }
+        }
+        compose.waitForIdle()
+        // Between the dots, which the strip leaves out.
+        val panel = scenario.underTheBar().first()
+
+        scrollBy(PASSING)
+
+        val strip = scenario.underTheBar().first()
+        panel.zip(strip).forEachIndexed { x, (before, after) ->
+            val far = listOf(Color::red, Color::green, Color::blue).maxOf { abs(it(before) - it(after)) }
+            assertTrue("$far apart at $x", far <= 2)
+        }
+        scenario.assertIconsRead()
+    }
+
+    @Test
+    fun aCardThatLeavesWhileItScrollsLeavesTheIconsToTheList() {
+        val scenario = open("Vampirism")
+        compose.mainClock.autoAdvance = false
+        button(R.string.back).performClick()
+        compose.mainClock.advanceTimeBy(50)
+
+        // Its page would ask for dark icons.
+        compose
+            .onNode(scrollingCard)
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, PAST) }
+        compose.mainClock.advanceTimeBy(50)
+        detailOf("Vampirism").assertExists()
+        scenario.assertIcons(dark = false)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        text(R.string.unofficial_notice).assertDoesNotExist()
+        scenario.assertIcons(dark = false)
+    }
+
+    @Test
+    fun aCancelledBackGestureKeepsTheIconsOfAScrolledCard() {
+        val scenario = open("Vampirism")
+        scrollBy(PAST)
+        scenario.assertIcons(dark = true)
+
+        scenario.onActivity {
+            val back = it.onBackPressedDispatcher
+            back.dispatchOnBackStarted(BackEventCompat(0.1f, 0.5f, 0.2f, BackEventCompat.EDGE_LEFT))
+            back.dispatchOnBackProgressed(BackEventCompat(0.3f, 0.5f, 0.5f, BackEventCompat.EDGE_LEFT))
+        }
+        compose.waitForIdle()
+        scenario.assertIcons(dark = true)
+        scenario.onActivity { it.onBackPressedDispatcher.dispatchOnBackCancelled() }
+        compose.waitForIdle()
+
+        scenario.assertIcons(dark = true)
+        scrollBy(-10 * PAST)
+        scenario.assertIcons(dark = false)
+    }
+
+    @Test
+    fun theIconsReadOverTheShadeOfASheetAndComeBackWithTheList() {
+        val scenario = launchBehindTheBar()
+
+        text(R.string.sets_filter).performClick()
+        compose.waitForIdle()
+
+        val sheet = ShadowDialog.getLatestDialog().window!!
+        assertEquals("dark icons", false, sheet.darkIcons())
+        scenario.assertIconsRead(sheet)
+        button(R.string.close_sets).performClick()
+        button(R.string.close_sets).assertDoesNotExist()
+        scenario.assertIcons(dark = false)
+    }
+
+    // Taller than the window, it stops under the bar.
+    @Test
+    fun theIconsReadOverATallSheet() {
+        RuntimeEnvironment.setFontScale(2f)
+        val scenario = launchBehindTheBar()
+        button(R.string.dock_score).performClick()
+        button(R.string.new_game).performScrollTo().performClick()
+        button(R.string.add_player).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+
+        val sheet = ShadowDialog.getLatestDialog().window!!
+        assertEquals("dark icons", false, sheet.darkIcons())
+        scenario.assertIconsRead(sheet)
+    }
+
+    @Test
+    @Config(qualifiers = WIDE)
+    fun besideTheListTheHeadersColorGoesAcrossTheWholeWindow() {
+        val scenario = open("Altruistic")
+
+        scenario.assertIconsRead()
+        assertEquals(
+            1,
+            scenario
+                .underTheBar()
+                .flatten()
+                .toSet()
+                .size,
+        )
+
+        compose.onNode(scrollingCard).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, PAST) }
+        compose.waitForIdle()
+        scenario.assertIcons(dark = false)
+        assertEquals(
+            1,
+            scenario
+                .underTheBar()
+                .flatten()
+                .toSet()
+                .size,
+        )
+    }
+
+    private fun launchBehindTheBar(): ActivityScenario<MainActivity> {
+        showBars(NavigationBarSide.Below)
+        return launchPastNotice()
+    }
+
+    // With text large enough for the whole panel to scroll past.
+    private fun open(name: String): ActivityScenario<MainActivity> {
+        RuntimeEnvironment.setFontScale(2f)
+        val scenario = launchBehindTheBar()
+        scrollListTo(cardNamed(name))
+        card(name).performClick()
+        compose.waitForIdle()
+        compose.onNode(isHeading() and hasText(name)).assertExists()
+        return scenario
+    }
+
+    // The page of the card, which has the footer, and not the list's.
+    private val scrollingCard get() =
+        scrollingList and
+            hasAnyDescendant(hasText(string(R.string.unofficial_notice)))
+
+    private fun scrollBy(y: Float) {
+        compose.onNode(scrollingList).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, y) }
+        compose.waitForIdle()
+    }
+
+    private fun Window.darkIcons() = WindowCompat.getInsetsController(this, decorView).isAppearanceLightStatusBars
+
+    private fun ActivityScenario<MainActivity>.assertIcons(dark: Boolean) =
+        onActivity { assertEquals("dark icons", dark, it.window.darkIcons()) }
+
+    // Every glyph of the bar has the 3:1 the design asks of glyphs, wherever Android puts it.
+    private fun ActivityScenario<MainActivity>.assertIconsRead(over: Window? = null) {
+        var dark = false
+        onActivity { dark = (over ?: it.window).darkIcons() }
+        val icons = if (dark) Color.BLACK else Color.WHITE
+        val worst = underTheBar(over).flatten().minOf { ColorUtils.calculateContrast(icons, it) }
+        assertTrue("$worst:1 for ${if (dark) "dark" else "light"} icons", worst >= 3)
+    }
+
+    // The rows of pixels under the status bar, with what a window over the app's draws on them.
+    private fun ActivityScenario<MainActivity>.underTheBar(over: Window? = null): List<List<Int>> {
+        val rows = mutableListOf<List<Int>>()
+        onActivity {
+            val view = it.window.decorView
+            val height =
+                WindowInsetsCompat
+                    .toWindowInsetsCompat(view.rootWindowInsets)
+                    .getInsets(WindowInsetsCompat.Type.statusBars())
+                    .top
+            check(height > 0) { "No status bar" }
+            val bar = Bitmap.createBitmap(view.width, height, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bar)
+            view.draw(canvas)
+            over?.decorView?.draw(canvas)
+            for (y in 0 until height) {
+                val row = IntArray(bar.width)
+                bar.getPixels(row, 0, bar.width, 0, y, bar.width, 1)
+                rows += row.toList()
+            }
+        }
+        return rows
+    }
+}
+
+// Pixels at xhdpi: the panel is 840 tall under the bar. Part of it, and all of it.
+private const val PASSING = 300f
+private const val PAST = 900f
