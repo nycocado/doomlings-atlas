@@ -4,6 +4,7 @@ import android.view.Gravity
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,9 +20,11 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import com.mikepenz.aboutlibraries.Libs
+import com.mikepenz.aboutlibraries.util.withJson
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -49,14 +52,16 @@ class AndroidBarsTest : AtlasBehaviorTest() {
         assertClearOfBars()
     }
 
+    // On a window where About scrolls before its licenses have loaded.
     @Test
+    @Config(qualifiers = "w800dp-h360dp-land-xhdpi")
     fun aboutIsClearOfTheBarsFromStartToEnd() {
         showBars(NavigationBarSide.Below)
         launchPastNotice()
         button(R.string.about).performClick()
 
         assertClearOfBars()
-        scrollToEnd()
+        scrollToEnd(hasText(lastLibrary()))
         assertClearOfBars()
     }
 
@@ -69,8 +74,7 @@ class AndroidBarsTest : AtlasBehaviorTest() {
         card("Adorable").performClick()
 
         assertClearOfBars()
-        scrollToEnd()
-        text(R.string.unofficial_notice).assertIsDisplayed()
+        scrollToEnd(hasText(string(R.string.unofficial_notice)))
         assertClearOfBars()
     }
 
@@ -118,6 +122,12 @@ class AndroidBarsTest : AtlasBehaviorTest() {
         }
 
     @Test
+    fun aControlWithOnlyAClickFails() =
+        failsUnder(NavigationBarSide.Below, Gravity.BOTTOM, "48dp at the bottom", "A control without a label") {
+            Box(Modifier.size(48.dp).clickable {})
+        }
+
+    @Test
     fun theLastOfAScrollFailsOnceItsEndIsReached() {
         showBars(NavigationBarSide.Below)
         launchPastNotice().onActivity {
@@ -130,7 +140,7 @@ class AndroidBarsTest : AtlasBehaviorTest() {
         }
         assertClearOfBars()
 
-        scrollToEnd()
+        scrollToEnd(hasText("Covered"))
 
         assertSweepFailsWith("[Covered]: 48dp at the bottom")
     }
@@ -143,10 +153,21 @@ class AndroidBarsTest : AtlasBehaviorTest() {
         assertSweepFailsWith("can't be checked for bars")
     }
 
+    // The app lists its libraries by name.
+    private fun lastLibrary() =
+        Libs
+            .Builder()
+            .withJson(context, R.raw.aboutlibraries)
+            .build()
+            .libraries
+            .maxBy { it.name.lowercase() }
+            .name
+
     private fun failsUnder(
         navigation: NavigationBarSide,
         gravity: Int,
         covered: String,
+        name: String = "[Covered]",
         content: @Composable () -> Unit = { BasicText("Covered", Modifier.size(48.dp)) },
     ) {
         showBars(navigation)
@@ -155,7 +176,7 @@ class AndroidBarsTest : AtlasBehaviorTest() {
             activity.addContentView(view, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, gravity))
         }
 
-        assertSweepFailsWith("[Covered]: $covered")
+        assertSweepFailsWith("$name: $covered")
     }
 
     private fun assertSweepFailsWith(reason: String) {

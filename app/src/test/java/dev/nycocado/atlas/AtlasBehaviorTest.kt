@@ -218,23 +218,18 @@ abstract class AtlasBehaviorTest {
         check(covered.isEmpty()) { "Under Android's bars:\n" + covered.joinToString("\n") }
     }
 
-    // Scrolls the only list or page on screen to its very end, and fails if it all fits: then there is no end to check.
-    protected fun scrollToEnd() {
-        val scroll = {
-            compose
-                .onNode(
-                    scrollingList,
-                ).fetchSemanticsNode()
-                .config[SemanticsProperties.VerticalScrollAxisRange]
-        }
-        // What scrolls can load after the screen shows, as About's licenses do.
-        compose.waitUntil("something to scroll", 5_000) { scroll().maxValue() > 0f }
-        var swipes = 0
-        while (scroll().run { value() < maxValue() } && swipes++ < 100) {
+    // Scrolls the only list or page on screen until its last content shows at the very end. The caller names that content, as
+    // the end can move while the rest still loads (About's licenses) and nothing in the scroll says so.
+    protected fun scrollToEnd(last: SemanticsMatcher) {
+        compose.waitUntil("the end of the scroll, with its last content", 10_000) {
             compose.onNode(scrollingList).performTouchInput { swipeUp() }
             compose.waitForIdle()
+            val scroll =
+                compose.onNode(scrollingList).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+            scroll.value() > 0f &&
+                scroll.value() >= scroll.maxValue() &&
+                compose.onAllNodes(last).fetchSemanticsNodes().any { !it.boundsInWindow.isEmpty }
         }
-        check(scroll().run { value() >= maxValue() }) { "Didn't reach the end of the scroll" }
     }
 
     private fun SemanticsNode.underBars(): String {
@@ -268,7 +263,9 @@ abstract class AtlasBehaviorTest {
         generateSequence(parent) { it.parent }.mapNotNull { it.config.getOrNull(axis) }
 
     private fun SemanticsNode.spokenName() =
-        config.getOrNull(SemanticsProperties.ContentDescription) ?: config.getOrNull(SemanticsProperties.Text)
+        config.getOrNull(SemanticsProperties.ContentDescription)
+            ?: config.getOrNull(SemanticsProperties.Text)
+            ?: "A control without a label"
 
     // Compose's own accessibility checks report NOT_RUN on Robolectric, so this sweeps what is on screen: everything that can
     // be clicked must say what it is. Touch size isn't checked (Compose widens every touch area to 48dp) nor contrast.
