@@ -9,6 +9,10 @@ import dev.nycocado.atlas.card.CardKind
 import dev.nycocado.atlas.card.CardLanguage
 import dev.nycocado.atlas.card.CardSource
 import dev.nycocado.atlas.card.CardsInLanguage
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -16,9 +20,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import javax.inject.Inject
 
 @HiltViewModel
@@ -26,6 +34,7 @@ class CompendiumViewModel
     @Inject
     constructor(
         private val source: CardSource,
+        @FilterDispatcher filterDispatcher: CoroutineDispatcher,
         savedState: SavedStateHandle,
     ) : ViewModel() {
         val cards: StateFlow<CardsInLanguage> = source.cards
@@ -47,12 +56,18 @@ class CompendiumViewModel
         private var savedOpenGroups by savedState.saved { emptySet<String>() }
         private val mutableOpenGroups = MutableStateFlow(savedOpenGroups)
 
+        // A new letter drops the filter still running for the last one.
+        @OptIn(ExperimentalCoroutinesApi::class)
         private val entries: Flow<List<CompendiumEntry>?> =
-            combine(cards, mutableFilter) { (language, library, translations), filter ->
-                library.cards?.filterCompendium(filter, translations, language)?.let(library::groupByName)
-            }
+            combine(cards, mutableFilter, ::Pair)
+                .mapLatest { (cards, filter) ->
+                    // mapLatest runs this in the coroutine that brings the next filter, until it first suspends.
+                    yield()
+                    val job = currentCoroutineContext().job
+                    cards.filterCompendium(filter) { job.ensureActive() }?.let(cards.library::groupByName)
+                }.flowOn(filterDispatcher)
 
-        // Toggling a group only redoes the cells, not the filter.
+        // Toggling a group only redoes the cells, not the filter. Keeps the last ones until the filter ends.
         val cells: StateFlow<List<GridCell>?> =
             combine(entries, mutableOpenGroups) { entries, open -> entries?.toGridCells(open) }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
