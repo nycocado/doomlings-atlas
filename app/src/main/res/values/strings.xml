@@ -164,6 +164,7 @@
     <string name="replace_game">End game</string>
     <string name="game_progress">Step %1$d of %2$d · %3$s</string>
     <string name="no_players_yet">No players yet</string>
+    <string name="game_not_saved">The game isn\'t being saved. Check your device\'s free space.</string>
     <string name="build_piles">Build the piles</string>
     <string name="add_player">Add player</string>
     <string name="new_player">New player</string>

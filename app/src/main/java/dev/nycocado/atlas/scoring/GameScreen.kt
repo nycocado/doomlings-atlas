@@ -63,6 +63,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import dev.nycocado.atlas.R
@@ -94,6 +95,16 @@ internal fun Catastrophe.named(cards: CardsInLanguage): NamedCatastrophe {
     return NamedCatastrophe(id, face.name ?: name, image, face.searchable.getOrNull(1))
 }
 
+// A screen of the game brought back with no game to show, as when its file no longer reads, gives way to the one below.
+@Composable
+internal fun LeaveWithoutGame(
+    game: SavedGame?,
+    onBack: () -> Unit,
+) = LifecycleResumeEffect(game == null) {
+    if (game == null) onBack()
+    onPauseOrDispose {}
+}
+
 // The flow pushed over the Score tab: the game's steps, Match first.
 @Composable
 fun GameScreen(
@@ -107,6 +118,7 @@ fun GameScreen(
     val resources = LocalResources.current
     val now = nowOnResume()
     val current = game
+    LeaveWithoutGame(current, onBack)
     GameContent(
         current?.step ?: GameStep.Match,
         viewModel::openStep,
@@ -126,6 +138,7 @@ fun GameScreen(
         },
         MatchActions(viewModel::addPlayer, viewModel::editPlayer, viewModel::removePlayer, onPickCatastrophe),
         loading = cards.loading,
+        message = { GameNotSaved(viewModel) },
     )
 }
 
@@ -158,6 +171,8 @@ fun GameContent(
     actions: MatchActions,
     // The cards are loading: nothing shows until they can name the game's cards.
     loading: Boolean = false,
+    // Over the screen, clear of what is at its bottom.
+    message: @Composable () -> Unit = {},
 ) {
     val theme = AtlasTheme.colors
     // null with the sheet closed.
@@ -205,6 +220,15 @@ fun GameContent(
                         }
                     }
                 }
+                Box(
+                    Modifier.align(Alignment.BottomCenter).then(
+                        if (step == GameStep.Match) {
+                            Modifier.offset { IntOffset(0, -buttonRoom.intValue - Space.s2.roundToPx()) }
+                        } else {
+                            Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = Space.s4)
+                        },
+                    ),
+                ) { message() }
             }
         }
     }
@@ -493,6 +517,23 @@ internal fun GameMatchPreview() =
 @Preview(fontScale = 2f)
 @Composable
 internal fun GameMatchLargeTextPreview() = GameMatchPreview()
+
+@PreviewLightDark
+@Composable
+internal fun GameNotSavedPreview() =
+    AtlasTheme {
+        BlankCardImages {
+            GameContent(
+                GameStep.Match,
+                {},
+                {},
+                "Today's game · 2:32 PM",
+                SampleMatch,
+                NoActions,
+                message = { MessageSticker(stringResource(R.string.game_not_saved)) },
+            )
+        }
+    }
 
 @PreviewLightDark
 @Composable

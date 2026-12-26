@@ -149,6 +149,7 @@
     <string name="replace_game">Terminar partida</string>
     <string name="game_progress">Paso %1$d de %2$d · %3$s</string>
     <string name="no_players_yet">Todavía no hay jugadores</string>
+    <string name="game_not_saved">La partida no se está guardando. Revisa si queda espacio libre.</string>
     <string name="build_piles">Armar las pilas</string>
     <string name="add_player">Añadir</string>
     <string name="new_player">Nuevo jugador</string>

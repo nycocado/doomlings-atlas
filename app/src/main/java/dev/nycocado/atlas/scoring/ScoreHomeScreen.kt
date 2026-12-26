@@ -127,6 +127,7 @@ fun ScoreHomeScreen(
         onContinue = onOpenGame,
         loading = cards.loading,
         rail = dockRail,
+        message = { GameNotSaved(viewModel) },
     )
 }
 
@@ -146,6 +147,8 @@ fun ScoreHomeContent(
     confirmingAtStart: Boolean = false,
     // null decides by the screen's own width, as the compendium does alone.
     rail: Boolean? = null,
+    // Over the page, clear of the dock.
+    message: @Composable () -> Unit = {},
 ) {
     val theme = AtlasTheme.colors
     var confirming by rememberSaveable { mutableStateOf(confirmingAtStart) }
@@ -196,6 +199,15 @@ fun ScoreHomeContent(
                             }
                         }
                     }
+                    Box(
+                        Modifier.align(Alignment.BottomCenter).then(
+                            if (rail) {
+                                Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = Space.s4)
+                            } else {
+                                Modifier
+                            },
+                        ),
+                    ) { message() }
                 }
             }
             if (!rail) {
@@ -537,6 +549,23 @@ internal fun ScoreHomeSummaryPreview() =
                 {},
                 {},
                 {},
+            )
+        }
+    }
+
+@PreviewLightDark
+@Composable
+internal fun ScoreHomeNotSavedPreview() =
+    AtlasTheme {
+        BlankCardImages {
+            ScoreHomeContent(
+                GameSummary(SamplePlayers, SampleCatastrophes, GameStep.Match, "today, 2:32 PM"),
+                listOf("Classic"),
+                1f,
+                {},
+                {},
+                {},
+                message = { MessageSticker(stringResource(R.string.game_not_saved)) },
             )
         }
     }

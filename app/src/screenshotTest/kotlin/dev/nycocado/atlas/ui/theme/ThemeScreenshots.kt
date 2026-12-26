@@ -63,11 +63,13 @@ import dev.nycocado.atlas.compendium.SetsListPreview
 import dev.nycocado.atlas.scoring.CatastrophePickerPreview
 import dev.nycocado.atlas.scoring.ConfirmQuestionPreview
 import dev.nycocado.atlas.scoring.GameMatchPreview
+import dev.nycocado.atlas.scoring.GameNotSavedPreview
 import dev.nycocado.atlas.scoring.GamePilesPreview
 import dev.nycocado.atlas.scoring.PlayerFormEditPreview
 import dev.nycocado.atlas.scoring.PlayerFormNewPreview
 import dev.nycocado.atlas.scoring.PlayerTablePreview
 import dev.nycocado.atlas.scoring.ScoreHomeEmptyPreview
+import dev.nycocado.atlas.scoring.ScoreHomeNotSavedPreview
 import dev.nycocado.atlas.scoring.ScoreHomeSummaryPreview
 import dev.nycocado.atlas.scoring.ScorePartsPreview
 import dev.nycocado.atlas.scoring.StepsHeaderPreview
@@ -174,6 +176,18 @@ fun GameMatchScreenshot() = NoCreatures { GameMatchPreview() }
 @Preview(fontScale = 2f)
 @Composable
 fun GameMatchFontScale200Screenshot() = NoCreatures { GameMatchPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@SmallWindowPreviews
+@Composable
+fun GameNotSavedScreenshot() = NoCreatures { GameNotSavedPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@SmallWindowPreviews
+@Composable
+fun ScoreHomeNotSavedScreenshot() = NoCreatures { ScoreHomeNotSavedPreview() }
 
 @PreviewTest
 @PreviewLightDark
