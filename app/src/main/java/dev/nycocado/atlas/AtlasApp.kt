@@ -82,7 +82,10 @@ private const val LIST_PANE_SHARE = 0.5f
 private fun crossfade() = fadeIn(Motion.spec()) togetherWith fadeOut(Motion.spec())
 
 // Between the dock's tabs the back gesture crossfades too, as the dock and its highlight stay.
-private val TabSwitch = NavDisplay.predictivePopTransitionSpec { crossfade() }
+private val TabSwitch =
+    NavDisplay.predictivePopTransitionSpec {
+        fadeIn(Motion.underFinger()) togetherWith fadeOut(Motion.underFinger())
+    }
 
 // A flow slides in over the screen it starts from, which drifts a little the other way, and slides back out.
 private val Push =
@@ -97,9 +100,9 @@ private val Push =
                 slideOutHorizontally(Motion.spec()) { it }
         } +
         NavDisplay.predictivePopTransitionSpec {
-            slideInHorizontally(Motion.spec()) { -it / 4 } +
-                fadeIn(Motion.spec(), initialAlpha = 0.6f) togetherWith
-                slideOutHorizontally(Motion.spec()) { it }
+            slideInHorizontally(Motion.underFinger()) { -it / 4 } +
+                fadeIn(Motion.underFinger(), initialAlpha = 0.6f) togetherWith
+                slideOutHorizontally(Motion.underFinger()) { it }
         }
 
 // A screen fading out keeps its back button, which can fire again after the screen left: it must not take the screen
