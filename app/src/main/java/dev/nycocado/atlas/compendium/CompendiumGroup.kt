@@ -46,7 +46,7 @@ internal fun GroupCollapse(
             R.drawable.ic_back,
             R.string.card_group_collapse,
             onCollapse,
-            description = pluralStringResource(R.plurals.card_group_open, count, cell.name, count),
+            description = pluralStringResource(R.plurals.card_group_open, count, cell.shownName, count),
             onClickLabel = stringResource(R.string.card_group_collapse),
             // The back chevron turned to point up.
             iconRotation = 90f,

@@ -24,4 +24,5 @@ class CatastrophePickerViewModel
             savedState,
             which = CompendiumFilter(CardKind.Catastrophe, sets = scoredSets),
             namedInCardLanguage = true,
+            listedAtOnce = true,
         )

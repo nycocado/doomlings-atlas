@@ -158,6 +158,7 @@ internal fun CatastrophePicker(
                         setNames.joinToString(),
                     ),
                     Modifier.widthIn(max = MaxWidth.compact),
+                    balanced = true,
                 )
             }
         },
