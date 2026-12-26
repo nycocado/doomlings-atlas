@@ -72,7 +72,7 @@ Work on the app starts from an issue that says what "done" means.
 
 CI checks formatting, lint and tests and tells you if anything needs fixing. The maintainer squash-merges the PR once CI passes.
 
-You are responsible for every line you submit, however it was written. Make sure you understand it and can explain it. Leave AI tools out of the credits: no `Co-Authored-By` trailer for an AI and no "Generated with" footer in commits or the PR description. CI fails a PR that has one; edit it out and push again.
+You are responsible for every line you submit, however it was written. Make sure you understand it and can explain it. Leave AI tools out of the credits: no `Co-Authored-By` trailer for an AI and no "Generated with" footer in commits or the PR description. CI fails a PR that has one, and checks again when you edit the description or push.
 
 ## Documentation
 
@@ -90,5 +90,6 @@ You are responsible for every line you submit, however it was written. Make sure
 
 - Format: [Conventional Commits](https://www.conventionalcommits.org) without a scope: `type: subject`, and `type!: subject` for a breaking change, which bumps the major version ([Releases](docs/development.md#releases)). Older commits on `main` use `[type] subject`.
 - Types: `feat` (new feature), `fix` (bug fix), `perf` (performance), `refactor` (no behavior change), `chore` (tooling, deps), `docs` (documentation), `update` (content/data update), `media` (images and other media).
+- Work on the tools (`tools/`), the workflows or the agents' files (`AGENTS.md`, `.claude/`, `docs/agents/`) is `chore`, whatever it adds or fixes: `feat` and `fix` are for the app, and the changelog lists them as its features and fixes.
 - Subject in English, lowercase, ~72 chars max, no action verbs (the type is the action): `feat: card compendium search`, not `feat: add card compendium search`.
 - Body only when the _why_ is not obvious.
