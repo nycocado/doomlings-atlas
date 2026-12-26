@@ -1,5 +1,6 @@
 package dev.nycocado.atlas
 
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -8,11 +9,14 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.hasAnyChild
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
@@ -22,8 +26,12 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.testing.HiltAndroidTest
+import dev.nycocado.atlas.ui.component.FadeDepth
+import dev.nycocado.atlas.ui.theme.FocusRingReach
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -51,12 +59,28 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
         compose.waitForIdle()
     }
 
-    private fun focused() =
+    private fun focusedNode() =
         compose
             .onAllNodes(isFocused())
             .fetchSemanticsNodes()
             // The notice is a window over the compendium's, each with a focus of its own.
             .last()
+
+    private val androidsBar
+        get() = compose.onRoot().fetchSemanticsNode().run { size.height - with(layoutInfo.density) { 48.dp.toPx() } }
+
+    private fun assertFocusedAbove(end: Float) {
+        val bottom =
+            focusedNode().run {
+                val ring = with(layoutInfo.density) { FocusRingReach.toPx() }
+                // The bounds follow a card's tilt but stop where the list cuts it.
+                maxOf(boundsInRoot.bottom, positionInRoot.y + size.height) + ring - 1
+            }
+        assertTrue("${focused()} ends at $bottom, past $end", bottom <= end)
+    }
+
+    private fun focused() =
+        focusedNode()
             .config
             .let { config ->
                 config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()
@@ -66,9 +90,11 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
     // Everything that takes the focus until the dock does.
     private fun walkToTheDock(key: Key): List<String?> {
         val walked = mutableListOf<String?>()
+        val dockTop = button(R.string.dock_cards).fetchSemanticsNode().boundsInRoot.top
         while (focused() != string(R.string.dock_cards)) {
             walked += focused()
             assertTrue("never at the dock: $walked", walked.size < 60)
+            assertFocusedAbove(dockTop)
             press(key)
         }
         return walked
@@ -99,15 +125,79 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
     }
 
     @Test
-    fun movingDownThePickerReachesItsLastCard() {
+    fun movingDownThePickerReachesItsLastCardAboveAndroidsBar() {
+        showBars(NavigationBarSide.Below)
         openScore()
         startGame()
         openPicker(1)
         compose.onNode(described(Catastrophes.first())).requestFocus()
 
-        repeat(7) { press(Key.DirectionDown) }
+        repeat(7) {
+            press(Key.DirectionDown)
+            assertFocusedAbove(androidsBar)
+        }
 
         assertEquals(Catastrophes.last(), focused())
+    }
+
+    @Test
+    fun tabDownTheAboutPageStopsAboveAndroidsBar() {
+        showBars(NavigationBarSide.Below)
+        launchPastNotice()
+        button(R.string.about).performClick()
+        button(R.string.back).requestFocus()
+
+        // The libraries are read from a file.
+        compose.waitUntil { compose.onAllNodes(hasText("GPL-3.0")).fetchSemanticsNodes().isNotEmpty() }
+        val walked =
+            List(20) {
+                press(Key.Tab)
+                assertFocusedAbove(androidsBar)
+                focused()
+            }
+        assertEquals("$walked", 20, walked.toSet().size)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun movingDownAGameStopsAboveTheButton() {
+        openScore()
+        startGame()
+        button(R.string.add_player).requestFocus()
+        val button = button(R.string.build_piles).fetchSemanticsNode().boundsInRoot.top
+
+        repeat(3) {
+            press(Key.DirectionDown)
+            slot(it + 1).assertIsFocused()
+            assertFocusedAbove(button)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-xhdpi")
+    fun movingAcrossTheKindsStopsClearOfTheFade() {
+        launchPastNotice()
+        text(R.string.kind_traits).requestFocus()
+        val row = compose.onNode(hasScrollToIndexAction() and hasAnyChild(isSelectable()))
+        val fade = with(compose.density) { FadeDepth.toPx() }
+
+        // The ones between the first and the last of Classic's 4, on the way there and back.
+        listOf(
+            Key.DirectionRight,
+            Key.DirectionRight,
+            Key.DirectionRight,
+            Key.DirectionLeft,
+            Key.DirectionLeft,
+        ).forEach {
+            press(it)
+            if (focused() == string(R.string.kind_gene_pools)) return@forEach
+            val inside = row.fetchSemanticsNode().boundsInRoot.deflate(fade - 1)
+            val kind = focusedNode().run { Rect(positionInRoot, size.toSize()) }
+            assertTrue(
+                "${focused()} at $kind is in the fade of $inside",
+                kind.left >= inside.left && kind.right <= inside.right,
+            )
+        }
     }
 
     // Classic has 6 Kidneys.
@@ -136,17 +226,57 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
         card("Adorable").assertIsFocused()
     }
 
-    // Not on the card: Android gives it to the first control, as the list is made again.
     @Test
-    fun backFromACardOnAPhoneLeavesTheFocusAtTheTopOfTheScreen() {
+    fun backFromACardOnAPhoneReturnsTheFocusToIt() {
         val scenario = launchPastNotice()
-        card("Adorable").requestFocus()
+        scrollListTo(cardNamed("Altruistic"))
+        card("Altruistic").requestFocus()
         press(Key.Enter)
-        detailOf("Adorable").assertIsDisplayed()
+        detailOf("Altruistic").assertIsDisplayed()
 
         pressBack(scenario)
 
-        search.assertIsFocused()
+        card("Altruistic").assertIsFocused().assertIsDisplayed()
+    }
+
+    @Test
+    fun backFromACardOfAGroupReturnsTheFocusToIt() {
+        val scenario = launchPastNotice()
+        search.performTextInput("Kidney")
+        compose.onNode(collapsedStack("Kidney", 6)).performClick()
+        val variant = described(context.getString(R.string.card_variant_position, "", 2, 6), substring = true)
+        compose.onNode(variant).requestFocus()
+        press(Key.Enter)
+        detailOf("Kidney").assertIsDisplayed()
+
+        pressBack(scenario)
+
+        compose.onNode(variant).assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun closingACardBesideTheListReturnsTheFocusToIt() {
+        val scenario = launchPastNotice()
+        card("Adorable").requestFocus()
+        press(Key.Enter)
+        text(R.string.unofficial_notice).requestFocus().assertIsFocused()
+
+        pressBack(scenario)
+
+        detailOf("Adorable").assertDoesNotExist()
+        card("Adorable").assertIsFocused()
+    }
+
+    @Test
+    fun backFromACardOpenedByTouchFocusesNothing() {
+        touch()
+        val scenario = launchPastNotice()
+        card("Adorable").performClick()
+
+        pressBack(scenario)
+
+        compose.onNode(isFocused()).assertDoesNotExist()
     }
 
     @Test

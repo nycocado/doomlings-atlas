@@ -1,6 +1,7 @@
 package dev.nycocado.atlas.ui.theme
 
 import android.content.Context
+import android.content.res.Configuration.UI_MODE_NIGHT_YES
 import android.widget.FrameLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,7 @@ import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.viewinterop.AndroidView
 import com.android.tools.screenshot.PreviewTest
@@ -26,17 +28,21 @@ import dev.nycocado.atlas.carddetail.CitedCardDetailPreview
 import dev.nycocado.atlas.carddetail.LanguageSelectorPreview
 import dev.nycocado.atlas.carddetail.TreasureStoryExpandedDetailPreview
 import dev.nycocado.atlas.compendium.ColorDiscPreview
+import dev.nycocado.atlas.compendium.FiltersTwoColorsPreview
 import dev.nycocado.atlas.compendium.HeaderPreview
 import dev.nycocado.atlas.compendium.KindSegmentsPreview
 import dev.nycocado.atlas.compendium.SetsChipPreview
 import dev.nycocado.atlas.compendium.SetsListPreview
+import dev.nycocado.atlas.scoring.ConfirmQuestionPreview
 import dev.nycocado.atlas.scoring.GameMatchPreview
 import dev.nycocado.atlas.scoring.MessageStickerPreview
+import dev.nycocado.atlas.scoring.PlayerFormEditPreview
 import dev.nycocado.atlas.scoring.StepsHeaderPreview
 import dev.nycocado.atlas.ui.component.CardThumbPreview
 import dev.nycocado.atlas.ui.component.DockPreview
 import dev.nycocado.atlas.ui.component.PlayerTokenPreview
 import dev.nycocado.atlas.ui.component.SheetHandlePreview
+import dev.nycocado.atlas.ui.component.TitleHeaderPreview
 import dev.nycocado.atlas.update.SampleUpdate
 import dev.nycocado.atlas.update.UpdateState
 import dev.nycocado.atlas.update.UpdateSticker
@@ -191,7 +197,7 @@ fun SheetHandleFocusedScreenshot() = Tabbed(1) { SheetHandlePreview() }
 @PreviewTest
 @PreviewLightDark
 @Composable
-fun NoticeFocusedScreenshot() = Tabbed(1) { NoticePreview() }
+fun NoticeFocusedScreenshot() = Tabbed(2) { NoticePreview() }
 
 @Composable
 private fun OneUpdate() =
@@ -209,12 +215,12 @@ fun UpdateLinkFocusedScreenshot() = Tabbed(1) { OneUpdate() }
 @PreviewTest
 @PreviewLightDark
 @Composable
-fun UpdateDismissFocusedScreenshot() = Tabbed(2) { OneUpdate() }
+fun UpdateInstallFocusedScreenshot() = Tabbed(2) { OneUpdate() }
 
 @PreviewTest
 @PreviewLightDark
 @Composable
-fun UpdateInstallFocusedScreenshot() = Tabbed(3) { OneUpdate() }
+fun UpdateDismissFocusedScreenshot() = Tabbed(3) { OneUpdate() }
 
 @PreviewTest
 @PreviewLightDark
@@ -240,3 +246,43 @@ fun SetsChipFocusedScreenshot() = Tabbed(1) { SetsChipPreview() }
 @PreviewLightDark
 @Composable
 fun SlotFocusedScreenshot() = Tabbed(10) { GameMatchPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun ChosenKindFocusedScreenshot() = Tabbed(1) { KindSegmentsPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun RailFocusedScreenshot() = Tabbed(7) { DockPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun HeaderBackFocusedScreenshot() = Tabbed(1) { TitleHeaderPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun RemovePlayerFocusedScreenshot() = Tabbed(7) { PlayerFormEditPreview() }
+
+// Their texts take the focus only where they don't fit.
+@PreviewTest
+@Preview(name = "Light", device = "spec:width=640dp,height=360dp,dpi=240", fontScale = 2f)
+@Preview(name = "Dark", device = "spec:width=640dp,height=360dp,dpi=240", fontScale = 2f, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun NoticeTextFocusedScreenshot() = Tabbed(2) { NoticePreview() }
+
+@PreviewTest
+@Preview(name = "Light", device = "spec:width=640dp,height=220dp,dpi=240", fontScale = 2f)
+@Preview(name = "Dark", device = "spec:width=640dp,height=220dp,dpi=240", fontScale = 2f, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun QuestionTextFocusedScreenshot() = Tabbed(3) { ConfirmQuestionPreview() }
+
+// At 360dp, where the colors touch.
+@PreviewTest
+@Preview(name = "Light", widthDp = 360)
+@Preview(name = "Dark", widthDp = 360, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun NeighborColorsFocusedScreenshot() = Tabbed(2) { FiltersTwoColorsPreview() }

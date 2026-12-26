@@ -190,7 +190,8 @@ private fun ColorDisc(
     val chosen by rememberUpdatedState(selected)
     val focusRing =
         remember {
-            // With no gap, as the next color starts right beside. Around a chosen one it clears the outline that has.
+            // With no gap, as the next color starts right beside. Around a chosen one it clears the outline that has,
+            // even where it then touches a chosen neighbor's: its own would be cut in three places.
             FocusRing(MdRadius, sides = 2.dp, top = Space.s1, bottom = 6.dp) { if (chosen) 3.dp else 0.dp }
         }
     Column(
@@ -354,6 +355,11 @@ internal fun FiltersPreview() = FiltersSample(CompendiumFilter())
 @PreviewLightDark
 @Composable
 internal fun FiltersGreenPreview() = FiltersSample(CompendiumFilter(colors = setOf(CardColor.Green)))
+
+@PreviewLightDark
+@Composable
+internal fun FiltersTwoColorsPreview() =
+    FiltersSample(CompendiumFilter(colors = setOf(CardColor.Blue, CardColor.Green)))
 
 @PreviewLightDark
 @Composable

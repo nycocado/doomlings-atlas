@@ -3,6 +3,8 @@ package dev.nycocado.atlas.compendium
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clipScrollableContainer
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -24,8 +26,10 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +42,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.pointerInput
@@ -75,6 +80,7 @@ import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
 import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Space
+import dev.nycocado.atlas.ui.theme.focusInView
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
@@ -186,29 +192,42 @@ internal fun CardBrowser(
                 leaveSearch = leaveSearch,
             )
         }
-    Box(Modifier.pointerInput(Unit) { detectTapGestures { leaveSearch() } }) {
+    val opened = rememberOpenedCard()
+    Box(
+        Modifier
+            // Also as Android gives the focus to the screen again, once the open card that had it is gone.
+            .focusProperties { onEnter = { opened.takesFocus() } }
+            .focusGroup()
+            .pointerInput(Unit) { detectTapGestures { leaveSearch() } },
+    ) {
         lent.frame {
             Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
                 // Until the cards load there are only the filters to draw. A grid with just them would lose the place it
                 // comes back to, and one with nothing would have its first cards fade in.
                 if (results != null || (filters != null && !restoredPlace)) {
-                    CardGrid(
-                        results,
-                        grid,
-                        onCardClick = {
-                            leaveSearch()
-                            onCardClick(it)
-                        },
-                        onGroupToggle = {
-                            leaveSearch()
-                            browsing.onGroupToggle(it)
-                        },
-                        mark,
-                        banner,
-                        filters,
-                        nothingFoundNote,
-                        below,
-                    )
+                    // Compose looks for room for the card and its ring as if they weren't tilted.
+                    CompositionLocalProvider(
+                        LocalBringIntoViewSpec provides focusInView(below + CardMargin, CardMargin),
+                    ) {
+                        CardGrid(
+                            results,
+                            grid,
+                            opened,
+                            onCardClick = {
+                                leaveSearch()
+                                onCardClick(it)
+                            },
+                            onGroupToggle = {
+                                leaveSearch()
+                                browsing.onGroupToggle(it)
+                            },
+                            mark,
+                            banner,
+                            filters,
+                            nothingFoundNote,
+                            below,
+                        )
+                    }
                 }
             }
         }
@@ -219,6 +238,7 @@ internal fun CardBrowser(
 private fun CardGrid(
     results: SearchResults?,
     grid: LazyGridState,
+    opened: OpenedCard,
     onCardClick: (Card) -> Unit,
     onGroupToggle: (String) -> Unit,
     mark: (Card) -> CardMark?,
@@ -275,8 +295,11 @@ private fun CardGrid(
                     cell.shownName,
                     mark(cell.card),
                     tiltAt(cell.index),
-                    { onCardClick(cell.card) },
-                    modifier,
+                    {
+                        opened.keep(cell.card, groupFocus.here)
+                        onCardClick(cell.card)
+                    },
+                    with(opened) { modifier.refocuses(cell.card) },
                 )
             }
 
@@ -299,8 +322,11 @@ private fun CardGrid(
                     cell.shownName,
                     mark(cell.card),
                     tiltAt(cell.position - 1),
-                    { onCardClick(cell.card) },
-                    modifier,
+                    {
+                        opened.keep(cell.card, groupFocus.here)
+                        onCardClick(cell.card)
+                    },
+                    with(opened) { modifier.refocuses(cell.card) },
                     cell,
                 )
             }
@@ -308,11 +334,39 @@ private fun CardGrid(
     }
 }
 
+// The card a keyboard opened last, which has the focus again once it closes. Its id is kept here as Compose's focusRestorer
+// forgets the focus of a screen that leaves, and on a phone the open card takes the place of the list.
+private class OpenedCard(
+    private val id: MutableState<String?>,
+) {
+    private val requester = FocusRequester()
+
+    fun Modifier.refocuses(card: Card) = if (card.id == id.value) focusRequester(requester) else this
+
+    fun keep(
+        card: Card,
+        focused: Boolean,
+    ) {
+        id.value = card.id.takeIf { focused }
+    }
+
+    fun takesFocus() {
+        if (id.value != null) requester.requestFocus()
+    }
+}
+
+@Composable
+private fun rememberOpenedCard(): OpenedCard {
+    val id = rememberSaveable { mutableStateOf<String?>(null) }
+    return remember { OpenedCard(id) }
+}
+
 // A card group that opens or closes has another cell drawn in its item, and the focus a keyboard had on the one before goes to
 // it.
 private class GroupFocus {
     private val requester = FocusRequester()
-    private var here = false
+    var here = false
+        private set
     private var moves = false
 
     val modifier = Modifier.focusRequester(requester).onFocusChanged { here = it.hasFocus }
