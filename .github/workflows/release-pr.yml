@@ -23,9 +23,9 @@ jobs:
       version: ${{ steps.find.outputs.version }}
     steps:
       # Only the PR this workflow opens counts, not one from a fork's branch of the same name. The version is the
-      # newest heading of the merged CHANGELOG.md, so editing the PR title changes nothing. GitHub can link a commit
-      # to its PR seconds after the push; the subject check follows the release PR's title below plus the squash's
-      # " (#N)".
+      # newest heading of the merged CHANGELOG.md, not the PR title's. GitHub can link a commit to its PR seconds
+      # after the push; the subject check follows the release PR's title below plus the squash's " (#N)". With an
+      # edited title this asks once, and the check in the pull-request job catches a release it missed.
       - id: find
         env:
           GH_TOKEN: ${{ github.token }}
@@ -80,6 +80,7 @@ jobs:
       group: release-pr
       cancel-in-progress: true
     permissions:
+      actions: read # the run that should have tagged the newest version
       contents: write # the release branch
       pull-requests: write # the release PR
     steps:
@@ -87,6 +88,11 @@ jobs:
         with:
           fetch-depth: 0 # git-cliff reads the commits since the previous tag
           persist-credentials: false
+      # Before git-cliff, which would offer again a version that is in the changelog but has no tag.
+      - name: Check the newest version in the changelog has its tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/check-released.sh
       # Without the token: git-cliff comes from PyPI.
       - id: cliff
         run: |
@@ -102,6 +108,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.cliff.outputs.version }}
         run: |
+          # The release PR may have been merged while this ran, and pushing now would open it again.
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$GITHUB_SHA" ]; then
+            echo "main has a newer commit, whose own run updates the release PR"
+            exit 0
+          fi
           number=$(gh pr list --head "$RELEASE_BRANCH" --author app/github-actions --state open \
             --json number --jq '.[0].number')
           if [ -z "$VERSION" ]; then
