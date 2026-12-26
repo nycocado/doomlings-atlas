@@ -36,7 +36,7 @@ MARGIN = 0.1
 SWEEP_THRESHOLDS = (0.4, 0.5, 0.55, 0.6, 0.65, 0.7, 0.8, 0.9, 1.0)
 SWEEP_MARGINS = (0.0, 0.05, 0.1, 0.2, 0.3)
 # Image similarity setups to combine with: model, image summary, art area only. Step 1's, and the best one of #305 at
-# top-5.
+# top-5, on the photos from before #341.
 IMAGE_SETUPS = {"step1": ("dinov2-small", "cls", False), "best": ("dinov2-base", "cls+mean", True)}
 READERS = ("easyocr", "tesseract")
 
@@ -177,9 +177,8 @@ def combine(image_sims, matches):
 
 
 def tuning_half(queries):
-    """Every other query: the threshold and margin are chosen on these, and checked on the rest. The photos
-    of the results in README.md alternate light and playmat by number, so their halves differ in both: they are not
-    random samples. Photos made since #341 draw both on their own."""
+    """Every other query: the thresholds and weights are chosen on these, and checked on the rest. Light and playmat are
+    drawn for each photo on its own, so both halves hold about the same mix (see The Halves in README.md)."""
     return np.arange(len(queries)) % 2 == 0
 
 

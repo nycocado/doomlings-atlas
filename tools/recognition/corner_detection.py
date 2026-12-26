@@ -26,8 +26,9 @@ SEED = 317
 SIZES = (0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.1)
 # A corner error is too large once top-5 falls by more than this.
 MAX_DROP = 0.02
-# The largest size that isn't too large in the tolerance part, and the first one that is. That part moves all 4 corners,
-# so a detected card is within a size only if its worst corner is.
+# The sizes a detector is judged at: on the photos of #342, 0.01 costs less than MAX_DROP in the tolerance part in every
+# draw of the error, 0.02 is about the limit and 0.03 costs more. That part moves all 4 corners, so a detected card is
+# within a size only if its worst corner is.
 WITHIN = (0.01, 0.02)
 FOUND_IOU = 0.5
 # Image similarity: one model and summary, on the whole card and on the art area.
