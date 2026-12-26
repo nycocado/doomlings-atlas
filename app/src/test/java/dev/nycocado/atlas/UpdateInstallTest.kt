@@ -13,6 +13,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
+import kotlin.time.Duration.Companion.hours
 
 // The update from the tap on its button to what opens the installer.
 @HiltAndroidTest
@@ -177,6 +178,39 @@ class UpdateInstallTest : UpdateBehaviorTest() {
         tapInstall()
 
         awaitDownload(1)
+    }
+
+    // One that Android left stuck would keep the button from ever working again.
+    @Test
+    fun anUnfinishedDownloadWithNoChangeForADayIsRemovedAtTheStart() {
+        ExplainingDownloadManager.unchangedFor = 25.hours
+        leftDownload("1.2.0", DownloadManager.STATUS_RUNNING)
+        launchWithBanner()
+
+        compose.waitUntil(5_000) { download(0) == null }
+        tapInstall()
+
+        awaitDownload(1)
+    }
+
+    @Test
+    fun anUnfinishedDownloadThatChangedWithinTheDayIsFollowed() {
+        ExplainingDownloadManager.unchangedFor = 23.hours
+        leftDownload("1.2.0", DownloadManager.STATUS_RUNNING)
+        launchWithSticker()
+
+        awaitText(string(R.string.update_downloading))
+    }
+
+    @Test
+    fun aKeptApkOfAnotherVersionIsDeletedOnceTheUpdateIsKnown() {
+        installedPackage.versionName = "1.0.0"
+        val other = keep("abc", "1.1.0")
+        val offered = keep("abc", "1.2.0")
+        launchWithBanner()
+
+        compose.waitUntil(5_000) { !other.exists() }
+        assertTrue(offered.exists())
     }
 
     // Download Manager may still be closing a removed download's file, and deletes it once it does.

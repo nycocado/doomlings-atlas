@@ -7,6 +7,7 @@ import android.content.pm.PackageInfo
 import android.content.pm.Signature
 import android.database.Cursor
 import android.database.CursorWrapper
+import android.database.sqlite.SQLiteFullException
 import android.os.Environment
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
@@ -27,6 +28,7 @@ import org.robolectric.shadows.ShadowStatFs
 import org.robolectric.util.ReflectionHelpers
 import java.io.File
 import java.util.concurrent.CountDownLatch
+import kotlin.time.Duration
 
 // The SHA-256 of "abc", from FIPS 180-2's worked example.
 internal const val ABC_SHA256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
@@ -60,9 +62,7 @@ abstract class UpdateBehaviorTest : AtlasBehaviorTest() {
     @After
     fun clearRelease() {
         FakeLatestRelease.reset()
-        ExplainingDownloadManager.reason = 0
-        ExplainingDownloadManager.held?.countDown()
-        ExplainingDownloadManager.held = null
+        ExplainingDownloadManager.restore()
     }
 
     // Free blocks of 4 KB where the app keeps its files.
@@ -185,32 +185,78 @@ abstract class UpdateBehaviorTest : AtlasBehaviorTest() {
     }
 }
 
-// Robolectric's Download Manager with what it lacks: why a download is paused or failed.
+// Robolectric's Download Manager with what it lacks: why a download is paused or failed, when it last changed, and a slow or
+// broken answer.
 @Implements(DownloadManager::class)
 open class ExplainingDownloadManager : ShadowDownloadManager() {
     @Implementation
     override fun query(query: DownloadManager.Query): Cursor {
         held?.await()
-        return object : CursorWrapper(super.query(query)) {
-            private val reasonColumn = getColumnIndexOrThrow(DownloadManager.COLUMN_REASON)
+        if (broken) throw SQLiteFullException()
+        return Explained(super.query(query))
+    }
 
-            override fun getInt(columnIndex: Int) =
-                if (columnIndex ==
-                    reasonColumn
-                ) {
-                    reason
-                } else {
-                    super.getInt(columnIndex)
-                }
-        }
+    @Implementation
+    override fun remove(vararg ids: Long): Int {
+        removalHeld?.await()
+        if (broken) throw SQLiteFullException()
+        return super.remove(*ids)
+    }
+
+    private class Explained(
+        cursor: Cursor,
+    ) : CursorWrapper(cursor) {
+        override fun getColumnIndexOrThrow(columnName: String) =
+            if (columnName == DownloadManager.COLUMN_LAST_MODIFIED_TIMESTAMP) {
+                LAST_CHANGE
+            } else {
+                super.getColumnIndexOrThrow(columnName)
+            }
+
+        override fun getInt(columnIndex: Int) =
+            if (columnIndex ==
+                getColumnIndexOrThrow(DownloadManager.COLUMN_REASON)
+            ) {
+                reason
+            } else {
+                super.getInt(columnIndex)
+            }
+
+        override fun getLong(columnIndex: Int) =
+            if (columnIndex == LAST_CHANGE) {
+                System.currentTimeMillis() - unchangedFor.inWholeMilliseconds
+            } else {
+                super.getLong(columnIndex)
+            }
     }
 
     companion object {
+        private const val LAST_CHANGE = 1_000
+
         @Volatile
         var reason = 0
 
-        // While set, Download Manager takes its time to answer.
+        @Volatile
+        var unchangedFor = Duration.ZERO
+
+        // While set, Download Manager takes its time to answer, or to remove a download.
         @Volatile
         var held: CountDownLatch? = null
+
+        @Volatile
+        var removalHeld: CountDownLatch? = null
+
+        // As on a phone so full that its database can't work.
+        @Volatile
+        var broken = false
+
+        fun restore() {
+            reason = 0
+            unchangedFor = Duration.ZERO
+            broken = false
+            listOfNotNull(held, removalHeld).forEach(CountDownLatch::countDown)
+            held = null
+            removalHeld = null
+        }
     }
 }

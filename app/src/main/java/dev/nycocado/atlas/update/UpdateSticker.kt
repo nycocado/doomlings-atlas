@@ -18,7 +18,12 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,10 +56,14 @@ import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.sticker
+import kotlinx.coroutines.delay
 import java.text.NumberFormat
 
 // From the border to the button that hides the sticker.
 private val DismissEnd = 2.dp
+
+// Enough for TalkBack to take the text, after what it was already saying.
+private const val SAYING_MILLIS = 5_000L
 
 // How far the error goes up into the row of the title, whose 48dp leave room under the text.
 private val ErrorRise = 6.dp
@@ -277,11 +286,23 @@ fun UpdateAnnouncement(state: UpdateState) {
                 errorText(state)
             }
         }
+    // Said once, then taken away: TalkBack would find it on every screen. What was said is saved, so that a turned phone doesn't
+    // say it again.
+    var said by rememberSaveable { mutableStateOf<String?>(null) }
+    var saying by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(text) {
+        if (text != said) {
+            said = text
+            saying = text
+            delay(SAYING_MILLIS)
+        }
+        saying = null
+    }
     // Android leaves a node with no size out of what TalkBack knows.
     Box(
         Modifier.safeDrawingPadding().size(1.dp).semantics {
             liveRegion = LiveRegionMode.Polite
-            if (text != null) contentDescription = text
+            saying?.let { contentDescription = it }
         },
     )
 }

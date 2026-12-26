@@ -19,6 +19,7 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.update.UpdateCheck
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.robolectric.annotation.Config
@@ -91,6 +92,17 @@ class UpdateStickerTest : UpdateBehaviorTest() {
         onBothScreens { said("Waiting for the internet…").assertIsDisplayed().assertIsNotEnabled() }
         progress(DownloadManager.STATUS_RUNNING, 30_000_000)
         awaitText("Downloading… 30 of 47 MB")
+    }
+
+    @Test
+    fun aDownloadThatAndroidKeepsForWifiWaitsForTheInternetToo() {
+        launchWithBanner()
+
+        tapInstall()
+        ExplainingDownloadManager.reason = DownloadManager.PAUSED_QUEUED_FOR_WIFI
+        progress(DownloadManager.STATUS_PAUSED, 23_400_000)
+
+        awaitText("Waiting for the internet…")
     }
 
     // As when the server didn't answer and Download Manager will try again.
@@ -221,6 +233,52 @@ class UpdateStickerTest : UpdateBehaviorTest() {
         failDownload(0)
         awaitText("The download failed. Try again.")
         compose.onNode(installButton).assertIsFocused().assertIsEnabled()
+    }
+
+    @Test
+    fun whatWasSaidIsNotLeftOnTheScreenAndTheSameFailureIsSaidAgain() {
+        launchWithBanner()
+        tapInstall()
+        failDownload(0)
+        awaitText("The download failed. Try again.")
+        assertEquals("The download failed. Try again.", spoken())
+
+        compose.waitUntil("nothing left to say", 20_000) { spoken().isEmpty() }
+        said("The download failed. Try again.").assertIsDisplayed()
+        tapInstall()
+        failDownload(1)
+
+        compose.waitUntil("the same failure again", 10_000) { spoken() == "The download failed. Try again." }
+    }
+
+    @Test
+    fun aTapThatFailsAtOnceIsSeenToTryAgain() {
+        launchWithBanner()
+        roomOnThePhone(blocks = 0)
+        tapInstall()
+        finishDownload(0)
+        awaitText(string(R.string.update_no_room))
+
+        tapInstall()
+
+        val start = System.nanoTime()
+        awaitText("Checking…")
+        awaitText(string(R.string.update_no_room))
+        val shown = (System.nanoTime() - start) / 1_000_000
+        assertTrue("Checking… for $shown ms", shown >= 400)
+    }
+
+    @Test
+    fun whileTheFinishedDownloadIsCheckedTheButtonSaysSo() {
+        launchWithBanner()
+        tapInstall()
+        ExplainingDownloadManager.removalHeld = CountDownLatch(1)
+
+        finishDownload(0)
+
+        awaitText("Checking…")
+        ExplainingDownloadManager.removalHeld!!.countDown()
+        awaitStartedActivity()
     }
 
     @Test

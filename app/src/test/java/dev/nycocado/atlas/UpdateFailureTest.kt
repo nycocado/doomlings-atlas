@@ -68,6 +68,30 @@ class UpdateFailureTest : UpdateBehaviorTest() {
     }
 
     @Test
+    fun withDownloadManagersDatabaseBrokenTheAppOpensAndTheTapFails() {
+        ExplainingDownloadManager.broken = true
+        leftDownload("0.0.0", DownloadManager.STATUS_RUNNING)
+
+        assertTapFails()
+    }
+
+    @Test
+    fun aDatabaseThatBreaksDuringTheDownloadIsAFailureAndTheNextTapFollowsIt() {
+        launchWithBanner()
+        tapInstall()
+        awaitDownload(0).status = DownloadManager.STATUS_RUNNING
+        awaitText(string(R.string.update_downloading))
+
+        ExplainingDownloadManager.broken = true
+        awaitText(string(R.string.update_failed))
+        ExplainingDownloadManager.broken = false
+        tapInstall()
+
+        awaitText(string(R.string.update_downloading))
+        assertNoDownload(1)
+    }
+
+    @Test
     fun withNoScreenForTheUnknownAppsSettingTheReleasePageOpens() {
         launchWithBanner()
         installBrowser()

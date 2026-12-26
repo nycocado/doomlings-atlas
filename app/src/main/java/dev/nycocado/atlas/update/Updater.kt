@@ -18,6 +18,8 @@ import java.io.File
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 sealed interface UpdateState {
     data object Idle : UpdateState
@@ -32,7 +34,7 @@ sealed interface UpdateState {
         val waitingForNetwork: Boolean = false,
     ) : UpdateState
 
-    // Both stay until the player tries again. A download the player cancels goes back to Idle instead.
+    // A failure stays until the player tries again. A download the player cancels goes back to Idle instead.
     sealed interface Failure : UpdateState
 
     data object Failed : Failure
@@ -40,7 +42,7 @@ sealed interface UpdateState {
     // The download wasn't the Release's APK and was deleted.
     data object Corrupt : Failure
 
-    // What was downloaded stays on the phone for the next try.
+    // A finished download stays on the phone for the next try. One that didn't fit starts again.
     data object NoRoom : Failure
 
     // The Release's APK, but Android can't read it, as when it needs a newer one.
@@ -83,18 +85,39 @@ class Updater
             val resting = mutableState.value
             if (resting != UpdateState.Idle && resting !is UpdateState.Failure) return
             if (!mutableState.compareAndSet(resting, UpdateState.Checking)) return
+            val tapped = TimeSource.Monotonic.markNow()
             scope.launch {
                 cleaning.join()
-                mutableState.value = get(update)
+                val result =
+                    try {
+                        get(update)
+                    } catch (_: IOException) {
+                        UpdateState.Failed
+                    }
+                val left = CHECKING_SHOWN - tapped.elapsedNow()
+                if (result is UpdateState.Failure && left.isPositive()) {
+                    mutableState.value = UpdateState.Checking
+                    delay(left)
+                }
+                mutableState.value = result
             }
         }
 
-        // Follows the download that an earlier run of the app left unfinished, and removes any of another version.
+        // Follows the download that an earlier run of the app left unfinished. Removes one that is stuck, and what is left of
+        // other versions.
         fun resume(update: AppUpdate) {
             scope.launch {
                 cleaning.join()
-                downloads.clear { versionOf(it) != update.version }
-                val download = downloads.unfinished(update.version) ?: return@launch
+                val another = { name: String -> versionOf(name) != update.version }
+                folder.listFiles { file -> another(file.name) }?.forEach(File::delete)
+                downloads.clear(another)
+                downloads.clearStuck()
+                val download =
+                    try {
+                        downloads.unfinished(update.version)
+                    } catch (_: IOException) {
+                        null
+                    } ?: return@launch
                 if (!mutableState.compareAndSet(UpdateState.Idle, download.progress(update))) return@launch
                 mutableState.value = follow(download.id, update)
             }
@@ -117,12 +140,7 @@ class Updater
             }
             downloads.unfinished(update.version)?.let { return follow(it.id, update) }
             mutableState.value = UpdateState.Downloading(0, update.size)
-            val id =
-                try {
-                    downloads.start(update) ?: return UpdateState.OpenReleasePage
-                } catch (_: IOException) {
-                    return UpdateState.Failed
-                }
+            val id = downloads.start(update) ?: return UpdateState.OpenReleasePage
             return follow(id, update)
         }
 
@@ -130,7 +148,13 @@ class Updater
             id: Long,
             update: AppUpdate,
         ): UpdateState {
-            val download = ended(id, update) ?: return UpdateState.Idle
+            val download =
+                try {
+                    ended(id, update) ?: return UpdateState.Idle
+                } catch (_: IOException) {
+                    // The download may still go on: the next tap follows it.
+                    return UpdateState.Failed
+                }
             mutableState.value = UpdateState.Checking
             return when {
                 download.outOfRoom -> UpdateState.NoRoom
@@ -236,6 +260,9 @@ private fun ApkDownload.progress(
 ) = UpdateState.Downloading(downloaded, total ?: update.size, waitingForNetwork || stuck)
 
 private const val POLL_MILLIS = 500L
+
+// A tap that fails at once would otherwise change nothing the player can see.
+private val CHECKING_SHOWN = 600.milliseconds
 
 // With no network a download never starts, and Download Manager doesn't say why. With one it starts in a moment.
 private const val PENDING_POLLS = 5
