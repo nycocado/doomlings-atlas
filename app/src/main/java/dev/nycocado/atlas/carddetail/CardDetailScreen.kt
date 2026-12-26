@@ -17,6 +17,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +46,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -81,6 +84,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.util.lerp
 import coil3.compose.AsyncImage
@@ -161,20 +165,23 @@ fun CardDetailScreen(
     // A card without the chosen language shows its printed text; the choice itself stays.
     val languages = (card as? NamedCard)?.let { translations.languages(it) }.orEmpty()
     val language = chosen.takeIf { it in languages } ?: CardLanguage.English
-    CardDetailContent(
-        card = card,
-        tilt = tilt,
-        scroll = scroll,
-        onBack = onBack,
-        onAboutClick = onAboutClick,
-        layout = layout,
-        translations = translations,
-        languages = languages,
-        language = language,
-        onLanguageChange = onLanguageChange,
-        library = library,
-        onCardClick = onCardClick,
-    )
+    val edge = statusBarEdge(layout)
+    CompositionLocalProvider(LocalBringIntoViewSpec provides remember(edge) { IntoViewBelow(edge) }) {
+        CardDetailContent(
+            card = card,
+            tilt = tilt,
+            scroll = scroll,
+            onBack = onBack,
+            onAboutClick = onAboutClick,
+            layout = layout,
+            translations = translations,
+            languages = languages,
+            language = language,
+            onLanguageChange = onLanguageChange,
+            library = library,
+            onCardClick = onCardClick,
+        )
+    }
 }
 
 @Composable
@@ -209,6 +216,7 @@ fun CardDetailContent(
         // At least screen-tall, so the notice sits at the bottom of short cards and right after long ones.
         Column(
             Modifier
+                .endsUnderStatusBar(statusBarEdge(layout), scroll)
                 .verticalScroll(scroll)
                 .heightIn(min = maxHeight),
         ) {
@@ -318,6 +326,38 @@ private fun StatusBarStrip(
         },
     )
 }
+
+// How far down the page the status bar reaches. Beside the list, the page starts above the screen by the sheet's outline.
+@Composable
+private fun statusBarEdge(layout: ListDetailLayout) =
+    with(LocalDensity.current) {
+        WindowInsets.statusBars.getTop(this) + if (layout.cardOwnsStatusBar) 0 else Stroke.sticker.roundToPx()
+    }
+
+// A keyboard's focus going back up the page brings its control under the status bar's strip, and not behind it.
+private class IntoViewBelow(
+    private val edge: Int,
+) : BringIntoViewSpec {
+    override fun calculateScrollDistance(
+        offset: Float,
+        size: Float,
+        containerSize: Float,
+    ) = super.calculateScrollDistance(offset - edge, size, containerSize - edge)
+}
+
+// The same for TalkBack, which doesn't ask the BringIntoViewSpec: it scrolls to where the page is cut. The page goes on
+// up to the screen's top, where the panel shows before any scroll, and is cut at the bar's edge once the strip is there.
+private fun Modifier.endsUnderStatusBar(
+    edge: Int,
+    scroll: ScrollState,
+) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.offset(vertical = -edge))
+    layout(placeable.width, placeable.height + edge) { placeable.place(0, edge) }
+}.graphicsLayer { clip = scroll.value > 0 }
+    .layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints.offset(vertical = edge))
+        layout(placeable.width, placeable.height - edge) { placeable.place(0, -edge) }
+    }
 
 @Composable
 private fun Panel(

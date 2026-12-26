@@ -6,7 +6,11 @@ import android.graphics.Color
 import android.view.Window
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.setContent
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -14,10 +18,12 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.requestFocus
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.carddetail.CardDetailContent
 import dev.nycocado.atlas.carddetail.FishCollector
@@ -198,8 +204,7 @@ class StatusBarTest : AtlasBehaviorTest() {
                 .size,
         )
 
-        compose.onNode(scrollingCard).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, PAST) }
-        compose.waitForIdle()
+        scrollCardBy(PAST)
         scenario.assertIcons(dark = false)
         assertEquals(
             1,
@@ -210,6 +215,67 @@ class StatusBarTest : AtlasBehaviorTest() {
                 .size,
         )
     }
+
+    @Test
+    fun aKeyboardGoingBackUpTheCardStopsClearOfTheStrip() = focusStopsClearOfTheStrip("Vampirism")
+
+    @Test
+    @Config(qualifiers = WIDE)
+    fun aKeyboardGoingBackUpTheCardStopsClearOfTheStripBesideTheList() = focusStopsClearOfTheStrip("Altruistic")
+
+    private fun focusStopsClearOfTheStrip(name: String) {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        try {
+            val scenario = open(name)
+            scrollCardBy(PAST)
+            // The last control of the page, as the back button can have the focus from the start.
+            text(R.string.unofficial_notice).requestFocus().assertIsFocused()
+            compose.waitForIdle()
+
+            button(R.string.back).requestFocus().assertIsFocused()
+            compose.waitForIdle()
+
+            button(R.string.back).assertClearOfTheBar(scenario)
+        } finally {
+            InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+        }
+    }
+
+    @Test
+    fun talkBackGoingBackUpTheCardStopsClearOfTheStrip() = talkBackStopsClearOfTheStrip("Vampirism")
+
+    @Test
+    @Config(qualifiers = WIDE)
+    fun talkBackGoingBackUpTheCardStopsClearOfTheStripBesideTheList() = talkBackStopsClearOfTheStrip("Altruistic")
+
+    private fun talkBackStopsClearOfTheStrip(name: String) {
+        val scenario = open(name)
+        val back = button(R.string.back)
+        // Half of it under the strip.
+        val half = back.fetchSemanticsNode().run { positionInWindow.y + size.height / 2 } - barHeight(scenario)
+        scrollCardBy(half)
+
+        // What TalkBack asks for as it moves to something not wholly in sight.
+        val node = back.fetchSemanticsNode()
+        compose.runOnUiThread {
+            (node.root as ViewRootForTest).view.accessibilityNodeProvider.performAction(
+                node.id,
+                android.R.id.accessibilityActionShowOnScreen,
+                null,
+            )
+        }
+        compose.waitForIdle()
+
+        back.assertClearOfTheBar(scenario)
+    }
+
+    private fun SemanticsNodeInteraction.assertClearOfTheBar(scenario: ActivityScenario<MainActivity>) {
+        val top = fetchSemanticsNode().positionInWindow.y
+        assertTrue("$top", top >= barHeight(scenario))
+        assertIsDisplayed()
+    }
+
+    private fun barHeight(scenario: ActivityScenario<MainActivity>): Int = scenario.underTheBar().size
 
     private fun launchBehindTheBar(): ActivityScenario<MainActivity> {
         showBars(NavigationBarSide.Below)
@@ -231,6 +297,11 @@ class StatusBarTest : AtlasBehaviorTest() {
     private val scrollingCard get() =
         scrollingList and
             hasAnyDescendant(hasText(string(R.string.unofficial_notice)))
+
+    private fun scrollCardBy(y: Float) {
+        compose.onNode(scrollingCard).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, y) }
+        compose.waitForIdle()
+    }
 
     private fun scrollBy(y: Float) {
         compose.onNode(scrollingList).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, y) }
