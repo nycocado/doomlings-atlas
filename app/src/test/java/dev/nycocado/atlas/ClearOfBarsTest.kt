@@ -198,13 +198,29 @@ class SheetUnderABarTest : ScoreBehaviorTest() {
     @Test
     fun itsSurfaceReachesTheEdgeAtTheRight() = reachesTheEdges(NavigationBarSide.Right)
 
-    private fun reachesTheEdges(bar: NavigationBarSide) {
+    // The sheet is 640dp wide in the middle of the window, so there are 80 at each side, more than the bar's 48. Its content
+    // keeps 20 from its edges.
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land-notnight-xhdpi")
+    fun aBarBesideTheSheetTakesNoRoomFromIt() {
+        openASheet(NavigationBarSide.Right)
+
+        val name = nameField.getUnclippedBoundsInRoot()
+        assertEquals(100f, name.left.value, 1f)
+        assertEquals(700f, name.right.value, 1f)
+    }
+
+    private fun openASheet(bar: NavigationBarSide) {
         showBars(bar)
         openScore()
         button(R.string.new_game).performScrollTo()
         startGame()
         button(R.string.add_player).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
+    }
+
+    private fun reachesTheEdges(bar: NavigationBarSide) {
+        openASheet(bar)
 
         // Without the shade Android's window draws under its buttons.
         val sheet = ShadowDialog.getLatestDialog().findViewById<View>(android.R.id.content)

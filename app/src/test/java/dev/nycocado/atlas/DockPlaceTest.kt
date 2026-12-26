@@ -191,9 +191,10 @@ class DockPlaceTest : ScoreBehaviorTest() {
         sameInBothTabs()
     }
 
+    // 207.8dp: at this density the window has no half pixel for its 380.
     @Test
-    @Config(qualifiers = "w800dp-h379dp-land-440dpi")
-    fun whatIsComingSoonLeavesWithADpLess() {
+    @Config(qualifiers = "w800dp-h380dp-land-420dpi")
+    fun whatIsComingSoonLeavesWithLessThanADpMissing() {
         showBars(NavigationBarSide.Below)
         launchPastNotice()
 
