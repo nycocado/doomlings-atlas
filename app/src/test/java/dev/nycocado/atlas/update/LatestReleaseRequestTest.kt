@@ -7,7 +7,8 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import kotlin.concurrent.thread
 
-// What GitHub receives, read off a socket, so what the platform adds by itself is seen too.
+// What the request puts on the wire, read off a socket. It runs on the JVM's HttpURLConnection, not Android's: it proves
+// that the app sets its own User-Agent, which takes the place of the platform's, not what else Android would add.
 class LatestReleaseRequestTest {
     private val headers = mutableMapOf<String, String>()
 
@@ -22,6 +23,8 @@ class LatestReleaseRequestTest {
 
     private fun fetchFromLocalServer(): String? =
         ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
+            // A request that never connects fails the test instead of hanging it.
+            server.soTimeout = 5_000
             val answering =
                 thread {
                     server.accept().use { socket ->
