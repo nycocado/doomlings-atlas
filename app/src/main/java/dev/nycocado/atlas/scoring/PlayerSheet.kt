@@ -47,6 +47,7 @@ import dev.nycocado.atlas.card.GenePool
 import dev.nycocado.atlas.ui.component.AtlasSheet
 import dev.nycocado.atlas.ui.component.GenePoolChoice
 import dev.nycocado.atlas.ui.component.SheetHandle
+import dev.nycocado.atlas.ui.component.takesFirstFocus
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.PlayerCard
@@ -99,6 +100,7 @@ internal fun PlayerForm(
     var pool by rememberSaveable { mutableStateOf(player?.genePool) }
     Column(
         Modifier
+            .takesFirstFocus()
             .fillMaxWidth()
             .imePadding()
             .verticalScroll(rememberScrollState())

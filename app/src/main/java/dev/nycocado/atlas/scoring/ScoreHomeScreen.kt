@@ -92,6 +92,7 @@ fun ScoreHomeScreen(
     // The dock as the compendium's: a rail exactly when the compendium has one.
     dockRail: Boolean,
     onCardsClick: () -> Unit,
+    onScoreClick: () -> Unit,
     // Opens the game's flow, after starting a new game when asked to.
     onOpenGame: () -> Unit,
 ) {
@@ -121,6 +122,7 @@ fun ScoreHomeScreen(
         library.scoredSetNames,
         dockHighlight,
         onCardsClick,
+        onScoreClick = onScoreClick,
         onNewGame = {
             viewModel.startGame()
             onOpenGame()
@@ -141,6 +143,7 @@ fun ScoreHomeContent(
     onCardsClick: () -> Unit,
     onNewGame: () -> Unit,
     onContinue: () -> Unit,
+    onScoreClick: () -> Unit = {},
     // The cards are loading: nothing shows until they can name the game's cards.
     loading: Boolean = false,
     confirmingAtStart: Boolean = false,
@@ -154,7 +157,7 @@ fun ScoreHomeContent(
     BoxWithConstraints(Modifier.fillMaxSize().background(theme.surface)) {
         val rail = rail ?: (maxWidth >= RailMinWidth)
         val dock: @Composable (Modifier) -> Unit = {
-            Dock(dockHighlight, onCardsClick, onScoreClick = {}, it, vertical = rail)
+            Dock(dockHighlight, onCardsClick, onScoreClick, it, vertical = rail)
         }
         Column(Modifier.fillMaxSize().nestedScroll(collapse)) {
             TitleHeader(stringResource(R.string.score_title), collapsed = collapse::fraction)

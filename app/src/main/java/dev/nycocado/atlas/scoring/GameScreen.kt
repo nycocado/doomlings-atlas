@@ -1,6 +1,7 @@
 package dev.nycocado.atlas.scoring
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -299,7 +300,7 @@ private fun Match(
                 item(key = "add") {
                     Box(
                         Modifier
-                            .animateItem(placementSpec = Motion.spec())
+                            .animateItem(Motion.spec(), Motion.spec(), Motion.spec())
                             .padding(bottom = Space.s3),
                         Alignment.Center,
                     ) {
@@ -362,7 +363,7 @@ private fun LazyGridScope.fullWidth(
     key: String,
     content: @Composable () -> Unit,
 ) = item(key = key, span = { GridItemSpan(maxLineSpan) }) {
-    Box(Modifier.animateItem(placementSpec = Motion.spec())) { content() }
+    Box(Modifier.animateItem(Motion.spec(), Motion.spec(), Motion.spec())) { content() }
 }
 
 // Keys that follow each player through what the Match step does to the list (a player added at the end, one edited,
@@ -450,7 +451,10 @@ private fun CatastropheSlot(
             AnimatedContent(
                 catastrophe,
                 Modifier.weight(1f),
-                transitionSpec = { fadeIn(Motion.spec()) togetherWith fadeOut(Motion.spec()) },
+                transitionSpec = {
+                    fadeIn(Motion.spec()) togetherWith fadeOut(Motion.spec()) using
+                        SizeTransform { _, _ -> Motion.spec() }
+                },
                 contentKey = { it?.id },
                 label = "slot",
             ) { shown ->

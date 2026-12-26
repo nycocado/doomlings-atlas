@@ -67,6 +67,7 @@ import dev.nycocado.atlas.ui.component.collapsing
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
+import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Sizes
@@ -100,11 +101,12 @@ internal class HeaderCollapse(
         private set
 
     companion object {
-        // With the layout it was in, so a rotation out of the rail layout still counts as leaving it.
+        // As a fraction, because the density can change before it is read back and the distance with it. With the layout
+        // it was in, so a rotation out of the rail layout still counts as leaving it.
         fun saver(distance: Float) =
             listSaver<HeaderCollapse, Any>(
-                { listOf(it.collapsed, it.rail) },
-                { HeaderCollapse(distance, it[0] as Float, it[1] as Boolean) },
+                { listOf(it.collapsed / it.distance, it.rail) },
+                { HeaderCollapse(distance, (it[0] as Float).coerceIn(0f, 1f) * distance, it[1] as Boolean) },
             )
     }
 
@@ -125,7 +127,7 @@ internal class HeaderCollapse(
     var canScrollForward: () -> Boolean = { true }
 
     // Scrolling the list from code bypasses nested scrolling, so the header is expanded explicitly.
-    suspend fun expand() = animate(collapsed, 0f) { value, _ -> collapsed = value }
+    suspend fun expand() = animate(collapsed, 0f, animationSpec = Motion.spec()) { value, _ -> collapsed = value }
 
     // The stacked header's title row, the part that collapses. Set by the header's layout, read in the same pass.
     internal fun measuredTitle(height: Int) {
@@ -161,7 +163,8 @@ internal class HeaderCollapse(
     ): Velocity {
         // Content that took all the room the header gave keeps it as it is: springing open would hide its end again.
         if (!rail && collapsed > 0f && collapsed < distance && canScrollForward()) {
-            animate(collapsed, if (collapsed < distance / 2) 0f else distance) { value, _ -> collapsed = value }
+            val end = if (collapsed < distance / 2) 0f else distance
+            animate(collapsed, end, animationSpec = Motion.spec()) { value, _ -> collapsed = value }
         }
         return Velocity.Zero
     }
@@ -337,7 +340,7 @@ internal fun SearchField(
             },
         )
         val clear = stringResource(R.string.clear_search)
-        AnimatedVisibility(search.text.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(search.text.isNotEmpty(), enter = fadeIn(Motion.spec()), exit = fadeOut(Motion.spec())) {
             Box(
                 Modifier
                     .size(Sizes.touchTarget)

@@ -347,6 +347,12 @@ fun UnofficialNoticeScreenshot() = UnofficialNoticePreview()
 @Composable
 fun NoticeScreenshot() = NoticePreview()
 
+// A phone on its side, where the text doesn't fit.
+@PreviewTest
+@Preview(fontScale = 2f, widthDp = 640, heightDp = 360)
+@Composable
+fun NoticeShortWindowFontScale200Screenshot() = NoticePreview()
+
 @PreviewTest
 @PreviewLightDark
 @Composable
