@@ -2,6 +2,7 @@ package dev.nycocado.atlas.scoring
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -115,7 +116,7 @@ fun GameScreen(
     viewModel: GameViewModel,
     onBack: () -> Unit,
     onPickCatastrophe: (slot: Int) -> Unit,
-    // A screen that is leaving opens no sheet.
+    // A screen that is leaving opens no sheet and changes no step.
     inUse: () -> Boolean,
 ) {
     val game by viewModel.game.collectAsStateWithLifecycle()
@@ -127,7 +128,7 @@ fun GameScreen(
     LeaveWithoutGame(current, onBack)
     GameContent(
         current?.step ?: GameStep.Match,
-        viewModel::openStep,
+        { if (inUse()) viewModel.openStep(it) },
         onBack,
         current?.startedAt?.let { gameEyebrow(context, it, now) },
         current?.let {
@@ -221,19 +222,21 @@ fun GameContent(
                     },
                     label = "step",
                 ) { shown ->
+                    // The step that slides out takes taps until it is gone.
+                    val stays = { transition.targetState == EnterExitState.Visible }
                     when (shown) {
                         GameStep.Match -> {
                             Match(
                                 match,
-                                actions,
+                                { if (stays()) actions.pickCatastrophe(it) },
                                 editing,
                                 scroll,
                                 collapse,
                                 buttonRoom,
                                 { messageRoom },
-                                { if (inUse()) editing = it },
+                                { if (stays() && inUse()) editing = it },
                             ) {
-                                onStep(GameStep.Piles)
+                                if (stays()) onStep(GameStep.Piles)
                             }
                         }
 
@@ -313,7 +316,7 @@ private fun ComingSoon(step: GameStep) =
 @Composable
 private fun Match(
     match: MatchState,
-    actions: MatchActions,
+    onPickCatastrophe: (slot: Int) -> Unit,
     editing: Editing?,
     scroll: ScrollState,
     collapse: HeaderCollapse,
@@ -329,7 +332,15 @@ private fun Match(
     // room from the first frame. Without it the list would seem to fit, and its place would be cut short.
     Layout(
         {
-            MatchList(match, actions, editing, scroll, collapse, { buttonRoom.intValue + messageRoom() }, onEditing)
+            MatchList(
+                match,
+                onPickCatastrophe,
+                editing,
+                scroll,
+                collapse,
+                { buttonRoom.intValue + messageRoom() },
+                onEditing,
+            )
             // Sticky at the bottom, the list fading out behind it.
             Box(
                 Modifier
@@ -361,7 +372,7 @@ private fun Match(
 @Composable
 private fun MatchList(
     match: MatchState,
-    actions: MatchActions,
+    onPickCatastrophe: (slot: Int) -> Unit,
     editing: Editing?,
     scroll: ScrollState,
     collapse: HeaderCollapse,
@@ -408,7 +419,7 @@ private fun MatchList(
             hint = stringResource(R.string.third_ends),
         )
         match.catastrophes.forEachIndexed { slot, catastrophe ->
-            CatastropheSlot(slot, catastrophe, Modifier.padding(bottom = Space.s4)) { actions.pickCatastrophe(slot) }
+            CatastropheSlot(slot, catastrophe, Modifier.padding(bottom = Space.s4)) { onPickCatastrophe(slot) }
         }
         if (match.scoredSetNames.isNotEmpty()) {
             InfoLine(

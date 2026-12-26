@@ -1,6 +1,7 @@
 package dev.nycocado.atlas
 
 import androidx.activity.BackEventCompat
+import androidx.annotation.StringRes
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -23,6 +24,11 @@ class LeavingScreenTest : ScoreBehaviorTest() {
     private val vampirism get() = compose.onNode(hasText("Vampirism", substring = true))
 
     private val newGame get() = button(R.string.new_game)
+
+    // Two docks are there while a tab changes: the first is the one of the screen under the other.
+    private fun dock(
+        @StringRes tab: Int,
+    ) = compose.onAllNodes(hasContentDescription(string(tab))).onFirst()
 
     private fun openAgeOfDracula() {
         text(R.string.kind_ages).performClick()
@@ -113,7 +119,7 @@ class LeavingScreenTest : ScoreBehaviorTest() {
 
         quickly({
             newGame.press()
-        }, { compose.onAllNodes(hasContentDescription(string(R.string.dock_cards))).onFirst().press() })
+        }, { dock(R.string.dock_cards).press() })
 
         text(R.string.game_title).assertDoesNotExist()
         card("Adorable").assertIsDisplayed()
@@ -127,7 +133,7 @@ class LeavingScreenTest : ScoreBehaviorTest() {
 
         quickly({ button(R.string.dock_score).performClick() }) {
             // The list's dock and the tab's are both there: each one has to bring the cards back.
-            compose.onAllNodes(hasContentDescription(string(R.string.dock_cards))).onFirst().press()
+            dock(R.string.dock_cards).press()
         }
 
         button(R.string.dock_cards).assertIsSelected()
@@ -198,5 +204,106 @@ class LeavingScreenTest : ScoreBehaviorTest() {
         } finally {
             cardsLeftOutOfTheData.clear()
         }
+    }
+
+    @Test
+    fun ofTwoCardsTappedQuicklyTheFirstOpens() {
+        val scenario = launchPastNotice()
+
+        quickly({ card("Adorable").press() }, { card("Altruistic").press() })
+
+        detailOf("Adorable").assertIsDisplayed()
+        pressBack(scenario)
+        card("Altruistic").assertIsDisplayed()
+    }
+
+    @Test
+    fun theScoreTabTappedAsTheGameSlidesInWins() {
+        openScore()
+
+        quickly({ newGame.press() }, { dock(R.string.dock_score).press() })
+
+        text(R.string.game_title).assertDoesNotExist()
+        newGame.assertIsDisplayed()
+        button(R.string.dock_score).assertIsSelected()
+    }
+
+    @Test
+    fun theCardsTabTappedAsACardOpensBringsTheListBack() {
+        launchPastNotice()
+        scrollListTo(cardNamed("Woody Stems"))
+
+        quickly({ card("Woody Stems").press() }, { dock(R.string.dock_cards).press() })
+
+        text(R.string.unofficial_notice).assertDoesNotExist()
+        card("Woody Stems").assertIsDisplayed()
+    }
+
+    @Test
+    fun theScoreTabTappedAsAboutOpensHasTheListUnderIt() {
+        launchPastNotice()
+
+        quickly({ button(R.string.about).press() }, { dock(R.string.dock_score).press() })
+
+        newGame.assertIsDisplayed()
+        button(R.string.dock_cards).performClick()
+        card("Adorable").assertIsDisplayed()
+    }
+
+    private val buildPiles get() = button(R.string.build_piles)
+
+    @Test
+    fun aStepTappedAsTheGameLeavesIsNotTheOneToContinue() {
+        openScore()
+        startGame()
+        addPlayer("Ana", R.string.gene_pool_blue)
+
+        quickly({ button(R.string.back).press() }, { buildPiles.press() })
+
+        button(R.string.continue_game).performClick()
+        button(R.string.step_match).assertIsSelected()
+    }
+
+    @Test
+    fun aStepTappedAsThePickerOpensDoesNotChange() {
+        openScore()
+        startGame()
+
+        quickly({ slot(1).press() }, { button(R.string.step_piles).press() })
+
+        button(R.string.back).performClick()
+        button(R.string.step_match).assertIsSelected()
+    }
+
+    @Test
+    fun thePlayersOfTheStepThatSlidesOutOpenNoSheet() {
+        openScore()
+        startGame()
+
+        quickly({ buildPiles.press() }, { button(R.string.add_player).press() })
+
+        nameField.assertDoesNotExist()
+        button(R.string.step_piles).assertIsSelected()
+    }
+
+    @Test
+    fun theSlotsOfTheStepThatSlidesOutOpenNoPicker() {
+        openScore()
+        startGame()
+
+        quickly({ buildPiles.press() }, { slot(1).press() })
+
+        text(R.string.game_title).assertIsDisplayed()
+        button(R.string.step_piles).assertIsSelected()
+    }
+
+    @Test
+    fun theButtonOfTheStepThatSlidesOutDoesNotUndoTheStepTappedAfterIt() {
+        openScore()
+        startGame()
+
+        quickly({ button(R.string.step_result).press() }, { buildPiles.press() })
+
+        button(R.string.step_result).assertIsSelected()
     }
 }
