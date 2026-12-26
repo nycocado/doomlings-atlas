@@ -47,6 +47,7 @@ import dev.nycocado.atlas.scoring.GameScreen
 import dev.nycocado.atlas.scoring.ScoreHomeScreen
 import dev.nycocado.atlas.ui.component.DockTab
 import dev.nycocado.atlas.ui.component.LocalDockTransition
+import dev.nycocado.atlas.ui.component.takesFirstFocus
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.StatusBarIcons
@@ -173,7 +174,7 @@ fun AtlasApp(flags: FeatureFlags) {
     BackHandler(enabled = layout.besideCard && backStack.lastOrNull() is CardKey, onBack = {
         (backStack.lastOrNull() as? CardKey)?.let(cardPane::close)
     })
-    SharedTransitionLayout {
+    SharedTransitionLayout(Modifier.takesFirstFocus()) {
         CompositionLocalProvider(LocalDockTransition provides this) {
             NavDisplay(
                 backStack = backStack,
