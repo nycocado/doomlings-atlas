@@ -112,6 +112,7 @@
     <string name="step_match">Partida</string>
     <string name="step_piles">Pilhas</string>
     <string name="step_result">Resultado</string>
+    <string name="step_done">concluída</string>
     <string name="cancel">Cancelar</string>
     <string name="save">Salvar</string>
     <string name="who_played">Quem jogou?</string>
@@ -125,6 +126,7 @@
     <string name="catastrophes_in_order">Catastrophes, em ordem</string>
     <string name="third_ends">a 3ª encerra</string>
     <string name="catastrophe_slot">Catastrophe %1$d</string>
+    <string name="catastrophe_missing">ainda não escolhida</string>
     <string name="gene_pool_blue">Gene Pool azul</string>
     <string name="gene_pool_black">Gene Pool preto</string>
     <string name="gene_pool_rainbow">Gene Pool arco-íris</string>
@@ -165,6 +167,7 @@
     <string name="search_catastrophe">Qual catastrophe?</string>
     <string name="already_slot">já é a %1$s</string>
     <string name="catastrophe_taken">%1$s, já é a %2$s catastrophe</string>
+    <string name="swap_catastrophes">trocar</string>
     <string name="gene_pool_name_blue">Azul</string>
     <string name="gene_pool_name_black">Preto</string>
     <string name="gene_pool_name_rainbow">Arco-íris</string>

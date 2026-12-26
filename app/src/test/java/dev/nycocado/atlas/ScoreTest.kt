@@ -2,8 +2,6 @@ package dev.nycocado.atlas
 
 import androidx.activity.BackEventCompat
 import androidx.annotation.StringRes
-import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
@@ -33,38 +31,7 @@ import java.io.File
 // The Score tab of the dock and the game's flow pushed over it. Catastrophe names from
 // assets/doomlings/classic/cards.json; the Classic set is "Test Base" in the test data.
 @HiltAndroidTest
-class ScoreTest : AtlasBehaviorTest() {
-    private fun openScore() = launchPastNotice().also { button(R.string.dock_score).performClick() }
-
-    private fun startGame() = button(R.string.new_game).performClick()
-
-    private fun token(name: String): SemanticsNodeInteraction = compose.onNodeWithContentDescription(name)
-
-    private val nameField get() = compose.onNode(hasSetTextAction())
-
-    private fun addPlayer(
-        name: String,
-        @StringRes color: Int,
-    ) {
-        button(R.string.add_player).performScrollTo().performClick()
-        nameField.performTextInput(name)
-        button(color).performClick()
-        button(R.string.add).performClick()
-    }
-
-    private fun slot(n: Int) =
-        compose.onNode(hasContentDescription(context.getString(R.string.catastrophe_slot, n), substring = true))
-
-    private fun pickCatastrophe(
-        n: Int,
-        name: String,
-    ) {
-        slot(n).performScrollTo().performClick()
-        // The picker's search, as the grid only holds the cards in sight.
-        compose.onNode(hasSetTextAction()).performTextInput(name)
-        compose.onNodeWithContentDescription(name).performClick()
-    }
-
+class ScoreTest : ScoreBehaviorTest() {
     @Test
     fun scoreIsADockTabThatInvitesToCountAGame() {
         openScore()
@@ -289,17 +256,17 @@ class ScoreTest : AtlasBehaviorTest() {
         startGame()
         pickCatastrophe(1, "Ice Age")
 
-        slot(2).performScrollTo().performClick()
+        openPicker(2)
         text(R.string.search_catastrophe).assertIsDisplayed()
         val first = string(R.string.ordinal_1)
         compose
             .onNodeWithContentDescription(context.getString(R.string.catastrophe_taken, "Ice Age", first))
-            .assertIsNotEnabled()
+            .assertIsEnabled()
         assertAccessible()
 
         // The slot's own card can be picked again.
         button(R.string.back).performClick()
-        slot(1).performScrollTo().performClick()
+        openPicker(1)
         compose.onNodeWithContentDescription("Ice Age").assertIsEnabled()
     }
 
@@ -410,7 +377,7 @@ class ScoreTest : AtlasBehaviorTest() {
         useCardLanguage("pt")
         openScore()
         startGame()
-        slot(1).performClick()
+        openPicker(1)
 
         compose.onNode(hasSetTextAction()).performTextInput("Ice Age")
         compose.onNodeWithContentDescription("Era Glacial").assertIsDisplayed()
@@ -424,7 +391,7 @@ class ScoreTest : AtlasBehaviorTest() {
     fun aQuickSecondTapInThePickerKeepsTheFirstPick() {
         openScore()
         startGame()
-        slot(1).performClick()
+        openPicker(1)
         compose.waitForIdle()
 
         compose.mainClock.autoAdvance = false
@@ -441,7 +408,7 @@ class ScoreTest : AtlasBehaviorTest() {
     fun thePickerSurvivesProcessDeath() {
         val scenario = openScore()
         startGame()
-        slot(2).performClick()
+        openPicker(2)
         compose.onNode(hasSetTextAction()).performTextInput("Grey")
         compose.waitForIdle()
 
@@ -532,7 +499,7 @@ class ScoreTest : AtlasBehaviorTest() {
         cardDecodings = 0
         val scenario = openScore()
         startGame()
-        slot(1).performClick()
+        openPicker(1)
         compose.onNodeWithContentDescription("AI Takeover").assertIsDisplayed()
 
         scenario.recreate()
@@ -556,7 +523,4 @@ class ScoreTest : AtlasBehaviorTest() {
         text(R.string.edit_player).assertIsDisplayed()
         assertAccessible()
     }
-
-    private fun SemanticsNodeInteraction.assertContentDescriptionContains(text: String) =
-        assert(hasContentDescription(text, substring = true))
 }

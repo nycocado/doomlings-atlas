@@ -96,6 +96,7 @@ fun ScoreHomeScreen(
     val cards by viewModel.cards.collectAsStateWithLifecycle()
     val library = cards.library
     val resources = LocalResources.current
+    val now = nowOnResume()
     // Back from the flow, a game started and left untouched goes, once the home has settled: a back gesture shows the
     // home while it runs, and the player can still cancel it.
     LifecycleResumeEffect(Unit) {
@@ -112,7 +113,7 @@ fun ScoreHomeScreen(
                     library.scoredCatastrophes.find { c -> c.id == id }?.named(cards)
                 },
                 it.step,
-                it.startedAt?.let { started -> gameStarted(resources, started) },
+                it.startedAt?.let { started -> gameStarted(resources, started, now) },
             )
         },
         library.scoredSetNames,
@@ -167,31 +168,32 @@ fun ScoreHomeContent(
                         Alignment.Center,
                     ) { dock(Modifier) }
                 }
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .verticalScroll(scroll)
-                        // The invitation keeps its button down by the dock, and scrolls only when it doesn't fit.
-                        .then(
-                            with(collapse) {
-                                Modifier.page(if (summary == null) Alignment.Bottom else Alignment.Top)
-                            },
-                        ).wrapContentWidth()
-                        .widthIn(max = MaxWidth.compact)
-                        .fillMaxWidth()
-                        // The bottom gap and the dock's own make the compendium's.
-                        .padding(start = Space.s5, end = Space.s5, top = Space.s4, bottom = Space.s3),
-                ) {
-                    when {
-                        loading -> {}
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .verticalScroll(scroll)
+                            // The invitation keeps its button down by the dock, and scrolls only when it doesn't fit.
+                            .then(
+                                with(collapse) {
+                                    Modifier.page(if (summary == null) Alignment.Bottom else Alignment.Top)
+                                },
+                            ).wrapContentWidth()
+                            .widthIn(max = MaxWidth.compact)
+                            .fillMaxWidth()
+                            // The bottom gap and the dock's own make the compendium's.
+                            .padding(start = Space.s5, end = Space.s5, top = Space.s4, bottom = Space.s3),
+                    ) {
+                        when {
+                            loading -> {}
 
-                        summary == null -> {
-                            Invitation(scoredSetNames, onNewGame)
-                        }
+                            summary == null -> {
+                                Invitation(scoredSetNames, onNewGame)
+                            }
 
-                        else -> {
-                            Summary(summary, onContinue) { confirming = true }
+                            else -> {
+                                Summary(summary, onContinue) { confirming = true }
+                            }
                         }
                     }
                 }
@@ -323,7 +325,7 @@ private fun Summary(
                                 entry.player.name,
                                 entry.player.genePool,
                                 entry.genePool?.image,
-                                entry.player.name,
+                                entry.spoken(),
                                 Modifier.fillMaxWidth(),
                                 size = TokenSize.summary,
                             )
@@ -355,10 +357,11 @@ private fun Minis(catastrophes: List<NamedCatastrophe?>) {
     Layout(
         content = {
             catastrophes.forEachIndexed { slot, catastrophe ->
+                val spoken = spokenCatastrophe(slot, catastrophe?.name ?: stringResource(R.string.catastrophe_missing))
                 Box(
                     Modifier
                         .rotate(MiniTilts[slot % MiniTilts.size])
-                        .semantics { contentDescription = catastrophe?.name ?: "" },
+                        .semantics { contentDescription = spoken },
                 ) {
                     if (catastrophe == null) {
                         EmptyCardPlace(MiniWidth, MiniHeight)
@@ -374,7 +377,8 @@ private fun Minis(catastrophes: List<NamedCatastrophe?>) {
                     }
                 }
             }
-            WorldsEndBadge(worldsEnd, small = true, tilt = -4f)
+            // The last card already says it.
+            WorldsEndBadge(worldsEnd, Modifier.clearAndSetSemantics {}, small = true, tilt = -4f)
         },
         modifier = Modifier.fillMaxWidth().padding(bottom = Space.s2),
     ) { measurables, constraints ->

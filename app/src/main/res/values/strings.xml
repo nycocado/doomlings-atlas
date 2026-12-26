@@ -127,6 +127,7 @@
     <string name="step_match">Match</string>
     <string name="step_piles">Piles</string>
     <string name="step_result">Result</string>
+    <string name="step_done">done</string>
     <string name="cancel">Cancel</string>
     <string name="save">Save</string>
     <string name="who_played">Who played?</string>
@@ -140,6 +141,7 @@
     <string name="catastrophes_in_order">Catastrophes, in order</string>
     <string name="third_ends">the 3rd ends it</string>
     <string name="catastrophe_slot">Catastrophe %1$d</string>
+    <string name="catastrophe_missing">not picked yet</string>
     <string name="gene_pool_blue">Blue Gene Pool</string>
     <string name="gene_pool_black">Black Gene Pool</string>
     <string name="gene_pool_rainbow">Rainbow Gene Pool</string>
@@ -180,6 +182,7 @@
     <string name="search_catastrophe">Which catastrophe?</string>
     <string name="already_slot">already the %1$s</string>
     <string name="catastrophe_taken">%1$s, already the %2$s catastrophe</string>
+    <string name="swap_catastrophes">swap</string>
     <string name="gene_pool_name_blue">Blue</string>
     <string name="gene_pool_name_black">Black</string>
     <string name="gene_pool_name_rainbow">Rainbow</string>

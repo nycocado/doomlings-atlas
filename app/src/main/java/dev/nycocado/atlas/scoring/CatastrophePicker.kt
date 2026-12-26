@@ -1,10 +1,13 @@
 package dev.nycocado.atlas.scoring
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,12 +15,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -28,7 +32,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
@@ -102,8 +108,8 @@ internal fun ordinal(slot: Int) =
         },
     )
 
-// The catastrophes to pick from, as the compendium shows cards. The ones the game has in another slot are faded and
-// can't be picked.
+// The catastrophes to pick from, as the compendium shows cards. The ones the game has in another slot say so: picking one
+// swaps the two.
 @Composable
 internal fun CatastrophePicker(
     slot: Int,
@@ -156,12 +162,8 @@ internal fun CatastrophePicker(
                         top = Space.s5 - CardMargin,
                         bottom = navigation.calculateBottomPadding() + Space.s5,
                     ),
-                horizontalArrangement =
-                    androidx.compose.foundation.layout.Arrangement
-                        .spacedBy(CellGapAcross),
-                verticalArrangement =
-                    androidx.compose.foundation.layout.Arrangement
-                        .spacedBy(CellGapDown),
+                horizontalArrangement = Arrangement.spacedBy(CellGapAcross),
+                verticalArrangement = Arrangement.spacedBy(CellGapDown),
             ) {
                 itemsIndexed(catastrophes, key = { _, it -> it.id }) { index, catastrophe ->
                     val usedAt = picked.indexOf(catastrophe.id).takeIf { it >= 0 && it != slot }
@@ -200,22 +202,36 @@ private fun PickerCard(
             description,
             tilt,
             onClick,
-            enabled = usedAt == null,
-            fade = if (usedAt != null) 0.4f else 1f,
+            onClickLabel = if (usedAt != null) stringResource(R.string.swap_catastrophes) else null,
         )
         if (already != null) {
-            BasicText(
-                stringResource(R.string.already_slot, already),
+            // Over the card's top edge, clear of the name printed on it.
+            Row(
                 Modifier
-                    .offset(Space.s2, Space.s2)
-                    .background(theme.inverseSurface, CircleShape)
-                    .border(Stroke.thin, theme.outline, CircleShape)
-                    .padding(horizontal = Space.s2, vertical = 2.dp),
-                style = AtlasTypography.labelSm.copy(color = theme.onInverseSurface),
-            )
+                    .offset(Space.s1, -CardMargin)
+                    .background(theme.surfaceSticker, ChipShape)
+                    .border(Stroke.thin, theme.outline, ChipShape)
+                    .padding(start = 9.dp, end = 11.dp, top = Space.s1, bottom = Space.s1),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Image(
+                    painterResource(R.drawable.ic_swap),
+                    null,
+                    Modifier.size(14.dp),
+                    colorFilter = ColorFilter.tint(theme.onSurface),
+                )
+                BasicText(
+                    stringResource(R.string.already_slot, already),
+                    style = AtlasTypography.labelSm.copy(color = theme.onSurface),
+                )
+            }
         }
     }
 }
+
+// Half the chip's height with text at 100%, so a chip of two lines keeps its corners off the words.
+private val ChipShape = RoundedCornerShape(12.dp)
 
 @PreviewLightDark
 @Composable

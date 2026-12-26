@@ -49,6 +49,7 @@ data class SavedGame(
 
     fun removePlayer(id: Int): SavedGame = copy(players = players.filterNot { it.id == id })
 
+    // A card another slot has changes places with this slot's, or leaves its own empty when this one was.
     fun pickCatastrophe(
         slot: Int,
         id: String,
@@ -56,8 +57,14 @@ data class SavedGame(
         if (slot !in catastrophes.indices) {
             this
         } else {
-            copy(catastrophes = catastrophes.toMutableList().also { it[slot] = id }).takeIf { it.followsTheRules }
-                ?: this
+            copy(
+                catastrophes =
+                    catastrophes.toMutableList().also {
+                        val other = it.indexOf(id)
+                        if (other >= 0) it[other] = it[slot]
+                        it[slot] = id
+                    },
+            )
         }
 
     private val followsTheRules: Boolean

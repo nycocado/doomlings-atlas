@@ -16,6 +16,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -34,6 +37,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -72,9 +76,14 @@ internal fun PlayerSheet(
     val theme = AtlasTheme.colors
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    // The sheet slides away before it leaves.
+    // The sheet slides away before it leaves, and its buttons still answer a keyboard or TalkBack meanwhile: only the
+    // first press counts.
+    var closing by remember { mutableStateOf(false) }
     val close: (() -> Unit) -> Unit = { then ->
-        scope.launch { state.hide() }.invokeOnCompletion { then() }
+        if (!closing) {
+            closing = true
+            scope.launch { state.hide() }.invokeOnCompletion { then() }
+        }
     }
     AtlasSheet(onDismiss, stringResource(R.string.cancel), state) {
         PlayerForm(
@@ -96,7 +105,7 @@ internal fun PlayerForm(
     onRemove: () -> Unit,
 ) {
     val theme = AtlasTheme.colors
-    var name by rememberSaveable { mutableStateOf(player?.name.orEmpty()) }
+    val name = rememberTextFieldState(player?.name.orEmpty())
     var pool by rememberSaveable { mutableStateOf(player?.genePool) }
     Column(
         Modifier
@@ -110,7 +119,7 @@ internal fun PlayerForm(
             stringResource(if (player == null) R.string.new_player else R.string.edit_player),
             Modifier.padding(bottom = Space.s3),
         )
-        NameField(name, { name = it }, focus = player == null)
+        NameField(name, focus = player == null)
         SectionTitle(
             stringResource(R.string.type_gene_pool),
             Modifier.padding(top = Space.s6, bottom = Space.s4),
@@ -141,10 +150,10 @@ internal fun PlayerForm(
         val chosen = pool?.takeIf { it !in taken }
         ForwardButton(
             stringResource(if (player == null) R.string.add else R.string.save),
-            { chosen?.let { onSave(name.trim(), it) } },
+            { chosen?.let { onSave(name.text.trim().toString(), it) } },
             Modifier.padding(top = Space.s2),
             icon = R.drawable.ic_check,
-            enabled = name.isNotBlank() && chosen != null,
+            enabled = name.text.isNotBlank() && chosen != null,
         )
         if (player != null) {
             BasicText(
@@ -164,42 +173,50 @@ internal fun PlayerForm(
 // The name, in a pill with its label inside, before the text.
 @Composable
 private fun NameField(
-    name: String,
-    onChange: (String) -> Unit,
+    name: TextFieldState,
     // A new player starts typing their name; editing one starts from what is there.
     focus: Boolean,
 ) {
     val theme = AtlasTheme.colors
     val label = stringResource(R.string.player_name)
     val focusRequester = remember { FocusRequester() }
-    if (focus) LaunchedEffect(Unit) { focusRequester.requestFocus() }
-    Row(
+    // Once, when the sheet opens: after a rotation the keyboard stays as the player left it.
+    var focused by rememberSaveable { mutableStateOf(!focus) }
+    LaunchedEffect(Unit) {
+        if (!focused) focusRequester.requestFocus()
+        focused = true
+    }
+    BasicTextField(
+        name,
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .sticker(CircleShape, theme.surfaceSticker, theme.outline)
-            .padding(horizontal = Space.s5),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.s3),
-    ) {
-        BasicText(
-            label.uppercase(),
-            style = AtlasTypography.labelSm.copy(color = theme.onSurfaceVariant, letterSpacing = 0.08.em),
-        )
-        BasicTextField(
-            name,
-            onChange,
-            Modifier
-                .weight(1f)
-                .focusRequester(focusRequester)
-                .semantics { contentDescription = label },
-            textStyle = AtlasTypography.bodyLg.copy(color = theme.onSurface),
-            singleLine = true,
-            keyboardOptions =
-                KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-            cursorBrush = SolidColor(theme.onSurface),
-        )
-    }
+            .focusRequester(focusRequester)
+            .semantics { contentDescription = label },
+        textStyle = AtlasTypography.bodyLg.copy(color = theme.onSurface),
+        lineLimits = TextFieldLineLimits.SingleLine,
+        keyboardOptions =
+            KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+        cursorBrush = SolidColor(theme.onSurface),
+        // The pill and its label are the field's own, so a tap anywhere on them starts typing.
+        decorator = { field ->
+            Row(
+                Modifier
+                    .heightIn(min = 56.dp)
+                    .sticker(CircleShape, theme.surfaceSticker, theme.outline)
+                    .padding(horizontal = Space.s5),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.s3),
+            ) {
+                BasicText(
+                    label.uppercase(),
+                    // The field's description already says it.
+                    Modifier.clearAndSetSemantics {},
+                    style = AtlasTypography.labelSm.copy(color = theme.onSurfaceVariant, letterSpacing = 0.08.em),
+                )
+                Box(Modifier.weight(1f)) { field() }
+            }
+        },
+    )
 }
 
 private val SheetPools = PlayerCard.entries.map(::sampleGenePool)

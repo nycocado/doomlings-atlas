@@ -42,6 +42,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -104,12 +105,13 @@ fun GameScreen(
     val cards by viewModel.cards.collectAsStateWithLifecycle()
     val library = cards.library
     val resources = LocalResources.current
+    val now = nowOnResume()
     val current = game
     GameContent(
         current?.step ?: GameStep.Match,
         viewModel::openStep,
         onBack,
-        current?.startedAt?.let { gameEyebrow(resources, it) },
+        current?.startedAt?.let { gameEyebrow(resources, it, now) },
         current?.let {
             MatchState(
                 it.players.map { player ->
@@ -163,8 +165,13 @@ fun GameContent(
     val scroll = rememberScrollState()
     val collapse = rememberHeaderCollapse(scroll.takeIf { step == GameStep.Match })
     val buttonRoom = remember { mutableIntStateOf(0) }
-    // Each step opens with the header whole.
-    LaunchedEffect(step) { collapse.expand() }
+    // Another step opens with the header whole. The same one, back from the picker or a rotation, stays as it was.
+    var opened by rememberSaveable { mutableStateOf(step) }
+    LaunchedEffect(step) {
+        if (step == opened) return@LaunchedEffect
+        opened = step
+        collapse.expand()
+    }
     Column(Modifier.fillMaxSize().background(theme.surface).nestedScroll(collapse)) {
         TitleHeader(
             stringResource(R.string.game_title),
