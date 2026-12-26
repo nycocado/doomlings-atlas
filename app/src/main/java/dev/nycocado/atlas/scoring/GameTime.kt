@@ -11,15 +11,23 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.nycocado.atlas.R
 import java.text.SimpleDateFormat
 import java.time.ZoneId
+import java.time.chrono.IsoChronology
 import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
 import java.time.format.FormatStyle
 import java.util.Date
 import kotlin.time.Clock
 import kotlin.time.Instant
 import java.time.Instant as JavaInstant
 
-// When a game started, in the device's zone and the interface language: the time alone for a game of today, the date
-// before it otherwise.
+// Marks of the text's direction, which Arabic and Hebrew patterns have between the numbers: in a line written from left to
+// right they would move the numbers around.
+private val DirectionMarks = Regex("\\p{Cf}")
+
+// When a game started, in the device's zone: the time alone for a game of today, the date before it otherwise. The formats
+// are the phone's and the words and digits the interface's, which are in two languages on a phone with none of the app's:
+// the application's resources stay in the phone's (MainActivity). English with the phone's region wouldn't do, as Android
+// has formats of it for few regions.
 private fun Context.started(
     instant: Instant,
     now: Instant,
@@ -28,18 +36,30 @@ private fun Context.started(
 ): String {
     val zone = ZoneId.systemDefault()
     val locale = resources.configuration.locales[0]
+    val phone = applicationContext.resources.configuration.locales[0]
     val started = JavaInstant.ofEpochMilli(instant.toEpochMilliseconds()).atZone(zone)
-    // Android's, as java.time doesn't know the phone's 12 or 24-hour setting. Its pattern is in the interface language, but on
-    // Android 8 it writes the digits, AM and PM in the process's default locale, which stays the phone's.
-    val android = DateFormat.getTimeFormat(this)
-    val format = if (android is SimpleDateFormat) SimpleDateFormat(android.toPattern(), locale) else android
+    // Android's, as java.time doesn't know the phone's 12 or 24-hour setting. Only its pattern, as it writes in the phone's
+    // language.
+    val clock = DateFormat.getTimeFormat(applicationContext)
+    val format =
+        if (clock is SimpleDateFormat) {
+            SimpleDateFormat(
+                clock.toPattern().replace(DirectionMarks, ""),
+                locale,
+            )
+        } else {
+            clock
+        }
     val time = format.format(Date(instant.toEpochMilliseconds()))
     return if (started.toLocalDate() ==
         JavaInstant.ofEpochMilli(now.toEpochMilliseconds()).atZone(zone).toLocalDate()
     ) {
         getString(today, time)
     } else {
-        getString(onDay, started.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale)), time)
+        val pattern =
+            DateTimeFormatterBuilder.getLocalizedDateTimePattern(FormatStyle.SHORT, null, IsoChronology.INSTANCE, phone)
+        val date = DateTimeFormatter.ofPattern(pattern.replace(DirectionMarks, ""), locale)
+        getString(onDay, started.format(date), time)
     }
 }
 
