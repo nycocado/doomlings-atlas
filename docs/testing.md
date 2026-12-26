@@ -29,6 +29,7 @@ All of them run on the JVM; none needs an emulator or device.
 
 On every PR, CI also runs what a change rarely breaks. Run it here when you touch that part:
 
+- `./gradlew assembleDebug`: the debug build, packaged.
 - `./gradlew assembleRelease lintRelease`: the release build, and Lint on it, for `app/src/release`, R8 or a dependency.
 - `python3 -m unittest discover -s .github/scripts`: the tests of the release scripts.
 - `uvx zizmor==1.31.1 .github/`: the audit of the workflows.
