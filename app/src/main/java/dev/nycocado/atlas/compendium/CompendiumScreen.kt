@@ -184,6 +184,14 @@ fun CompendiumContent(
             scope.launch { collapse.expand() }
         }
     }
+    // The list's place can be down the banner. Once the banner is gone, or not back yet in a list that is, the same place would
+    // be down the filters: the list goes to its start instead. Further down, the banner moves nothing.
+    var hadBanner by remember { mutableStateOf(true) }
+    SideEffect {
+        if (results == null) return@SideEffect
+        if (hadBanner && update == null && grid.firstVisibleItemIndex == 0) grid.requestScrollToItem(0)
+        hadBanner = update != null
+    }
     // Tapping the current destination goes back to the top of the list.
     val onCardsClick: () -> Unit = {
         scope.launch { grid.animateScrollToItem(0) }

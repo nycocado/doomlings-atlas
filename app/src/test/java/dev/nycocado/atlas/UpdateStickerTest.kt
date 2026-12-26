@@ -23,6 +23,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.robolectric.annotation.Config
+import java.io.File
 import java.util.concurrent.CountDownLatch
 import javax.inject.Inject
 
@@ -219,6 +220,29 @@ class UpdateStickerTest : UpdateBehaviorTest() {
         compose.waitUntil(5_000) { spoken() == "The download failed. Try again." }
     }
 
+    // The scoring screens say so at their bottom, in a live region of its own.
+    @Test
+    fun theGameThatIsNotSavedAndTheUpdateAreSaidApart() {
+        launchWithBanner()
+        tapInstall()
+        progress(DownloadManager.STATUS_RUNNING, 10_000_000)
+        awaitText("Downloading… 10 of 47 MB")
+        File(context.filesDir, "game.json.new").mkdirs()
+        button(R.string.dock_score).performClick()
+        button(R.string.new_game).performClick()
+        val notSaved = text(R.string.game_not_saved)
+        notSaved.assertIsDisplayed()
+
+        failDownload(0)
+        compose.waitUntil("the failure, said", 8_000) { spoken() == "The download failed. Try again." }
+
+        notSaved.assertIsDisplayed()
+        assertTrue(notSaved.fetchSemanticsNode().config.contains(SemanticsProperties.LiveRegion))
+        notSaved.performClick()
+        compose.waitForIdle()
+        notSaved.assertDoesNotExist()
+    }
+
     @Test
     fun theButtonKeepsTheFocusWhileItDownloads() {
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
@@ -360,11 +384,13 @@ class UpdateStickerTest : UpdateBehaviorTest() {
     // The app keeps a number and its unit on one line, with spaces that don't break.
     private fun said(text: String): SemanticsNodeInteraction = compose.onNodeWithText(text.withFirmSpaces())
 
-    // What the one live region on screen says.
+    // What the live region over every screen says. It has no text: other live regions do.
     private fun spoken(): String =
         compose
-            .onNode(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
-            .fetchSemanticsNode()
+            .onNode(
+                SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite) and
+                    SemanticsMatcher.keyNotDefined(SemanticsProperties.Text),
+            ).fetchSemanticsNode()
             .config
             .getOrNull(SemanticsProperties.ContentDescription)
             .orEmpty()
