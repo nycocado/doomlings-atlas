@@ -4,19 +4,23 @@ import android.view.accessibility.AccessibilityManager
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.scoring.GameStore
+import dev.nycocado.atlas.ui.theme.Shadow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -146,12 +150,51 @@ class SaveFailureTest : ScoreBehaviorTest() {
         compose.mainClock.advanceTimeBy(100)
 
         val leaving = message.getBoundsInRoot()
-        assertTrue(leaving.top > there.top && leaving.bottom < button(R.string.build_piles).getBoundsInRoot().bottom)
+        assertTrue(leaving.top > there.top && leaving.bottom < button(R.string.build_piles).getBoundsInRoot().top)
         // The message is dark on a light screen: its edge above the text, across the middle.
         val screen = compose.onRoot().captureToImage().toPixelMap()
         val y = with(compose.density) { (leaving.top + 7.dp).roundToPx() }
         val row = (screen.width / 4 until screen.width * 3 / 4).map { screen[it, y].luminance() }
         assertTrue("The message is as light as the screen: ${row.average()}", row.average() < 0.4)
+    }
+
+    // Frame by frame, as long as the message takes to come in or to leave.
+    private fun staysOver(below: SemanticsNodeInteraction) {
+        var seen = 0
+        repeat(80) {
+            compose.mainClock.advanceTimeByFrame()
+            if (compose.onAllNodesWithText(string(R.string.game_not_saved)).fetchSemanticsNodes().isNotEmpty()) {
+                seen++
+                // With its shadow.
+                val end = message.getBoundsInRoot().bottom + Shadow.sticker
+                assertTrue("Frame $it: the message ends at $end", end <= below.getBoundsInRoot().top)
+            }
+        }
+        assertTrue(seen > 5)
+    }
+
+    @Test
+    fun theMessageNeverPassesOverTheButtonNorTheDock() {
+        openScore()
+        startGame()
+        blockedSave.mkdirs()
+        button(R.string.add_player).performClick()
+        nameField.performTextInput("Ana")
+        button(R.string.gene_pool_blue).performClick()
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        button(R.string.add).performClick()
+        staysOver(button(R.string.build_piles))
+        compose.mainClock.autoAdvance = true
+
+        button(R.string.back).performClick()
+        message.assertIsDisplayed()
+        compose.mainClock.autoAdvance = false
+        message.performClick()
+        staysOver(button(R.string.dock_score))
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        message.assertDoesNotExist()
     }
 
     @Test

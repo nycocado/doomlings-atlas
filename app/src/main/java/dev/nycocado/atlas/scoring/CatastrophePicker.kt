@@ -225,19 +225,8 @@ private fun PickerCard(
                 },
         )
         if (already != null) {
-            // Over the card's top edge. One that large text makes taller grows up, clear of the name printed on the card.
-            SlotChip(
-                already,
-                Modifier
-                    .padding(start = Space.s1)
-                    .layout { measurable, constraints ->
-                        val chip = measurable.measure(constraints)
-                        val up = maxOf(CardMargin.roundToPx(), chip.height - ChipReach.roundToPx())
-                        layout(chip.width, chip.height) { chip.place(0, -up) }
-                    }
-                    // The card's description already says it.
-                    .clearAndSetSemantics {},
-            )
+            // The card's description already says it.
+            SlotChip(already, Modifier.clearAndSetSemantics {})
         }
     }
 }
@@ -247,7 +236,17 @@ private fun PickerCard(
 internal fun SlotChip(
     ordinal: String,
     modifier: Modifier = Modifier,
-) = BoxWithConstraints(modifier) {
+) = BoxWithConstraints(
+    modifier
+        // Over the card's top edge, and no further down than where the printed "CATASTROPHE" starts. One that large text
+        // makes taller goes up as far as there is room, which keeps it off the printed name.
+        .layout { measurable, constraints ->
+            val chip = measurable.measure(constraints)
+            val reach = minOf(ChipReach.toPx(), constraints.maxWidth * PRINT_START).toInt()
+            val up = (chip.height - reach).coerceAtMost(ChipRoom.roundToPx())
+            layout(chip.width, chip.height) { chip.place(0, -up) }
+        }.padding(start = Space.s1),
+) {
     val theme = AtlasTheme.colors
     val style = AtlasTypography.labelSm.copy(color = theme.onSurface)
     val sentence = stringResource(R.string.already_slot, ordinal)
@@ -271,8 +270,14 @@ internal fun SlotChip(
     }
 }
 
-// How far down the card the chip goes at most: the printed name starts just below.
-private val ChipReach = 22.dp
+// How far down the card the chip goes at most, on the widest cards.
+private val ChipReach = 13.dp
+
+// Where the printed "CATASTROPHE" starts on a tilted card, as a share of the card's width.
+private const val PRINT_START = 0.075f
+
+// The room over a card: its margin and the grid's.
+private val ChipRoom = CardMargin + Space.s3
 
 private val ChipStart = 9.dp
 private val ChipEnd = 11.dp
