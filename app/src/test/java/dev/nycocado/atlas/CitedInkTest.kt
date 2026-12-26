@@ -28,6 +28,7 @@ import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.DayColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -102,6 +103,36 @@ class CitedInkTest : AtlasBehaviorTest() {
             assertEquals("at $width", layout.getLineForOffset(heat), layout.getLineForOffset(vision))
             assertEquals("at $width", layout.getLineForOffset(heat), layout.getLineForOffset(arrow))
         }
+    }
+
+    // No card cites the same one twice in a text yet.
+    @Test
+    fun aCardCitedTwiceHasAnArrowForEachPlace() {
+        val twice = inkedCitation.copy(effects = listOf(Effect(text = "Discard Heat Vision, then play Heat Vision.")))
+        launchPastNotice().onActivity {
+            it.setContent {
+                AtlasTheme {
+                    BlockBubble(
+                        twice.face().blocks.single(),
+                        CardLanguage.English,
+                        twice,
+                        twice.colors,
+                        library,
+                    )
+                }
+            }
+        }
+
+        val text =
+            compose
+                .onNode(hasText("then play", substring = true))
+                .fetchSemanticsNode()
+                .config[SemanticsProperties.Text]
+                .single()
+        val arrows = text.getStringAnnotations(0, text.length).map { it.item }.filter { it.startsWith("arrow:") }
+
+        assertEquals(2, arrows.size)
+        assertNotEquals(arrows[0], arrows[1])
     }
 
     @Test

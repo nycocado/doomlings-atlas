@@ -385,11 +385,11 @@ private fun EffectText(
                             // nothing for TalkBack to say. It must be text of its own, as a line can still break
                             // before an inline content whose alternate text is the joiner.
                             append('\u2060')
-                            appendInlineContent(ARROW + citedCard.id, "\u2060")
+                            appendInlineContent(ARROW + from, "\u2060")
                             val nameAndArrow = from until length
                             cited += nameAndArrow
                             val ink = citedInk(citedCard, theme)
-                            citations += Citation(citedCard.id, nameAndArrow, ink, part.style.fontSize)
+                            citations += Citation(nameAndArrow, ink, part.style.fontSize)
                             addLink(
                                 LinkAnnotation.Clickable(
                                     citedCard.id,
@@ -433,7 +433,7 @@ private fun EffectText(
                 }
         } +
             citations.associate { cited ->
-                ARROW + cited.id to
+                ARROW + cited.span.first to
                     InlineTextContent(Placeholder(0.8.em, 0.8.em, PlaceholderVerticalAlign.Center)) {
                         val arrow = painterResource(R.drawable.ic_arrow_outward)
                         Spacer(
@@ -470,7 +470,6 @@ private fun EffectText(
 }
 
 private class Citation(
-    val id: String,
     // Of the name and its arrow in the text.
     val span: IntRange,
     val ink: Color,
