@@ -10,6 +10,9 @@ import dev.nycocado.atlas.card.CardLanguage
 import dev.nycocado.atlas.card.CardSource
 import dev.nycocado.atlas.card.CardsInLanguage
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -18,9 +21,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import javax.inject.Inject
 
 @HiltViewModel
@@ -50,10 +56,16 @@ class CompendiumViewModel
         private var savedOpenGroups by savedState.saved { emptySet<String>() }
         private val mutableOpenGroups = MutableStateFlow(savedOpenGroups)
 
+        // A new letter drops the filter still running for the last one.
+        @OptIn(ExperimentalCoroutinesApi::class)
         private val entries: Flow<List<CompendiumEntry>?> =
-            combine(cards, mutableFilter) { cards, filter ->
-                cards.filterCompendium(filter)?.let(cards.library::groupByName)
-            }.flowOn(filterDispatcher)
+            combine(cards, mutableFilter, ::Pair)
+                .mapLatest { (cards, filter) ->
+                    // mapLatest runs this in the coroutine that brings the next filter, until it first suspends.
+                    yield()
+                    val job = currentCoroutineContext().job
+                    cards.filterCompendium(filter) { job.ensureActive() }?.let(cards.library::groupByName)
+                }.flowOn(filterDispatcher)
 
         // Toggling a group only redoes the cells, not the filter. Keeps the last ones until the filter ends.
         val cells: StateFlow<List<GridCell>?> =

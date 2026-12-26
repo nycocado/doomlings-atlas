@@ -44,6 +44,7 @@ fun List<Card>.filterCompendium(
     translations: CardTranslations = CardTranslations(),
     language: CardLanguage = CardLanguage.English,
     texts: SearchTexts = SearchTexts(this, translations),
+    beforeEachCard: () -> Unit = {},
 ): List<Card> {
     val query = normalize(filter.query.trim()).takeIf { it.isNotEmpty() }?.let(::SearchQuery)
     return inSetsOf(filter)
@@ -54,6 +55,7 @@ fun List<Card>.filterCompendium(
                         card.colorsOrColorless.containsAll(filter.colors)
                 )
         }.mapNotNull { card ->
+            beforeEachCard()
             val match = if (query == null) Match(MatchRank.Exact) else query.match(texts.of(card), language)
             match?.let { it to card }
         }.sortedWith(
@@ -65,9 +67,11 @@ fun List<Card>.filterCompendium(
         ).map { it.second }
 }
 
-// null while the cards load.
-fun CardsInLanguage.filterCompendium(filter: CompendiumFilter): List<Card>? =
-    library.cards?.filterCompendium(filter, translations, language, searchTexts)
+// null while the cards load. beforeEachCard can stop the filter by throwing.
+fun CardsInLanguage.filterCompendium(
+    filter: CompendiumFilter,
+    beforeEachCard: () -> Unit = {},
+): List<Card>? = library.cards?.filterCompendium(filter, translations, language, searchTexts, beforeEachCard)
 
 fun List<Card>.inSetsOf(filter: CompendiumFilter): List<Card> =
     if (filter.sets.isEmpty()) this else filter { it.set in filter.sets }

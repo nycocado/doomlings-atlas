@@ -17,7 +17,9 @@ import kotlin.coroutines.CoroutineContext
 object CountingFilterDispatcher : CoroutineDispatcher(), IdlingResource {
     private val running = AtomicInteger()
 
-    override val isIdleNow get() = running.get() == 0
+    val tasks get() = running.get()
+
+    override val isIdleNow get() = tasks == 0
 
     override fun dispatch(
         context: CoroutineContext,
