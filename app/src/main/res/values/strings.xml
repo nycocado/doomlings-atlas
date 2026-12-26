@@ -165,6 +165,7 @@
     <string name="game_progress">Step %1$d of %2$d · %3$s</string>
     <string name="no_players_yet">No players yet</string>
     <string name="game_not_saved">The game isn\'t being saved. Check your device\'s free space.</string>
+    <string name="close_message">close</string>
     <string name="build_piles">Build the piles</string>
     <string name="add_player">Add player</string>
     <string name="new_player">New player</string>
@@ -184,6 +185,7 @@
     <string name="already_slot">already the %1$s</string>
     <string name="catastrophe_taken">%1$s, already the %2$s catastrophe</string>
     <string name="swap_catastrophes">swap</string>
+    <string name="move_catastrophe">move here</string>
     <string name="gene_pool_name_blue">Blue</string>
     <string name="gene_pool_name_black">Black</string>
     <string name="gene_pool_name_rainbow">Rainbow</string>

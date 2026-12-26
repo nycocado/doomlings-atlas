@@ -28,7 +28,9 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,6 +39,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -127,7 +131,7 @@ fun ScoreHomeScreen(
         onContinue = onOpenGame,
         loading = cards.loading,
         rail = dockRail,
-        message = { GameNotSaved(viewModel) },
+        message = { covered, modifier -> GameNotSaved(viewModel, covered, modifier) },
     )
 }
 
@@ -147,12 +151,13 @@ fun ScoreHomeContent(
     confirmingAtStart: Boolean = false,
     // null decides by the screen's own width, as the compendium does alone.
     rail: Boolean? = null,
-    // Over the page, clear of the dock.
-    message: @Composable () -> Unit = {},
+    // Over the page, clear of the dock with the modifier it gets.
+    message: @Composable (covered: Boolean, modifier: Modifier) -> Unit = { _, _ -> },
 ) {
     val theme = AtlasTheme.colors
     var confirming by rememberSaveable { mutableStateOf(confirmingAtStart) }
     val scroll = rememberScrollState()
+    var messageRoom by remember { mutableIntStateOf(0) }
     val collapse = rememberHeaderCollapse(scroll)
     BoxWithConstraints(Modifier.fillMaxSize().background(theme.surface)) {
         val rail = rail ?: (maxWidth >= RailMinWidth)
@@ -198,16 +203,19 @@ fun ScoreHomeContent(
                                 Summary(summary, onContinue) { confirming = true }
                             }
                         }
+                        // The page's end scrolls clear of the message while it shows.
+                        Spacer(Modifier.layout { _, _ -> layout(0, messageRoom) {} })
                     }
-                    Box(
-                        Modifier.align(Alignment.BottomCenter).then(
+                    Box(Modifier.align(Alignment.BottomCenter).onSizeChanged { messageRoom = it.height }) {
+                        message(
+                            confirming,
                             if (rail) {
                                 Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = Space.s4)
                             } else {
                                 Modifier
                             },
-                        ),
-                    ) { message() }
+                        )
+                    }
                 }
             }
             if (!rail) {
@@ -565,7 +573,7 @@ internal fun ScoreHomeNotSavedPreview() =
                 {},
                 {},
                 {},
-                message = { MessageSticker(stringResource(R.string.game_not_saved)) },
+                message = { _, modifier -> MessageSticker(stringResource(R.string.game_not_saved), {}, modifier) },
             )
         }
     }

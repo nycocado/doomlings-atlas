@@ -138,7 +138,7 @@ fun GameScreen(
         },
         MatchActions(viewModel::addPlayer, viewModel::editPlayer, viewModel::removePlayer, onPickCatastrophe),
         loading = cards.loading,
-        message = { GameNotSaved(viewModel) },
+        message = { covered, modifier -> GameNotSaved(viewModel, covered, modifier) },
     )
 }
 
@@ -171,8 +171,8 @@ fun GameContent(
     actions: MatchActions,
     // The cards are loading: nothing shows until they can name the game's cards.
     loading: Boolean = false,
-    // Over the screen, clear of what is at its bottom.
-    message: @Composable () -> Unit = {},
+    // Over the screen, clear of what is at its bottom with the modifier it gets.
+    message: @Composable (covered: Boolean, modifier: Modifier) -> Unit = { _, _ -> },
 ) {
     val theme = AtlasTheme.colors
     // null with the sheet closed.
@@ -220,15 +220,16 @@ fun GameContent(
                         }
                     }
                 }
-                Box(
-                    Modifier.align(Alignment.BottomCenter).then(
+                Box(Modifier.align(Alignment.BottomCenter)) {
+                    message(
+                        editing != null,
                         if (step == GameStep.Match) {
                             Modifier.offset { IntOffset(0, -buttonRoom.intValue - Space.s2.roundToPx()) }
                         } else {
                             Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = Space.s4)
                         },
-                    ),
-                ) { message() }
+                    )
+                }
             }
         }
     }
@@ -530,7 +531,7 @@ internal fun GameNotSavedPreview() =
                 "Today's game · 2:32 PM",
                 SampleMatch,
                 NoActions,
-                message = { MessageSticker(stringResource(R.string.game_not_saved)) },
+                message = { _, modifier -> MessageSticker(stringResource(R.string.game_not_saved), {}, modifier) },
             )
         }
     }

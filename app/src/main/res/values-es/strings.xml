@@ -150,6 +150,7 @@
     <string name="game_progress">Paso %1$d de %2$d · %3$s</string>
     <string name="no_players_yet">Todavía no hay jugadores</string>
     <string name="game_not_saved">La partida no se está guardando. Revisa si queda espacio libre.</string>
+    <string name="close_message">cerrar</string>
     <string name="build_piles">Armar las pilas</string>
     <string name="add_player">Añadir</string>
     <string name="new_player">Nuevo jugador</string>
@@ -169,6 +170,7 @@
     <string name="already_slot">ya es la %1$s</string>
     <string name="catastrophe_taken">%1$s, ya es la %2$s catastrophe</string>
     <string name="swap_catastrophes">intercambiar</string>
+    <string name="move_catastrophe">mover aquí</string>
     <string name="gene_pool_name_blue">Azul</string>
     <string name="gene_pool_name_black">Negro</string>
     <string name="gene_pool_name_rainbow">Arcoíris</string>

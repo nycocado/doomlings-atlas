@@ -1,14 +1,20 @@
 package dev.nycocado.atlas
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.scoring.GameStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.NavigationBarSide
 
 // What the player sees of a game that can't be saved, or read back.
@@ -97,6 +103,77 @@ class SaveFailureTest : ScoreBehaviorTest() {
         button(R.string.continue_game).performClick()
         compose.waitForIdle()
         message.assertDoesNotExist()
+    }
+
+    @Test
+    fun aTapOnTheMessageOnlyClosesItAndItCountsAsTold() {
+        val scenario = openScore()
+        startGame()
+        pickCatastrophe(1, "Ice Age")
+        blockedSave.mkdirs()
+        addPlayer("Ana", R.string.gene_pool_blue)
+
+        message.performTouchInput { click() }
+        compose.waitForIdle()
+
+        message.assertDoesNotExist()
+        // Neither the picker nor a sheet opened from what was under it.
+        nameField.assertDoesNotExist()
+        button(R.string.step_match).assertIsSelected()
+        pressBack(scenario)
+        text(R.string.game_in_progress).assertIsDisplayed()
+        message.assertDoesNotExist()
+    }
+
+    @Test
+    fun aMessageBehindASheetWaitsUntilItCloses() {
+        val scenario = openScore()
+        startGame()
+        blockedSave.mkdirs()
+        addPlayer("Ana", R.string.gene_pool_blue)
+        message.assertIsDisplayed()
+
+        token("Ana").performClick()
+        compose.waitForIdle()
+        waitForTheMessageToLeave()
+        pressBack(scenario)
+
+        message.assertIsDisplayed()
+        waitForTheMessageToLeave()
+    }
+
+    @Test
+    fun aMessageBehindAQuestionWaitsUntilItIsAnswered() {
+        openScore()
+        startGame()
+        blockedSave.mkdirs()
+        addPlayer("Ana", R.string.gene_pool_blue)
+        button(R.string.back).performClick()
+        message.assertIsDisplayed()
+
+        button(R.string.end_game).performClick()
+        compose.waitForIdle()
+        waitForTheMessageToLeave()
+        text(R.string.cancel).performClick()
+
+        message.assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h560dp-xxhdpi")
+    fun theScoreTabsPageEndsClearOfTheMessage() {
+        openScore()
+        button(R.string.new_game).performScrollTo()
+        startGame()
+        blockedSave.mkdirs()
+        addPlayer("Ana", R.string.gene_pool_blue)
+        button(R.string.back).performClick()
+        message.assertIsDisplayed()
+
+        compose.onNode(scrollingList).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }
+
+        val end = button(R.string.end_game).getBoundsInRoot()
+        assertTrue(end.bottom < message.getBoundsInRoot().top)
     }
 
     @Test
