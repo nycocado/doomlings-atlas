@@ -235,7 +235,8 @@ class StatusBarTest : AtlasBehaviorTest() {
             button(R.string.back).requestFocus().assertIsFocused()
             compose.waitForIdle()
 
-            button(R.string.back).assertClearOfTheBar(scenario)
+            // The ring reaches 6dp past the control.
+            button(R.string.back).assertClearOfTheBar(scenario, ring = 12)
         } finally {
             InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
         }
@@ -269,8 +270,11 @@ class StatusBarTest : AtlasBehaviorTest() {
         back.assertClearOfTheBar(scenario)
     }
 
-    private fun SemanticsNodeInteraction.assertClearOfTheBar(scenario: ActivityScenario<MainActivity>) {
-        val top = fetchSemanticsNode().positionInWindow.y
+    private fun SemanticsNodeInteraction.assertClearOfTheBar(
+        scenario: ActivityScenario<MainActivity>,
+        ring: Int = 0,
+    ) {
+        val top = fetchSemanticsNode().positionInWindow.y - ring
         assertTrue("$top", top >= barHeight(scenario))
         assertIsDisplayed()
     }

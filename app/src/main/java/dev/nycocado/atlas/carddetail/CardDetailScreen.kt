@@ -119,6 +119,7 @@ import dev.nycocado.atlas.ui.component.shownName
 import dev.nycocado.atlas.ui.component.signed
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.FocusRingReach
 import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
@@ -166,7 +167,8 @@ fun CardDetailScreen(
     val languages = (card as? NamedCard)?.let { translations.languages(it) }.orEmpty()
     val language = chosen.takeIf { it in languages } ?: CardLanguage.English
     val edge = statusBarEdge(layout)
-    CompositionLocalProvider(LocalBringIntoViewSpec provides remember(edge) { IntoViewBelow(edge) }) {
+    val ring = with(LocalDensity.current) { FocusRingReach.roundToPx() }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides remember(edge, ring) { IntoViewBelow(edge, ring) }) {
         CardDetailContent(
             card = card,
             tilt = tilt,
@@ -334,15 +336,17 @@ private fun statusBarEdge(layout: ListDetailLayout) =
         WindowInsets.statusBars.getTop(this) + if (layout.cardOwnsStatusBar) 0 else Stroke.sticker.roundToPx()
     }
 
-// A keyboard's focus going back up the page brings its control under the status bar's strip, and not behind it.
+// A keyboard's focus going back up the page brings its control, with the focus ring around it, below the
+// status bar's strip and not behind it.
 private class IntoViewBelow(
     private val edge: Int,
+    private val ring: Int,
 ) : BringIntoViewSpec {
     override fun calculateScrollDistance(
         offset: Float,
         size: Float,
         containerSize: Float,
-    ) = super.calculateScrollDistance(offset - edge, size, containerSize - edge)
+    ) = super.calculateScrollDistance(offset - ring - edge, size + 2 * ring, containerSize - edge)
 }
 
 // The same for TalkBack, which doesn't ask the BringIntoViewSpec: it scrolls to where the page is cut. The page goes on

@@ -105,6 +105,7 @@ fun AboutContent(
     val list = rememberLazyListState(if (scrolledAtStart) 1 else 0)
     val collapse = rememberHeaderCollapse(list, loaded = licenses != null, if (scrolledAtStart) 1f else 0f)
     val scope = rememberCoroutineScope()
+    val navigationBar = WindowInsets.navigationBars.getBottom(LocalDensity.current)
     val items = remember(licenses, open) { licenses?.items(open).orEmpty() }
     val toggle = { id: String ->
         val wasAtTop = list.atTop
@@ -114,8 +115,9 @@ fun AboutContent(
         scope.launch {
             // The list is measured with its new items by the end of the frame.
             withFrameNanos {}
-            // Too little was left above the row to fill the room the closed header gave.
-            if (!wasAtTop && list.atTop) collapse.expand()
+            // Too little was left above the row to fill the room the closed header gave. It opens unless that would push the
+            // row out below.
+            if (!wasAtTop && list.atTop && list.showsAbove(id, collapse.given + navigationBar)) collapse.expand()
         }
     }
     // The list comes back to a place down the licenses. Without them it would be measured short and lose it.
@@ -220,6 +222,15 @@ private fun LazyListState.keepRowInPlace(
     requestScrollToItem(1 + after.indexOfFirst { it.key == id }, -(row?.offset ?: 0).coerceAtLeast(0))
 }
 
+// Whether the whole row would still show with that much less room at the bottom.
+private fun LazyListState.showsAbove(
+    id: String,
+    lost: Int,
+): Boolean {
+    val row = layoutInfo.visibleItemsInfo.find { it.key == id } ?: return false
+    return row.offset + row.size <= layoutInfo.viewportEndOffset - lost
+}
+
 @Composable
 private fun SectionTitle(
     @StringRes title: Int,
@@ -284,8 +295,8 @@ private fun LicenseParagraph(
         BasicText(
             item.text,
             // A tap closes the license without the way back up to its row. Not clickable, which would make each paragraph one
-            // more button for TalkBack and the keyboard.
-            Modifier.pointerInput(Unit) { detectTapGestures { tapped() } }.fillMaxWidth().padding(
+            // more button for TalkBack and the keyboard. A finger that rests on the text isn't a tap.
+            Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = {}) { tapped() } }.fillMaxWidth().padding(
                 start = Space.s4,
                 end = Space.s4,
                 bottom = if (item.last) Space.s3 else blankLine,

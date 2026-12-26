@@ -83,7 +83,7 @@ internal class HeaderCollapse(
     // The height each part that collapses gives to the content, written as the header is laid out, before the content.
     private var titleGives by mutableIntStateOf(0)
     private var bandGives by mutableIntStateOf(0)
-    private val given get() = titleGives + bandGives
+    internal val given get() = titleGives + bandGives
 
     private var pageHeight by mutableIntStateOf(0)
 
