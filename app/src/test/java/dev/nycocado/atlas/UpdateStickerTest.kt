@@ -71,6 +71,31 @@ class UpdateStickerTest : UpdateBehaviorTest() {
     }
 
     @Test
+    fun atItsEndTheDownloadHasAsMuchAsItsSize() {
+        FakeLatestRelease.body = releaseJson("1.2.0", sha256 = ABC_SHA256, size = 47_600_000)
+        launchWithBanner()
+
+        tapInstall()
+        progress(DownloadManager.STATUS_RUNNING, 47_600_000, total = 47_600_000)
+
+        awaitText("Downloading… 48 of 48 MB")
+    }
+
+    // Android's own text of a size takes its digits from the process's default locale on some versions up to 13.
+    @Test
+    @Config(sdk = [26, 33])
+    fun onAnOlderArabicPhoneTheSizesAreInEnglish() {
+        phoneLanguages("ar-EG")
+        launchWithBanner()
+        said("Download and install · 47 MB").assertIsDisplayed()
+
+        tapInstall()
+        progress(DownloadManager.STATUS_RUNNING, 23_400_000)
+
+        awaitText("Downloading… 23 of 47 MB")
+    }
+
+    @Test
     @Config(qualifiers = "+pt")
     fun thePortugueseButtonSaysItInPortuguese() {
         launchWithBanner()
@@ -375,8 +400,9 @@ class UpdateStickerTest : UpdateBehaviorTest() {
     private fun progress(
         status: Int,
         bytes: Long,
+        total: Long = APK_SIZE,
     ) = awaitDownload(0).let {
-        it.totalSize = APK_SIZE
+        it.totalSize = total
         it.bytesSoFar = bytes
         it.status = status
     }

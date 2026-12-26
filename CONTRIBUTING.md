@@ -35,6 +35,7 @@ Doomlings LLC gave permission for this app (2026-10-15) under the fan art terms 
 
 - Portuguese and Spanish are reviewed by the maintainer.
 - Other languages are welcome as community contributions, ideally with a second native speaker reviewing.
+- A new language for the interface takes a `strings.xml` in its own `res/values-<language>` folder, with its code as `interface_language`, and the same code in `localeFilters` (`app/build.gradle.kts`), or the app is built without it.
 - If Doomlings releases an official translation, its terminology wins.
 - Only the card types and game-structure names (Trait, Age, Catastrophe, Gene Pool, The Birth of Life, Meaning of Life, Trinket, Treasure, Merchant) and the coined names (Doomling, Dinoling, Techling, Mythling, Deepling, Moonling, Glitterling, and their plurals) stay in English ([GLOSSARY.md](GLOSSARY.md)). What a card identifies by an icon, a banner or a plain word (subspecies, keywords, effect icons, rule verbs) is translated with the glossary's word: the icon carries the recognition, and the printed text is one tap away.
 - A card's own name is translated, but a card name cited in a card's text, including the card citing itself, stays exactly as printed in English, so the player finds the physical card. In the card detail, another card's name opens that card.

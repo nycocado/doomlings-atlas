@@ -1,7 +1,9 @@
 package dev.nycocado.atlas.update
 
 import android.content.Context
-import android.text.format.Formatter
+import android.icu.text.MeasureFormat
+import android.icu.util.Measure
+import android.icu.util.MeasureUnit
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -58,6 +60,7 @@ import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.sticker
 import kotlinx.coroutines.delay
 import java.text.NumberFormat
+import android.icu.text.NumberFormat as IcuNumberFormat
 
 // From the border to the button that hides the sticker.
 private val DismissEnd = 2.dp
@@ -324,17 +327,24 @@ private fun progressText(
 
         else -> {
             val locale = context.resources.configuration.locales[0]
-            val megabytes = NumberFormat.getIntegerInstance(locale).format(download.downloaded / 1_000_000)
+            val megabytes = NumberFormat.getIntegerInstance(locale).format(download.downloaded / 1_000_000.0)
             stringResource(R.string.update_progress, megabytes, sizeText(context, total))
         }
     }
 }
 
-// As the language writes it ("47 MB"), its number and unit never on two lines.
+// As the language writes it ("47 MB"), its number and unit never on two lines. Not with Android's Formatter, which takes
+// the digits from the process's default locale on Android 8.0 and 9 to 13.
 private fun sizeText(
     context: Context,
     bytes: Long,
-) = Formatter.formatShortFileSize(context, bytes).replace(' ', '\u00A0')
+): String {
+    val locale = context.resources.configuration.locales[0]
+    return MeasureFormat
+        .getInstance(locale, MeasureFormat.FormatWidth.SHORT, IcuNumberFormat.getIntegerInstance(locale))
+        .format(Measure(bytes / 1_000_000.0, MeasureUnit.MEGABYTE))
+        .replace(' ', '\u00A0')
+}
 
 internal val SampleUpdate =
     AppUpdate(
