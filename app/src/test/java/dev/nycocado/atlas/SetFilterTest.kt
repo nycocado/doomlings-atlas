@@ -1,6 +1,7 @@
 package dev.nycocado.atlas
 
 import androidx.activity.compose.setContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getBoundsInRoot
@@ -8,6 +9,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.card.CardSet
 import dev.nycocado.atlas.compendium.SetsSheet
@@ -105,5 +107,30 @@ class SetFilterTest : AtlasBehaviorTest() {
         card("Adorable").performClick()
 
         compose.onNodeWithText(TEST_EXPANSION_SET).assertIsDisplayed()
+    }
+
+    @Test
+    fun aFlungSheetGoesOnAtTheFingersSpeed() {
+        launchPastNotice()
+        text(R.string.sets_filter).performClick()
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        val handle = button(R.string.close_sets)
+        val step = 40f
+
+        handle.performTouchInput {
+            down(center)
+            repeat(6) { moveBy(Offset(0f, step), delayMillis = 16) }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        val lifted = handle.fetchSemanticsNode().positionInRoot.y
+        handle.performTouchInput { up() }
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+
+        val moved = handle.fetchSemanticsNode().positionInRoot.y - lifted
+        assertTrue("moved $moved px in three frames, the finger $step in each", moved > 2 * step)
+        // Out of sight, it is gone: it doesn't stay over the list taking its taps.
+        compose.mainClock.advanceTimeBy(256)
+        handle.assertDoesNotExist()
     }
 }
