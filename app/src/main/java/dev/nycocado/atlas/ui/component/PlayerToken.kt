@@ -295,7 +295,7 @@ internal fun TokenName(
     val oneLine =
         widest(listOf(name), if (oneWord) small.copy(fontSize = least) else small) <= constraints.maxWidth + 1
     val parts = name.split(' ').flatMap { it.afterHyphens() }
-    val fits = small.shrunk(constraints.maxWidth / widest(parts, small))
+    val fits = small.fitting(parts, constraints.maxWidth)
     val atHyphens = !oneLine && '-' in name && fits.fontSize.value >= least.value
     val sizes =
         if (oneLine) {

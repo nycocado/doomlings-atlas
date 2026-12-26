@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -33,6 +34,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.annotation.Config
 import javax.inject.Inject
+import kotlin.math.abs
 
 // Cards: far more than the screen holds, and what fits an 840dp screen only without the banner.
 private const val MANY = 40
@@ -46,6 +48,7 @@ class BannerOverTheListTest : UpdateBehaviorTest() {
 
     private var update by mutableStateOf<AppUpdate?>(null)
     private var updateState by mutableStateOf<UpdateState>(UpdateState.Idle)
+    private var results by mutableStateOf<SearchResults?>(null)
     private var shown by mutableStateOf(true)
 
     @Test
@@ -145,6 +148,112 @@ class BannerOverTheListTest : UpdateBehaviorTest() {
         title.assertIsNotDisplayed()
     }
 
+    // Layout changes happen at once: a card that slid would pass over the filters.
+    @Test
+    fun theCardsMoveTogetherWithTheFiltersAsTheBannerArrives() {
+        show(MANY)
+
+        assertMovesAtOnce { update = SampleUpdate }
+    }
+
+    @Test
+    fun theCardsMoveTogetherWithTheFiltersAsTheBannerLeaves() {
+        update = SampleUpdate
+        show(MANY)
+
+        assertMovesAtOnce { update = null }
+    }
+
+    @Test
+    fun theCardsMoveTogetherWithTheFiltersAsABannerUnderAHalfClosedHeaderLeaves() = assertLeavesAtOnceAfter(-30)
+
+    @Test
+    fun theCardsMoveTogetherWithTheFiltersAsABannerPartlyOutOfSightLeaves() = assertLeavesAtOnceAfter(-80)
+
+    private fun assertLeavesAtOnceAfter(drag: Int) {
+        update = SampleUpdate
+        show(MANY)
+        drag(drag)
+
+        assertMovesAtOnce { update = null }
+    }
+
+    // As when another letter in the search finds the same cards.
+    @Test
+    fun theCardsMoveTogetherWithTheFiltersAfterAResultWithTheSameCards() {
+        show(MANY)
+        results = traits(0..<MANY).copy(filter = CompendiumFilter(query = "Trait"))
+        compose.waitForIdle()
+
+        assertMovesAtOnce { update = SampleUpdate }
+    }
+
+    @Test
+    fun theCardsMoveTogetherWithTheFiltersAsTheRedLineComes() {
+        update = SampleUpdate
+        show(MANY)
+
+        assertMovesAtOnce { updateState = UpdateState.Failed }
+    }
+
+    // What the filters and the groups change is still seen to move.
+    @Test
+    fun theCardsSlideWhenWhatIsListedChanges() {
+        update = SampleUpdate
+        show(MANY)
+        val from = cardPlaces().getValue(cardPlaces().keys.first { it.startsWith("Trait 1,") })
+
+        compose.mainClock.autoAdvance = false
+        results = traits(1..MANY)
+        val places =
+            eachFrame {
+                cardPlaces()
+                    .entries
+                    .first { it.key.startsWith("Trait 1,") }
+                    .value.topLeft
+            }
+
+        assertTrue("$from: $places", places.distinct().size > 5)
+    }
+
+    @Test
+    fun theCardsMoveTogetherWithTheFiltersAFrameAfterAFilterChanged() {
+        show(MANY)
+
+        assertMovesAtOnce {
+            results = traits(0..MANY)
+            // Or both would land in the same frame.
+            Snapshot.sendApplyNotifications()
+            compose.mainClock.advanceTimeByFrame()
+            update = SampleUpdate
+        }
+    }
+
+    private fun assertMovesAtOnce(change: () -> Unit) {
+        val before = filtersInTheList()
+        val gap = firstCardTop() - filtersInTheList()
+        compose.mainClock.autoAdvance = false
+
+        change()
+        val frames = eachFrame { filtersInTheList() to firstCardTop() - filtersInTheList() }
+
+        assertTrue("The filters move: $frames", frames.last().first != before)
+        assertTrue("$gap: $frames", frames.all { (_, now) -> abs(now - gap) < 1f })
+    }
+
+    private fun firstCardTop() =
+        compose
+            .onNode(cardNamed("Trait 0"))
+            .fetchSemanticsNode()
+            .positionInRoot.y - listTop()
+
+    // For longer than any motion of the app.
+    private fun <T> eachFrame(look: () -> T): List<T> =
+        List(40) {
+            compose.mainClock.advanceTimeByFrame()
+            look()
+        }
+
     private fun dismiss() {
         button(R.string.update_dismiss).performClick()
         compose.waitForIdle()
@@ -152,8 +261,7 @@ class BannerOverTheListTest : UpdateBehaviorTest() {
 
     // The compendium alone, with a list as long as the test needs, that leaves the screen and comes back.
     private fun show(count: Int) {
-        val cards = List(count) { CompendiumEntry.Single(FishCollector.copy(id = "trait-$it", name = "Trait $it")) }
-        val results = SearchResults(CompendiumFilter(), cards.toGridCells(emptySet()))
+        results = traits(0..<count)
         launchPastNotice().onActivity {
             it.setContent {
                 val holder = rememberSaveableStateHolder()
@@ -178,6 +286,14 @@ class BannerOverTheListTest : UpdateBehaviorTest() {
         }
         compose.waitForIdle()
     }
+
+    private fun traits(numbers: IntRange) =
+        SearchResults(
+            CompendiumFilter(),
+            numbers
+                .map { CompendiumEntry.Single(FishCollector.copy(id = "trait-$it", name = "Trait $it")) }
+                .toGridCells(emptySet()),
+        )
 
     // Lifting still, so nothing flings.
     private fun drag(dp: Int) {

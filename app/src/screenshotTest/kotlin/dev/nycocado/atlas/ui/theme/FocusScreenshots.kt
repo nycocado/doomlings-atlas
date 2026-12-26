@@ -275,8 +275,8 @@ fun RemovePlayerFocusedScreenshot() = Tabbed(7) { PlayerFormEditPreview() }
 fun NoticeTextFocusedScreenshot() = Tabbed(2) { NoticePreview() }
 
 @PreviewTest
-@Preview(name = "Light", device = "spec:width=640dp,height=220dp,dpi=240", fontScale = 2f)
-@Preview(name = "Dark", device = "spec:width=640dp,height=220dp,dpi=240", fontScale = 2f, uiMode = UI_MODE_NIGHT_YES)
+@Preview(name = "Light", device = "spec:width=360dp,height=320dp,dpi=240", fontScale = 2f)
+@Preview(name = "Dark", device = "spec:width=360dp,height=320dp,dpi=240", fontScale = 2f, uiMode = UI_MODE_NIGHT_YES)
 @Composable
 fun QuestionTextFocusedScreenshot() = Tabbed(3) { ConfirmQuestionPreview() }
 

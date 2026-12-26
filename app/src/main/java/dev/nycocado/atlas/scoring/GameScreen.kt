@@ -150,7 +150,7 @@ fun GameScreen(
         MatchActions(viewModel::addPlayer, viewModel::editPlayer, viewModel::removePlayer, onPickCatastrophe),
         loading = cards.loading,
         inUse = inUse,
-        message = { covered, modifier -> GameNotSaved(viewModel, covered, modifier) },
+        message = { covered, short, modifier -> GameNotSaved(viewModel, covered, short, modifier) },
     )
 }
 
@@ -185,7 +185,7 @@ fun GameContent(
     loading: Boolean = false,
     inUse: () -> Boolean = { true },
     // Over the screen, clear of what is at its bottom with the modifier it gets.
-    message: @Composable (covered: Boolean, modifier: Modifier) -> Unit = { _, _ -> },
+    message: @Composable (covered: Boolean, short: Boolean, modifier: Modifier) -> Unit = { _, _, _ -> },
     // Of the Match step.
     scroll: ScrollState = rememberScrollState(),
 ) {
@@ -261,6 +261,7 @@ fun GameContent(
                 ) {
                     message(
                         sheetShows,
+                        short,
                         if (overButton) {
                             Modifier
                         } else {
@@ -624,7 +625,9 @@ internal fun GameNotSavedPreview() =
                 stringResource(R.string.game_today, sampleTime()),
                 SampleMatch,
                 NoActions,
-                message = { _, modifier -> MessageSticker(stringResource(R.string.game_not_saved), {}, modifier) },
+                message = { _, short, modifier ->
+                    MessageSticker(stringResource(R.string.game_not_saved), {}, short, modifier)
+                },
             )
         }
     }

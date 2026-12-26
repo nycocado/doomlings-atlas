@@ -367,3 +367,21 @@ internal fun ScorePartsPreview() =
             InfoLine("The count covers the Classic set.")
         }
     }
+
+@PreviewLightDark
+@Composable
+internal fun DiscNumberPreview() =
+    AtlasTheme {
+        val theme = AtlasTheme.colors
+        Row(
+            Modifier.background(theme.surface).padding(Space.s4),
+            horizontalArrangement = Arrangement.spacedBy(Space.s2),
+        ) {
+            listOf(theme.primary to theme.onPrimary, theme.highlight to theme.onHighlight).forEachIndexed {
+                i,
+                (disc, ink),
+                ->
+                Box(Modifier.size(30.dp).background(disc, CircleShape), Alignment.Center) { DiscNumber(i + 1, ink) }
+            }
+        }
+    }

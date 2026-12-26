@@ -10,6 +10,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -70,9 +72,8 @@ internal fun AnnotatedString.within(sentence: String): AnnotatedString {
     }
 }
 
-// A name with its words whole. Only one wider than the line breaks, with a hyphen: Android, once it can hyphenate, also
-// breaks words that fit, to fill the line before. A word with a hyphen of its own breaks there alone, and shrinks until
-// its parts fit.
+// A name with its words whole. Only one wider than the line breaks, with a hyphen. A word with a hyphen of its own breaks
+// there alone, and shrinks until its parts fit.
 @Composable
 internal fun NameText(
     name: AnnotatedString,
@@ -81,17 +82,17 @@ internal fun NameText(
 ) = BoxWithConstraints(modifier, propagateMinConstraints = true) {
     val room = constraints.maxWidth
     val broken = name.text.split(' ').filter { widest(listOf(it), style) > room }
-    val atHyphens = broken.any { '-' in it }
-    val fits =
-        when {
-            broken.isEmpty() -> style
-            atHyphens -> style.shrunk(room / widest(broken.flatMap { it.afterHyphens() }, style))
-            else -> style.shrunk(room / with(LocalDensity.current) { style.fontSize.toPx() * SYLLABLE_EMS })
-        }
-    when {
-        broken.isEmpty() -> BasicText(name, style = fits)
-        atHyphens -> BasicText(name.breakingAfterHyphens(), style = fits)
-        else -> BasicText(name, style = fits.copy(hyphens = Hyphens.Auto))
+    if (broken.isEmpty()) {
+        BasicText(name, style = style)
+        return@BoxWithConstraints
+    }
+    if (broken.any { '-' in it }) {
+        val fits = style.fitting(broken.flatMap { it.afterHyphens() }, room)
+        // What breaks the line is only for the eyes: TalkBack gets the name itself.
+        BasicText(name.breakingAfterHyphens(), Modifier.semantics { text = name }, fits)
+    } else {
+        val fits = style.shrunk(room / with(LocalDensity.current) { style.fontSize.toPx() * SYLLABLE_EMS })
+        BasicText(name, style = fits.copy(hyphens = Hyphens.Auto))
     }
 }
 
@@ -122,8 +123,18 @@ internal fun WholeWordsText(
     style: TextStyle,
     modifier: Modifier = Modifier,
 ) = BoxWithConstraints(modifier, propagateMinConstraints = true) {
-    val widest = widest(text.split(' '), style)
-    BasicText(text, style = style.shrunk(constraints.maxWidth / widest))
+    BasicText(text, style = style.fitting(text.split(' '), constraints.maxWidth))
+}
+
+// As large as it fits the words, each whole, up to its own size. Measured twice: glyphs round to whole pixels, so a text
+// shrunk by its share can still be a pixel too wide.
+@Composable
+internal fun TextStyle.fitting(
+    words: List<String>,
+    room: Int,
+): TextStyle {
+    val shrunk = shrunk(room / widest(words, this))
+    return if (shrunk == this) this else shrunk.shrunk(room / widest(words, shrunk))
 }
 
 // In pixels, a pixel more for the rounding of a shrunk text.
@@ -137,7 +148,7 @@ internal fun widest(
 }
 
 @Composable
-internal fun TextStyle.shrunk(by: Float): TextStyle {
+private fun TextStyle.shrunk(by: Float): TextStyle {
     if (by >= 1f) return this
     // Through pixels: large text grows less than small text, so a share of the sp isn't that share of the width.
     return with(LocalDensity.current) {
@@ -159,11 +170,31 @@ internal val minLabelSize: TextUnit
 internal fun NameTextPreview() =
     AtlasTheme {
         Column(Modifier.background(AtlasTheme.colors.surface).padding(Space.s4)) {
-            listOf("Random Fertilization", "Countershading", "Hyper-Intelligence").forEach {
+            listOf(
+                "Random Fertilization",
+                "Countershading",
+                "Hyper-Intelligence",
+                "Bioengineered Plague",
+            ).forEach {
                 NameText(
                     tagged(it, CardLanguage.English),
                     AtlasTypography.titleMd.copy(color = AtlasTheme.colors.onSurface),
                     Modifier.width(100.dp),
+                )
+            }
+        }
+    }
+
+@PreviewLightDark
+@Composable
+internal fun WholeWordsTextPreview() =
+    AtlasTheme {
+        Column(Modifier.background(AtlasTheme.colors.surface).padding(Space.s4)) {
+            listOf(240.dp, 100.dp).forEach {
+                WholeWordsText(
+                    stringResource(R.string.app_name),
+                    AtlasTypography.headline.copy(color = AtlasTheme.colors.onSurface),
+                    Modifier.width(it),
                 )
             }
         }

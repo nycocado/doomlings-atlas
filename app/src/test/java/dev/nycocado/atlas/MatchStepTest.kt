@@ -480,7 +480,7 @@ class MatchStepTest : ScoreBehaviorTest() {
             it.setContent {
                 AtlasTheme {
                     val match = MatchState(players, listOf(null, null, null), emptyList(), emptyList())
-                    GameContent(GameStep.Match, {}, {}, null, match, NoActions, message = { c, _ -> covered = c })
+                    GameContent(GameStep.Match, {}, {}, null, match, NoActions, message = { c, _, _ -> covered = c })
                 }
             }
         }
