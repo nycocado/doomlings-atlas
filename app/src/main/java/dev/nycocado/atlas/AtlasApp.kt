@@ -188,7 +188,7 @@ fun AtlasApp(flags: FeatureFlags) {
                 transitionSpec = { crossfade() },
                 popTransitionSpec = { crossfade() },
                 // The predictive one stays the library's: the finger drives it, and the app's easing barely moves the screen
-                // in the first part of a swipe. It is over within 350ms too.
+                // in the first part of a swipe.
                 sceneStrategies = listOf(listDetail),
                 entryProvider =
                     entryProvider {

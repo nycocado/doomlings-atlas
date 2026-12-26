@@ -1,7 +1,5 @@
 package dev.nycocado.atlas.ui.component
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -61,23 +59,13 @@ fun AtlasSheet(
     }
 }
 
-private object SheetMotion : MotionScheme {
-    // How the sheet settles when a drag is let go, and how it opens: a spring, as an easing would drop the finger's speed.
-    // It counts as settled a pixel away. The default is a hundredth of one, and the sheet would take every tap for 300ms
-    // after it is out of sight. The sheet asks for this spec only as a Float, in pixels.
-    @Suppress("UNCHECKED_CAST")
-    override fun <T> defaultSpatialSpec() =
-        spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow, visibilityThreshold = 1f as T)
-
-    override fun <T> fastSpatialSpec() = Motion.spec<T>()
-
-    override fun <T> slowSpatialSpec() = Motion.spec<T>()
-
+// The app's motion for closing and for the scrim. The spring stays Material's own, as it opens the sheet and settles it
+// when a drag is let go: an easing would drop the finger's speed, and a softer spring keeps the sheet's window over the
+// list, taking its taps, after the sheet is out of sight.
+private object SheetMotion : MotionScheme by MotionScheme.standard() {
     override fun <T> defaultEffectsSpec() = Motion.spec<T>()
 
     override fun <T> fastEffectsSpec() = Motion.spec<T>()
-
-    override fun <T> slowEffectsSpec() = Motion.spec<T>()
 }
 
 @Composable

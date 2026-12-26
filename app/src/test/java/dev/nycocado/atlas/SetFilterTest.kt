@@ -130,7 +130,7 @@ class SetFilterTest : AtlasBehaviorTest() {
         val moved = handle.fetchSemanticsNode().positionInRoot.y - lifted
         assertTrue("moved $moved px in three frames, the finger $step in each", moved > 2 * step)
         // Out of sight, it is gone: it doesn't stay over the list taking its taps.
-        compose.mainClock.advanceTimeBy(420)
+        compose.mainClock.advanceTimeBy(256)
         handle.assertDoesNotExist()
     }
 }
