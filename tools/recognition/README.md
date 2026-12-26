@@ -430,7 +430,7 @@ With every signal, the small model passes the large one alone (94.5% against 84.
 | 0.6 (readable names only) | 92.7% | 95.4% | 94.1% | 93.8% | 96.6% |
 | 0.7 | 91.7% | 95.3% | 93.5% | 92.8% | 96.1% |
 
-On the tuning half, 0.4 gains 1.1 points over 0.6 (1.7 with step 1's setup, 0.5 with the best one), and from 0 to 0.4 the values are level. On the check half it gains 0.8 points with step 1's setup but loses 0.2 with the best one, where it fixes FIX queries and breaks BRK. The rule and the name alone keep 0.6: no other threshold and margin gains more than 0.4 points there.
+On the tuning half, 0.4 gains 1.1 points over 0.6 (1.7 with step 1's setup, 0.5 with the best one), and from 0 to 0.4 the values are level. On the check half it gains 0.8 points with step 1's setup but loses 0.2 with the best one, where it fixes 3 queries and breaks 5. The rule and the name alone keep 0.6: no other threshold and margin gains more than 0.4 points there.
 
 **Gene Pools** decide between those level values. They have no name, so whatever is read on one can only raise the other cards. No query of scenes A and B is a Gene Pool, so a one-off check, which the script doesn't include, took the 784 of scene C that are face up, at least 50% visible and at least 150 px wide, on 283 tables. Half are under 173 px wide, and only 55 are 200 px or more:
 
@@ -452,7 +452,7 @@ Limits:
 - The best setup of #305 was its best at top-5 for the image alone on the older photos. On the present ones the patch mean on the art area is about level with it (84.8% / 93.0%, against 84.2% / 92.9%), and wasn't tried in the combination.
 - A few constants of the points and color readers were set on all queries of the older photos (see [their limits](#points-circle-and-frame-color-1)). The photos are new, but the cards are the same, so the check half isn't fully unseen for them.
 - With the best setup, the lower name threshold helps on the tuning half and hurts on the check half, each by a few queries: there its effect is about zero. The gain is with step 1's setup.
-- **No query of scenes A and B is a Gene Pool,** so no table above but the one of the one-off counts them. Even without a name bonus on other cards, the score finds only 76.4% and 44.0% of them. Those are small in the photo, and larger ones weren't measured.
+- **No query of scenes A and B is a Gene Pool,** so no table above but the one of the one-off counts them. Even without a name bonus on other cards, the score finds only 76.4% and 44.0% of them. Those are small in the photo, and larger ones were hardly measured (6 are over 275 px wide).
 - Few queries have only points (19) or only color (27) readable, so those rows are rough.
 - The corners are the labelled ones. Corner error affects every signal at once, and isn't measured here.
 
