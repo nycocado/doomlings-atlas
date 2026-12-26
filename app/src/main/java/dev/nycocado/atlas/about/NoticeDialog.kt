@@ -4,10 +4,8 @@ import android.os.Build
 import android.view.WindowManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
@@ -25,11 +23,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import dev.nycocado.atlas.R
-import dev.nycocado.atlas.ui.component.ShortWindow
+import dev.nycocado.atlas.ui.component.DialogRoom
 import dev.nycocado.atlas.ui.component.UnofficialSticker
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
-import dev.nycocado.atlas.ui.theme.MaxWidth
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.sticker
@@ -62,15 +59,11 @@ fun NoticeDialog(onAccept: () -> Unit) {
 
 @Composable
 private fun NoticeContent(onAccept: () -> Unit) =
-    BoxWithConstraints(contentAlignment = Alignment.Center) {
+    DialogRoom { modifier, gap ->
         val theme = AtlasTheme.colors
-        // Large text in a phone on its side takes the whole window, so that some of the explanation shows below the title.
-        val tight = maxHeight < ShortWindow && LocalDensity.current.fontScale > 1f
         Column(
-            Modifier
-                .widthIn(max = if (tight) MaxWidth.content else MaxWidth.compact)
-                .padding(if (tight) Space.s3 else Space.s6),
-            verticalArrangement = Arrangement.spacedBy(if (tight) Space.s3 else Space.s5),
+            modifier,
+            verticalArrangement = Arrangement.spacedBy(gap),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // Measured after the button, so it takes the room left, and its text scrolls when it needs more.

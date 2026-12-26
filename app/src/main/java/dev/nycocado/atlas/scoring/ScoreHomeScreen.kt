@@ -40,6 +40,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -61,6 +62,7 @@ import dev.nycocado.atlas.card.CardLanguage
 import dev.nycocado.atlas.card.CardName
 import dev.nycocado.atlas.card.cardImage
 import dev.nycocado.atlas.ui.component.BlankCardImages
+import dev.nycocado.atlas.ui.component.DialogRoom
 import dev.nycocado.atlas.ui.component.FrameDock
 import dev.nycocado.atlas.ui.component.PlayerToken
 import dev.nycocado.atlas.ui.component.ScreenFrame
@@ -139,7 +141,7 @@ fun ScoreHomeScreen(
         loading = cards.loading,
         dockRail = dockRail,
         inUse = inUse,
-        message = { covered, modifier -> GameNotSaved(viewModel, covered, modifier) },
+        message = { covered, short, modifier -> GameNotSaved(viewModel, covered, short, modifier) },
     )
 }
 
@@ -161,7 +163,7 @@ fun ScoreHomeContent(
     dockRail: Boolean? = null,
     inUse: () -> Boolean = { true },
     // Over the page, clear of the dock with the modifier it gets.
-    message: @Composable (covered: Boolean, modifier: Modifier) -> Unit = { _, _ -> },
+    message: @Composable (covered: Boolean, short: Boolean, modifier: Modifier) -> Unit = { _, _, _ -> },
 ) {
     var confirming by rememberSaveable { mutableStateOf(confirmingAtStart) }
     val scroll = rememberScrollState()
@@ -200,7 +202,7 @@ fun ScoreHomeContent(
                 }
             }
             Box(Modifier.align(Alignment.BottomCenter).onSizeChanged { messageRoom = it.height }) {
-                message(confirming, if (rail) Modifier.padding(bottom = Space.s4) else Modifier)
+                message(confirming, short, if (rail) Modifier.padding(bottom = Space.s4) else Modifier)
             }
         }
     }
@@ -327,10 +329,12 @@ private fun Summary(
                 style = AtlasTypography.bodyMd.copy(color = theme.onSurfaceVariant, textAlign = TextAlign.Center),
             )
         } else {
+            // Large text fills each name's room, up to its neighbor's.
+            val apart = if (LocalDensity.current.fontScale > 1f) 2.dp else 0.dp
             summary.players.chunked(4).forEach { row ->
                 Row(Modifier.fillMaxWidth().padding(bottom = Space.s1)) {
                     row.forEach { entry ->
-                        Box(Modifier.weight(1f).padding(horizontal = Space.s1), Alignment.Center) {
+                        Box(Modifier.weight(1f).padding(horizontal = apart), Alignment.Center) {
                             PlayerToken(
                                 entry.player.name,
                                 entry.player.genePool,
@@ -454,20 +458,18 @@ private fun WorldsEndLegend() {
     }
 }
 
-// Sized and padded as the notice dialog: the question on a sticker, then two pills, side by side where they fit.
+// The question on a sticker, with two pills, side by side where they fit.
 @Composable
 internal fun ConfirmQuestion(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-) {
+) = DialogRoom { modifier, gap ->
     val theme = AtlasTheme.colors
     Column(
-        Modifier
-            .widthIn(max = MaxWidth.compact)
-            .padding(Space.s6)
+        modifier
             .sticker(Radius.md, theme.surfaceSticker, theme.outline, shadow = Shadow.stickerLg)
             .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(Space.s5),
+        verticalArrangement = Arrangement.spacedBy(gap),
     ) {
         val scroll = rememberScrollState()
         // Measured after the pills, so it takes the room left, and scrolls when it needs more.
@@ -574,6 +576,29 @@ internal fun ScoreHomeSummaryPreview() =
         }
     }
 
+// The longest names that fit on one line at 100%, on the narrowest common phone.
+@PreviewLightDark
+@Composable
+internal fun ScoreHomeLongNamesPreview() =
+    AtlasTheme {
+        BlankCardImages {
+            val names = listOf("Christopher", "Bartolomeu", "Maximiliano", "Fernanda", "Sebastião", "Ana")
+            ScoreHomeContent(
+                GameSummary(
+                    SixPlayers.zip(names) { it, name -> it.copy(player = it.player.copy(name = name)) },
+                    SampleCatastrophes,
+                    GameStep.Match,
+                    stringResource(R.string.started_today, sampleTime()),
+                ),
+                listOf("Classic"),
+                1f,
+                {},
+                {},
+                {},
+            )
+        }
+    }
+
 // On the step with the longest name, with the three catastrophes picked.
 @PreviewLightDark
 @Composable
@@ -613,7 +638,9 @@ internal fun ScoreHomeNotSavedPreview() =
                 {},
                 {},
                 {},
-                message = { _, modifier -> MessageSticker(stringResource(R.string.game_not_saved), {}, modifier) },
+                message = { _, short, modifier ->
+                    MessageSticker(stringResource(R.string.game_not_saved), {}, short, modifier)
+                },
             )
         }
     }

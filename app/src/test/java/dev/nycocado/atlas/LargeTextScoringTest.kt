@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -30,7 +31,11 @@ class LargeTextScoringTest : ScoreBehaviorTest() {
     @Test
     fun theQuestionKeepsTheButtonThatEndsTheGameInReach() {
         val scenario = openGame()
-        addPlayer("Ana", R.string.gene_pool_blue)
+        button(R.string.add_player).performScrollTo().performClick()
+        nameField.performTextInput("Ana")
+        // The sheet scrolls to them in a window this short.
+        button(R.string.gene_pool_blue).performScrollTo().performClick()
+        button(R.string.add).performScrollTo().performClick()
         pressBack(scenario)
         button(R.string.end_game).performScrollTo().performClick()
 

@@ -56,6 +56,7 @@ import dev.nycocado.atlas.ui.component.HeaderBandGap
 import dev.nycocado.atlas.ui.component.HeaderCollapse
 import dev.nycocado.atlas.ui.component.HeaderSurface
 import dev.nycocado.atlas.ui.component.OneRowHeader
+import dev.nycocado.atlas.ui.component.RailPreviewLightDark
 import dev.nycocado.atlas.ui.component.RoundButton
 import dev.nycocado.atlas.ui.component.RoundButtonStyle
 import dev.nycocado.atlas.ui.component.WholeWordsText
@@ -328,11 +329,11 @@ internal fun HeaderPreview() = HeaderSample("", rail = false)
 @Composable
 internal fun HeaderHalfCollapsedPreview() = HeaderSample("", rail = false, collapsed = 0.5f)
 
-@PreviewLightDark
+@RailPreviewLightDark
 @Composable
 internal fun HeaderRailPreview() = HeaderSample("Adorable", rail = true)
 
-@PreviewLightDark
+@RailPreviewLightDark
 @Composable
 internal fun HeaderRailNothingTypedPreview() = HeaderSample("", rail = true)
 

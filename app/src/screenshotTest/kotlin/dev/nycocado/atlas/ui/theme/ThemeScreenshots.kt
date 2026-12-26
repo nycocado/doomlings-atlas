@@ -3,8 +3,12 @@ package dev.nycocado.atlas.ui.theme
 import android.content.res.Configuration.UI_MODE_NIGHT_YES
 import android.content.res.Configuration.UI_MODE_TYPE_NORMAL
 import android.view.View
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.tooling.preview.Preview
@@ -82,6 +86,7 @@ import dev.nycocado.atlas.scoring.CatastrophePickerNothingFoundPreview
 import dev.nycocado.atlas.scoring.CatastrophePickerPreview
 import dev.nycocado.atlas.scoring.CatastrophePickerScrolledPreview
 import dev.nycocado.atlas.scoring.ConfirmQuestionPreview
+import dev.nycocado.atlas.scoring.DiscNumberPreview
 import dev.nycocado.atlas.scoring.GameMatchPreview
 import dev.nycocado.atlas.scoring.GameMatchScrolledPreview
 import dev.nycocado.atlas.scoring.GameNotSavedPreview
@@ -90,8 +95,10 @@ import dev.nycocado.atlas.scoring.PlayerFormEditPreview
 import dev.nycocado.atlas.scoring.PlayerFormNewPreview
 import dev.nycocado.atlas.scoring.PlayerTableLongNamesPreview
 import dev.nycocado.atlas.scoring.PlayerTablePreview
+import dev.nycocado.atlas.scoring.PlayerTableThreePlayersPreview
 import dev.nycocado.atlas.scoring.ScoreHomeEmptyPreview
 import dev.nycocado.atlas.scoring.ScoreHomeLastStepPreview
+import dev.nycocado.atlas.scoring.ScoreHomeLongNamesPreview
 import dev.nycocado.atlas.scoring.ScoreHomeNotSavedPreview
 import dev.nycocado.atlas.scoring.ScoreHomeSummaryPreview
 import dev.nycocado.atlas.scoring.ScorePartsPreview
@@ -106,12 +113,14 @@ import dev.nycocado.atlas.ui.component.HeaderSurfacePreview
 import dev.nycocado.atlas.ui.component.NameTextPreview
 import dev.nycocado.atlas.ui.component.PlayerDiscsPreview
 import dev.nycocado.atlas.ui.component.PlayerTokenPreview
+import dev.nycocado.atlas.ui.component.RailPreviewLightDark
 import dev.nycocado.atlas.ui.component.RoundButtonPreview
 import dev.nycocado.atlas.ui.component.ScreenFramePreview
 import dev.nycocado.atlas.ui.component.SunsetBandPreview
 import dev.nycocado.atlas.ui.component.TitleHeaderPreview
 import dev.nycocado.atlas.ui.component.TraitGlyphPreview
 import dev.nycocado.atlas.ui.component.UnofficialNoticePreview
+import dev.nycocado.atlas.ui.component.WholeWordsTextPreview
 import dev.nycocado.atlas.update.UpdateStickerPreview
 
 // Where a screen breaks first: a small phone with the largest text and longer words, and a phone on its side. Every screen
@@ -335,9 +344,15 @@ fun CatastrophePickerSidewaysScrolledScreenshot() = CatastrophePickerScrolledPre
 
 @PreviewTest
 @PreviewLightDark
-@SmallWindowPreviews
 @Composable
 fun ConfirmQuestionScreenshot() = ConfirmQuestionPreview()
+
+// In the whole window, which it asks how tall it is: the renderer lays out alone what is shorter in a window as short.
+@PreviewTest
+@SmallWindowPreviews
+@SmallSidewaysPreviews
+@Composable
+fun ConfirmQuestionWindowScreenshot() = Box(Modifier.fillMaxSize(), Alignment.Center) { ConfirmQuestionPreview() }
 
 @PreviewTest
 @Preview(fontScale = 2f)
@@ -833,7 +848,7 @@ fun HeaderHalfCollapsedScreenshot() = HeaderHalfCollapsedPreview()
 fun HeaderSurfaceScreenshot() = HeaderSurfacePreview()
 
 @PreviewTest
-@PreviewLightDark
+@RailPreviewLightDark
 @Composable
 fun HeaderRailScreenshot() = HeaderRailPreview()
 
@@ -1066,6 +1081,7 @@ fun KindSegmentsNarrowScreenshot() = KindSegmentsPreview()
 
 @PreviewTest
 @PreviewLightDark
+@Preview(name = "FontScale200", fontScale = 2f)
 @Composable
 fun NameTextScreenshot() = NameTextPreview()
 
@@ -1137,11 +1153,6 @@ annotation class SmallSidewaysPreviews
 @PreviewTest
 @SmallSidewaysPreviews
 @Composable
-fun ConfirmQuestionSidewaysScreenshot() = ConfirmQuestionPreview()
-
-@PreviewTest
-@SmallSidewaysPreviews
-@Composable
 fun NoticeSidewaysScreenshot() = NoticePreview()
 
 @PreviewTest
@@ -1171,3 +1182,27 @@ fun PlayerTableLongNamesNarrowScreenshot() = PlayerTableLongNamesPreview()
 @Preview(name = "320dp", widthDp = 320, locale = "pt")
 @Composable
 fun StepsHeaderNarrowScreenshot() = StepsHeaderPreview()
+
+// A seat right beside the table, which large text doesn't lift.
+@PreviewTest
+@Preview(name = "FontScale200", widthDp = 320, fontScale = 2f)
+@Composable
+fun PlayerTableThreePlayersScreenshot() = PlayerTableThreePlayersPreview()
+
+@PreviewTest
+@Preview(name = "Default", device = "spec:width=360dp,height=900dp,dpi=240")
+@Preview(name = "FontScale200", device = "spec:width=360dp,height=1400dp,dpi=240", fontScale = 2f)
+@Composable
+fun ScoreHomeLongNamesScreenshot() = ScoreHomeLongNamesPreview()
+
+@PreviewTest
+@PreviewLightDark
+@Preview(name = "FontScale200", fontScale = 2f)
+@Composable
+fun WholeWordsTextScreenshot() = WholeWordsTextPreview()
+
+@PreviewTest
+@PreviewLightDark
+@Preview(name = "FontScale200", fontScale = 2f)
+@Composable
+fun DiscNumberScreenshot() = DiscNumberPreview()

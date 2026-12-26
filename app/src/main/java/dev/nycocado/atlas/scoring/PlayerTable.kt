@@ -53,7 +53,6 @@ import dev.nycocado.atlas.ui.theme.PlayerCard
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.Stroke
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -122,9 +121,6 @@ private val EdgeRoom = TokenSize.match / 2
 // A token with its name, and how tall it gets at 100%, with the name on two lines.
 private val TokenWidth = TokenSize.match + Space.s4
 private val TallToken = 114.dp
-
-// Where a window narrower than any phone leaves no room at the sides.
-private const val MAX_LIFT = 1.6f
 
 // The players around the table seen from above, as they sit: the first at the bottom, by whoever holds the phone, and
 // each next one to the left of the one before, clockwise. The free seat, which adds a player, always comes last.
@@ -263,22 +259,18 @@ private fun Seats(
         val across = minOf(MaxSpread.toPx(), centerX - EdgeRoom.toPx())
         val beside = table.height / 2f + TableGap.toPx() + token / 2f
         val down = beside + full * (token + TableGap.toPx() - beside).coerceAtLeast(0f)
-        // The seats above the table have their names on its side: large text lifts them until those clear its edge.
-        val clear = table.width / 2f + Space.s1.toPx()
-        val up =
+        // Large text only: at 100% the names already end above the table's edge.
+        val lift =
             if (token <= TallToken.toPx()) {
-                down
+                0f
             } else {
+                val clear = table.width / 2f + Space.s1.toPx()
                 seats
-                    .take(count)
-                    .maxOf { seat ->
-                        val angle = turn(seat.turn.value)
-                        val beyond = (across * abs(sin(angle)) - TokenWidth.toPx() / 2).coerceAtLeast(0f)
-                        val above = -cos(angle)
-                        val besideTable = above <= 0f || beyond >= clear
-                        if (besideTable) 0f else (token / 2f + sqrt(clear * clear - beyond * beyond)) / above
-                    }.coerceIn(down, down * MAX_LIFT)
+                    .take(
+                        count,
+                    ).maxOf { liftAt(turn(it.turn.value), across, TokenWidth.toPx() / 2, token, clear, down) }
             }
+        val up = down + lift
         val centerY = maxOf(table.height / 2f, up * highest + token / 2f)
         layout(constraints.maxWidth, (centerY + down + token / 2f).roundToInt()) {
             // Never mirrored: clockwise is clockwise in every language.
@@ -295,6 +287,30 @@ private fun Seats(
         }
     }
 }
+
+// How much farther up than down a seat above the table goes, at an angle from the bottom, so that its name ends over the
+// table's edge, clear of it. It eases in from the table's side, where the name is beside it, to the lowest place a seat rests
+// above the table, so that a seat on its way around never makes the table jump.
+internal fun liftAt(
+    angle: Float,
+    across: Float,
+    halfName: Float,
+    token: Int,
+    clear: Float,
+    down: Float,
+): Float {
+    val above = -cos(angle)
+    if (above <= 0f) return 0f
+    val resting = maxOf(above, LOWEST_ABOVE)
+    val beyond = (across * sqrt(1 - resting * resting) - halfName).coerceIn(0f, clear)
+    val height = token / 2f + sqrt(clear * clear - beyond * beyond)
+    return smoothStep(above / LOWEST_ABOVE) * (height / resting - down).coerceAtLeast(0f)
+}
+
+// How far above the table's middle, of the farthest up, the lowest seat above it rests: a third of the way around.
+private const val LOWEST_ABOVE = 0.5f
+
+private fun smoothStep(share: Float) = share.coerceAtMost(1f).let { it * it * (3 - 2 * it) }
 
 private fun turn(turns: Float) = turns * 2 * PI.toFloat()
 
@@ -360,6 +376,18 @@ internal fun PlayerTableLongNamesPreview() =
                 listOf(6, 4, 2).forEach {
                     PlayerTable(long.take(it), editing = null, {}, {}, Modifier.padding(bottom = Space.s5))
                 }
+            }
+        }
+    }
+
+// The free seat and the first player's neighbor right beside the table.
+@PreviewLightDark
+@Composable
+internal fun PlayerTableThreePlayersPreview() =
+    AtlasTheme {
+        BlankCardImages {
+            Box(Modifier.background(AtlasTheme.colors.surface).padding(horizontal = Space.s5, vertical = Space.s4)) {
+                PlayerTable(SixPlayers.take(3), editing = null, {}, {})
             }
         }
     }

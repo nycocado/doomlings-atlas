@@ -47,8 +47,8 @@ abstract class ScoreBehaviorTest : AtlasBehaviorTest() {
     ) {
         button(R.string.add_player).performScrollTo().performClick()
         nameField.performTextInput(name)
-        button(color).performScrollTo().performClick()
-        button(R.string.add).performScrollTo().performClick()
+        button(color).performClick()
+        button(R.string.add).performClick()
     }
 
     protected fun slot(n: Int) =
