@@ -14,7 +14,7 @@ The straightened crops and the failure contact sheets show card art, © Doomling
 - **Straightening:** a homography from the 4 labelled corners (top-left, top-right, bottom-right, bottom-left of the printed face, [LABELS.md](../synth/LABELS.md)) to a 541 × 757 crop, the size of the card art.
 - **Gallery:** every card image of `assets/doomlings/*/cards.json` (902, card backs not included). A label `id` is a `cards.json` id, whose `image` names the file.
 - **Matching:** query and gallery are resized to 224 × 308 (63:88, a multiple of DINOv2's 14 px patch), normalized for ImageNet (the transparent rounded corners of the card art go mid-gray), embedded, and ranked by cosine similarity.
-- **Models:** DINOv2 small (`facebook/dinov2-small` at a pinned revision, Apache-2.0, CLS token) and MobileNetV3-Large (torchvision ImageNet weights, BSD-3-Clause, the 1280-wide penultimate layer).
+- **Models:** DINOv2 small (`facebook/dinov2-small` at a pinned revision, Apache-2.0, CLS token) and MobileNetV3-Large (torchvision's ImageNet weights `IMAGENET1K_V2`, which state no license of their own; the code is BSD-3-Clause; the 1280-wide penultimate layer).
 - **Same name, other id:** a prediction with the same `name` in `cards.json` as the true card but another id (the same card in another set, or another copy of a card printed several times, like Kidney or Swarm) is counted apart, neither right nor wrong. Sameness is by name only: the same art under another name, or a translated card, is not detected.
 
 ## How to Run
@@ -152,7 +152,8 @@ The first test of step 3 (#338): a small network trained on the synthetic photos
 - **Two looks:** it sees the whole photo first, then a close-up of the card it found there, whose corners count. In the whole photo, 2% of a median card's width is 1.7 px of what the network sees; in the close-up it is about 4 px. If the close-up gives no card, the first look counts.
 - **Main card:** the one nearest the middle, as in the photos it learns from.
 - **Orientation:** a card upside down counts as right in training, since the way from photo to card tries both.
-- **License:** the code of the network is torchvision's, under BSD-3-Clause, which is compatible with GPL-3.0. The starting weights, MobileNetV3-Large `IMAGENET1K_V2`, are published by the same project without a license of their own, and it warns that the data they were trained on, here ImageNet, may add terms.
+- **Starting weights:** `timm/mobilenetv3_large_100.ra_in1k` at a pinned revision, whose model card states Apache-2.0, compatible with GPL-3.0. They fill torchvision's MobileNetV3-Large (code under BSD-3-Clause) exactly, once its batch norms use timm's eps, and then the whole network gives the same output as timm's own. torchvision's `IMAGENET1K_V2` weights were ruled out, since they state no license.
+- **What they were trained on:** ImageNet-1k, which is given out for non-commercial research and education only. timm's README says it isn't clear what that means for weights, and to assume the terms of ImageNet apply to the ones its author trained, like these. The ADR of #300 has to weigh that before the app ships a detector that started from them.
 
 **Photos to train on** (`training_photos.py`):
 
@@ -161,15 +162,26 @@ The first test of step 3 (#338): a small network trained on the synthetic photos
 - **Held out:** a tenth (`--held-out`) of the photos of each folder and scene decides when to stop and which epoch is kept. All views of one table go to the same side.
 - **The check half is never used.** The script stops if a photo to train on, or one held out, is a photo of the check half (same SHA-256) or has its number. The same goes for a photo in two folders. The weights file lists every photo it saw, and `photo_to_card.py` refuses one that saw the check half.
 
+**The extra photos** of #338 are 900 of scene A and 1,000 of scene B, numbered from 10000, with seed 1. They must not enter the measured folder, so they are rendered in a second copy of the repo, such as a `git worktree`, with its own `tools/synth` set up as in [its README](../synth/README.md#setup). From that copy's `tools/synth`:
+
+```sh
+python3 scripts/bl.py -P scripts/scene.py -- --scene A --start 10000 --count 900 --seed 1
+python3 scripts/bl.py -P scripts/scene.py -- --scene B --start 10000 --count 1000 --seed 1
+.venv/bin/python scripts/phone_cam.py --all
+python3 scripts/check_labels.py
+```
+
+A photo takes about 22 s on an RTX 4060 Laptop, about 12 hours in all. The same number always gives the same photo, so the render can be split into smaller runs of `--start` and `--count`, and one that was cut off goes on from the number it stopped at. `phone_cam.py --all` makes again the photo of every render still in `out/raw`, which can be deleted once its photo is in `out/final`. That copy's `out` is the folder for `--extra`.
+
 **Training** (`train_corners.py`): up to 60 epochs, one view per photo in each, turned at random and with changed colors. It stops after 15 epochs (`--patience`) without a lower error on the photos held out: the mean of each card's worst corner, as a share of its width, at most 10%.
 
 ```sh
-export TORCH_HOME=~/.cache/atlas-recognition/torch
+export HF_HOME=~/.cache/atlas-recognition/hf
 systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
   ~/.cache/atlas-recognition/venv/bin/python tools/recognition/train_corners.py --extra <folder>
 ```
 
-It writes to `--out` (default `~/.cache/atlas-recognition/training/corners`, never in the repo): `best.pt`, the epoch that did best, `last.pt`, and `log.jsonl`, one line per epoch.
+Before the first epoch it opens every photo, and stops with the names of the damaged ones. It writes to `--out` (default `~/.cache/atlas-recognition/training/corners`, never in the repo): `best.pt`, the epoch that did best, `last.pt`, and `log.jsonl`, one line per epoch.
 
 - **To train again from the same seed:** the same command, photos and `--seed` (default 338), with another `--out`. The split, the order and every view depend only on the seed, whatever `--workers` is. On the CPU the network comes out the same. On the GPU the script asks PyTorch for repeatable operations, and warns about any that isn't.
 - **After an interruption:** the same command with `--resume`. It goes on from the last whole epoch and ends as it would have, and refuses other settings or other photos.
@@ -180,9 +192,9 @@ It writes to `--out` (default `~/.cache/atlas-recognition/training/corners`, nev
 `photo_to_card.py` measures the whole way with SAM 2 and with the trained detector (#338). Nothing comes from the labels but the scoring.
 
 - **Way:** the detector finds the corners in the photo, and the card is straightened in the two orientations that put its short side on top. Name, points, color and image are read on both, and the orientation with the highest weighted score ([Combined Signals](#combined-signals)) counts. A card not found is wrong, as in [Corner Error and Corner Detection](#corner-error-and-corner-detection).
-- **Report:** on the check half, by scene, and in scene B also by whether another card covers part of the main one (less than 98% visible). For SAM 2 also on all photos. The trained detector saw the tuning half, so there it isn't reported.
+- **Report:** on the check half, how often the card is found, its corners and top-1 and top-5, by scene, and in scene B also by whether another card covers part of the main one (less than 98% visible). For SAM 2 also on all photos. The trained detector saw the tuning half, so there it isn't reported.
 - **Yes or no:** the difference in top-1 on the check half, with a 95% interval from 10,000 random draws of the same photos. It is a yes for an image model when the whole interval is above zero.
-- **How sure the app can be:** certainty is how far the first card's score is ahead of the second's. For several shares of wrong cards, the report takes the lowest certainty that stays within that share on the tuning half, and says how many photos open directly from there on, and how many of them wrong, on both halves. For the trained detector, the tuning half is one it learned from, so its points may be too low: the check half tells.
+- **How sure the app can be:** certainty is how far the first card's score is ahead of the second's. For several shares of wrong cards, the report takes the lowest certainty that stays within that share on the tuning half, and says how many photos open directly from there on, and how many of them wrong, on both halves. Here a right card counts as right even if its outline was poor, since the app opens the right card. For the trained detector, the tuning half is one it learned from, so its points may be too low: the check half tells.
 
 ```sh
 export TORCH_HOME=~/.cache/atlas-recognition/torch HF_HOME=~/.cache/atlas-recognition/hf
@@ -191,7 +203,7 @@ systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
   ~/.cache/atlas-recognition/venv/bin/python tools/recognition/photo_to_card.py
 ```
 
-Options: `--data`, `--out` (default `tools/recognition/out/photo-to-card`), `--detectors sam2 trained`, `--weights` (default the `best.pt` of the training), `--images`, `--batch` and `--reuse` (take the detections and signals an earlier run saved in `--out`; refused if they came from other photos, weights or corners; run without it after changing a detector or a signal).
+Options: `--data`, `--out` (default `tools/recognition/out/photo-to-card`), `--detectors sam2 trained`, `--weights` (default the `best.pt` of the training), `--images`, `--batch` and `--reuse` (take the detections and signals an earlier run saved in `--out` and read only the missing ones; refused if they came from other photos, weights, corners, card data or card images; run without it after changing a detector or a signal) and `--every` (every n-th pair of photos, one of each half, for a quick try).
 
 ## Lint and Tests
 
