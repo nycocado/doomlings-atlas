@@ -132,11 +132,11 @@ private class SearchQuery(
     }
 
     private fun rankInName(name: String): MatchRank? {
-        val wordStarts = wordRegex.findAll(name).map { it.range.first }.toSet()
+        val wordStarts by lazy { wordRegex.findAll(name).map { it.range.first }.toSet() }
         return listOfNotNull(
-            rankInName(substring, name, wordStarts),
+            rankInName(substring, name) { it in wordStarts },
             joined?.let { query ->
-                rankInName(query, joined(name), wordStarts.map { joined(name.take(it)).length }.toSet())
+                rankInName(query, joined(name)) { at -> wordStarts.any { joined(name.take(it)).length == at } }
             },
         ).minOrNull()
     }
@@ -145,15 +145,14 @@ private class SearchQuery(
 private fun rankInName(
     query: Regex,
     name: String,
-    // Where the words of the name start.
-    wordStarts: Set<Int>,
+    startsWord: (Int) -> Boolean,
 ): MatchRank? {
     val found = query.findAll(name).map { it.range }.toList()
     return when {
         found.isEmpty() -> null
         name.indices in found -> MatchRank.WholeName
         found.any { it.first == 0 } -> MatchRank.NameStart
-        found.any { it.first in wordStarts } -> MatchRank.NameWordStart
+        found.any { startsWord(it.first) } -> MatchRank.NameWordStart
         else -> MatchRank.InsideName
     }
 }
