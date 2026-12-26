@@ -3,22 +3,29 @@ package dev.nycocado.atlas
 import android.view.Gravity
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import dagger.hilt.android.testing.HiltAndroidTest
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.NavigationBarSide
 
 private const val SIDEWAYS = "w891dp-h411dp-land-xxhdpi"
 
@@ -49,25 +56,21 @@ class AndroidBarsTest : AtlasBehaviorTest() {
         button(R.string.about).performClick()
 
         assertClearOfBars()
-        compose.onNode(scrollingList).performTouchInput { repeat(20) { swipeUp() } }
-        val scroll =
-            compose
-                .onNode(
-                    scrollingList,
-                ).fetchSemanticsNode()
-                .config[SemanticsProperties.VerticalScrollAxisRange]
-        assertEquals("About is at its end", scroll.maxValue(), scroll.value(), 0f)
+        scrollToEnd()
         assertClearOfBars()
     }
 
+    // On a window short enough for the card to scroll.
     @Test
+    @Config(qualifiers = "w360dp-h640dp-port-xhdpi")
     fun aCardIsClearOfTheBarsFromStartToEnd() {
         showBars(NavigationBarSide.Below)
         launchPastNotice()
         card("Adorable").performClick()
 
         assertClearOfBars()
-        text(R.string.unofficial_notice).performScrollTo()
+        scrollToEnd()
+        text(R.string.unofficial_notice).assertIsDisplayed()
         assertClearOfBars()
     }
 
@@ -85,34 +88,78 @@ class AndroidBarsTest : AtlasBehaviorTest() {
         assertClearOfBars()
     }
 
-    // The check is only worth running if it can fail: this is its proof, on each side a bar can be.
+    // The check is only worth running if it can fail: the rest is its proof, for each bar and each kind of content.
     @Test
-    fun aButtonUnderTheBarBelowFails() = failsUnder(NavigationBarSide.Below, Gravity.BOTTOM)
+    fun aTextUnderTheStatusBarFails() = failsUnder(NavigationBarSide.Below, Gravity.TOP, "24dp at the top")
+
+    @Test
+    fun aTextUnderTheBarBelowFails() = failsUnder(NavigationBarSide.Below, Gravity.BOTTOM, "48dp at the bottom")
 
     @Test
     @Config(qualifiers = SIDEWAYS)
-    fun aButtonUnderTheBarAtTheLeftFails() = failsUnder(NavigationBarSide.Left, Gravity.LEFT or Gravity.CENTER_VERTICAL)
+    fun aTextUnderTheBarAtTheLeftFails() =
+        failsUnder(NavigationBarSide.Left, Gravity.LEFT or Gravity.CENTER_VERTICAL, "48dp at the left")
 
     @Test
     @Config(qualifiers = SIDEWAYS)
-    fun aButtonUnderTheBarAtTheRightFails() =
-        failsUnder(NavigationBarSide.Right, Gravity.RIGHT or Gravity.CENTER_VERTICAL)
+    fun aTextUnderTheBarAtTheRightFails() =
+        failsUnder(NavigationBarSide.Right, Gravity.RIGHT or Gravity.CENTER_VERTICAL, "48dp at the right")
+
+    // As the dock's items that are coming soon: no click and no text, only what TalkBack reads.
+    @Test
+    fun aDisabledControlWithOnlyADescriptionFails() =
+        failsUnder(NavigationBarSide.Below, Gravity.BOTTOM, "48dp at the bottom") {
+            Box(
+                Modifier.size(48.dp).semantics {
+                    contentDescription = "Covered"
+                    disabled()
+                },
+            )
+        }
+
+    @Test
+    fun theLastOfAScrollFailsOnceItsEndIsReached() {
+        showBars(NavigationBarSide.Below)
+        launchPastNotice().onActivity {
+            it.setContent {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    repeat(30) { BasicText("Row", Modifier.padding(top = 48.dp)) }
+                    BasicText("Covered", Modifier.height(48.dp))
+                }
+            }
+        }
+        assertClearOfBars()
+
+        scrollToEnd()
+
+        assertSweepFailsWith("[Covered]: 48dp at the bottom")
+    }
+
+    @Test
+    fun aDialogFailsAsItCannotBeChecked() {
+        showBars(NavigationBarSide.Below)
+        launch()
+
+        assertSweepFailsWith("can't be checked for bars")
+    }
 
     private fun failsUnder(
         navigation: NavigationBarSide,
         gravity: Int,
+        covered: String,
+        content: @Composable () -> Unit = { BasicText("Covered", Modifier.size(48.dp)) },
     ) {
         showBars(navigation)
         launchPastNotice().onActivity { activity ->
-            val view =
-                ComposeView(activity).apply {
-                    setContent { BasicText("Covered", Modifier.size(48.dp)) }
-                }
+            val view = ComposeView(activity).apply { setContent(content) }
             activity.addContentView(view, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, gravity))
         }
 
-        val failure =
-            assertThrows(IllegalStateException::class.java) { assertClearOfBars() }
-        check("[Covered]: 48dp" in failure.message.orEmpty()) { "Failed for another reason: ${failure.message}" }
+        assertSweepFailsWith("[Covered]: $covered")
+    }
+
+    private fun assertSweepFailsWith(reason: String) {
+        val failure = assertThrows(IllegalStateException::class.java) { assertClearOfBars() }
+        check(reason in failure.message.orEmpty()) { "Failed for another reason: ${failure.message}" }
     }
 }
