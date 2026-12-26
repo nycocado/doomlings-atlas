@@ -21,7 +21,7 @@ class ShownLicensesTest {
         assertTrue("${shown.size} licenses", shown.size > 100)
 
         val blanks =
-            shown.associate { it.name to blanksOf(it.text.orEmpty()) }.filterValues { it.isNotEmpty() }
+            shown.associate { it.id to blanksOf(it.text.orEmpty()) }.filterValues { it.isNotEmpty() }
 
         assertEquals(emptyMap<String, List<String>>(), blanks)
     }
