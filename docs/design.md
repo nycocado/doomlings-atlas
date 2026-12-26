@@ -25,7 +25,7 @@ This file covers the look only. Screen flows, scoring steps and game rules are d
 - Playful and direct, second person ("Which doomling are you looking for?").
 - In English, game terms stay as printed: Trait, Dominant, World's End. Which ones the other languages translate is in [CONTRIBUTING.md](../CONTRIBUTING.md#translations).
 - Sentence case in titles and buttons. Uppercase only on sticker labels (`label-sm`: "WORLD'S END", "DOMINANT").
-- No emoji. Signed numbers use the typographic minus (−1, +3) and tabular figures.
+- No emoji. Signed numbers use the typographic minus (−1, +3) and tabular figures. In a card's text too: the data and the search keep the hyphen, and a range (3-5) is drawn with it.
 
 ## Color
 

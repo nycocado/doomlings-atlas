@@ -219,7 +219,12 @@ private fun Seats(
                         val order = Modifier.semantics { traversalIndex = i.toFloat() }
                         val entry = sitter.entry
                         if (entry == null) {
-                            AddPlayerToken(stringResource(R.string.add_player), onAdd.takeIf { here }, order)
+                            AddPlayerToken(
+                                stringResource(R.string.add_player_label),
+                                stringResource(R.string.add_player),
+                                onAdd.takeIf { here },
+                                order,
+                            )
                         } else {
                             val next = if (here && players.size > 1) players[(i + 1) % players.size] else null
                             PlayerToken(

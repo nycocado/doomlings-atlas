@@ -109,8 +109,8 @@
     <string name="dominant">Dominant</string>
     <string name="icon_action">Action</string>
     <string name="icon_attachment">Attachment</string>
-    <string name="icon_drop_of_life">Drop of life</string>
-    <string name="icon_play_when">Play when</string>
+    <string name="icon_drop_of_life">Drop of Life</string>
+    <string name="icon_play_when">Play When</string>
     <string name="icon_spell">Spell</string>
     <string name="icon_suppress">Suppress</string>
     <string name="icon_coral">Coral</string>
@@ -160,7 +160,7 @@
     <string name="score_title">Score</string>
     <string name="game_title">New count</string>
     <string name="game_today">Today\'s game · %1$s</string>
-    <string name="game_on_day">Game of %1$s · %2$s</string>
+    <string name="game_on_day">Game from %1$s · %2$s</string>
     <string name="started_today">today, %1$s</string>
     <string name="started_on_day">%1$s, %2$s</string>
     <string name="score_empty_title">Game over?\nLet\'s count the points.</string>
@@ -177,6 +177,7 @@
     <string name="close_message">close</string>
     <string name="build_piles">Build the piles</string>
     <string name="add_player">Add player</string>
+    <string name="add_player_label">Add player</string>
     <string name="new_player">New player</string>
     <string name="gene_pool_hint">one per player</string>
     <string name="gene_pool_taken">%1$s, taken by %2$s</string>
