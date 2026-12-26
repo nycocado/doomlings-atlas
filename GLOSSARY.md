@@ -38,6 +38,11 @@ The words this project uses for its concepts, in code, docs, issues and chat. Ga
 - **Manual adjustment**: a signed number added to a player's score, for cards missing from the data and house rules.
 - **Ranking**: the players by score, tied players together. The table breaks a tie its own way (a drawn trait, a coin toss) and the app takes only the order it chose among the tied players (`tieOrder`), adding no points; without it, the tie stays.
 - **Scored sets**: the sets whose scoring is done (`scoredSets`), the only sets a game's cards come from. Today, Classic.
+- **Score tab**: the dock's tab for scoring a game. It starts a game or sums up the one in progress, and opens its three steps.
+- **Match step**: the first step of entering a game: its players and its 3 catastrophes. _Avoid_: match, for the game itself.
+- **Piles step**: the second step: each player's trait pile, and the hand, Gene Pool size and choices their cards ask for.
+- **Result step**: the last step: the ranking and each player's breakdown.
+- **Player token**: the round picture of a player, with the creature of their Gene Pool card and their name below. _Avoid_: token alone, which is the icon in an effect's text.
 
 ## Expansion Card Types
 
@@ -68,6 +73,7 @@ Each is explained by the rulesheet of its set, in [`assets/doomlings/rules`](ass
 - **Card group**: the cards of a kind that share a name, from any set; the compendium shows it as a **stack** that opens in place into a collapse cell followed by its variants. A name no other card shares stays a single card. Grouping comes after the filter, so a group holds only what the filter leaves.
 - **Variant**: a card of a card group. Variants of a name differ in art and flavor, not in the game: a Kidney counts as a Kidney from any set.
 - **Header**: the dark top of the compendium, with the title, sunset band and search. It **collapses** and **expands** as the list scrolls. _Avoid_: fold, for this.
+- **Title header**: the dark top of the other screens with a title (the Score tab, a game's steps, the catastrophe picker, About), `TitleHeader` in code: the title, a back button where there is one, what the screen keeps below them, such as the steps, and the sunset band.
 - **Fold**: only the hinge of a foldable device.
 - **Dock**: the app's floating bar; in the rail layout it becomes the **rail**. _Avoid_: navigation bar, tab bar.
 - **Rail layout**: the compendium when it is 600dp wide or more, by its own width, not the window's: the header in one row and the dock as the rail beside the list.
