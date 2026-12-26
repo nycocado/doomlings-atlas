@@ -18,21 +18,20 @@ class CardLibrary private constructor(
         }
 
     // Copies of a card share its name, and so do some cards of different sets: the variants of a name, in data order.
-    private val variantsByName: Map<String, List<NamedCard>> by lazy {
+    private val variantsByName: Map<String, List<NamedCard>> =
         cards?.filterIsInstance<NamedCard>()?.groupBy { it.name }.orEmpty()
-    }
 
     internal fun variants(name: String): List<NamedCard> = variantsByName[name].orEmpty()
 
     // One alternation, longest names first so a name wins over a shorter one inside it. A name is a whole word, with its
-    // exact capitals, alone or with a plural "s".
-    private val citedNames: Regex? by lazy {
+    // exact capitals, alone or with a plural "s". Built with the library, off the main thread, rather than by the first
+    // card opened.
+    private val citedNames: Regex? =
         variantsByName.keys
             .sortedByDescending { it.length }
             .takeIf { it.isNotEmpty() }
             ?.joinToString("|", "(?<!\\p{L})(?:", ")s?(?!\\p{L})") { Regex.escape(it) }
             ?.toRegex()
-    }
 
     // The card names cited in a text of the card, in any language, empty while the cards load. A name its variants share
     // cites the first of them. A card does not cite itself, nor a copy of itself.
