@@ -433,4 +433,30 @@ class CardDataIntegrityTest {
                 .map { it.id },
         )
     }
+
+    // Without its rule, a bonus is lost in silence: the trait scores its face value alone.
+    @Test
+    fun everyDropOfLifeOrWorldsEndTraitOfAScoredSetHasAScoringRuleOrScoresNothing() {
+        assertEquals(scoresNothing, bonusesWithoutARule(cards))
+    }
+
+    @Test
+    fun aBonusWithoutItsRuleIsFound() {
+        val tiny = "classic/traits/tiny"
+        val withoutTinysRule = cards.map { if (it is Trait && it.id == tiny) it.copy(scoring = null) else it }
+
+        assertEquals(scoresNothing + tiny, bonusesWithoutARule(withoutTinysRule))
+    }
+
+    // Their World's End moves cards, which the table resolves before the game is entered.
+    private val scoresNothing =
+        setOf("classic/traits/eloquence", "classic/traits/hyper-intelligence", "classic/traits/sneaky")
+
+    private fun bonusesWithoutARule(cards: List<Card>): Set<String> =
+        cards
+            .filterIsInstance<Trait>()
+            .filter { it.set in scoredSets && it.scoring == null }
+            .filter { TraitIcon.DropOfLife in it.icons || TraitIcon.WorldsEnd in it.icons }
+            .map { it.id }
+            .toSet()
 }
