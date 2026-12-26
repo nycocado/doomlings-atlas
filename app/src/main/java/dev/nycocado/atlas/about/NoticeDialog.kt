@@ -3,16 +3,13 @@ package dev.nycocado.atlas.about
 import android.os.Build
 import android.view.WindowManager
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -28,7 +25,6 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.ui.component.UnofficialSticker
-import dev.nycocado.atlas.ui.component.scrollFade
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
@@ -65,25 +61,16 @@ fun NoticeDialog(onAccept: () -> Unit) {
 @Composable
 private fun NoticeContent(onAccept: () -> Unit) {
     val theme = AtlasTheme.colors
-    val scroll = rememberScrollState()
     Column(
-        Modifier.widthIn(max = MaxWidth.compact).padding(bottom = Space.s6),
-        verticalArrangement = Arrangement.spacedBy(Space.s3),
+        Modifier.widthIn(max = MaxWidth.compact).padding(Space.s6),
+        verticalArrangement = Arrangement.spacedBy(Space.s5),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Measured after the button, so it takes the room left and scrolls when it needs more. The scroll and its fade cut
-        // at their edges, so they hold the margins around the sticker and its shadow.
-        Box(
-            Modifier
-                .weight(1f, fill = false)
-                .scrollFade(scroll, Orientation.Vertical)
-                .verticalScroll(scroll)
-                .padding(start = Space.s6, end = Space.s6, top = Space.s6, bottom = Space.s2),
-        ) { UnofficialSticker() }
+        // Measured after the button, so it takes the room left, and its text scrolls when it needs more.
+        UnofficialSticker(Modifier.weight(1f, fill = false), rememberScrollState())
         BasicText(
             stringResource(R.string.got_it),
             Modifier
-                .padding(horizontal = Space.s6)
                 .sticker(CircleShape, theme.sunsetYellow, theme.outline, shadow = Shadow.sticker)
                 .clickable(role = Role.Button, onClick = onAccept)
                 .padding(horizontal = Space.s6, vertical = 14.dp),
