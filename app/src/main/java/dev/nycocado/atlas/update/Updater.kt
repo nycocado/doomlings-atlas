@@ -3,11 +3,13 @@ package dev.nycocado.atlas.update
 import android.content.Context
 import android.net.Uri
 import android.os.StatFs
+import androidx.annotation.VisibleForTesting
 import androidx.core.content.FileProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,6 +18,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.milliseconds
@@ -31,8 +34,15 @@ sealed interface UpdateState {
     data class Downloading(
         val downloaded: Long,
         val total: Long?,
-        val waitingForNetwork: Boolean = false,
+        val waiting: Waiting? = null,
     ) : UpdateState
+
+    enum class Waiting {
+        Network,
+
+        // The server doesn't answer, and Download Manager will ask again later.
+        Retry,
+    }
 
     // A failure stays until the player tries again. A download the player cancels goes back to Idle instead.
     sealed interface Failure : UpdateState
@@ -81,25 +91,40 @@ class Updater
 
         private val cleaning = scope.launch { deleteInstalled() }
 
+        // From a tap or a download being followed until its result. The state can't say it alone: a tap only shows once there
+        // is something to show.
+        private val busy = AtomicBoolean()
+
+        // Looking for an APK that takes less than this isn't shown, as it would only flash. Tests set it.
+        @VisibleForTesting
+        internal var unseen = 150.milliseconds
+
         fun install(update: AppUpdate) {
             val resting = mutableState.value
             if (resting != UpdateState.Idle && resting !is UpdateState.Failure) return
-            if (!mutableState.compareAndSet(resting, UpdateState.Checking)) return
+            if (!busy.compareAndSet(false, true)) return
             val tapped = TimeSource.Monotonic.markNow()
             scope.launch {
+                val slow =
+                    launch {
+                        delay(unseen)
+                        mutableState.compareAndSet(resting, UpdateState.Checking)
+                    }
                 cleaning.join()
                 val result =
                     try {
                         get(update)
                     } catch (_: IOException) {
-                        UpdateState.Failed
+                        failed(update)
                     }
+                slow.cancelAndJoin()
                 val left = CHECKING_SHOWN - tapped.elapsedNow()
                 if (result is UpdateState.Failure && left.isPositive()) {
                     mutableState.value = UpdateState.Checking
                     delay(left)
                 }
                 mutableState.value = result
+                busy.set(false)
             }
         }
 
@@ -118,8 +143,11 @@ class Updater
                     } catch (_: IOException) {
                         null
                     } ?: return@launch
-                if (!mutableState.compareAndSet(UpdateState.Idle, download.progress(update))) return@launch
-                mutableState.value = follow(download.id, update)
+                if (!busy.compareAndSet(false, true)) return@launch
+                if (mutableState.compareAndSet(UpdateState.Idle, download.progress(update))) {
+                    mutableState.value = follow(download.id, update)
+                }
+                busy.set(false)
             }
         }
 
@@ -133,9 +161,13 @@ class Updater
         }
 
         private suspend fun get(update: AppUpdate): UpdateState {
-            handOver(update).let { if (it != null && it != UpdateState.Corrupt) return it }
+            if (apk(update).isFile) {
+                mutableState.value = UpdateState.Checking
+                handOver(update).let { if (it != null && it != UpdateState.Corrupt) return it }
+            }
             // One that ended while the app was closed.
             downloads.finished(update.version)?.let { file ->
+                mutableState.value = UpdateState.Checking
                 (keep(file, update) ?: handOver(update)).let { if (it != null && it != UpdateState.Corrupt) return it }
             }
             downloads.unfinished(update.version)?.let { return follow(it.id, update) }
@@ -153,15 +185,17 @@ class Updater
                     ended(id, update) ?: return UpdateState.Idle
                 } catch (_: IOException) {
                     // The download may still go on: the next tap follows it.
-                    return UpdateState.Failed
+                    return failed(update)
                 }
+            if (download.outOfRoom) return UpdateState.NoRoom
+            if (!download.succeeded || download.file == null) return failed(update)
             mutableState.value = UpdateState.Checking
-            return when {
-                download.outOfRoom -> UpdateState.NoRoom
-                !download.succeeded || download.file == null -> UpdateState.Failed
-                else -> keep(download.file, update) ?: handOver(update) ?: UpdateState.Failed
-            }
+            return keep(download.file, update) ?: handOver(update) ?: failed(update)
         }
+
+        // On a full phone Download Manager doesn't always say that it was for lack of room.
+        private fun failed(update: AppUpdate) =
+            if (freeBytes() < (update.size ?: 1)) UpdateState.NoRoom else UpdateState.Failed
 
         // Null when the player cancelled it. Download Manager is asked again and again: it says that a cancelled download
         // ended before the download is gone, and never says how far one is.
@@ -170,6 +204,8 @@ class Updater
             update: AppUpdate,
         ): ApkDownload? {
             var pendingPolls = 0
+            var retrying = false
+            var downloaded = 0L
             while (true) {
                 // Only with a screen to show it and to act on the end: Android doesn't let a backgrounded app open the
                 // installer.
@@ -177,7 +213,10 @@ class Updater
                 val download = downloads.find(id) ?: return null
                 if (download.ended) return download
                 pendingPolls = if (download.pending) pendingPolls + 1 else 0
-                mutableState.value = download.progress(update, stuck = pendingPolls > PENDING_POLLS)
+                // Each attempt counts as running, also at a server that doesn't answer: only more bytes end the wait.
+                retrying = download.waitingToRetry || (retrying && download.downloaded <= downloaded)
+                downloaded = download.downloaded
+                mutableState.value = download.progress(update, stuck = pendingPolls > PENDING_POLLS, retrying)
                 delay(POLL_MILLIS)
             }
         }
@@ -196,7 +235,9 @@ class Updater
             return if (kept) null else UpdateState.Failed
         }
 
-        private fun hasRoomFor(file: File) = StatFs(context.cacheDir.path).availableBytes >= file.length()
+        private fun hasRoomFor(file: File) = freeBytes() >= file.length()
+
+        private fun freeBytes() = StatFs(context.cacheDir.path).availableBytes
 
         private fun copy(
             from: File,
@@ -257,7 +298,16 @@ class Updater
 private fun ApkDownload.progress(
     update: AppUpdate,
     stuck: Boolean = false,
-) = UpdateState.Downloading(downloaded, total ?: update.size, waitingForNetwork || stuck)
+    retrying: Boolean = waitingToRetry,
+) = UpdateState.Downloading(
+    downloaded,
+    total ?: update.size,
+    when {
+        waitingForNetwork || stuck -> UpdateState.Waiting.Network
+        retrying -> UpdateState.Waiting.Retry
+        else -> null
+    },
+)
 
 private const val POLL_MILLIS = 500L
 
