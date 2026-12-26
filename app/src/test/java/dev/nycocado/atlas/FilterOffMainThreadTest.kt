@@ -1,6 +1,17 @@
 package dev.nycocado.atlas
 
 import android.os.Looper
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.SavedStateHandle
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.card.Age
@@ -10,9 +21,11 @@ import dev.nycocado.atlas.card.CardRepository
 import dev.nycocado.atlas.card.CardSource
 import dev.nycocado.atlas.card.CardText
 import dev.nycocado.atlas.card.CardTranslations
+import dev.nycocado.atlas.compendium.CompendiumContent
 import dev.nycocado.atlas.compendium.CompendiumViewModel
 import dev.nycocado.atlas.compendium.GridCell
 import dev.nycocado.atlas.compendium.SearchTexts
+import dev.nycocado.atlas.ui.theme.AtlasTheme
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -76,6 +89,64 @@ class FilterOffMainThreadTest : AtlasBehaviorTest() {
         settle()
         assertEquals("classic/traits/adorable", viewModel.firstCard?.id)
     }
+
+    @Test
+    fun resultsThatArriveLateMoveTheListOnce() {
+        val viewModel = CompendiumViewModel(CardSource(repository, context), Held, SavedStateHandle())
+        launchPastNotice().onActivity { activity ->
+            activity.setContent {
+                val filter by viewModel.filter.collectAsState()
+                val results by viewModel.results.collectAsState()
+                AtlasTheme {
+                    CompendiumContent(
+                        filter,
+                        results,
+                        viewModel::updateFilter,
+                        viewModel::toggleGroup,
+                        {},
+                        {},
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        Held.run()
+        swipeTheListUp()
+        val before = listPlace()
+
+        val search = compose.onNode(hasSetTextAction())
+        search.performClick()
+        search.performTextInput("a")
+        compose.waitForIdle()
+        assertEquals("a", viewModel.filter.value.query)
+        // The last results again, with a card group open, are not those of the new search.
+        viewModel.toggleGroup("Swarm")
+        compose.waitForIdle()
+        assertEquals(before, listPlace())
+
+        Held.run()
+        card("Adorable").assertIsDisplayed()
+
+        swipeTheListUp()
+        val after = listPlace()
+        viewModel.toggleGroup("Swarm")
+        Held.run()
+        compose.waitForIdle()
+        assertEquals(after, listPlace())
+    }
+
+    private fun swipeTheListUp() {
+        compose.onNode(scrollingList).performTouchInput { swipeUp() }
+        card("Adorable").assertIsNotDisplayed()
+    }
+
+    // How far down the list is.
+    private fun listPlace() =
+        compose
+            .onNode(scrollingList)
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.VerticalScrollAxisRange]
+            .value()
 
     @Test
     fun theListAndASearchDoNotWaitForTheTextsToBePrepared() {
