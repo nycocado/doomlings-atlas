@@ -68,6 +68,7 @@ abstract class AtlasBehaviorTest {
     @Before
     fun inject() {
         hilt.inject()
+        compose.registerIdlingResource(CountingFilterDispatcher)
     }
 
     protected fun launch(): ActivityScenario<MainActivity> = ActivityScenario.launch(MainActivity::class.java)

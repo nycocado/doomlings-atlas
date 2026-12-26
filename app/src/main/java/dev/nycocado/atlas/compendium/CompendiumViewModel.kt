@@ -9,6 +9,7 @@ import dev.nycocado.atlas.card.CardKind
 import dev.nycocado.atlas.card.CardLanguage
 import dev.nycocado.atlas.card.CardSource
 import dev.nycocado.atlas.card.CardsInLanguage
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
@@ -26,6 +28,7 @@ class CompendiumViewModel
     @Inject
     constructor(
         private val source: CardSource,
+        @param:FilterDispatcher filterDispatcher: CoroutineDispatcher,
         savedState: SavedStateHandle,
     ) : ViewModel() {
         val cards: StateFlow<CardsInLanguage> = source.cards
@@ -50,9 +53,9 @@ class CompendiumViewModel
         private val entries: Flow<List<CompendiumEntry>?> =
             combine(cards, mutableFilter) { (language, library, translations), filter ->
                 library.cards?.filterCompendium(filter, translations, language)?.let(library::groupByName)
-            }
+            }.flowOn(filterDispatcher)
 
-        // Toggling a group only redoes the cells, not the filter.
+        // Toggling a group only redoes the cells, not the filter. Keeps the last ones until the filter ends.
         val cells: StateFlow<List<GridCell>?> =
             combine(entries, mutableOpenGroups) { entries, open -> entries?.toGridCells(open) }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
