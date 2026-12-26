@@ -29,7 +29,15 @@
     <string name="search_placeholder">Qual doomling você procura?</string>
     <string name="search_label">Buscar cartas</string>
     <string name="clear_search">Limpar busca</string>
-    <string name="no_results">Nenhum doomling corresponde à sua busca.</string>
+    <string name="no_results_traits">Nenhum trait corresponde à sua busca.</string>
+    <string name="no_results_ages">Nenhuma age corresponde à sua busca.</string>
+    <string name="no_results_catastrophes">Nenhuma catastrophe corresponde à sua busca.</string>
+    <string name="no_results_gene_pools">Nenhum Gene Pool corresponde à sua busca.</string>
+    <string name="no_results_meanings_of_life">Nenhum Meaning of Life corresponde à sua busca.</string>
+    <string name="no_results_treasures">Nenhum treasure corresponde à sua busca.</string>
+    <string name="no_results_trinkets">Nenhum trinket corresponde à sua busca.</string>
+    <string name="no_results_merchants">Nenhum merchant corresponde à sua busca.</string>
+    <string name="no_results_filters">Nenhum trait corresponde a estes filtros.</string>
 
     <string name="all_traits">Todos os traits</string>
     <string name="all_ages">Todas as ages</string>

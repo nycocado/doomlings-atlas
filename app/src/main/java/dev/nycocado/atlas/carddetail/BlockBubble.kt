@@ -604,7 +604,7 @@ internal val TheBirthOfLife =
         listOf(
             Effect(
                 text =
-                    "[yellow]Set your Gene Pool to 5.[/yellow]\n\nPlay 1 trait each turn.\nStabilize to end your turn.",
+                    "[yellow]Set your Gene Pool to 5.[/yellow]\nPlay 1 trait each turn.\nStabilize to end your turn.",
             ),
         ),
     )

@@ -155,7 +155,7 @@ class BannerOverTheListTest : UpdateBehaviorTest() {
     // The compendium alone, with a list as long as the test needs, that leaves the screen and comes back.
     private fun show(count: Int) {
         val cards = List(count) { CompendiumEntry.Single(FishCollector.copy(id = "trait-$it", name = "Trait $it")) }
-        val results = SearchResults("", cards.toGridCells(emptySet()))
+        val results = SearchResults(CompendiumFilter(), cards.toGridCells(emptySet()))
         launchPastNotice().onActivity {
             it.setContent {
                 val holder = rememberSaveableStateHolder()

@@ -31,7 +31,15 @@
     <string name="search_placeholder">Which doomling are you looking for?</string>
     <string name="search_label">Search cards</string>
     <string name="clear_search">Clear search</string>
-    <string name="no_results">No doomling matches your search.</string>
+    <string name="no_results_traits">No trait matches your search.</string>
+    <string name="no_results_ages">No age matches your search.</string>
+    <string name="no_results_catastrophes">No catastrophe matches your search.</string>
+    <string name="no_results_gene_pools">No Gene Pool matches your search.</string>
+    <string name="no_results_meanings_of_life">No Meaning of Life matches your search.</string>
+    <string name="no_results_treasures">No treasure matches your search.</string>
+    <string name="no_results_trinkets">No trinket matches your search.</string>
+    <string name="no_results_merchants">No merchant matches your search.</string>
+    <string name="no_results_filters">No trait matches these filters.</string>
 
     <string name="kind_traits" translatable="false">Traits</string>
     <string name="kind_ages" translatable="false">Ages</string>
