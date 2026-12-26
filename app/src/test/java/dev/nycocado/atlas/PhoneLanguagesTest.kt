@@ -38,6 +38,7 @@ private val GameStart =
 // What the interface writes in the languages of a phone, in Android's order: the player's choice for the app, when there
 // is one, comes before the phone's own. Expected texts are written out, not built from the code.
 @HiltAndroidTest
+@Config(shadows = [Android8TimePatterns::class])
 class PhoneLanguagesTest : AtlasBehaviorTest() {
     private fun launchIn(tags: String): ActivityScenario<MainActivity> {
         phoneLanguages(tags)
@@ -118,6 +119,16 @@ class PhoneLanguagesTest : AtlasBehaviorTest() {
     @Test
     @Config(sdk = [26, 36])
     fun germanAloneIsEnglishThroughout() = launchIn("de-DE").assertWritesEnglish("29.11.26, 14:32")
+
+    // Their own clocks have words of theirs in the format: "PM2:32" and "14:32 น." with only the digits and AM and PM in
+    // English.
+    @Test
+    @Config(sdk = [26, 36])
+    fun taiwaneseChineseAloneIsEnglishThroughout() = launchIn("zh-Hant-TW").assertWritesEnglish("2026/11/29, 2:32 PM")
+
+    @Test
+    @Config(sdk = [26, 36])
+    fun thaiAloneIsEnglishThroughout() = launchIn("th-TH").assertWritesEnglish("29/11/26, 14:32")
 
     @Test
     fun theRestOfThePhonesSettingsStillReachTheApp() {

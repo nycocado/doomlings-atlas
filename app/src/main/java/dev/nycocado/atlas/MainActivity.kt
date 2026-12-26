@@ -23,8 +23,8 @@ class MainActivity : ComponentActivity() {
 
     // On a phone with none of the app's languages, the texts Android finds are the English ones, but the plurals, digits and
     // direction would still be of the phone's language. Only the activity changes: the application's resources and the
-    // process's default locale stay in the phone's language, which is where a game's date and time take their format from
-    // (GameTime.kt).
+    // process's default locale stay in the phone's language, which is where a game's date takes its format from, and its
+    // time the 12 or 24 hours (GameTime.kt).
     @SuppressLint("AppBundleLocaleChanges")
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(newBase)
