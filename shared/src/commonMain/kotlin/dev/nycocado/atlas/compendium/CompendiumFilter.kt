@@ -187,6 +187,9 @@ private fun typosAllowed(length: Int) =
         else -> 2
     }
 
-internal fun normalize(text: String): String = stripAccents(text.lowercase())
+private val whitespace = Regex("\\s+")
+
+// Whitespace counts as one space: a phrase is typed with spaces where a card's text may break the line.
+internal fun normalize(text: String): String = stripAccents(text.lowercase()).replace(whitespace, " ")
 
 internal expect fun stripAccents(text: String): String

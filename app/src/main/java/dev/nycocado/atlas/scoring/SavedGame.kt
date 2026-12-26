@@ -30,15 +30,21 @@ class GameStore(
         file.delete()
     }
 
+    // Throws when the game didn't reach the file.
     fun save(game: SavedGame) {
+        val bytes = game.encode().toByteArray()
         val out = file.startWrite()
         try {
-            out.write(game.encode().toByteArray())
-            file.finishWrite(out)
+            out.write(bytes)
+            // finishWrite syncs too, but only logs a failure.
+            out.fd.sync()
         } catch (e: IOException) {
             file.failWrite(out)
             throw e
         }
+        file.finishWrite(out)
+        // Nor does it say when the new file couldn't take the old one's place.
+        if (!file.readFully().contentEquals(bytes)) throw IOException("The saved game wasn't replaced")
     }
 }
 

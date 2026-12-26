@@ -16,3 +16,6 @@ local.properties
 
 # CodeGraph index, built per checkout by `codegraph init`
 .codegraph/
+
+# Tests of .github/scripts
+__pycache__/

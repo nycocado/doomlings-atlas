@@ -150,7 +150,7 @@ class SavedGameTest {
                 ),
             )
 
-        assertEquals(listOf("Ana", "Bruno"), game.players.map { it.name })
+        assertEquals(listOf("Ana" to blue, "Bruno" to pink), game.players.map { it.name to it.genePool })
         assertEquals(GameStep.Match, game.step)
         assertNull(game.startedAt)
         val withCarla = game.withPlayer("Carla", "classic/gene-pools/green")

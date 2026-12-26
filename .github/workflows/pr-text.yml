@@ -1,0 +1,49 @@
+# Checks a PR's title and body, and again when they are edited. Apart from ci.yml, so that an edit builds nothing.
+name: PR text
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions: {}
+
+concurrency:
+  group: pr-text-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+# The main ruleset requires both jobs by name.
+jobs:
+  pr-title:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check PR title follows the commit format
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if ! printf '%s' "$TITLE" | grep -Eq '^(feat|fix|perf|refactor|chore|docs|update|media)!?: [^ ]'; then
+            echo "::error::PR title must look like 'type: subject' or 'type!: subject' (see CONTRIBUTING.md#commits): $TITLE"
+            exit 1
+          fi
+
+  no-ai-attribution:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # the sparse checkout of the regex
+      pull-requests: read # the PR's commits
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .claude/hooks/ai-attribution.regex
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Check the PR body and commits have no AI attribution
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+          COMMITS_URL: ${{ github.event.pull_request.commits_url }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          messages=$(gh api --paginate "$COMMITS_URL" --jq '.[].commit.message')
+          if printf '%s\n%s\n' "$BODY" "$messages" | grep -Eqi "$(cat .claude/hooks/ai-attribution.regex)"; then
+            echo "::error::Remove the AI attribution (Co-Authored-By trailer or 'Generated with' footer); see CONTRIBUTING.md#opening-a-pull-request"
+            exit 1
+          fi
