@@ -7,18 +7,15 @@ import dev.nycocado.atlas.card.decodeCards
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-// DropOfLifeTest builds its cards by hand; this pins them, and each bonus's rule, to the real Classic data.
+// DropOfLifeTest builds its cards by hand; this pins them, and each Classic bonus's rule, to the real card data.
 class DropOfLifeDataTest {
-    private val classic =
-        decodeCards(CardAssets.cardsJson)
-            .filterIsInstance<Trait>()
-            .filter { it.set == "classic" }
-            .associateBy { it.name }
+    private val traits = decodeCards(CardAssets.cardsJson).filterIsInstance<Trait>()
+    private val classic = traits.filter { it.set == "classic" }.associateBy { it.name }
 
     @Test
-    fun handMadeCardsMatchTheClassicData() {
-        dropOfLifeCards.values.forEach { card ->
-            val real = classic.getValue(card.name)
+    fun handMadeCardsMatchTheCardData() {
+        (dropOfLifeCards.values + blackAndBlue).forEach { card ->
+            val real = traits.single { it.id == card.id }
             assertEquals(
                 listOf(real.points, real.colors, real.dominant, real.scoring),
                 listOf(card.points, card.colors, card.dominant, card.scoring),
