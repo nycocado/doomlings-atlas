@@ -42,11 +42,13 @@ jobs:
             sleep 5
           done
           if [ "$release" -gt 0 ]; then
-            version=$(gh api "repos/$GITHUB_REPOSITORY/contents/CHANGELOG.md?ref=$GITHUB_SHA" \
-              -H "Accept: application/vnd.github.raw" | sed -n 's/^## \([0-9]*\.[0-9]*\.[0-9]*\) .*/v\1/p' | head -1)
+            # Read before it is parsed: in a pipe, a failed request would pass as a changelog without versions.
+            changelog=$(gh api "repos/$GITHUB_REPOSITORY/contents/CHANGELOG.md?ref=$GITHUB_SHA" \
+              -H "Accept: application/vnd.github.raw")
+            version=$(sed -n 's/^## \([0-9]*\.[0-9]*\.[0-9]*\) .*/v\1/p' <<< "$changelog" | head -1)
             echo "version=$version" >> "$GITHUB_OUTPUT"
           elif [ "$attempts" -gt 1 ]; then
-            echo "::error::$subject looks like a release PR merge, but GitHub linked it to no release PR within a minute. Rerun this workflow to tag it (docs/development.md#releases)."
+            echo "::error::$subject looks like a release PR merge, but GitHub linked it to no release PR within a minute. If the tag doesn't exist yet, rerun this workflow to tag it (docs/development.md#releases)."
             exit 1
           fi
 
@@ -114,7 +116,7 @@ jobs:
           # The release PR may have been merged while this ran, and pushing now would open it again.
           newest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
           if [ "$newest" != "$(git rev-parse HEAD)" ]; then
-            echo "main moved to $newest, whose own run updates the release PR or, if it merged that PR, tags the version"
+            echo "main moved to $newest while this ran: a newer run updates the release PR. If that PR was merged meanwhile, the run of the commit that merged it tags the version"
             exit 0
           fi
           number=$(gh pr list --head "$RELEASE_BRANCH" --author app/github-actions --state open \

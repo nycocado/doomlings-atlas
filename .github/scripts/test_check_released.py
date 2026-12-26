@@ -65,6 +65,8 @@ class CheckReleasedTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("gh run rerun 111", result.stdout)
         self.assertNotIn("222", result.stdout)
+        # The merge's run may have made the tag and then failed to start release.yml.
+        self.assertLess(result.stdout.index("rerun 111 --failed"), result.stdout.index("rerun 999 --failed"))
         # All of this run's jobs, once the tag exists, could start release.yml a second time.
         self.assertIn("gh run rerun 999 --failed", result.stdout)
 
@@ -80,7 +82,7 @@ class CheckReleasedTest(unittest.TestCase):
         merge = self.commit("docs: release v0.5.0 (#3)", "0.5.0", "0.4.1")
         result = self.check()
         self.assertEqual(result.returncode, 1)
-        self.assertIn(f"git push origin {merge}:refs/tags/v0.5.0", result.stdout)
+        self.assertIn(f"git fetch origin && git push origin {merge}:refs/tags/v0.5.0", result.stdout)
 
     def test_changelog_without_a_version_fails(self):
         (self.repo / "CHANGELOG.md").write_text("# Changelog\n")
