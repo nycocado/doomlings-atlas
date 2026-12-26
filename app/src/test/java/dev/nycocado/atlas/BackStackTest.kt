@@ -157,6 +157,46 @@ class BackStackTest {
     }
 
     @Test
+    fun aTabTappedAsAScreenOpensOverTheListWins() {
+        for (over in listOf(card, AboutKey)) {
+            phone(over).run {
+                assertTrue(show(DockTab.Cards))
+                assertOver()
+            }
+            phone(over).run {
+                assertTrue(show(DockTab.Score))
+                assertOver(ScoreKey)
+                show(DockTab.Cards)
+                assertOver()
+            }
+        }
+    }
+
+    @Test
+    fun aTabTappedAsAboutOpensOverBothPanesKeepsTheCardBesideTheList() {
+        wide(card, AboutKey).run {
+            assertTrue(show(DockTab.Cards))
+            assertOver(card)
+        }
+        wide(card, AboutKey).run {
+            assertTrue(show(DockTab.Score))
+            assertOver(card, ScoreKey)
+        }
+    }
+
+    @Test
+    fun aCardUnderTheScoreTabIsStillThereInAWindowOfOnePane() {
+        var sideBySide = true
+        val stack = BackStack(NavBackStack(CompendiumKey, card)) { sideBySide }
+        stack.show(DockTab.Score)
+
+        sideBySide = false
+        stack.show(DockTab.Cards)
+
+        stack.assertOver(card)
+    }
+
+    @Test
     fun theCardBesideTheListIsThereAfterTheScoreTab() =
         wide(card).run {
             assertFalse(show(DockTab.Cards))

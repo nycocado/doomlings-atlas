@@ -53,22 +53,19 @@ class BackStack internal constructor(
         if (stack.size > 1) stack.removeLastOrNull()
     }
 
-    // The dock belongs to both tabs, so it works from a screen that is leaving too. False when the tab was already there.
+    // The dock belongs to both tabs, so it works from a screen that is leaving too, and wins over the one arriving. False
+    // when the tab was already there.
     fun show(tab: DockTab): Boolean {
-        val before = stack.size
-        when (tab) {
-            DockTab.Cards -> {
-                if (ScoreKey in stack) {
-                    dropAbove(ScoreKey)
-                    back()
-                }
-            }
-
-            DockTab.Score -> {
-                if (ScoreKey in stack) dropAbove(ScoreKey) else stack.add(ScoreKey)
-            }
+        val before = stack.toList()
+        if (ScoreKey in stack) {
+            dropAbove(ScoreKey)
+            if (tab == DockTab.Cards) back()
+        } else {
+            // A card beside the list stays.
+            while (!inUse(CompendiumKey)) back()
+            if (tab == DockTab.Score) stack.add(ScoreKey)
         }
-        return stack.size != before
+        return stack.toList() != before
     }
 
     private fun dropAbove(screen: NavKey) {
