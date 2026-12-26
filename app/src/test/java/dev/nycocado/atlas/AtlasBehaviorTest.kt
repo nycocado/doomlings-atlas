@@ -1,7 +1,9 @@
 package dev.nycocado.atlas
 
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Bundle
+import android.os.LocaleList
 import android.os.Parcel
 import android.view.KeyEvent
 import androidx.annotation.StringRes
@@ -106,6 +108,30 @@ abstract class AtlasBehaviorTest {
             .putString(CARD_LANGUAGE, code)
             .commit()
     }
+
+    // The phone's languages, in Android's order. RuntimeEnvironment.setQualifiers takes one, and leaves the process's default
+    // locale alone.
+    protected fun phoneLanguages(tags: String) {
+        phoneConfiguration { setLocales(LocaleList.forLanguageTags(tags)) }
+        LocaleList.setDefault(context.resources.configuration.locales)
+    }
+
+    // As ResourcesManager does when a setting of the phone changes, before any activity is made again. Not through
+    // Resources.updateConfiguration, after which Robolectric writes the phone's configuration over the activity's own.
+    protected fun phoneConfiguration(change: Configuration.() -> Unit) {
+        val configuration = Configuration(context.resources.configuration).apply(change)
+        val manager = Class.forName("android.app.ResourcesManager")
+        manager.methods
+            // Its name on Android 8 ends in Locked.
+            .first { it.name.startsWith("applyConfigurationToResources") && it.parameterCount == 2 }
+            .invoke(manager.getMethod("getInstance").invoke(null), configuration, null)
+    }
+
+    private val defaultLocales = LocaleList.getDefault()
+
+    // The whole JVM's, so it would stay for the tests after.
+    @After
+    fun restoreDefaultLocales() = LocaleList.setDefault(defaultLocales)
 
     protected fun string(
         @StringRes id: Int,

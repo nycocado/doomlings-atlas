@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.nycocado.atlas.R
+import java.text.SimpleDateFormat
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -28,8 +29,11 @@ private fun Context.started(
     val zone = ZoneId.systemDefault()
     val locale = resources.configuration.locales[0]
     val started = JavaInstant.ofEpochMilli(instant.toEpochMilliseconds()).atZone(zone)
-    // Android's, as java.time doesn't know the phone's 12 or 24-hour setting.
-    val time = DateFormat.getTimeFormat(this).format(Date(instant.toEpochMilliseconds()))
+    // Android's, as java.time doesn't know the phone's 12 or 24-hour setting. Its pattern is in the interface language, but on
+    // Android 8 it writes the digits, AM and PM in the process's default locale, which stays the phone's.
+    val android = DateFormat.getTimeFormat(this)
+    val format = if (android is SimpleDateFormat) SimpleDateFormat(android.toPattern(), locale) else android
+    val time = format.format(Date(instant.toEpochMilliseconds()))
     return if (started.toLocalDate() ==
         JavaInstant.ofEpochMilli(now.toEpochMilliseconds()).atZone(zone).toLocalDate()
     ) {
