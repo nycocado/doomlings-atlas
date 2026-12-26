@@ -97,6 +97,7 @@ import dev.nycocado.atlas.ui.component.CardThumbPreview
 import dev.nycocado.atlas.ui.component.DockPreview
 import dev.nycocado.atlas.ui.component.DockScoreDisabledPreview
 import dev.nycocado.atlas.ui.component.GenePoolChoicesPreview
+import dev.nycocado.atlas.ui.component.HeaderSurfacePreview
 import dev.nycocado.atlas.ui.component.NoCreatures
 import dev.nycocado.atlas.ui.component.PlayerDiscsPreview
 import dev.nycocado.atlas.ui.component.PlayerTokenPreview
@@ -126,16 +127,18 @@ annotation class ShortWindowPreviews
 private fun UnderBars(
     status: Dp,
     navigation: Dp,
+    // Android's three buttons, on a phone turned to that side.
+    left: Dp = 0.dp,
     content: @Composable () -> Unit,
 ) {
     val view = LocalView.current
-    val (above, below) = with(LocalDensity.current) { status.roundToPx() to navigation.roundToPx() }
+    val (above, below, aside) = with(LocalDensity.current) { listOf(status, navigation, left).map { it.roundToPx() } }
     SideEffect {
         val bars =
             WindowInsetsCompat
                 .Builder()
                 .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, above, 0, 0))
-                .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, below))
+                .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(aside, 0, 0, below))
                 .build()
         val parent = view.parent as View
         ViewCompat.setOnApplyWindowInsetsListener(parent) { _, _ -> bars }
@@ -145,7 +148,7 @@ private fun UnderBars(
 }
 
 @Composable
-private fun UnderStatusBar(content: @Composable () -> Unit) = UnderBars(28.dp, 0.dp, content)
+private fun UnderStatusBar(content: @Composable () -> Unit) = UnderBars(28.dp, 0.dp, content = content)
 
 @PreviewTest
 @PreviewLightDark
@@ -380,6 +383,11 @@ annotation class ShortestRailPreviews
 @ShortRailPreviews
 @Composable
 fun CompendiumShortRailScreenshot() = UnderBars(28.dp, 24.dp) { CompendiumPreview() }
+
+@PreviewTest
+@ShortRailPreviews
+@Composable
+fun CompendiumBarAsideScreenshot() = UnderBars(28.dp, 0.dp, left = 48.dp) { CompendiumPreview() }
 
 @PreviewTest
 @ShortestRailPreviews
@@ -813,6 +821,11 @@ fun HeaderScreenshot() = HeaderPreview()
 @PreviewLightDark
 @Composable
 fun HeaderHalfCollapsedScreenshot() = HeaderHalfCollapsedPreview()
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun HeaderSurfaceScreenshot() = HeaderSurfacePreview()
 
 @PreviewTest
 @PreviewLightDark
