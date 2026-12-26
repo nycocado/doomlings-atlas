@@ -56,12 +56,12 @@ import coil3.compose.AsyncImage
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.cardImage
 import dev.nycocado.atlas.compendium.RailMinWidth
-import dev.nycocado.atlas.compendium.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.Dock
 import dev.nycocado.atlas.ui.component.PlayerToken
 import dev.nycocado.atlas.ui.component.TitleHeader
 import dev.nycocado.atlas.ui.component.TokenSize
+import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth

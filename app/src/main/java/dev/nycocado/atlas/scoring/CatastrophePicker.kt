@@ -45,12 +45,12 @@ import dev.nycocado.atlas.compendium.CompendiumFilter
 import dev.nycocado.atlas.compendium.GridSidePadding
 import dev.nycocado.atlas.compendium.SearchField
 import dev.nycocado.atlas.compendium.filterCompendium
-import dev.nycocado.atlas.compendium.rememberHeaderCollapse
 import dev.nycocado.atlas.compendium.tiltAt
 import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.CardThumb
 import dev.nycocado.atlas.ui.component.TitleHeader
 import dev.nycocado.atlas.ui.component.collapsing
+import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
