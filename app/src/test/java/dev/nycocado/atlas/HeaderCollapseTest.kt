@@ -141,13 +141,13 @@ class HeaderCollapseTest : AtlasBehaviorTest() {
     @Test
     fun aDragOverContentThatFitsLeavesTheHeaderOpen() {
         show { Grid() }
-        val whole = titleHeight()
+        val whole = headerHeight()
         content = room * 3
         dragUp()
         title.assertIsNotDisplayed()
         compose.mainClock.autoAdvance = false
         content = room
-        compose.mainClock.advanceTimeBy(100)
+        compose.mainClock.advanceTimeUntil { title.isDisplayed() }
 
         compose.onNode(scrollingList).performTouchInput {
             down(center)
@@ -158,10 +158,15 @@ class HeaderCollapseTest : AtlasBehaviorTest() {
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
 
-        assertEquals(whole, titleHeight(), 0f)
+        assertEquals(whole, headerHeight(), 0f)
     }
 
-    private fun titleHeight() = title.fetchSemanticsNode().boundsInRoot.height
+    // The content starts where the header ends.
+    private fun headerHeight() =
+        compose
+            .onNode(scrollingList)
+            .fetchSemanticsNode()
+            .boundsInRoot.top
 
     private val title get() = compose.onNode(isHeading())
     private val end get() = compose.onNodeWithText("End")
