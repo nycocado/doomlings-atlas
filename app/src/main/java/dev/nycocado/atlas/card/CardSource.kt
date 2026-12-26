@@ -35,7 +35,7 @@ class CardSource(
             val library = async { repository.library() }
             val translations = repository.translations()
             val loaded = library.await()
-            mutableCards.update { it.copy(library = loaded, translations = translations) }
+            mutableCards.update { CardsInLanguage(it.language, loaded, translations) }
         }
     }
 

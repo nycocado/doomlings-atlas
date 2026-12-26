@@ -69,13 +69,10 @@ fun CatastrophePickerScreen(
     val search = rememberTextFieldState()
     // Searched as the compendium searches: every language, accents aside, typos forgiven.
     val shown =
-        cards.library.cards
+        cards
+            .filterCompendium(CompendiumFilter(CardKind.Catastrophe, search.text.toString(), sets = scoredSets))
             .orEmpty()
-            .filterCompendium(
-                CompendiumFilter(CardKind.Catastrophe, search.text.toString(), sets = scoredSets),
-                cards.translations,
-                cards.language,
-            ).filterIsInstance<Catastrophe>()
+            .filterIsInstance<Catastrophe>()
             .map { it.named(cards) }
     // The screen leaves after a pick; a second tap while it fades out must not replace the first.
     var picked by remember { mutableStateOf(false) }

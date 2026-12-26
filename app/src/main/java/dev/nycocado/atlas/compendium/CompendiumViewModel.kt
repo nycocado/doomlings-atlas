@@ -28,7 +28,7 @@ class CompendiumViewModel
     @Inject
     constructor(
         private val source: CardSource,
-        @param:FilterDispatcher filterDispatcher: CoroutineDispatcher,
+        @FilterDispatcher filterDispatcher: CoroutineDispatcher,
         savedState: SavedStateHandle,
     ) : ViewModel() {
         val cards: StateFlow<CardsInLanguage> = source.cards
@@ -51,8 +51,8 @@ class CompendiumViewModel
         private val mutableOpenGroups = MutableStateFlow(savedOpenGroups)
 
         private val entries: Flow<List<CompendiumEntry>?> =
-            combine(cards, mutableFilter) { (language, library, translations), filter ->
-                library.cards?.filterCompendium(filter, translations, language)?.let(library::groupByName)
+            combine(cards, mutableFilter) { cards, filter ->
+                cards.filterCompendium(filter)?.let(cards.library::groupByName)
             }.flowOn(filterDispatcher)
 
         // Toggling a group only redoes the cells, not the filter. Keeps the last ones until the filter ends.

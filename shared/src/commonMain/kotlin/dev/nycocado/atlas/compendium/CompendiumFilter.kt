@@ -3,12 +3,11 @@ package dev.nycocado.atlas.compendium
 import ca.solostudios.stringsimilarity.DamerauLevenshtein
 import dev.nycocado.atlas.card.Card
 import dev.nycocado.atlas.card.CardColor
-import dev.nycocado.atlas.card.CardFace
 import dev.nycocado.atlas.card.CardKind
 import dev.nycocado.atlas.card.CardLanguage
 import dev.nycocado.atlas.card.CardLibrary
 import dev.nycocado.atlas.card.CardTranslations
-import dev.nycocado.atlas.card.NamedCard
+import dev.nycocado.atlas.card.CardsInLanguage
 import dev.nycocado.atlas.card.Trait
 import dev.nycocado.atlas.card.kind
 import dev.nycocado.atlas.card.offeredKinds
@@ -44,6 +43,7 @@ fun List<Card>.filterCompendium(
     filter: CompendiumFilter,
     translations: CardTranslations = CardTranslations(),
     language: CardLanguage = CardLanguage.English,
+    texts: SearchTexts = SearchTexts(this, translations),
 ): List<Card> {
     val query = normalize(filter.query.trim()).takeIf { it.isNotEmpty() }?.let(::SearchQuery)
     return inSetsOf(filter)
@@ -54,16 +54,20 @@ fun List<Card>.filterCompendium(
                         card.colorsOrColorless.containsAll(filter.colors)
                 )
         }.mapNotNull { card ->
-            val match = if (query == null) Match(MatchRank.Exact) else query.match(card, translations, language)
+            val match = if (query == null) Match(MatchRank.Exact) else query.match(texts.of(card), language)
             match?.let { it to card }
         }.sortedWith(
             compareBy<Pair<Match, Card>>(
                 { it.first.inAnotherLanguage },
                 { it.first.rank },
-                { (it.second as? NamedCard)?.name?.let(::normalize) },
+                { texts.of(it.second).printedName },
             ),
         ).map { it.second }
 }
+
+// null while the cards load.
+fun CardsInLanguage.filterCompendium(filter: CompendiumFilter): List<Card>? =
+    library.cards?.filterCompendium(filter, translations, language, searchTexts)
 
 fun List<Card>.inSetsOf(filter: CompendiumFilter): List<Card> =
     if (filter.sets.isEmpty()) this else filter { it.set in filter.sets }
@@ -85,11 +89,7 @@ private class Match(
     val inAnotherLanguage: Boolean = false,
 )
 
-private val wordRegex = Regex("[\\p{L}\\p{N}]+")
-
 private val damerau = DamerauLevenshtein()
-
-private fun words(text: String) = wordRegex.findAll(text).map { it.value }.toList()
 
 // text is what was typed, normalized and not empty.
 private class SearchQuery(
@@ -102,47 +102,39 @@ private class SearchQuery(
     private val joined = joined(text).takeIf { it.length >= 4 }?.let(::substringRegex)
 
     fun match(
-        card: Card,
-        translations: CardTranslations,
+        card: CardSearchTexts,
         language: CardLanguage,
     ): Match? {
-        val (shown, others) = translations.languages(card).partition { it == CardLanguage.English || it == language }
+        val (shown, others) = card.byLanguage.entries.partition { it.key == CardLanguage.English || it.key == language }
 
-        fun best(languages: List<CardLanguage>) = languages.mapNotNull { rank(translations.face(card, it)) }.minOrNull()
+        fun best(texts: List<Map.Entry<CardLanguage, Lazy<SearchText>>>) =
+            texts.mapNotNull { rank(it.value.value) }.minOrNull()
         return best(shown)?.let(::Match) ?: best(others)?.let { Match(it, inAnotherLanguage = true) }
     }
 
-    private fun rank(face: CardFace): MatchRank? {
-        val name = face.name?.let(::normalize)
-        name?.let(::rankInName)?.let { return it }
-        val texts = face.searchable.map(::normalize)
-        if (texts.any { substring.containsMatchIn(it) }) return MatchRank.Exact
+    private fun rank(card: SearchText): MatchRank? {
+        card.name?.let(::rankInName)?.let { return it }
+        if (card.texts.any { substring.containsMatchIn(it) }) return MatchRank.Exact
         if (words.isEmpty()) return null
-        val nameWords = words(name.orEmpty()).toSet()
-        val cardWords = texts.flatMap(::words)
+        val nameWords = card.name?.words.orEmpty()
         return when {
-            words.all { q -> cardWords.any { startsWith(q, it) } } -> MatchRank.Prefix
+            words.all { q -> card.words.any { startsWith(q, it) } } -> MatchRank.Prefix
 
             words.all { q ->
-                cardWords.any { startsWith(q, it) || (!q.hasDigit() && withinTypos(q, it, it in nameWords)) }
+                card.words.any { startsWith(q, it) || (!q.hasDigit() && withinTypos(q, it, it in nameWords)) }
             } -> MatchRank.Typo
 
             else -> null
         }
     }
 
-    private fun rankInName(name: String): MatchRank? {
-        val wordStarts by lazy { wordStarts(name) }
-        val inside = MatchRank.InsideName.takeIf { substring.containsMatchIn(name) }
-        val atAWord = inside?.let { rankAtAWord(substring, name, wordStarts) }
-        val joinedAtAWord =
-            joined?.let { query -> rankAtAWord(query, joined(name), wordStarts.map { joined(name.take(it)).length }) }
+    private fun rankInName(name: SearchName): MatchRank? {
+        val inside = MatchRank.InsideName.takeIf { substring.containsMatchIn(name.text) }
+        val atAWord = inside?.let { rankAtAWord(substring, name.text, name.wordStarts) }
+        val joinedAtAWord = joined?.let { rankAtAWord(it, name.joined, name.joinedWordStarts) }
         return listOfNotNull(inside, atAWord, joinedAtAWord).minOrNull()
     }
 }
-
-// Where each word starts, and 0 for a name that starts with a symbol.
-private fun wordStarts(name: String) = (listOf(0) + wordRegex.findAll(name).map { it.range.first }).distinct()
 
 private fun rankAtAWord(
     query: Regex,
@@ -158,11 +150,6 @@ private fun rankAtAWord(
                 else -> MatchRank.NameWordStart
             }
         }
-
-private val joiners = Regex("[\\s.-]+")
-
-// "&" stays: it stands for a word.
-private fun joined(text: String) = text.replace(joiners, "")
 
 // A number at either end of the query doesn't match inside a longer number.
 private fun substringRegex(query: String) =
