@@ -5,12 +5,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -49,7 +47,6 @@ import dev.nycocado.atlas.compendium.tiltAt
 import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.CardThumb
 import dev.nycocado.atlas.ui.component.TitleHeader
-import dev.nycocado.atlas.ui.component.collapsing
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
@@ -121,7 +118,7 @@ internal fun CatastrophePicker(
     val theme = AtlasTheme.colors
     val navigation = WindowInsets.navigationBars.asPaddingValues()
     val grid = rememberLazyGridState()
-    val collapse = rememberHeaderCollapse { grid.canScrollForward }
+    val collapse = rememberHeaderCollapse(grid)
     Column(Modifier.fillMaxSize().background(theme.surface).nestedScroll(collapse)) {
         TitleHeader(
             stringResource(R.string.nth_catastrophe, ordinal(slot)),
@@ -130,9 +127,11 @@ internal fun CatastrophePicker(
                     if (slot == CATASTROPHES - 1) R.string.pick_the_one_that_ended else R.string.pick_the_one_that_came,
                 ),
             onBack = onBack,
-            collapsed = collapse::fraction,
+            collapse = collapse,
+            // As the compendium's.
+            bandGap = 6.dp,
         ) {
-            // The search stays as the header collapses, spaced as the compendium's: the gap before the band goes with it.
+            // The search stays as the header collapses, spaced as the compendium's.
             Box(
                 Modifier.fillMaxWidth().padding(start = Space.s5, end = Space.s5, bottom = Space.s3),
                 Alignment.Center,
@@ -144,7 +143,6 @@ internal fun CatastrophePicker(
                     placeholder = stringResource(R.string.search_catastrophe),
                 )
             }
-            Spacer(Modifier.collapsing(collapse::fraction).height(6.dp))
         }
         Box(Modifier.weight(1f).fillMaxWidth(), Alignment.TopCenter) {
             LazyVerticalGrid(

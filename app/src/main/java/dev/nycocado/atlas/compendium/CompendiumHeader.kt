@@ -27,7 +27,10 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
@@ -35,7 +38,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -48,12 +50,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import dev.nycocado.atlas.R
-import dev.nycocado.atlas.ui.component.CollapseDistance
 import dev.nycocado.atlas.ui.component.HeaderCollapse
 import dev.nycocado.atlas.ui.component.RoundButton
 import dev.nycocado.atlas.ui.component.RoundButtonStyle
 import dev.nycocado.atlas.ui.component.SunsetBand
-import dev.nycocado.atlas.ui.component.collapsing
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
@@ -74,21 +74,22 @@ internal fun Header(
     showAbout: Boolean,
 ) {
     val theme = AtlasTheme.colors
-    val fraction = collapse::fraction
+    // The title row, the part of the box that collapses. Set by the layout, read in the same pass.
+    var titleHeight by remember { mutableIntStateOf(0) }
     Column(
         Modifier
             .fillMaxWidth()
             .graphicsLayer {
-                val radius = Radius.lg.bottomStart.toPx(size, this) * (1 - fraction())
+                val radius = Radius.lg.bottomStart.toPx(size, this) * (1 - collapse.fraction())
                 shape = RoundedCornerShape(0f, 0f, radius, radius)
                 clip = true
             }.background(theme.inverseSurface)
             .windowInsetsPadding(WindowInsets.statusBars),
     ) {
-        Box(with(collapse) { Modifier.collapsingTitle() }) {
+        Box(with(collapse) { Modifier.collapsingTitle { titleHeight } }) {
             HeaderParts(
                 rail,
-                collapse::measuredTitle,
+                { titleHeight = it },
                 Modifier.fillMaxWidth(),
                 title = { HeaderTitle() },
                 search = { SearchField(search) },
@@ -96,7 +97,7 @@ internal fun Header(
             )
         }
         // Right below the content, so it moves with the header's edge without animating on its own.
-        SunsetBand(Modifier.collapsing(fraction).padding(top = 6.dp))
+        SunsetBand(with(collapse) { Modifier.collapsingBand() }.padding(top = 6.dp))
     }
 }
 
@@ -283,8 +284,7 @@ private fun HeaderSample(
     rail: Boolean,
     collapsed: Float = 0f,
 ) = AtlasTheme {
-    val distance = with(LocalDensity.current) { CollapseDistance.toPx() }
-    val collapse = remember { HeaderCollapse(distance, collapsed * distance, rail) }
+    val collapse = remember { HeaderCollapse(initial = collapsed, rail = rail) }
     Box(Modifier.background(AtlasTheme.colors.surface)) {
         Header(rememberTextFieldState(query), collapse, rail, {}, showAbout = true)
     }

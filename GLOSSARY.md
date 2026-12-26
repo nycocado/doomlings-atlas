@@ -72,7 +72,7 @@ Each is explained by the rulesheet of its set, in [`assets/doomlings/rules`](ass
 - **Card detail**: the screen of one card. On a wide window it opens **beside the list**, in the **card pane**.
 - **Card group**: the cards of a kind that share a name, from any set; the compendium shows it as a **stack** that opens in place into a collapse cell followed by its variants. A name no other card shares stays a single card. Grouping comes after the filter, so a group holds only what the filter leaves.
 - **Variant**: a card of a card group. Variants of a name differ in art and flavor, not in the game: a Kidney counts as a Kidney from any set.
-- **Header**: the dark top of the compendium, with the title, sunset band and search. It **collapses** and **expands** as the list scrolls. _Avoid_: fold, for this.
+- **Header**: the dark top of the compendium, with the title, sunset band and search. It **collapses** and **expands** as the list scrolls, and expands by itself over a list that fits under it. _Avoid_: fold, for this.
 - **Title header**: the dark top of the other screens with a title (the Score tab, a game's steps, the catastrophe picker, About), `TitleHeader` in code: the title, a back button where there is one, what the screen keeps below them, such as the steps, and the sunset band.
 - **Fold**: only the hinge of a foldable device.
 - **Dock**: the app's floating bar; in the rail layout it becomes the **rail**. _Avoid_: navigation bar, tab bar.

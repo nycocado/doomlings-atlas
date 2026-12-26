@@ -1,0 +1,128 @@
+package dev.nycocado.atlas
+
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import dagger.hilt.android.testing.HiltAndroidTest
+import dev.nycocado.atlas.scoring.CatastrophePicker
+import dev.nycocado.atlas.scoring.GameContent
+import dev.nycocado.atlas.scoring.GameStep
+import dev.nycocado.atlas.scoring.GameSummary
+import dev.nycocado.atlas.scoring.MatchState
+import dev.nycocado.atlas.scoring.NamedCatastrophe
+import dev.nycocado.atlas.scoring.NoActions
+import dev.nycocado.atlas.scoring.SamplePlayers
+import dev.nycocado.atlas.scoring.ScoreHomeContent
+import dev.nycocado.atlas.ui.theme.AtlasTheme
+import org.junit.Test
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+private const val UPRIGHT = "w411dp-h891dp-port-xxhdpi"
+private const val SIDEWAYS = "w891dp-h411dp-land-xxhdpi"
+
+// The header of each screen follows its content as the content changes under it.
+@HiltAndroidTest
+class HeaderOverContentTest : AtlasBehaviorTest() {
+    @Test
+    fun thePickersHeaderOpensOnceItsListFits() {
+        var count by mutableStateOf(20)
+        show {
+            CatastrophePicker(0, List(count) { NamedCatastrophe("$it", "Catastrophe $it", "") }, emptyList(), {}, {})
+        }
+        closeHeader(R.string.nth_catastrophe, string(R.string.ordinal_1))
+
+        count = 2
+
+        heading(R.string.nth_catastrophe, string(R.string.ordinal_1)).assertIsDisplayed()
+    }
+
+    @Test
+    fun thePickersHeaderOpensOverAnEmptyList() {
+        var count by mutableStateOf(20)
+        show {
+            CatastrophePicker(0, List(count) { NamedCatastrophe("$it", "Catastrophe $it", "") }, emptyList(), {}, {})
+        }
+        closeHeader(R.string.nth_catastrophe, string(R.string.ordinal_1))
+
+        count = 0
+
+        heading(R.string.nth_catastrophe, string(R.string.ordinal_1)).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h740dp-xhdpi")
+    fun theScoreTabsHeaderOpensOnceItsPageFits() {
+        var players by mutableStateOf(twelvePlayers)
+        show {
+            val summary = GameSummary(players, listOf(null, null, null), GameStep.Match, null)
+            ScoreHomeContent(summary, emptyList(), 1f, {}, {}, {})
+        }
+        closeHeader(R.string.score_title)
+
+        players = emptyList()
+
+        heading(R.string.score_title).assertIsDisplayed()
+    }
+
+    @Test
+    fun theGamesHeaderOpensOnceItsListFits() {
+        var players by mutableStateOf(twelvePlayers)
+        show {
+            val match = MatchState(players, listOf(null, null, null), emptyList(), emptyList())
+            GameContent(GameStep.Match, {}, {}, null, match, NoActions)
+        }
+        closeHeader(R.string.game_title)
+
+        players = emptyList()
+
+        heading(R.string.game_title).assertIsDisplayed()
+    }
+
+    @Test
+    fun closedOnItsSideTheScoreTabsHeaderOpensUprightWhereThePageFits() {
+        RuntimeEnvironment.setQualifiers(SIDEWAYS)
+        val scenario = launchPastNotice()
+        button(R.string.dock_score).performClick()
+        closeHeader(R.string.score_title)
+
+        RuntimeEnvironment.setQualifiers(UPRIGHT)
+        scenario.recreate()
+
+        heading(R.string.score_title).assertIsDisplayed()
+    }
+
+    private val twelvePlayers =
+        List(12) { id ->
+            val entry = SamplePlayers[id % SamplePlayers.size]
+            entry.copy(player = entry.player.copy(id = id))
+        }
+
+    private fun show(content: @Composable () -> Unit) {
+        launchPastNotice().onActivity { it.setContent { AtlasTheme(content = content) } }
+    }
+
+    private fun closeHeader(
+        title: Int,
+        vararg args: String,
+    ) {
+        heading(title, *args).assertIsDisplayed()
+        compose.onNode(scrollingList).performTouchInput { swipeUp(startY = centerY) }
+        heading(title, *args).assertIsNotDisplayed()
+    }
+
+    private fun heading(
+        title: Int,
+        vararg args: String,
+    ): SemanticsNodeInteraction = compose.onNode(isHeading() and hasText(context.getString(title, *args)))
+}

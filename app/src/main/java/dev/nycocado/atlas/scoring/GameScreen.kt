@@ -160,7 +160,7 @@ fun GameContent(
     // null with the sheet closed.
     var editing by rememberSerializable { mutableStateOf<Editing?>(null) }
     val grid = rememberLazyGridState()
-    val collapse = rememberHeaderCollapse { step == GameStep.Match && grid.canScrollForward }
+    val collapse = rememberHeaderCollapse(grid.takeIf { step == GameStep.Match })
     // Each step opens with the header whole.
     LaunchedEffect(step) { collapse.expand() }
     Column(Modifier.fillMaxSize().background(theme.surface).nestedScroll(collapse)) {
@@ -168,7 +168,7 @@ fun GameContent(
             stringResource(R.string.game_title),
             eyebrow = eyebrow,
             onBack = onBack,
-            collapsed = collapse::fraction,
+            collapse = collapse,
         ) {
             if (match != null && !loading) StepsRow(step, onStep)
         }

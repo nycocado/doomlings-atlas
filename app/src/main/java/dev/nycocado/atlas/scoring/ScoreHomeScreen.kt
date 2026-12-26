@@ -15,13 +15,13 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
@@ -149,14 +149,14 @@ fun ScoreHomeContent(
     val theme = AtlasTheme.colors
     var confirming by rememberSaveable { mutableStateOf(confirmingAtStart) }
     val scroll = rememberScrollState()
-    val collapse = rememberHeaderCollapse { scroll.canScrollForward }
+    val collapse = rememberHeaderCollapse(scroll)
     BoxWithConstraints(Modifier.fillMaxSize().background(theme.surface)) {
         val rail = rail ?: (maxWidth >= RailMinWidth)
         val dock: @Composable (Modifier) -> Unit = {
             Dock(dockHighlight, onCardsClick, onScoreClick, it, vertical = rail)
         }
         Column(Modifier.fillMaxSize().nestedScroll(collapse)) {
-            TitleHeader(stringResource(R.string.score_title), collapsed = collapse::fraction)
+            TitleHeader(stringResource(R.string.score_title), collapse = collapse)
             Row(Modifier.weight(1f)) {
                 if (rail) {
                     Box(
@@ -167,32 +167,31 @@ fun ScoreHomeContent(
                         Alignment.Center,
                     ) { dock(Modifier) }
                 }
-                BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
-                    val page = maxHeight
-                    Column(
-                        Modifier.fillMaxSize().verticalScroll(scroll),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        // At least the page's height, so the invitation can keep its button down by the dock and
-                        // scroll only when it doesn't fit. The bottom gap and the dock's own make the compendium's.
-                        Column(
-                            Modifier
-                                .widthIn(max = MaxWidth.compact)
-                                .fillMaxWidth()
-                                .heightIn(min = page)
-                                .padding(start = Space.s5, end = Space.s5, top = Space.s4, bottom = Space.s3),
-                        ) {
-                            when {
-                                loading -> {}
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .verticalScroll(scroll)
+                        // The invitation keeps its button down by the dock, and scrolls only when it doesn't fit.
+                        .then(
+                            with(collapse) {
+                                Modifier.page(if (summary == null) Alignment.Bottom else Alignment.Top)
+                            },
+                        ).wrapContentWidth()
+                        .widthIn(max = MaxWidth.compact)
+                        .fillMaxWidth()
+                        // The bottom gap and the dock's own make the compendium's.
+                        .padding(start = Space.s5, end = Space.s5, top = Space.s4, bottom = Space.s3),
+                ) {
+                    when {
+                        loading -> {}
 
-                                summary == null -> {
-                                    Invitation(scoredSetNames, onNewGame)
-                                }
+                        summary == null -> {
+                            Invitation(scoredSetNames, onNewGame)
+                        }
 
-                                else -> {
-                                    Summary(summary, onContinue) { confirming = true }
-                                }
-                            }
+                        else -> {
+                            Summary(summary, onContinue) { confirming = true }
                         }
                     }
                 }

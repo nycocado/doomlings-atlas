@@ -34,13 +34,11 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -62,11 +60,10 @@ import dev.nycocado.atlas.carddetail.LongNameTrait
 import dev.nycocado.atlas.cardpane.ListDetailLayout
 import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.CardThumb
-import dev.nycocado.atlas.ui.component.CollapseDistance
 import dev.nycocado.atlas.ui.component.Dock
-import dev.nycocado.atlas.ui.component.HeaderCollapse
 import dev.nycocado.atlas.ui.component.colorName
 import dev.nycocado.atlas.ui.component.pointsText
+import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.component.shownName
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
@@ -138,15 +135,6 @@ fun CompendiumContent(
     dockHighlight: Float = 0f,
 ) {
     val theme = AtlasTheme.colors
-    val distance = with(LocalDensity.current) { CollapseDistance.toPx() }
-    // Saveable like the grid's position, so coming back from a card restores both together.
-    val collapse =
-        rememberSaveable(distance, saver = HeaderCollapse.saver(distance)) {
-            HeaderCollapse(
-                distance,
-                collapsedAtStart * distance,
-            )
-        }
     // The text lives here, in Compose state, so no character typed waits for the ViewModel's round trip; the ViewModel
     // only receives it.
     val search = rememberTextFieldState(filter.query)
@@ -157,6 +145,7 @@ fun CompendiumContent(
         }
     }
     val grid = rememberLazyGridState()
+    val collapse = rememberHeaderCollapse(grid, collapsedAtStart)
     val scope = rememberCoroutineScope()
     // A text field keeps focus until something takes it, so the search lets go when the user moves on: tapping
     // outside it, scrolling the list or opening a card.
@@ -183,13 +172,7 @@ fun CompendiumContent(
         val rail = maxWidth >= RailMinWidth
         // On the rail layout nothing sits below the grid, so it keeps clear of the navigation bar itself.
         val bottom = if (rail) Modifier.windowInsetsPadding(WindowInsets.navigationBars) else Modifier
-        SideEffect {
-            collapse.layout(
-                rail,
-                listAtTop =
-                    grid.firstVisibleItemIndex == 0 && grid.firstVisibleItemScrollOffset == 0,
-            )
-        }
+        SideEffect { collapse.layout(rail) }
         Column(
             Modifier
                 .fillMaxSize()
