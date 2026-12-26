@@ -231,7 +231,9 @@ fun CardDetailContent(
                             style = AtlasTypography.display.copy(color = theme.onSurface),
                         )
                         AnimatedContent(
-                            face.name.takeIf { language != CardLanguage.English }?.let { it to language },
+                            face.name
+                                .takeIf { language != CardLanguage.English && it != (card as? NamedCard)?.name }
+                                ?.let { it to language },
                             transitionSpec = LanguageChange,
                             label = "translated name",
                         ) { shown ->
@@ -537,7 +539,7 @@ private val AiTakeover =
             Effect(text = "Discard all but 1 card from your hand."),
             Effect(
                 EffectKind.WorldsEnd,
-                "Each colorless trait is now worth 2. Ignore all colorless trait effects.\n\n(Excluding dominants.)",
+                "Each colorless trait is now worth 2. Ignore all colorless trait effects.\n(Excluding dominants.)",
             ),
         ),
         -1,
@@ -565,7 +567,7 @@ internal fun TranslatedCatastropheDetailPreview() =
                                             listOf(
                                                 "Descarte todas as cartas da sua mão, menos 1.",
                                                 "Cada trait incolor agora vale 2. " +
-                                                    "Ignore todos os efeitos de traits incolores.\n\n(Exceto dominantes.)",
+                                                    "Ignore todos os efeitos de traits incolores.\n(Exceto dominantes.)",
                                             ),
                                         ),
                                 ),
@@ -706,7 +708,7 @@ private val Awesome =
         "Fear me! Tehee!",
         listOf(
             Effect(EffectKind.WorldsEnd, "Stabilize to 2."),
-            Effect(text = "Add 2 face values in your hand to your score.\n\n(Max +17)"),
+            Effect(text = "Add 2 face values in your hand to your score.\n(Max +17)"),
         ),
         null,
         1,
@@ -750,7 +752,7 @@ private val ArmoredMelon =
         "upgrade",
         "",
         "The Armored Melon",
-        listOf(Effect(text = "+3 if you have 3-5 cards in hand.\n\n+6 if you have 6 or more.")),
+        listOf(Effect(text = "+3 if you have 3-5 cards in hand.\n+6 if you have 6 or more.")),
         null,
     )
 

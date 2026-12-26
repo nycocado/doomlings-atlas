@@ -124,10 +124,11 @@ private fun GroupSample(
             emptyList(),
             emptyList(),
         )
+        val filter = CompendiumFilter(colors = setOf(CardColor.Red))
         CompendiumContent(
-            CompendiumFilter(colors = setOf(CardColor.Red)),
+            filter,
             SearchResults(
-                "",
+                filter,
                 listOf(
                     CompendiumEntry.Group("Kidney", (1..variants).map { trait("kidney-$it", "Kidney") }),
                     CompendiumEntry.Single(trait("impatience", "Impatience")),

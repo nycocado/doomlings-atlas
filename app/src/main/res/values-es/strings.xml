@@ -1,5 +1,5 @@
 <resources>
-    <string name="unofficial_notice">No oficial, sin afiliación ni respaldo de Doomlings LLC</string>
+    <string name="unofficial_notice">No oficial, sin afiliación con Doomlings LLC ni respaldo de su parte</string>
     <string name="unofficial_label">No oficial</string>
     <string name="unofficial_explanation">Doomlings Atlas es una app complementaria gratuita y de código abierto, hecha por un fan. Las imágenes y los textos de las cartas y el nombre Doomlings son © Doomlings LLC, usados con permiso.</string>
     <string name="got_it">Entendido</string>
@@ -29,7 +29,15 @@
     <string name="search_placeholder">¿Qué doomling buscas?</string>
     <string name="search_label">Buscar cartas</string>
     <string name="clear_search">Borrar búsqueda</string>
-    <string name="no_results">Ningún doomling coincide con tu búsqueda.</string>
+    <string name="no_results_traits">Ningún trait coincide con tu búsqueda.</string>
+    <string name="no_results_ages">Ninguna age coincide con tu búsqueda.</string>
+    <string name="no_results_catastrophes">Ninguna catastrophe coincide con tu búsqueda.</string>
+    <string name="no_results_gene_pools">Ningún Gene Pool coincide con tu búsqueda.</string>
+    <string name="no_results_meanings_of_life">Ningún Meaning of Life coincide con tu búsqueda.</string>
+    <string name="no_results_treasures">Ningún treasure coincide con tu búsqueda.</string>
+    <string name="no_results_trinkets">Ningún trinket coincide con tu búsqueda.</string>
+    <string name="no_results_merchants">Ningún merchant coincide con tu búsqueda.</string>
+    <string name="no_results_filters">Ningún trait coincide con estos filtros.</string>
 
     <string name="all_traits">Todos los traits</string>
     <string name="all_ages">Todas las ages</string>
@@ -133,7 +141,7 @@
     <string name="player_name">Nombre</string>
     <string name="at_least_two_players">Una partida tiene de 2 a 6 jugadores: añade al menos 2.</string>
     <string name="catastrophes_in_order">Catastrophes, en orden</string>
-    <string name="third_ends">la 3.ª la termina</string>
+    <string name="third_ends">la 3.ª termina la partida</string>
     <string name="catastrophe_slot">Catastrophe %1$d</string>
     <string name="catastrophe_missing">todavía sin elegir</string>
     <string name="gene_pool_blue">Gene Pool azul</string>
@@ -161,7 +169,8 @@
     <string name="game_not_saved">La partida no se está guardando. Revisa si queda espacio libre.</string>
     <string name="close_message">cerrar</string>
     <string name="build_piles">Armar las pilas</string>
-    <string name="add_player">Añadir</string>
+    <string name="add_player">Añadir jugador</string>
+    <string name="add_player_label">Añadir</string>
     <string name="new_player">Nuevo jugador</string>
     <string name="gene_pool_hint">uno por jugador</string>
     <string name="gene_pool_taken">%1$s, ya es de %2$s</string>
@@ -174,7 +183,7 @@
     <string name="ordinal_3">3.ª</string>
     <string name="nth_catastrophe">%1$s catastrophe</string>
     <string name="pick_the_one_that_came">Elige la que salió</string>
-    <string name="pick_the_one_that_ended">Elige la que la terminó</string>
+    <string name="pick_the_one_that_ended">Elige la que terminó la partida</string>
     <string name="search_catastrophe">¿Qué catastrophe?</string>
     <string name="already_slot">ya es la %1$s</string>
     <string name="catastrophe_taken">%1$s, ya es la %2$s catastrophe</string>

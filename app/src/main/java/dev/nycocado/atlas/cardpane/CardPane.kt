@@ -12,6 +12,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.navigation3.runtime.NavKey
 import dev.nycocado.atlas.AboutKey
 import dev.nycocado.atlas.BackStack
@@ -78,7 +82,7 @@ class CardPane internal constructor(
                 // Also once a card over it leaves: a back gesture shows this one while the other is still on top.
                 if (lookup == CardLookup.Missing) LaunchedEffect(key, backStack.inUse(key)) { backStack.leave(key) }
                 // The sheet shows beside the list even while the cards load.
-                Box(if (layout.sideBySide) Modifier.sheet() else Modifier) {
+                Box(if (layout.sideBySide) Modifier.closesTheKeyboard().sheet() else Modifier) {
                     if (lookup is CardLookup.Found) {
                         CardDetailScreen(
                             lookup.card,
@@ -107,6 +111,24 @@ class CardPane internal constructor(
     @Composable
     fun DetailPlaceholder(layout: ListDetailLayout) {
         lastCard?.let { contentAt(it.depth)(it, layout) }
+    }
+}
+
+// The list's search is still on screen beside the card, so it lets go when the player goes back to the card: a press or a
+// mouse wheel, seen before the card's own controls. Not any scroll: one that brings a focused link into view would lose
+// that focus.
+@Composable
+private fun Modifier.closesTheKeyboard(): Modifier {
+    val focusManager = LocalFocusManager.current
+    return pointerInput(focusManager) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.type == PointerEventType.Press || event.type == PointerEventType.Scroll) {
+                    focusManager.clearFocus()
+                }
+            }
+        }
     }
 }
 

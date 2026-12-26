@@ -10,12 +10,14 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.card.CardSet
 import dev.nycocado.atlas.compendium.SetsSheet
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.robolectric.RuntimeEnvironment
 
 // The sets are made up in TestCardRepositoryModule: Adorable is alone in "Test Expansion", Altruistic is in "Test Base".
 @HiltAndroidTest
@@ -133,4 +135,44 @@ class SetFilterTest : AtlasBehaviorTest() {
         compose.mainClock.advanceTimeBy(256)
         handle.assertDoesNotExist()
     }
+
+    // Upright the filters are above a dock, on its side beside a rail: two places in the screen.
+    @Test
+    fun theSheetStaysOpenWhenThePhoneIsTurned() {
+        val scenario = launchPastNotice()
+        text(R.string.sets_filter).performClick()
+        button(R.string.close_sets).assertIsDisplayed()
+
+        turn(scenario, SIDEWAYS)
+        button(R.string.close_sets).assertIsDisplayed()
+
+        turn(scenario, UPRIGHT)
+        button(R.string.close_sets).assertIsDisplayed()
+    }
+
+    @Test
+    fun aSheetClosedOnItsSideStaysClosedUpright() {
+        val scenario = launchPastNotice()
+        text(R.string.sets_filter).performClick()
+        turn(scenario, SIDEWAYS)
+        button(R.string.close_sets).performClick()
+        button(R.string.close_sets).assertDoesNotExist()
+
+        turn(scenario, UPRIGHT)
+
+        button(R.string.close_sets).assertDoesNotExist()
+        card("Adorable").assertExists()
+    }
+
+    private fun turn(
+        scenario: ActivityScenario<MainActivity>,
+        qualifiers: String,
+    ) {
+        RuntimeEnvironment.setQualifiers(qualifiers)
+        scenario.recreate()
+        compose.waitForIdle()
+    }
 }
+
+private const val UPRIGHT = "w411dp-h891dp-port-xxhdpi"
+private const val SIDEWAYS = "w891dp-h411dp-land-xxhdpi"

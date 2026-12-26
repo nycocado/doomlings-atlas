@@ -78,6 +78,7 @@ import dev.nycocado.atlas.card.TraitIcon
 import dev.nycocado.atlas.card.Trinket
 import dev.nycocado.atlas.card.face
 import dev.nycocado.atlas.ui.component.signed
+import dev.nycocado.atlas.ui.component.withMinusSigns
 import dev.nycocado.atlas.ui.theme.AtlasColors
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
@@ -367,13 +368,14 @@ private fun EffectText(
                     when (part) {
                         is TextPart.Words -> {
                             val start = length
+                            val words = withMinusSigns(part.text)
                             val cited = mutableListOf<IntRange>()
                             var at = 0
                             for ((range, citedCard) in library.citations(card, part.text)) {
-                                append(part.text.substring(at, range.first))
+                                append(words.substring(at, range.first))
                                 val from = length
                                 // No-break spaces keep the name on one line, in the displayed text only.
-                                append(part.text.substring(range).replace(' ', '\u00A0'))
+                                append(words.substring(range).replace(' ', '\u00A0'))
                                 // A word joiner keeps the arrow beside the name: an invisible format character, with
                                 // nothing for TalkBack to say. It must be text of its own, as a line can still break
                                 // before an inline content whose alternate text is the joiner.
@@ -393,7 +395,7 @@ private fun EffectText(
                                 )
                                 at = range.last + 1
                             }
-                            append(part.text.substring(at))
+                            append(words.substring(at))
                             brushes[i]?.let { brush ->
                                 val span = start until length
                                 val style = SpanStyle(brush = brush)
@@ -602,7 +604,7 @@ internal val TheBirthOfLife =
         listOf(
             Effect(
                 text =
-                    "[yellow]Set your Gene Pool to 5.[/yellow]\n\nPlay 1 trait each turn.\nStabilize to end your turn.",
+                    "[yellow]Set your Gene Pool to 5.[/yellow]\nPlay 1 trait each turn.\nStabilize to end your turn.",
             ),
         ),
     )

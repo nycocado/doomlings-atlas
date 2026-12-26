@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -126,6 +127,16 @@ internal fun CatastrophePicker(
     val navigation = WindowInsets.navigationBars.asPaddingValues()
     val grid = rememberLazyGridState()
     val collapse = rememberHeaderCollapse(grid, loaded = !loading)
+    // The search lets go as the screen leaves, or the keyboard would stay over the one below until this one is gone.
+    val focusManager = LocalFocusManager.current
+    val leave = {
+        focusManager.clearFocus()
+        onBack()
+    }
+    val pick: (String) -> Unit = {
+        focusManager.clearFocus()
+        onPick(it)
+    }
     Column(Modifier.fillMaxSize().background(theme.surface).nestedScroll(collapse)) {
         TitleHeader(
             stringResource(R.string.nth_catastrophe, ordinal(slot)),
@@ -133,7 +144,7 @@ internal fun CatastrophePicker(
                 stringResource(
                     if (slot == CATASTROPHES - 1) R.string.pick_the_one_that_ended else R.string.pick_the_one_that_came,
                 ),
-            onBack = onBack,
+            onBack = leave,
             collapse = collapse,
             // As the compendium's.
             bandGap = 6.dp,
@@ -175,7 +186,7 @@ internal fun CatastrophePicker(
                         tiltAt(index),
                         Modifier.animateItem(Motion.spec(), Motion.spec(), Motion.spec()),
                     ) {
-                        onPick(catastrophe.id)
+                        pick(catastrophe.id)
                     }
                 }
             }

@@ -42,6 +42,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -102,7 +103,7 @@ fun ScoreHomeScreen(
     val game by viewModel.game.collectAsStateWithLifecycle()
     val cards by viewModel.cards.collectAsStateWithLifecycle()
     val library = cards.library
-    val resources = LocalResources.current
+    val context = LocalContext.current
     val now = nowOnResume()
     // Back from the flow, a game started and left untouched goes, once the home has settled: a back gesture shows the
     // home while it runs, and the player can still cancel it.
@@ -120,7 +121,7 @@ fun ScoreHomeScreen(
                     library.scoredCatastrophes.find { c -> c.id == id }?.named(cards)
                 },
                 it.step,
-                it.startedAt?.let { started -> gameStarted(resources, started, now) },
+                it.startedAt?.let { started -> gameStarted(context, started, now) },
             )
         },
         library.scoredSetNames,
