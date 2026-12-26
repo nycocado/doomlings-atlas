@@ -461,8 +461,8 @@ fun AboutScreenshot() = AboutPreview()
 fun AboutUpdateScreenshot() = AboutUpdatePreview()
 
 // Tall enough for every state of the update, at 100% and at 200%.
-private const val STATES_HEIGHT = 1350
-private const val STATES_HEIGHT_FONT_SCALE_200 = 2750
+private const val STATES_HEIGHT = 1480
+private const val STATES_HEIGHT_FONT_SCALE_200 = 3000
 
 @PreviewTest
 @Preview(name = "Light", widthDp = 360, heightDp = STATES_HEIGHT)
