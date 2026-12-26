@@ -26,6 +26,7 @@ A map of the code at the level of modules and data flow. The decisions behind it
 ## Screens and UI
 
 - Screens live in feature packages (`compendium/`, `carddetail/`, `about/`, `update/`), with the card pane and the list-detail layout in `cardpane/`; shared components in `ui/component/`; the theme (`AtlasTheme`, colors, type, dimensions, stickers) in `ui/theme/`, following `design/tokens.json`.
+- A feature unfinished on `main` sits behind a flag in `FeatureFlags`: [Unfinished Features](development.md#unfinished-features).
 - Components are the project's own, on Compose Foundation; Material 3 only for sheets, dialogs, snackbars and ripple ([ADR 0006](adr/0006-own-design-system.md)).
 - The unofficial notice shows once, on first launch; whether it was seen is a `SharedPreferences` flag.
 - Android's backup of the app (`res/xml/backup_rules.xml` before Android 12, `data_extraction_rules.xml` from it on) keeps the preferences and leaves out the update's APK and the game in progress, which goes along only in a direct transfer to a new phone from Android 12 on.

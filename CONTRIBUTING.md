@@ -16,14 +16,14 @@ You don't need to code to help:
 ## Licensing
 
 - The source code is licensed under the [GPL-3.0](LICENSE). By contributing, you agree your contributions are licensed under it too.
-- Card images, card text, rulebook content and the Doomlings name are © Doomlings LLC, used with permission, and are **not** covered by the GPL-3.0.
+- Card images, card text, card symbols (also as redrawn for the app), rulebook content and the Doomlings name are © Doomlings LLC, used with permission, and are **not** covered by the GPL-3.0.
 - The permission was granted to this project only. Forks do not inherit it and must ask Doomlings LLC themselves.
 
 ## Doomlings Assets
 
 Doomlings LLC gave permission for this app (2026-10-15) under the fan art terms of their [Terms of Service](https://www.doomlings.com/policies/terms-of-service) (§1.6). To keep that permission:
 
-- Keep Doomlings assets apart from the code (e.g. `assets/doomlings/` with its own notice).
+- Keep Doomlings assets apart from the code (e.g. `assets/doomlings/` with its own notice). The card symbols among the app's drawables (`ic_symbol_*.xml`) are Doomlings material too, covered by that [notice](assets/doomlings/NOTICE.md).
 - Never use the Doomlings logo.
 - Always keep the notice "Unofficial, not affiliated with or endorsed by Doomlings LLC" visible in the app and its store listings.
 - No paid features and no ads.
@@ -37,7 +37,7 @@ Doomlings LLC gave permission for this app (2026-10-15) under the fan art terms 
 - Other languages are welcome as community contributions, ideally with a second native speaker reviewing.
 - If Doomlings releases an official translation, its terminology wins.
 - Only the card types and game-structure names (Trait, Age, Catastrophe, Gene Pool, The Birth of Life, Meaning of Life, Trinket, Treasure, Merchant) and the coined names (Doomling, Dinoling, Techling, Mythling, Deepling, Moonling, Glitterling, and their plurals) stay in English ([GLOSSARY.md](GLOSSARY.md)). What a card identifies by an icon, a banner or a plain word (subspecies, keywords, effect icons, rule verbs) is translated with the glossary's word: the icon carries the recognition, and the printed text is one tap away.
-- A card's own name is translated, but a card name cited in a card's text, including the card citing itself, stays exactly as printed in English, so the player finds the physical card; links to the cited cards come later.
+- A card's own name is translated, but a card name cited in a card's text, including the card citing itself, stays exactly as printed in English, so the player finds the physical card. In the card detail, another card's name opens that card.
 - One word per concept. Each language has a glossary in [`docs/glossary`](docs/glossary): the terms that stay in English (`keep`), the regional variant and its style (`language`, `styleNote`) and, for every recurring concept, the word to use and the synonyms to avoid. `./gradlew check` fails if an avoided word shows up in the interface strings or in a card translation file, wherever it appears in the text, so `avoid` lists only real synonyms. To use a new term, add it to the glossary first.
 
 ## Opening an Issue

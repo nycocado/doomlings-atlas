@@ -90,4 +90,4 @@ Doomlings Atlas is also a study of how software engineering practices (tickets a
 
 The source code is licensed under the [GPL-3.0](LICENSE).
 
-Doomlings card images, card text, rulebook content and the Doomlings name are © Doomlings LLC, used with permission, and are **not** covered by this repository's open-source license.
+Doomlings card images, card text, card symbols (also as redrawn for the app), rulebook content and the Doomlings name are © Doomlings LLC, used with permission, and are **not** covered by this repository's open-source license.
