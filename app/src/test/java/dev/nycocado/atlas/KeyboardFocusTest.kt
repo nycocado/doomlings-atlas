@@ -4,6 +4,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
@@ -134,6 +136,19 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
         card("Adorable").assertIsFocused()
     }
 
+    // Not on the card: Android gives it to the first control, as the list is made again.
+    @Test
+    fun backFromACardOnAPhoneLeavesTheFocusAtTheTopOfTheScreen() {
+        val scenario = launchPastNotice()
+        card("Adorable").requestFocus()
+        press(Key.Enter)
+        detailOf("Adorable").assertIsDisplayed()
+
+        pressBack(scenario)
+
+        search.assertIsFocused()
+    }
+
     @Test
     fun theHeaderOpensForItsButtonThatTakesTheFocus() {
         launchPastNotice()
@@ -151,19 +166,44 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
     fun theNoticeScrollsWithTheKeyboardWhereItDoesNotFit() {
         RuntimeEnvironment.setFontScale(2f)
         launch()
-        val text = compose.onNode(scrollingList and hasAnyDescendant(hasText(string(R.string.unofficial_explanation))))
-        val scroll = { text.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange] }
+
+        scrollsWithTheKeyboard(
+            scrollingList and hasAnyDescendant(hasText(string(R.string.unofficial_explanation))),
+            above = string(R.string.got_it),
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h320dp-xhdpi")
+    fun theQuestionScrollsWithTheKeyboardWhereItDoesNotFit() {
+        RuntimeEnvironment.setFontScale(2f)
+        val scenario = openScore()
+        button(R.string.new_game).performScrollTo()
+        startGame()
+        addPlayer("Ana", R.string.gene_pool_blue)
+        pressBack(scenario)
+        button(R.string.end_game).performScrollTo().performClick()
+
+        scrollsWithTheKeyboard(hasText(string(R.string.replace_game_question)), above = string(R.string.cancel))
+    }
+
+    private fun scrollsWithTheKeyboard(
+        text: SemanticsMatcher,
+        above: String,
+    ) {
+        val scroll = { compose.onNode(text).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange] }
         assertTrue("it fits", scroll().maxValue() > 0f)
+        compose.onNode(hasText(above)).requestFocus()
 
-        // The text is above the button, and gives the focus back to it once its end shows.
-        pressInNotice(Key.DirectionUp)
-        assertNotEquals(string(R.string.got_it), focused())
-        repeat(40) { if (focused() != string(R.string.got_it)) pressInNotice(Key.DirectionDown) }
+        // It gives the focus back to the button once its end shows.
+        pressInDialog(Key.DirectionUp, above)
+        assertNotEquals(above, focused())
+        repeat(40) { if (focused() != above) pressInDialog(Key.DirectionDown, above) }
 
-        assertEquals(string(R.string.got_it), focused())
+        assertEquals(above, focused())
         assertEquals(scroll().maxValue(), scroll().value())
 
-        repeat(40) { if (scroll().value() > 0f) pressInNotice(Key.DirectionUp) }
+        repeat(40) { if (scroll().value() > 0f) pressInDialog(Key.DirectionUp, above) }
         assertEquals(0f, scroll().value())
     }
 
@@ -173,16 +213,16 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
         compose.waitForIdle()
 
         repeat(3) {
-            pressInNotice(Key.Tab)
+            pressInDialog(Key.Tab, string(R.string.got_it))
             assertEquals(string(R.string.got_it), focused())
         }
     }
 
-    private fun pressInNotice(key: Key) {
-        compose
-            .onNode(
-                isRoot() and hasAnyDescendant(hasText(string(R.string.got_it))),
-            ).performKeyInput { pressKey(key) }
+    private fun pressInDialog(
+        key: Key,
+        button: String,
+    ) {
+        compose.onNode(isRoot() and hasAnyDescendant(hasText(button))).performKeyInput { pressKey(key) }
         compose.waitForIdle()
     }
 }

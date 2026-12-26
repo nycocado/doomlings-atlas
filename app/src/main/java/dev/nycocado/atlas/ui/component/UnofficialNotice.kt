@@ -3,11 +3,7 @@ package dev.nycocado.atlas.ui.component
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.foundation.indication
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,16 +14,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.InputMode
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
@@ -39,13 +26,11 @@ import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.MdRadius
-import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.sticker
-import kotlinx.coroutines.launch
 
 @Composable
 fun UnofficialFooter(
@@ -109,31 +94,6 @@ fun UnofficialSticker(
             style = AtlasTypography.bodyMd.copy(color = theme.onSurfaceVariant),
         )
     }
-}
-
-// Compose scrolls with the keys only to reach a control, and this text has none: it takes the focus itself while there is
-// more of it to see. At either end the arrow moves the focus on.
-@Composable
-private fun Modifier.scrollsWithTheKeyboard(
-    scroll: ScrollState,
-    ring: FocusRing,
-): Modifier {
-    val keyboard = LocalInputModeManager.current.inputMode == InputMode.Keyboard
-    // Until the first layout, maxValue is the largest there is.
-    val overflows = scroll.maxValue in 1 until Int.MAX_VALUE
-    val interactions = remember { MutableInteractionSource() }
-    val scope = rememberCoroutineScope()
-    if (!keyboard || !overflows) return this
-    return onKeyEvent { event ->
-        val down = event.key == Key.DirectionDown && scroll.canScrollForward
-        val up = event.key == Key.DirectionUp && scroll.canScrollBackward
-        if (event.type == KeyEventType.KeyDown && (down || up)) {
-            val step = scroll.viewportSize / 2f
-            scope.launch { scroll.animateScrollBy(if (down) step else -step, Motion.spec()) }
-        }
-        down || up
-    }.focusable(interactionSource = interactions)
-        .indication(interactions, ring)
 }
 
 @PreviewLightDark

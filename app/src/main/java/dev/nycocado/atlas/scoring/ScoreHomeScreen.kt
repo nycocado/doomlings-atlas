@@ -67,8 +67,11 @@ import dev.nycocado.atlas.ui.component.ScreenFrame
 import dev.nycocado.atlas.ui.component.TokenSize
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.component.scrollFade
+import dev.nycocado.atlas.ui.component.scrollsWithTheKeyboard
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.CardSmRadius
+import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.MaxWidth
 import dev.nycocado.atlas.ui.theme.PlayerCard
 import dev.nycocado.atlas.ui.theme.Radius
@@ -475,6 +478,7 @@ internal fun ConfirmQuestion(
             stringResource(R.string.replace_game_question),
             Modifier
                 .weight(1f, fill = false)
+                .scrollsWithTheKeyboard(scroll, FocusRing.around(CardSmRadius))
                 .scrollFade(scroll, Orientation.Vertical)
                 .verticalScroll(scroll),
             style = AtlasTypography.bodyLg.copy(color = theme.onSurface),
