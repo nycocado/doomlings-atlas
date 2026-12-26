@@ -91,8 +91,7 @@ private class RailFit(
     val gap = ((spare - Space.s2 * 2) / (items - 1).coerceAtLeast(1)).coerceIn(0.dp, Space.s3)
     val padding = ((spare - gap * (items - 1)) / 2).coerceIn(RailLeast, Space.s2)
 
-    // Short of it by less than a dp is only the header and the bars rounded to whole pixels.
-    val fits get() = spare > RailLeast * 2 - 1.dp
+    val fits get() = spare >= RailLeast * 2
 }
 
 // Around the items inside the rail, and around the rail.

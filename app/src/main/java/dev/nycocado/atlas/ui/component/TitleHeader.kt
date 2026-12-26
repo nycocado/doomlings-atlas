@@ -39,6 +39,16 @@ import dev.nycocado.atlas.ui.theme.Space
 // Between a search and the band.
 internal val HeaderBandGap = 6.dp
 
+// The compendium's header beside a rail, all in one row. The rail starts below this height in both tabs: it has one place,
+// and the Score tab's header, which is shorter, keeps its own.
+internal object OneRowHeader {
+    val top = Space.s3
+    val bottom = Space.s4
+
+    // Without Android's bars. The search is the tallest of the row, at 200% text too.
+    val height = top + Sizes.searchField + bottom + HeaderBandGap + SunsetBandHeight
+}
+
 // What every header is drawn on: the dark surface up to the window's edges, its content clear of Android's bars, and the
 // sunset band below it. As it collapses the band goes and the bottom corners straighten.
 @Composable
@@ -86,7 +96,6 @@ internal fun TitleHeader(
     eyebrow: String? = null,
     onBack: (() -> Unit)? = null,
     collapse: HeaderCollapse = remember { HeaderCollapse() },
-    titleRow: Dp = Sizes.touchTarget,
     // Between what stays and the band, gone with it.
     bandGap: Dp = 0.dp,
     bars: WindowInsets = WindowInsets.androidBars,
@@ -112,7 +121,7 @@ internal fun TitleHeader(
                 if (onBack != null) {
                     RoundButton(R.drawable.ic_back, R.string.back, onBack, style = RoundButtonStyle.OnHeader)
                 }
-                Column(Modifier.heightIn(min = titleRow), verticalArrangement = Arrangement.Center) {
+                Column(Modifier.heightIn(min = Sizes.touchTarget), verticalArrangement = Arrangement.Center) {
                     if (eyebrow != null) {
                         BasicText(
                             eyebrow.uppercase(),
@@ -134,6 +143,24 @@ internal fun TitleHeader(
         below()
     }
 }
+
+@PreviewLightDark
+@Composable
+internal fun HeaderSurfacePreview() =
+    AtlasTheme {
+        Column(Modifier.background(AtlasTheme.colors.surface), Arrangement.spacedBy(Space.s4)) {
+            listOf(0f, 0.5f, 1f).forEach { collapsed ->
+                val collapse = remember { HeaderCollapse(initial = collapsed) }
+                HeaderSurface(collapse, HeaderBandGap, WindowInsets.androidBars) {
+                    BasicText(
+                        "What the header holds",
+                        Modifier.padding(Space.s4),
+                        style = AtlasTypography.bodyMd.copy(color = AtlasTheme.colors.onInverseSurface),
+                    )
+                }
+            }
+        }
+    }
 
 @PreviewLightDark
 @Composable

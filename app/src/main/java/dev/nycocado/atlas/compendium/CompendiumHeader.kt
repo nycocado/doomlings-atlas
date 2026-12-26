@@ -51,6 +51,7 @@ import dev.nycocado.atlas.R
 import dev.nycocado.atlas.ui.component.HeaderBandGap
 import dev.nycocado.atlas.ui.component.HeaderCollapse
 import dev.nycocado.atlas.ui.component.HeaderSurface
+import dev.nycocado.atlas.ui.component.OneRowHeader
 import dev.nycocado.atlas.ui.component.RoundButton
 import dev.nycocado.atlas.ui.component.RoundButtonStyle
 import dev.nycocado.atlas.ui.component.androidBars
@@ -125,7 +126,7 @@ private fun HeaderParts(
     val side = Space.s5.roundToPx()
     val loose = constraints.copy(minWidth = 0, minHeight = 0, maxWidth = (width - side * 2).coerceAtLeast(0))
     if (rail) {
-        val top = Space.s3.roundToPx()
+        val top = OneRowHeader.top.roundToPx()
         val gap = Space.s4.roundToPx()
         val title = titleSlot.measure(loose)
         val about = aboutSlot.measure(loose)
@@ -134,7 +135,7 @@ private fun HeaderParts(
         val searchWidth = minOf(MaxWidth.compact.roundToPx(), to - from).coerceAtLeast(0)
         val search = searchSlot.measure(loose.copy(minWidth = searchWidth, maxWidth = searchWidth))
         val row = maxOf(title.height, search.height, about.height)
-        layout(width, top + row + Space.s4.roundToPx()) {
+        layout(width, top + row + OneRowHeader.bottom.roundToPx()) {
             title.placeRelative(side, top + (row - title.height) / 2)
             val x = ((width - search.width) / 2).coerceIn(from, (to - search.width).coerceAtLeast(from))
             search.placeRelative(x, top + (row - search.height) / 2)

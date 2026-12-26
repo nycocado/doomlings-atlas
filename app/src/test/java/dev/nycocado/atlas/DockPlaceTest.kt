@@ -5,7 +5,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Dp
@@ -140,15 +139,15 @@ class DockPlaceTest : ScoreBehaviorTest() {
             assertEquals(48.dp.toPx(), it.width, 1f)
         }
         items.zipWithNext { above, below -> assert(above.bottom <= below.top) }
-        // The sunset band ends the header: 16dp below the search's 52, a gap of 6 and its own 14.
+        // Where the list starts, the header ends.
         val header =
             compose
-                .onNode(hasSetTextAction())
+                .onNode(scrollingList)
                 .fetchSemanticsNode()
-                .boundsInWindow.bottom + 36.dp.toPx()
-        assert(items.first().top >= header + 8.dp.toPx())
+                .boundsInWindow.top
+        assert(items.first().top >= header + 8.dp.toPx() - 1) { "${items.first()} under $header" }
         val end = context.resources.displayMetrics.heightPixels - navigationBar.toPx()
-        assert(items.last().bottom <= end - 8.dp.toPx())
+        assert(items.last().bottom <= end - 8.dp.toPx() + 1) { "${items.last()} over $end" }
     }
 
     @Test
@@ -170,14 +169,46 @@ class DockPlaceTest : ScoreBehaviorTest() {
         assertEquals(names.take(2).toSet(), dock().keys)
     }
 
-    // The header grows with the text, and the room is what it leaves.
+    // Just the 208dp they need under the header, which larger text leaves as it is, on a screen of uneven pixels.
     @Test
-    @Config(qualifiers = SMALL_SIDEWAYS)
-    fun whatIsComingSoonLeavesARailUnderATallHeader() {
+    @Config(qualifiers = "w800dp-h380dp-land-440dpi")
+    fun fourItemsAreWholeInTheLeastRoomForThem() {
+        showBars(NavigationBarSide.Below)
+        launchPastNotice()
+
+        assertWhole(4, navigationBar = 48.dp)
+        sameInBothTabs()
+    }
+
+    @Test
+    @Config(sdk = [33, 36], qualifiers = "w800dp-h380dp-land-440dpi")
+    fun largeTextTakesNoRoomFromTheRail() {
         RuntimeEnvironment.setFontScale(2f)
         showBars(NavigationBarSide.Below)
         launchPastNotice()
 
+        assertWhole(4, navigationBar = 48.dp)
+        sameInBothTabs()
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h379dp-land-440dpi")
+    fun whatIsComingSoonLeavesWithADpLess() {
+        showBars(NavigationBarSide.Below)
+        launchPastNotice()
+
         assertWhole(2, navigationBar = 48.dp)
+    }
+
+    // The rail's place comes from the compendium's header, and takes no room from the Score tab's page.
+    @Test
+    @Config(qualifiers = SIDEWAYS)
+    fun theScoreTabsHeaderKeepsItsOwnHeight() {
+        openScore()
+        compose.waitForIdle()
+
+        val page = compose.onNode(scrollingList).fetchSemanticsNode().boundsInWindow
+        // Its title row of 48dp, 28 around it and the band's 14.
+        assertEquals(with(compose.density) { 90.dp.toPx() }, page.top, 1f)
     }
 }

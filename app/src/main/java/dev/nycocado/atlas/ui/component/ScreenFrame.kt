@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
@@ -21,11 +23,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.offset
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.Sizes
@@ -70,16 +70,13 @@ internal fun ScreenFrame(
     dock: FrameDock? = null,
     content: @Composable FrameScope.() -> Unit,
 ) = ScreenFrame(
-    header = { rail, bars ->
-        // Beside a rail, as tall as the compendium's, with its search in the title row: a rail sits by the height of the
-        // header above it, and it is the same rail under both.
+    header = { _, bars ->
         TitleHeader(
             title,
             eyebrow = eyebrow,
             onBack = onBack,
             collapse = collapse,
-            titleRow = if (rail) Sizes.searchField else Sizes.touchTarget,
-            bandGap = if (rail) HeaderBandGap else bandGap,
+            bandGap = bandGap,
             bars = bars,
             below = stays,
         )
@@ -107,10 +104,18 @@ internal fun ScreenFrame(
         // Nothing sits below a rail, so it keeps clear of the navigation bar itself.
         Row(Modifier.weight(1f).windowInsetsPadding(if (rail) sidesAndBelow else sides)) {
             if (dock != null && rail) {
-                BoxWithConstraints(
-                    Modifier.belowOpenHeader(collapse).fillMaxHeight().padding(start = Space.s5, end = Space.s4),
+                val covered = bars.asPaddingValues().run { calculateTopPadding() + calculateBottomPadding() }
+                // From the bottom up, so it doesn't move as the header closes. Unbounded, as the header's parts, each
+                // rounded to whole pixels, can leave a pixel less.
+                val room = this@BoxWithConstraints.maxHeight - covered - OneRowHeader.height
+                Box(
+                    Modifier
+                        .align(Alignment.Bottom)
+                        .wrapContentHeight(Alignment.Bottom, unbounded = true)
+                        .height(room)
+                        .padding(start = Space.s5, end = Space.s4),
                     Alignment.Center,
-                ) { dock.Dock(railRoom = maxHeight) }
+                ) { dock.Dock(room) }
             }
             Box(Modifier.weight(1f).fillMaxHeight(), propagateMinConstraints = true) {
                 FrameScope(
@@ -135,14 +140,6 @@ private fun FrameDock.Dock(
     railRoom: Dp?,
     modifier: Modifier = Modifier,
 ) = Dock(highlight, onCardsClick, onScoreClick, modifier, railRoom)
-
-// The room under the header when it is open, so the rail stays in its place as the header closes.
-private fun Modifier.belowOpenHeader(collapse: HeaderCollapse) =
-    layout { measurable, constraints ->
-        val given = collapse.given
-        val placeable = measurable.measure(constraints.offset(vertical = -given))
-        layout(placeable.width, placeable.height + given) { placeable.place(0, given) }
-    }
 
 @PreviewLightDark
 @Composable
