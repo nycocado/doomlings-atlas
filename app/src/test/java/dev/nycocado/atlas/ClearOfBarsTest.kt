@@ -1,6 +1,9 @@
 package dev.nycocado.atlas
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.view.View
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -15,9 +18,11 @@ import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import dagger.hilt.android.testing.HiltAndroidTest
+import dev.nycocado.atlas.ui.theme.DayColors
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 
 // Every screen, from its start to its end, with Android's three buttons where each kind of window has them.
 abstract class ClearOfBarsTest(
@@ -180,5 +185,35 @@ class BarBesideOneOfThePanesTest : AtlasBehaviorTest() {
 
         assertEquals(68f, search.left.value, 1f)
         assertEquals(482f, detailOf("Adorable").getUnclippedBoundsInRoot().left.value, 1f)
+    }
+}
+
+// As wide as the window here: what is in the sheet makes room for the bar, which its surface runs under.
+@HiltAndroidTest
+@Config(qualifiers = "w640dp-h360dp-land-notnight-xhdpi")
+class SheetUnderABarTest : ScoreBehaviorTest() {
+    @Test
+    fun itsSurfaceReachesTheEdgeAtTheLeft() = reachesTheEdges(NavigationBarSide.Left)
+
+    @Test
+    fun itsSurfaceReachesTheEdgeAtTheRight() = reachesTheEdges(NavigationBarSide.Right)
+
+    private fun reachesTheEdges(bar: NavigationBarSide) {
+        showBars(bar)
+        openScore()
+        button(R.string.new_game).performScrollTo()
+        startGame()
+        button(R.string.add_player).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+
+        // Without the shade Android's window draws under its buttons.
+        val sheet = ShadowDialog.getLatestDialog().findViewById<View>(android.R.id.content)
+        val drawn = Bitmap.createBitmap(sheet.width, sheet.height, Bitmap.Config.ARGB_8888)
+        compose.runOnUiThread { sheet.draw(Canvas(drawn)) }
+        // All that is under the bar in the window's lower half, where the sheet is.
+        val covered = with(compose.density) { 48.dp.roundToPx() }
+        val under = if (bar == NavigationBarSide.Left) 0 until covered else drawn.width - covered until drawn.width
+        val colors = under.flatMap { x -> (drawn.height / 2 until drawn.height).map { drawn.getPixel(x, it) } }
+        assertEquals(setOf(DayColors.surface.toArgb()), colors.toSet())
     }
 }
