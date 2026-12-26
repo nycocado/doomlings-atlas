@@ -96,6 +96,22 @@ class Find(unittest.TestCase):
 
 
 class Network(unittest.TestCase):
+    def test_the_starting_weights_fill_every_place_of_the_network(self):
+        # The file of the starting weights isn't downloaded here: this one has its names and shapes, made backwards.
+        net = tc.mobilenet()
+        file = {}
+        for theirs, ours in tc.timm_names(net).items():
+            value = torch.rand_like(net.state_dict()[ours].float())
+            file[theirs] = value[..., None, None] if theirs == "conv_head.weight" else value
+        self.assertIn("blocks.2.0.se.conv_reduce.bias", file)
+        self.assertEqual(file["blocks.5.2.conv_pwl.weight"].shape, (160, 960, 1, 1))
+        self.assertEqual(len(file), 312)  # as many as the real file has
+        tc.fill(net, file)
+        torch.testing.assert_close(net.features[15].block[3][0].weight, file["blocks.5.2.conv_pwl.weight"])
+        file.pop("conv_stem.weight")
+        with self.assertRaises(KeyError):
+            tc.fill(net, file)
+
     def test_gives_one_map_per_corner_and_is_smaller_than_sam2(self):
         net = tc.CornerNet().eval()
         with torch.inference_mode():

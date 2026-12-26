@@ -1,19 +1,25 @@
 """A small network that finds the 4 corners of the main card: the network, what it sees and how its answer is read.
 
-It is a MobileNetV3-Large that starts from torchvision's ImageNet weights, with a feature pyramid that ends in one map
+It is a MobileNetV3-Large with starting weights trained on ImageNet, with a feature pyramid that ends in one map
 per corner. It looks twice: at the whole photo, then at a close-up of the card it found there. train_corners.py trains
 it and photo_to_card.py measures it.
 """
+
+from functools import partial
 
 import cv2
 import numpy as np
 import torch
 from torch import nn
-from torchvision.models import MobileNet_V3_Large_Weights, mobilenet_v3_large
-from torchvision.ops import Conv2dNormActivation, FeaturePyramidNetwork
+from torchvision.models import mobilenet_v3_large
+from torchvision.ops import Conv2dNormActivation, FeaturePyramidNetwork, SqueezeExcitation
 
 import zero_shot as zs
 
+# The starting weights: a MobileNetV3-Large trained by timm, whose license (Apache-2.0) is stated, unlike that of
+# torchvision's own weights. How many blocks each stage of it has, as timm names them.
+WEIGHTS = ("timm/mobilenetv3_large_100.ra_in1k", "96f46a1c52932f27492dff66c72378eb99b443a7")
+STAGES = (1, 2, 3, 4, 2, 3)
 # The side of the square view the network gets, in pixels, and how many of them one cell of its maps covers.
 SIZE, STRIDE = 512, 4
 # How far the target of a corner spreads, in cells, and how many cells around the highest one its place is read from.
@@ -110,12 +116,62 @@ def find(scores_of, photo, size):
     return found
 
 
+def mobilenet():
+    """torchvision's MobileNetV3-Large as timm's weights expect it: only the eps of the batch norms differs."""
+    return mobilenet_v3_large(weights=None, norm_layer=partial(nn.BatchNorm2d, eps=1e-5, momentum=0.01))
+
+
+def timm_names(net):
+    """The name timm gives to each value of mobilenet(), whose layers come in the same order."""
+    layers = {
+        "features.0.0": "conv_stem",
+        "features.0.1": "bn1",
+        "features.16.0": "blocks.6.0.conv",
+        "features.16.1": "blocks.6.0.bn1",
+        "classifier.0": "conv_head",
+        "classifier.3": "classifier",
+    }
+    places = [f"blocks.{stage}.{i}" for stage, blocks in enumerate(STAGES) for i in range(blocks)]
+    for i, theirs in enumerate(places, 1):
+        # The first block has no layer that widens it.
+        convs = iter(enumerate(("conv_dw", "conv_pw") if i == 1 else ("conv_pw", "conv_dw", "conv_pwl"), 1))
+        for j, part in enumerate(net.features[i].block):
+            ours = f"features.{i}.block.{j}"
+            if isinstance(part, SqueezeExcitation):
+                layers |= {f"{ours}.fc1": f"{theirs}.se.conv_reduce", f"{ours}.fc2": f"{theirs}.se.conv_expand"}
+            else:
+                n, conv = next(convs)
+                layers |= {f"{ours}.0": f"{theirs}.{conv}", f"{ours}.1": f"{theirs}.bn{n}"}
+    split = {k: k.rpartition(".") for k in net.state_dict()}
+    return {f"{layers[layer]}.{value}": k for k, (layer, _, value) in split.items()}
+
+
+def fill(net, file):
+    """Puts timm's weights into mobilenet(). Stops unless both have exactly the same values."""
+    names = timm_names(net)
+    if names.keys() != file.keys():
+        raise KeyError(f"not the weights of this network: {sorted(names.keys() ^ file.keys())}")
+    state = {ours: file[theirs] for theirs, ours in names.items()}
+    # timm has this layer as a 1 x 1 convolution.
+    state["classifier.0.weight"] = state["classifier.0.weight"].flatten(1)
+    net.load_state_dict(state)
+
+
+def starting_network():
+    # Both come with transformers; CI, which downloads no weights, has neither.
+    from huggingface_hub import hf_hub_download
+    from safetensors.torch import load_file
+
+    net = mobilenet()
+    fill(net, load_file(hf_hub_download(WEIGHTS[0], "model.safetensors", revision=WEIGHTS[1])))
+    return net
+
+
 class CornerNet(nn.Module):
     def __init__(self, pretrained=False):
         super().__init__()
-        weights = MobileNet_V3_Large_Weights.IMAGENET1K_V2 if pretrained else None
         # Its blocks up to each halving of the picture, from 1/4 to 1/32. The last layer only serves the classifier.
-        f = mobilenet_v3_large(weights=weights).features
+        f = (starting_network() if pretrained else mobilenet()).features
         self.levels = nn.ModuleList([f[:4], f[4:7], f[7:13], f[13:16]])
         self.pyramid = FeaturePyramidNetwork([24, 40, 112, 160], 64)
         self.head = nn.Sequential(
