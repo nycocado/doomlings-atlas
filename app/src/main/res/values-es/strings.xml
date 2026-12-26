@@ -1,5 +1,6 @@
 <resources>
-    <string name="unofficial_notice">No oficial, sin afiliación ni respaldo de Doomlings LLC</string>
+    <string name="interface_language">es</string>
+    <string name="unofficial_notice">No oficial, sin afiliación con Doomlings LLC ni respaldo de su parte</string>
     <string name="unofficial_label">No oficial</string>
     <string name="unofficial_explanation">Doomlings Atlas es una app complementaria gratuita y de código abierto, hecha por un fan. Las imágenes y los textos de las cartas y el nombre Doomlings son © Doomlings LLC, usados con permiso.</string>
     <string name="got_it">Entendido</string>
@@ -8,9 +9,18 @@
     <string name="version">Versión %1$s</string>
     <string name="update_available">Ya salió la versión %1$s</string>
     <string name="update_install">Descargar e instalar</string>
+    <string name="update_install_size">Descargar e instalar · %1$s</string>
+    <string name="update_checking">Comprobando…</string>
+    <string name="update_downloading">Descargando…</string>
+    <string name="update_progress">Descargando… %1$s\u00A0de\u00A0%2$s</string>
+    <string name="update_waiting">Esperando internet…</string>
+    <string name="update_failed">La descarga falló. Vuelve a intentarlo.</string>
     <string name="update_dismiss">Ocultar la actualización</string>
     <string name="release_notes">Novedades</string>
     <string name="update_corrupt">La descarga llegó dañada y se borró. Vuelve a intentarlo.</string>
+    <string name="update_no_room">No hay espacio en el teléfono para la actualización.</string>
+    <string name="update_unsupported">Esta versión no funciona en este teléfono.</string>
+    <string name="no_web_links">Ninguna app abre enlaces web.</string>
     <string name="licenses_app">App</string>
     <string name="licenses_fonts">Fuentes</string>
     <string name="licenses_libraries">Bibliotecas</string>
@@ -20,7 +30,16 @@
     <string name="search_placeholder">¿Qué doomling buscas?</string>
     <string name="search_label">Buscar cartas</string>
     <string name="clear_search">Borrar búsqueda</string>
-    <string name="no_results">Ningún doomling coincide con tu búsqueda.</string>
+    <string name="no_results_traits">Ningún trait coincide con tu búsqueda.</string>
+    <string name="no_results_ages">Ninguna age coincide con tu búsqueda.</string>
+    <string name="no_results_catastrophes">Ninguna catastrophe coincide con tu búsqueda.</string>
+    <string name="no_results_gene_pools">Ningún Gene Pool coincide con tu búsqueda.</string>
+    <string name="no_results_meanings_of_life">Ningún Meaning of Life coincide con tu búsqueda.</string>
+    <string name="no_results_treasures">Ningún treasure coincide con tu búsqueda.</string>
+    <string name="no_results_trinkets">Ningún trinket coincide con tu búsqueda.</string>
+    <string name="no_results_merchants">Ningún merchant coincide con tu búsqueda.</string>
+    <string name="no_results_filters">Ningún trait coincide con estos filtros.</string>
+    <string name="found_without_filters">Hay resultados sin los filtros.</string>
 
     <string name="all_traits">Todos los traits</string>
     <string name="all_ages">Todas las ages</string>
@@ -51,8 +70,8 @@
     <string name="card_group_collapse">Contraer</string>
     <string name="story_more">Leer más</string>
     <string name="story_less">Leer menos</string>
-    <string name="story_collapsed">Contraída</string>
-    <string name="story_expanded">Expandida</string>
+    <string name="state_collapsed">Contraída</string>
+    <string name="state_expanded">Expandida</string>
 
     <string name="color_blue">Azul</string>
     <string name="color_green">Verde</string>
@@ -112,15 +131,21 @@
     <string name="step_match">Partida</string>
     <string name="step_piles">Pilas</string>
     <string name="step_result">Resultado</string>
+    <string name="step_done">completado</string>
     <string name="cancel">Cancelar</string>
     <string name="save">Guardar</string>
     <string name="who_played">¿Quién jugó?</string>
+    <string name="clockwise">en sentido horario</string>
+    <string name="start_with_anyone">Empieza por cualquier persona</string>
+    <string name="next_to_the_left">Sigue quien está a la izquierda</string>
+    <string name="player_to_the_left">a la izquierda está %1$s</string>
     <string name="edit_player">Editar jugador</string>
     <string name="player_name">Nombre</string>
     <string name="at_least_two_players">Una partida tiene de 2 a 6 jugadores: añade al menos 2.</string>
     <string name="catastrophes_in_order">Catastrophes, en orden</string>
-    <string name="third_ends">la 3.ª la termina</string>
+    <string name="third_ends">la 3.ª termina la partida</string>
     <string name="catastrophe_slot">Catastrophe %1$d</string>
+    <string name="catastrophe_missing">todavía sin elegir</string>
     <string name="gene_pool_blue">Gene Pool azul</string>
     <string name="gene_pool_black">Gene Pool negro</string>
     <string name="gene_pool_rainbow">Gene Pool arcoíris</string>
@@ -143,8 +168,11 @@
     <string name="replace_game">Terminar partida</string>
     <string name="game_progress">Paso %1$d de %2$d · %3$s</string>
     <string name="no_players_yet">Todavía no hay jugadores</string>
+    <string name="game_not_saved">La partida no se está guardando. Revisa si queda espacio libre.</string>
+    <string name="close_message">cerrar</string>
     <string name="build_piles">Armar las pilas</string>
-    <string name="add_player">Añadir</string>
+    <string name="add_player">Añadir jugador</string>
+    <string name="add_player_label">Añadir</string>
     <string name="new_player">Nuevo jugador</string>
     <string name="gene_pool_hint">uno por jugador</string>
     <string name="gene_pool_taken">%1$s, ya es de %2$s</string>
@@ -157,10 +185,12 @@
     <string name="ordinal_3">3.ª</string>
     <string name="nth_catastrophe">%1$s catastrophe</string>
     <string name="pick_the_one_that_came">Elige la que salió</string>
-    <string name="pick_the_one_that_ended">Elige la que la terminó</string>
+    <string name="pick_the_one_that_ended">Elige la que terminó la partida</string>
     <string name="search_catastrophe">¿Qué catastrophe?</string>
     <string name="already_slot">ya es la %1$s</string>
     <string name="catastrophe_taken">%1$s, ya es la %2$s catastrophe</string>
+    <string name="swap_catastrophes">intercambiar</string>
+    <string name="move_catastrophe">mover aquí</string>
     <string name="gene_pool_name_blue">Azul</string>
     <string name="gene_pool_name_black">Negro</string>
     <string name="gene_pool_name_rainbow">Arcoíris</string>
@@ -176,5 +206,10 @@
         <item quantity="one">La puntuación cubre la colección %1$s.</item>
         <item quantity="many">La puntuación cubre las colecciones %1$s.</item>
         <item quantity="other">La puntuación cubre las colecciones %1$s.</item>
+    </plurals>
+    <plurals name="scored_catastrophes_for_now">
+        <item quantity="one">Por ahora, solo cuentan las catastrophes de la colección %1$s.</item>
+        <item quantity="many">Por ahora, solo cuentan las catastrophes de las colecciones %1$s.</item>
+        <item quantity="other">Por ahora, solo cuentan las catastrophes de las colecciones %1$s.</item>
     </plurals>
 </resources>

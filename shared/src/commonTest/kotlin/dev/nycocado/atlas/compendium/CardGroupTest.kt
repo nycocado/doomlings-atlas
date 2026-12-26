@@ -5,7 +5,7 @@ import dev.nycocado.atlas.card.CardColor
 import dev.nycocado.atlas.card.CardColor.Blue
 import dev.nycocado.atlas.card.CardColor.Green
 import dev.nycocado.atlas.card.CardColor.Red
-import dev.nycocado.atlas.card.CardLibrary
+import dev.nycocado.atlas.card.Effect
 import dev.nycocado.atlas.card.NamedCard
 import dev.nycocado.atlas.card.Trait
 import kotlin.test.Test
@@ -46,16 +46,16 @@ class CardGroupTest {
     private val cards: List<NamedCard> =
         variants("Kidney", 6) + variants("Swarm", 5, color = Green) + trait("Adorable", "classic", 1, Blue)
 
-    private fun List<CompendiumEntry>.groups() = filterIsInstance<CompendiumEntry.Group>()
+    private fun List<GridCell>.groups() = filterIsInstance<GridCell.Stack>()
 
-    private fun entries(
+    private fun cells(
         cards: List<NamedCard>,
         filter: CompendiumFilter = CompendiumFilter(),
-    ) = CardLibrary.of(cards).groupByName(cards.filterCompendium(filter))
+    ) = cards.browse(filter).cells(emptySet())
 
     @Test
     fun cardsSharingANameFormOneGroupOfAllTheirVariants() {
-        val groups = entries(cards).groups()
+        val groups = cells(cards).groups()
 
         assertEquals(listOf("Kidney", "Swarm"), groups.map { it.name })
         assertEquals(listOf(6, 5), groups.map { it.variants.size })
@@ -63,9 +63,9 @@ class CardGroupTest {
 
     @Test
     fun aUniqueNameStaysASingleCard() {
-        val adorable = entries(cards).first()
+        val adorable = cells(cards).first()
 
-        assertIs<CompendiumEntry.Single>(adorable)
+        assertIs<GridCell.Single>(adorable)
         assertEquals("Adorable", adorable.card.name)
     }
 
@@ -73,30 +73,30 @@ class CardGroupTest {
     fun aFilterLeavingOneVariantShowsItAsASingleCard() {
         val mixed = variants("Kidney", 5) + trait("Kidney", "classic", 6, Blue)
 
-        val result = entries(mixed, CompendiumFilter(colors = setOf(Blue)))
+        val result = cells(mixed, CompendiumFilter(colors = setOf(Blue)))
 
-        assertEquals("classic/traits/kidney-6", assertIs<CompendiumEntry.Single>(result.single()).card.id)
+        assertEquals("classic/traits/kidney-6", assertIs<GridCell.Single>(result.single()).card.id)
     }
 
     @Test
     fun aFilterKeepsOnlyTheVariantsThatMatch() {
         val mixed = variants("Kidney", 4) + variants("Kidney", 2, color = Blue).map { it.copy(id = "${it.id}-b") }
 
-        val group = entries(mixed, CompendiumFilter(colors = setOf(Blue))).groups().single()
+        val group = cells(mixed, CompendiumFilter(colors = setOf(Blue))).groups().single()
 
         assertEquals(2, group.variants.size)
     }
 
     @Test
     fun aSearchMatchingNoVariantShowsNoGroup() {
-        assertEquals(emptyList(), entries(cards, CompendiumFilter(query = "zzz")))
+        assertEquals(emptyList(), cells(cards, CompendiumFilter(query = "zzz")))
     }
 
     @Test
     fun cardsWithTheSameNameFromTwoSetsFormOneGroup() {
         val twoSets = variants("Kidney", 6) + variants("Kidney", 3, set = "overlush")
 
-        val group = entries(twoSets).groups().single()
+        val group = cells(twoSets).groups().single()
 
         assertEquals(9, group.variants.size)
         assertEquals(setOf("classic", "overlush"), group.variants.map { it.set }.toSet())
@@ -104,37 +104,25 @@ class CardGroupTest {
 
     @Test
     fun variantsKeepTheirOrder() {
-        val group = entries(cards).groups().first()
+        val group = cells(cards).groups().first()
 
         assertEquals((1..6).map { "classic/traits/kidney-$it" }, group.variants.map { it.id })
     }
 
+    // Best matches first: the group stands where its best variant would, and its variants keep the search's order.
     @Test
-    fun aGroupKeepsOnlyTheVariantsOfTheFilteredList() {
-        val filtered = cards.filter { it.id in setOf("classic/traits/kidney-2", "classic/traits/kidney-5") }
+    fun aSearchOrdersTheGroupsAndTheirVariantsByTheirMatches() {
+        fun saying(
+            text: String,
+            card: Trait,
+        ) = card.copy(effects = listOf(Effect(text = text)))
+        val typo = saying("Steel 1 card.", trait("Kidney", "classic", 1, Red))
+        val exact = saying("Steal 1 card.", trait("Kidney", "classic", 2, Red))
+        val adorable = saying("Steel 1 card.", trait("Adorable", "classic", 1, Blue))
 
-        val group = CardLibrary.of(cards).groupByName(filtered).single()
+        val cells = cells(listOf(adorable, typo, exact), CompendiumFilter(query = "steal"))
 
-        assertEquals(
-            listOf("classic/traits/kidney-2", "classic/traits/kidney-5"),
-            assertIs<CompendiumEntry.Group>(group).variants.map { it.id },
-        )
-    }
-
-    @Test
-    fun groupsAndVariantsKeepTheOrderOfTheFilteredList() {
-        val entries = CardLibrary.of(cards).groupByName(cards.reversed())
-
-        assertEquals(
-            listOf("Adorable", "Swarm", "Kidney"),
-            entries.map {
-                (it as? CompendiumEntry.Group)?.name
-                    ?: (it as CompendiumEntry.Single).card.name
-            },
-        )
-        assertEquals(
-            (6 downTo 1).map { "classic/traits/kidney-$it" },
-            (entries.last() as CompendiumEntry.Group).variants.map { it.id },
-        )
+        assertEquals(listOf("Kidney", "Adorable"), cells.map { if (it is GridCell.Stack) it.name else "Adorable" })
+        assertEquals(listOf(exact, typo), cells.groups().single().variants)
     }
 }

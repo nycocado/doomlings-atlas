@@ -1,21 +1,19 @@
 package dev.nycocado.atlas.cardpane
 
-import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.layout.PaneScaffoldDirective
-import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
 
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+// The same instance while nothing changes, so the screens that take it can skip recomposing.
 @Composable
-fun rememberListDetailLayout(cardPane: CardPane): ListDetailLayout {
-    val directive = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2())
-    val isOpen = cardPane.isOpen
-    // The same instance while nothing changes, so the screens that take it can skip recomposing.
-    return remember(directive, isOpen) { ListDetailLayout(directive, isOpen) }
-}
+fun rememberListDetailLayout(
+    windowDirective: PaneScaffoldDirective,
+    isCardOpen: Boolean,
+): ListDetailLayout = remember(windowDirective, isCardOpen) { ListDetailLayout(windowDirective, isCardOpen) }
+
+// Room for a card beside the list.
+val PaneScaffoldDirective.sideBySide get() = maxHorizontalPartitions > 1
 
 // Decided once from the panes the window allows and whether a card is open; the screens follow it instead of deciding
 // again on their own. The compendium still decides its rail from its own width.
@@ -23,17 +21,19 @@ class ListDetailLayout(
     windowDirective: PaneScaffoldDirective,
     isCardOpen: Boolean,
 ) {
-    val sideBySide = windowDirective.maxHorizontalPartitions > 1
+    val sideBySide = windowDirective.sideBySide
 
     val besideCard = sideBySide && isCardOpen
+
+    val cardCoversList = !sideBySide && isCardOpen
 
     // The card beside the list has its own way to About.
     val showAbout get() = !besideCard
 
     val centersOnRail get() = !besideCard
 
-    // Beside the list, the list's header owns the status bar's icons.
-    val cardSetsStatusBarIcons get() = !sideBySide
+    // Beside the list, the list's header owns the status bar: its icons and what is behind them.
+    val cardOwnsStatusBar get() = !sideBySide
 
     // A single column until a card opens: with two partitions the list would take half the window and leave the other
     // half to the detail placeholder.

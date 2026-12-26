@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,10 +32,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import dev.nycocado.atlas.R
+import dev.nycocado.atlas.ui.component.HeaderCollapse
 import dev.nycocado.atlas.ui.component.TitleHeader
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
@@ -90,6 +93,7 @@ private fun StepItem(
     val label = stringResource(step.label())
     val isCurrent = step == current
     val done = step.ordinal < current.ordinal
+    val doneState = stringResource(R.string.step_done)
     val fill by animateColorAsState(
         when {
             isCurrent -> theme.highlight
@@ -118,6 +122,7 @@ private fun StepItem(
             .clearAndSetSemantics {
                 contentDescription = label
                 selected = isCurrent
+                if (done) stateDescription = doneState
                 role = Role.Tab
                 onClick { onClick().let { true } }
             }.padding(horizontal = Space.s1),
@@ -159,6 +164,7 @@ internal fun StepsHeaderPreview() =
         ) {
             TitleHeader("New count", eyebrow = "Today's game · 2:32 PM", onBack = {}) { StepsRow(GameStep.Match) {} }
             TitleHeader("New count", eyebrow = "Today's game · 2:32 PM", onBack = {}) { StepsRow(GameStep.Result) {} }
-            TitleHeader("New count", onBack = {}, collapsed = { 1f }) { StepsRow(GameStep.Piles) {} }
+            TitleHeader("New count", onBack = {
+            }, collapse = remember { HeaderCollapse(initial = 1f) }) { StepsRow(GameStep.Piles) {} }
         }
     }

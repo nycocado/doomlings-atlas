@@ -10,10 +10,10 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
@@ -26,6 +26,7 @@ import org.robolectric.annotation.Config
 @HiltAndroidTest
 class CardLanguageTest : AtlasBehaviorTest() {
     private val portuguese get() = compose.onNode(isSelectable() and hasText("Português"))
+    private val english get() = compose.onNode(isSelectable() and hasText("English"))
 
     @Test
     fun theChoiceOfOneCardOpensTheNextTranslatedCardInIt() {
@@ -64,6 +65,18 @@ class CardLanguageTest : AtlasBehaviorTest() {
         card("Antlers").performClick()
         detailOf("Chifres").assertIsDisplayed()
         portuguese.assertIsSelected()
+    }
+
+    @Test
+    fun aTranslatedNameEqualToThePrintedOneShowsOnce() {
+        launchPastNotice()
+        scrollListTo(cardNamed("Saliva"))
+        card("Saliva").performClick()
+
+        portuguese.performClick()
+
+        detailOf("Baba.").assertIsDisplayed()
+        compose.onAllNodesWithText("Saliva").assertCountEquals(1)
     }
 
     @Test
@@ -162,12 +175,12 @@ class CardLanguageTest : AtlasBehaviorTest() {
     }
 
     @Test
-    fun theChoiceSurvivesRecreatingTheActivity() {
+    fun theChoiceSurvivesProcessDeath() {
         val scenario = launchPastNotice()
         card("Adorable").performClick()
         portuguese.performClick()
 
-        scenario.recreate()
+        killAndRestore(scenario)
 
         portuguese.assertIsSelected()
         detailOf("Adorável").assertIsDisplayed()
@@ -179,6 +192,7 @@ class CardLanguageTest : AtlasBehaviorTest() {
         card("Adorable").performClick()
         portuguese.performClick()
         first.close()
+        process.restart()
 
         launch()
         card("Altruistic").performClick()
@@ -188,16 +202,15 @@ class CardLanguageTest : AtlasBehaviorTest() {
     }
 
     @Test
-    fun withPortugueseChosenTheSearchFindsACardByATranslatedWord() {
+    fun aSearchByATranslatedWordStaysWhenItsCardIsSwitchedToEnglish() {
+        useCardLanguage("pt")
         launchPastNotice()
         search("Zumbido")
-        card("Altruistic").assertDoesNotExist()
-        clearSearch()
-        card("Adorable").performClick()
-        portuguese.performClick()
-        button(R.string.back).performClick()
+        card("Adorable").assertDoesNotExist()
+        card("Altruistic").performClick()
 
-        search("Zumbido")
+        english.performClick()
+        button(R.string.back).performClick()
 
         card("Altruistic").assertIsDisplayed()
         card("Adorable").assertDoesNotExist()
@@ -266,11 +279,6 @@ class CardLanguageTest : AtlasBehaviorTest() {
 
     private fun search(query: String) {
         compose.onNode(hasSetTextAction()).performTextInput(query)
-        compose.waitForIdle()
-    }
-
-    private fun clearSearch() {
-        compose.onNode(hasSetTextAction()).performTextReplacement("")
         compose.waitForIdle()
     }
 

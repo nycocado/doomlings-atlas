@@ -6,12 +6,15 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performFirstLinkClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.core.view.WindowCompat
@@ -77,6 +80,28 @@ class CitedCardTest : AtlasBehaviorTest() {
 
         effect.assertIsDisplayed()
         assertEquals(before, effect.fetchSemanticsNode().positionInRoot)
+    }
+
+    // The closed card still fades out when its name is tapped again.
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun aCitedCardOpenedAgainWhileItLeavesStartsAtItsTop() {
+        launchPastNotice()
+        openAgeOfDracula()
+        tapVampirism()
+        text(R.string.unofficial_notice).performScrollTo()
+        button(R.string.back).assertIsNotDisplayed()
+
+        compose.mainClock.autoAdvance = false
+        button(R.string.back).performSemanticsAction(SemanticsActions.OnClick)
+        val citer = compose.onNode(hasText("is in your trait pile", substring = true))
+        compose.mainClock.advanceTimeUntil { runCatching { citer.assertExists() }.isSuccess }
+        citer.performFirstLinkClick()
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        detailOf("Vampirism").assertIsDisplayed()
+        button(R.string.back).assertIsDisplayed()
     }
 
     @Test

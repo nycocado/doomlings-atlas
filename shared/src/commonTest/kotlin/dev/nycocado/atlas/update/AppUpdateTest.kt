@@ -2,7 +2,9 @@ package dev.nycocado.atlas.update
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class AppUpdateTest {
     @Test
@@ -13,9 +15,19 @@ class AppUpdateTest {
                 apkUrl = "$RELEASES/download/v1.3.0/doomlings-atlas-v1.3.0.apk",
                 sha256 = DIGEST,
                 releaseUrl = "$RELEASES/tag/v1.3.0",
+                size = 47_213_828,
             ),
             availableUpdate(release("v1.3.0"), installedVersion = "1.2.4"),
         )
+    }
+
+    @Test
+    fun releaseWithoutTheSizeOfTheApkIsStillAnUpdate() {
+        val update =
+            availableUpdate(release("v1.3.0", assets = apkAsset("v1.3.0", size = null)), installedVersion = "1.2.4")
+
+        assertEquals("1.3.0", update?.version)
+        assertNull(update?.size)
     }
 
     @Test
@@ -36,6 +48,14 @@ class AppUpdateTest {
     }
 
     @Test
+    fun onlyALaterVersionIsNewer() {
+        assertTrue(isNewerVersion("0.10.0", installedVersion = "0.9.0"))
+        assertFalse(isNewerVersion("0.9.0", installedVersion = "0.9.0"))
+        assertFalse(isNewerVersion("0.8.9", installedVersion = "0.9.0"))
+        assertFalse(isNewerVersion("nightly", installedVersion = "0.9.0"))
+    }
+
+    @Test
     fun releaseWithoutTheApkIsNoUpdate() {
         assertNull(availableUpdate(release("v1.3.0", assets = ""), installedVersion = "1.2.4"))
         assertNull(
@@ -43,6 +63,18 @@ class AppUpdateTest {
                 release("v1.3.0", assets = apkAsset("v1.3.0", name = "doomlings-atlas-v1.3.0.aab")),
                 installedVersion = "1.2.4",
             ),
+        )
+    }
+
+    @Test
+    fun apkIsFoundAmongTheReleasesOtherFiles() {
+        val apk = "doomlings-atlas-v1.3.0.apk"
+        val assets =
+            listOf("$apk.mapping.txt.gz", "$apk.sigstore.json", apk)
+                .joinToString { apkAsset("v1.3.0", name = it) }
+        assertEquals(
+            "$RELEASES/download/v1.3.0/$apk",
+            availableUpdate(release("v1.3.0", assets = assets), installedVersion = "1.2.4")?.apkUrl,
         )
     }
 
@@ -101,6 +133,7 @@ private fun apkAsset(
     tag: String,
     name: String = "doomlings-atlas-$tag.apk",
     digest: String? = "sha256:$DIGEST",
+    size: Long? = 47_213_828,
 ): String =
     """
     {
@@ -111,7 +144,7 @@ private fun apkAsset(
       "label": "",
       "state": "uploaded",
       "content_type": "application/vnd.android.package-archive",
-      "size": 12345678,
+      ${size?.let { "\"size\": $it," }.orEmpty()}
       "digest": ${digest?.let { "\"$it\"" } ?: "null"},
       "download_count": 0,
       "created_at": "2026-10-30T12:00:00Z",

@@ -1,9 +1,18 @@
 package dev.nycocado.atlas
 
 import android.content.Context
+import android.content.res.Configuration
+import android.os.Bundle
+import android.os.LocaleList
+import android.os.Parcel
 import android.view.KeyEvent
 import androidx.annotation.StringRes
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.ScrollAxisRange
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -18,15 +27,34 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.core.graphics.Insets
+import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import com.mikepenz.aboutlibraries.Libs
+import com.mikepenz.aboutlibraries.util.withJson
 import dagger.hilt.android.testing.HiltAndroidRule
 import dev.nycocado.atlas.ui.component.pointsText
+import kotlinx.coroutines.CompletableDeferred
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.drawAndroidBars
+import org.robolectric.shadows.removeAndroidBars
+import javax.inject.Inject
+import kotlin.math.roundToInt
+
+// Where Android puts its three navigation buttons: at a side only on a phone turned on its side.
+enum class NavigationBarSide { Below, Left, Right }
 
 // The real app on the JVM: the real activity, Hilt and the card data packaged into the assets. Every test runs a
 // phone-sized window.
@@ -41,14 +69,29 @@ abstract class AtlasBehaviorTest {
     @get:Rule(order = 1)
     val compose = createEmptyComposeRule()
 
+    @Inject
+    lateinit var process: TestProcess
+
     protected val context: Context = ApplicationProvider.getApplicationContext()
 
     @Before
     fun inject() {
         hilt.inject()
+        compose.registerIdlingResource(CountingFilterDispatcher)
     }
 
-    protected fun launch(): ActivityScenario<MainActivity> = ActivityScenario.launch(MainActivity::class.java)
+    private val scenarios = mutableListOf<ActivityScenario<MainActivity>>()
+    private val restored = mutableListOf<ActivityController<MainActivity>>()
+
+    // Compose keeps every screen still attached in a static list, so one left open stays in memory for all the tests after.
+    @After
+    fun closeScreens() {
+        scenarios.filter { it.state != Lifecycle.State.DESTROYED }.forEach { it.close() }
+        restored.forEach { it.close() }
+    }
+
+    protected fun launch(): ActivityScenario<MainActivity> =
+        ActivityScenario.launch(MainActivity::class.java).also { scenarios += it }
 
     protected fun launchPastNotice(): ActivityScenario<MainActivity> {
         context
@@ -58,6 +101,39 @@ abstract class AtlasBehaviorTest {
             .commit()
         return launch()
     }
+
+    // As if the player had picked it in an earlier use of the app.
+    protected fun useCardLanguage(code: String) {
+        context
+            .getSharedPreferences(APP_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(CARD_LANGUAGE, code)
+            .commit()
+    }
+
+    // The phone's languages, in Android's order. RuntimeEnvironment.setQualifiers takes one, and leaves the process's default
+    // locale alone.
+    protected fun phoneLanguages(tags: String) {
+        phoneConfiguration { setLocales(LocaleList.forLanguageTags(tags)) }
+        LocaleList.setDefault(context.resources.configuration.locales)
+    }
+
+    // As ResourcesManager does when a setting of the phone changes, before any activity is made again. Not through
+    // Resources.updateConfiguration, after which Robolectric writes the phone's configuration over the activity's own.
+    protected fun phoneConfiguration(change: Configuration.() -> Unit) {
+        val configuration = Configuration(context.resources.configuration).apply(change)
+        val manager = Class.forName("android.app.ResourcesManager")
+        manager.methods
+            // Its name on Android 8 ends in Locked.
+            .first { it.name.startsWith("applyConfigurationToResources") && it.parameterCount == 2 }
+            .invoke(manager.getMethod("getInstance").invoke(null), configuration, null)
+    }
+
+    private val defaultLocales = LocaleList.getDefault()
+
+    // The whole JVM's, so it would stay for the tests after.
+    @After
+    fun restoreDefaultLocales() = LocaleList.setDefault(defaultLocales)
 
     protected fun string(
         @StringRes id: Int,
@@ -123,6 +199,140 @@ abstract class AtlasBehaviorTest {
         dispatch(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK))
         compose.waitForIdle()
     }
+
+    // Android closes the app in the background to free memory and later brings it back: only what was saved returns, with new
+    // ViewModels and a new TestProcess, and the card data arrives after the first frames. whileLoading looks at the screen
+    // before it does. Unlike when Android kills the process, singletons outside TestProcess live on, and onCleared,
+    // onDispose and ON_DESTROY run. pressBack { restored.dispatchKeyEvent(it) } goes back afterwards.
+    protected fun killAndRestore(
+        scenario: ActivityScenario<MainActivity>,
+        whileLoading: () -> Unit = {},
+    ): MainActivity {
+        compose.waitForIdle()
+        val saved = Bundle()
+        scenario.moveToState(Lifecycle.State.CREATED)
+        scenario.onActivity {
+            InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(it, saved)
+        }
+        scenario.close()
+        process.restart()
+
+        val restored = saved.writtenOutAndReadBack()
+        val data = CompletableDeferred<Unit>()
+        cardDataHeld = data
+        try {
+            val activity =
+                Robolectric
+                    .buildActivity(MainActivity::class.java)
+                    .also { this.restored += it }
+                    .setup(restored)
+                    .windowFocusChanged(true)
+                    .get()
+            compose.waitForIdle()
+            whileLoading()
+            return activity
+        } finally {
+            cardDataHeld = null
+            data.complete(Unit)
+            compose.waitForIdle()
+        }
+    }
+
+    // As when the system stores it, so nothing survives by object identity.
+    private fun Bundle.writtenOutAndReadBack(): Bundle {
+        val parcel = Parcel.obtain()
+        try {
+            parcel.writeBundle(this)
+            parcel.setDataPosition(0)
+            return parcel.readBundle(MainActivity::class.java.classLoader)!!
+        } finally {
+            parcel.recycle()
+        }
+    }
+
+    // Android's status bar and its three navigation buttons, in every window opened from here on: call it before launch().
+    protected fun showBars(navigation: NavigationBarSide) = drawAndroidBars(navigation)
+
+    @After
+    fun removeBars() = removeAndroidBars()
+
+    // Sweeps what shows for a control or a text under one of Android's bars. What scrolls may pass under a bar on its way, so
+    // it only counts at the end of its scroll: scrollToEnd() first to check the last of a list. Fails with a dialog open.
+    protected fun assertClearOfBars() {
+        val shown =
+            compose
+                .onAllNodes(
+                    hasClickAction() or
+                        SemanticsMatcher.keyIsDefined(SemanticsProperties.Text) or
+                        SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription),
+                ).fetchSemanticsNodes()
+                .filterNot { it.boundsInWindow.isEmpty }
+        check(shown.isNotEmpty()) { "Nothing on screen to check" }
+        val covered =
+            shown.mapNotNull { node ->
+                node.underBars().ifEmpty { null }?.let { "${node.spokenName()}: $it" }
+            }
+        check(covered.isEmpty()) { "Under Android's bars:\n" + covered.joinToString("\n") }
+    }
+
+    // Scrolls the only list or page on screen until its last content shows at the very end. The caller names that content, as
+    // the end can move while the rest still loads (About's licenses) and nothing in the scroll says so.
+    protected fun scrollToEnd(last: SemanticsMatcher) {
+        compose.waitUntil("the end of the scroll, with its last content", 10_000) {
+            compose.onNode(scrollingList).performTouchInput { swipeUp() }
+            compose.waitForIdle()
+            val scroll =
+                compose.onNode(scrollingList).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+            scroll.value() > 0f &&
+                scroll.value() >= scroll.maxValue() &&
+                compose.onAllNodes(last).fetchSemanticsNodes().any { !it.boundsInWindow.isEmpty }
+        }
+    }
+
+    // The last row of About, which lists the libraries by name.
+    protected fun lastLibrary() =
+        Libs
+            .Builder()
+            .withJson(context, R.raw.aboutlibraries)
+            .build()
+            .libraries
+            .maxBy { it.name.lowercase() }
+            .name
+
+    private fun SemanticsNode.underBars(): String {
+        val view = (root as ViewRootForTest).view
+        val window = Rect(0f, 0f, view.rootView.width.toFloat(), view.rootView.height.toFloat())
+        val display = view.resources.displayMetrics
+        // Robolectric puts it at the top left corner, wherever Android would.
+        check(window.width >= display.widthPixels && window.height >= display.heightPixels) {
+            "${spokenName()} is in a window smaller than the screen, such as a dialog, which can't be checked for bars"
+        }
+        val bars =
+            WindowInsetsCompat
+                .toWindowInsetsCompat(view.rootWindowInsets)
+                .getInsets(WindowInsetsCompat.Type.systemBars())
+        check(bars != Insets.NONE) { "No bars in this window: call showBars() before launch()" }
+        val shown = boundsInWindow
+        // The shade behind a sheet, which a tap closes.
+        if (shown == window) return ""
+        val sideways = scrolls(SemanticsProperties.HorizontalScrollAxisRange)
+        val upright = scrolls(SemanticsProperties.VerticalScrollAxisRange)
+        return listOf(
+            Triple("left", bars.left - shown.left, sideways.all { it.value() <= 0f }),
+            Triple("top", bars.top - shown.top, upright.all { it.value() <= 0f }),
+            Triple("right", shown.right - (window.right - bars.right), sideways.all { it.value() >= it.maxValue() }),
+            Triple("bottom", shown.bottom - (window.bottom - bars.bottom), upright.all { it.value() >= it.maxValue() }),
+        ).filter { (_, px, atTheEnd) -> px > 0.5f && atTheEnd }
+            .joinToString { (side, px) -> "${(px / layoutInfo.density.density).roundToInt()}dp at the $side" }
+    }
+
+    private fun SemanticsNode.scrolls(axis: SemanticsPropertyKey<ScrollAxisRange>) =
+        generateSequence(parent) { it.parent }.mapNotNull { it.config.getOrNull(axis) }
+
+    private fun SemanticsNode.spokenName() =
+        config.getOrNull(SemanticsProperties.ContentDescription)
+            ?: config.getOrNull(SemanticsProperties.Text)
+            ?: "A control without a label"
 
     // Compose's own accessibility checks report NOT_RUN on Robolectric, so this sweeps what is on screen: everything that can
     // be clicked must say what it is. Touch size isn't checked (Compose widens every touch area to 48dp) nor contrast.

@@ -8,17 +8,17 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -27,23 +27,27 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -54,13 +58,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -77,6 +84,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.util.lerp
 import coil3.compose.AsyncImage
@@ -106,11 +114,14 @@ import dev.nycocado.atlas.cardpane.ListDetailLayout
 import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.RoundButton
 import dev.nycocado.atlas.ui.component.UnofficialFooter
+import dev.nycocado.atlas.ui.component.androidBars
 import dev.nycocado.atlas.ui.component.pointsText
 import dev.nycocado.atlas.ui.component.shownName
 import dev.nycocado.atlas.ui.component.signed
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.FocusRingReach
+import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Sizes
@@ -127,6 +138,8 @@ import kotlin.random.Random
 @Composable
 fun CardDetailScreen(
     card: Card,
+    // Changes each time a card opens, the same one included.
+    opening: Int,
     translations: CardTranslations,
     chosen: CardLanguage,
     onLanguageChange: (CardLanguage) -> Unit,
@@ -137,27 +150,41 @@ fun CardDetailScreen(
     onCardClick: (String) -> Unit,
 ) {
     // A new angle each time the card opens, kept while it stays open, rotation included. Never within 1.5° of
-    // straight, where the card stops looking like it lies on the table.
-    val tilt =
-        rememberSaveable(card.id) {
-            if (Random.nextBoolean()) lerp(-3f, -1.5f, Random.nextFloat()) else lerp(1.5f, 2.5f, Random.nextFloat())
+    // straight, where the card stops looking like it lies on the table. The scroll starts at the top the same way. Both
+    // under a key, as rememberSaveable gives back what another opening saved whatever its inputs.
+    val (tilt, scroll) =
+        key(opening) {
+            val tilt =
+                rememberSaveable {
+                    if (Random.nextBoolean()) {
+                        lerp(-3f, -1.5f, Random.nextFloat())
+                    } else {
+                        lerp(1.5f, 2.5f, Random.nextFloat())
+                    }
+                }
+            tilt to rememberScrollState()
         }
     // A card without the chosen language shows its printed text; the choice itself stays.
     val languages = (card as? NamedCard)?.let { translations.languages(it) }.orEmpty()
     val language = chosen.takeIf { it in languages } ?: CardLanguage.English
-    CardDetailContent(
-        card = card,
-        tilt = tilt,
-        onBack = onBack,
-        onAboutClick = onAboutClick,
-        layout = layout,
-        translations = translations,
-        languages = languages,
-        language = language,
-        onLanguageChange = onLanguageChange,
-        library = library,
-        onCardClick = onCardClick,
-    )
+    val edge = statusBarEdge(layout)
+    val ring = with(LocalDensity.current) { FocusRingReach.roundToPx() }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides remember(edge, ring) { IntoViewBelow(edge, ring) }) {
+        CardDetailContent(
+            card = card,
+            tilt = tilt,
+            scroll = scroll,
+            onBack = onBack,
+            onAboutClick = onAboutClick,
+            layout = layout,
+            translations = translations,
+            languages = languages,
+            language = language,
+            onLanguageChange = onLanguageChange,
+            library = library,
+            onCardClick = onCardClick,
+        )
+    }
 }
 
 @Composable
@@ -174,6 +201,7 @@ fun CardDetailContent(
     library: CardLibrary = CardLibrary.loading,
     onCardClick: (String) -> Unit = {},
     initialStoryExpanded: Boolean = false,
+    scroll: ScrollState = rememberScrollState(),
 ) {
     val theme = AtlasTheme.colors
     val face = translations.face(card, language)
@@ -181,28 +209,30 @@ fun CardDetailContent(
     val colored = face.colors.isNotEmpty()
     val fills = if (colored) face.colors.map { theme.trait(it).fill } else listOf(theme.surfaceSunk)
     val dots = if (colored) theme.inkOver(face.colors) else theme.outlineSoft
-    // Status bar icons take the color the design puts on the panel, unless the list's header shares the bar.
+    // Status bar icons take the color the design puts on the panel, then on the page once the panel has scrolled past.
     val onPanel = if (colored) dots else theme.onSurface
-    CardStatusBarIcons(layout, onPanel.luminance() < 0.5f)
+    val panelHeight = with(LocalDensity.current) { PanelHeight.roundToPx() }
+    val panelPassed by remember(scroll, panelHeight) { derivedStateOf { scroll.value >= panelHeight } }
+    CardStatusBarIcons(layout, (if (panelPassed) theme.onSurface else onPanel).luminance() < 0.5f)
 
     BoxWithConstraints(Modifier.fillMaxSize().background(theme.surface)) {
         // At least screen-tall, so the notice sits at the bottom of short cards and right after long ones.
         Column(
             Modifier
-                // Back to the top for each card, as the pane stays when another card opens.
-                .verticalScroll(rememberSaveable(card.id, saver = ScrollState.Saver) { ScrollState(0) })
+                .endsUnderStatusBar(statusBarEdge(layout), scroll)
+                .verticalScroll(scroll)
                 .heightIn(min = maxHeight),
         ) {
             Box {
                 Panel(card.image, tilt, fills, dots, onBack)
                 face.faceValue?.let {
-                    PointsBadge(it, Modifier.align(Alignment.BottomEnd).offset(x = (-64).dp, y = 30.dp))
+                    PointsBadge(it, Modifier.align(Alignment.BottomEnd).clearOfSides().offset(x = (-64).dp, y = 30.dp))
                 }
             }
             // Keyed by the card, so opening another card starts the animations fresh instead of animating from the last.
             key(card.id) {
                 Column(
-                    Modifier.padding(start = Space.s5, end = Space.s5, top = 22.dp),
+                    Modifier.clearOfSides().padding(start = Space.s5, end = Space.s5, top = 22.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Column {
@@ -219,7 +249,9 @@ fun CardDetailContent(
                             style = AtlasTypography.display.copy(color = theme.onSurface),
                         )
                         AnimatedContent(
-                            face.name.takeIf { language != CardLanguage.English }?.let { it to language },
+                            face.name
+                                .takeIf { language != CardLanguage.English && it != (card as? NamedCard)?.name }
+                                ?.let { it to language },
                             transitionSpec = LanguageChange,
                             label = "translated name",
                         ) { shown ->
@@ -261,15 +293,83 @@ fun CardDetailContent(
                 onAboutClick,
                 Modifier
                     .align(Alignment.CenterHorizontally)
-                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .clearOfSides()
+                    .windowInsetsPadding(WindowInsets.androidBars.only(WindowInsetsSides.Bottom))
                     .padding(horizontal = Space.s2, vertical = Space.s4),
             )
         }
+        if (layout.cardOwnsStatusBar) StatusBarStrip(scroll, fills) { panelPassed }
     }
 }
 
+// What a player reads or taps, while the panel and the page go on to the window's edges.
+@Composable
+private fun Modifier.clearOfSides() = windowInsetsPadding(WindowInsets.androidBars.only(WindowInsetsSides.Horizontal))
+
 private val CardWidth = 228.dp
+
+// Below the status bar.
+private val PanelHeight = 420.dp
 private val PanelShape = RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp)
+
+// Keeps what scrolls away from behind the status bar's icons: the top of the panel's own paint, without its dots, as if
+// the panel's edge stayed in place, then the page's color. Not there before the first scroll.
+@Composable
+private fun StatusBarStrip(
+    scroll: ScrollState,
+    fills: List<Color>,
+    panelPassed: () -> Boolean,
+) {
+    val page = AtlasTheme.colors.surface
+    Spacer(
+        Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.androidBars).drawBehind {
+            if (scroll.value == 0) return@drawBehind
+            if (panelPassed()) return@drawBehind drawRect(page)
+            // The panel's size and place before any scroll, past the screen's sides and top.
+            val bleed = Stroke.strong.toPx()
+            val end = Offset(size.width + bleed * 2, size.height + PanelHeight.toPx() + bleed)
+            translate(-bleed, -bleed) {
+                drawRect(traitPaint(fills, end), size = Size(end.x, size.height + bleed))
+            }
+        },
+    )
+}
+
+// How far down the page the status bar reaches. Beside the list, the page starts above the screen by the sheet's outline.
+@Composable
+private fun statusBarEdge(layout: ListDetailLayout): Int {
+    val bars = WindowInsets.androidBars
+    return with(LocalDensity.current) {
+        bars.getTop(this) + if (layout.cardOwnsStatusBar) 0 else Stroke.sticker.roundToPx()
+    }
+}
+
+// A keyboard's focus going back up the page brings its control, with the focus ring around it, below the
+// status bar's strip and not behind it.
+private class IntoViewBelow(
+    private val edge: Int,
+    private val ring: Int,
+) : BringIntoViewSpec {
+    override fun calculateScrollDistance(
+        offset: Float,
+        size: Float,
+        containerSize: Float,
+    ) = super.calculateScrollDistance(offset - ring - edge, size + 2 * ring, containerSize - edge)
+}
+
+// The same for TalkBack, which doesn't ask the BringIntoViewSpec: it scrolls to where the page is cut. The page goes on
+// up to the screen's top, where the panel shows before any scroll, and is cut at the bar's edge once the strip is there.
+private fun Modifier.endsUnderStatusBar(
+    edge: Int,
+    scroll: ScrollState,
+) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.offset(vertical = -edge))
+    layout(placeable.width, placeable.height + edge) { placeable.place(0, edge) }
+}.graphicsLayer { clip = scroll.value > 0 }
+    .layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints.offset(vertical = edge))
+        layout(placeable.width, placeable.height - edge) { placeable.place(0, -edge) }
+    }
 
 @Composable
 private fun Panel(
@@ -301,8 +401,9 @@ private fun Panel(
                 }
             }.border(Stroke.strong, theme.outline, PanelShape)
             .padding(top = Stroke.strong, start = Stroke.strong, end = Stroke.strong)
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .height(420.dp),
+            .clearOfSides()
+            .windowInsetsPadding(WindowInsets.androidBars.only(WindowInsetsSides.Top))
+            .height(PanelHeight),
     ) {
         val scope = rememberCoroutineScope()
         val drag = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
@@ -395,14 +496,11 @@ private fun PointsBadge(
     }
 }
 
-// Switching the card language is the player's own action, so it animates, with the duration and easing of the cards
-// moving in the compendium list. Compose scales it to zero when Android's animations are removed.
-internal const val LANGUAGE_CHANGE_MILLIS = 350
-
+// Switching the card language is the player's own action, so it animates. Compose scales it to zero when Android's
+// animations are removed.
 internal val LanguageChange: AnimatedContentTransitionScope<*>.() -> ContentTransform = {
-    fadeIn(tween(LANGUAGE_CHANGE_MILLIS, easing = FastOutSlowInEasing)) togetherWith
-        fadeOut(tween(LANGUAGE_CHANGE_MILLIS, easing = FastOutSlowInEasing)) using
-        SizeTransform(clip = false) { _, _ -> tween(LANGUAGE_CHANGE_MILLIS, easing = FastOutSlowInEasing) }
+    fadeIn(Motion.spec()) togetherWith fadeOut(Motion.spec()) using
+        SizeTransform(clip = false) { _, _ -> Motion.spec() }
 }
 
 // A string in the card language, not the interface's: the labels follow the card they sit beside. AppCompatDelegate and
@@ -442,9 +540,17 @@ internal fun CardDetailSample(
     layout: ListDetailLayout = ListDetailLayout.Single,
     card: Card = SampleTrait,
     initialStoryExpanded: Boolean = false,
+    scrolledBy: Dp = 0.dp,
 ) = BlankCardImages {
-    CardDetailContent(card, tilt = -3f, onBack = {
-    }, onAboutClick = {}, layout = layout, initialStoryExpanded = initialStoryExpanded)
+    CardDetailContent(
+        card,
+        tilt = -3f,
+        onBack = {},
+        onAboutClick = {},
+        layout = layout,
+        initialStoryExpanded = initialStoryExpanded,
+        scroll = rememberScrollState(with(LocalDensity.current) { scrolledBy.roundToPx() }),
+    )
 }
 
 private val SampleTrait =
@@ -479,6 +585,10 @@ internal val LongNameTrait =
         emptyList(),
         listOf(TraitIcon.DropOfLife),
     )
+
+@PreviewLightDark
+@Composable
+internal fun CardDetailScrolledPreview() = AtlasTheme { CardDetailSample(scrolledBy = 120.dp) }
 
 @PreviewLightDark
 @Composable
@@ -528,7 +638,7 @@ private val AiTakeover =
             Effect(text = "Discard all but 1 card from your hand."),
             Effect(
                 EffectKind.WorldsEnd,
-                "Each colorless trait is now worth 2. Ignore all colorless trait effects.\n\n(Excluding dominants.)",
+                "Each colorless trait is now worth 2. Ignore all colorless trait effects.\n(Excluding dominants.)",
             ),
         ),
         -1,
@@ -556,7 +666,7 @@ internal fun TranslatedCatastropheDetailPreview() =
                                             listOf(
                                                 "Descarte todas as cartas da sua mão, menos 1.",
                                                 "Cada trait incolor agora vale 2. " +
-                                                    "Ignore todos os efeitos de traits incolores.\n\n(Exceto dominantes.)",
+                                                    "Ignore todos os efeitos de traits incolores.\n(Exceto dominantes.)",
                                             ),
                                         ),
                                 ),
@@ -697,7 +807,7 @@ private val Awesome =
         "Fear me! Tehee!",
         listOf(
             Effect(EffectKind.WorldsEnd, "Stabilize to 2."),
-            Effect(text = "Add 2 face values in your hand to your score.\n\n(Max +17)"),
+            Effect(text = "Add 2 face values in your hand to your score.\n(Max +17)"),
         ),
         null,
         1,
@@ -710,6 +820,10 @@ private val Awesome =
 @PreviewLightDark
 @Composable
 internal fun FourColorDetailPreview() = AtlasTheme { CardDetailSample(card = Awesome) }
+
+@PreviewLightDark
+@Composable
+internal fun FourColorScrolledPreview() = AtlasTheme { CardDetailSample(card = Awesome, scrolledBy = 120.dp) }
 
 // Eloquence as in assets/doomlings/classic/cards.json: a trait prints its World's End in the normal text color.
 private val Eloquence =
@@ -741,7 +855,7 @@ private val ArmoredMelon =
         "upgrade",
         "",
         "The Armored Melon",
-        listOf(Effect(text = "+3 if you have 3-5 cards in hand.\n\n+6 if you have 6 or more.")),
+        listOf(Effect(text = "+3 if you have 3-5 cards in hand.\n+6 if you have 6 or more.")),
         null,
     )
 
@@ -795,6 +909,12 @@ internal fun TreasureDetailPreview() = AtlasTheme { CardDetailSample(card = Arde
 @Composable
 internal fun TreasureStoryExpandedDetailPreview() =
     AtlasTheme { CardDetailSample(card = ArdentGrip, initialStoryExpanded = true) }
+
+// Past its panel, which only a long card scrolls.
+@PreviewLightDark
+@Composable
+internal fun CardDetailPastPanelPreview() =
+    AtlasTheme { CardDetailSample(card = ArdentGrip, initialStoryExpanded = true, scrolledBy = 440.dp) }
 
 @PreviewLightDark
 @Composable

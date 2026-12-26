@@ -12,44 +12,49 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.navigation3.runtime.NavBackStack
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.navigation3.runtime.NavKey
+import dev.nycocado.atlas.AboutKey
+import dev.nycocado.atlas.BackStack
+import dev.nycocado.atlas.CompendiumKey
 import dev.nycocado.atlas.card.CardLanguage
-import dev.nycocado.atlas.card.CardLibrary
 import dev.nycocado.atlas.card.CardLookup
-import dev.nycocado.atlas.card.CardTranslations
+import dev.nycocado.atlas.card.CardsInLanguage
 import dev.nycocado.atlas.carddetail.CardDetailScreen
-import dev.nycocado.atlas.leave
 import dev.nycocado.atlas.ui.theme.StatusBarIcons
 import kotlinx.serialization.Serializable
+import kotlin.random.Random
 
 @Serializable
 data class CardKey(
     val id: String,
     // How many cards sit under this one, each opened from a name cited in the one below.
     val depth: Int = 0,
+    // Tells one opening from the next, so each card starts at its top, with a tilt of its own: a card opened from the
+    // list takes over the saved state of the one before it at its depth. Random, so it never repeats one of a card that
+    // is still leaving the screen.
+    val opening: Int = 0,
 ) : NavKey
 
 // The back stack is the only record of the open card, so it is restored with it.
 @Composable
 fun rememberCardPane(
-    backStack: NavBackStack<NavKey>,
-    library: State<CardLibrary>,
-    translations: State<CardTranslations>,
-    language: State<CardLanguage>,
+    backStack: BackStack,
+    cards: State<CardsInLanguage>,
     onLanguageChange: (CardLanguage) -> Unit,
 ): CardPane {
-    val pane = remember(backStack) { CardPane(backStack, library, translations, language, onLanguageChange) }
-    backStack.lastOrNull { it is CardKey }?.let { open -> SideEffect { pane.lastCard = open as CardKey } }
+    val pane = remember(backStack) { CardPane(backStack, cards, onLanguageChange) }
+    backStack.keys.lastOrNull { it is CardKey }?.let { open -> SideEffect { pane.lastCard = open as CardKey } }
     return pane
 }
 
 @Stable
 class CardPane internal constructor(
-    private val backStack: NavBackStack<NavKey>,
-    private val library: State<CardLibrary>,
-    private val translations: State<CardTranslations>,
-    private val language: State<CardLanguage>,
+    private val backStack: BackStack,
+    private val cards: State<CardsInLanguage>,
     private val onLanguageChange: (CardLanguage) -> Unit,
 ) {
     // The card's pane takes the card with it as it fades out: the card leaves the back stack before the pane hides,
@@ -57,42 +62,43 @@ class CardPane internal constructor(
     // beside the list, and clearing it at the wrong frame would empty the pane mid-fade.
     internal var lastCard by mutableStateOf<CardKey?>(null)
 
-    val isOpen: Boolean get() = backStack.any { it is CardKey }
+    // Whether the list's search is in use, which only matters while the list is beside the card.
+    internal var searchHasFocus = false
+
+    val isOpen: Boolean get() = backStack.keys.any { it is CardKey }
 
     fun open(id: String) {
-        backStack.removeAll { it is CardKey }
-        backStack.add(CardKey(id))
+        // The card already open stays as it is.
+        val open = backStack.keys.filterIsInstance<CardKey>()
+        if (open.singleOrNull()?.id == id) return
+        backStack.open(CompendiumKey, CardKey(id, opening = Random.nextInt()))
     }
-
-    // On top of the open card, which back returns to.
-    fun openCited(id: String) {
-        backStack.add(CardKey(id, backStack.count { it is CardKey }))
-    }
-
-    fun close(key: CardKey) = backStack.leave(key)
 
     // Movable, so it keeps its tilt and scroll. One per depth, as a cited card and its citer are on screen together.
-    private val contents = mutableMapOf<Int, @Composable (String, ListDetailLayout, Boolean, () -> Unit) -> Unit>()
+    private val contents = mutableMapOf<Int, @Composable (CardKey, ListDetailLayout) -> Unit>()
 
     private fun contentAt(depth: Int) =
         contents.getOrPut(depth) {
-            movableContentOf { id: String, layout: ListDetailLayout, interactive: Boolean, onAboutClick: () -> Unit ->
-                val key = CardKey(id, depth)
-                val lookup = library.value.lookup(id)
-                if (lookup == CardLookup.Missing && interactive) LaunchedEffect(id) { close(key) }
+            movableContentOf { key: CardKey, layout: ListDetailLayout ->
+                val (language, library, translations) = cards.value
+                val lookup = library.lookup(key.id)
+                // Also once a card over it leaves: a back gesture shows this one while the other is still on top.
+                if (lookup == CardLookup.Missing) LaunchedEffect(key, backStack.inUse(key)) { backStack.leave(key) }
                 // The sheet shows beside the list even while the cards load.
-                Box(if (layout.sideBySide) Modifier.sheet() else Modifier) {
+                Box(if (layout.sideBySide) Modifier.closesTheKeyboard { searchHasFocus }.sheet() else Modifier) {
                     if (lookup is CardLookup.Found) {
                         CardDetailScreen(
                             lookup.card,
-                            translations.value,
-                            language.value,
+                            key.opening,
+                            translations,
+                            language,
                             onLanguageChange,
                             layout,
-                            library.value,
-                            onBack = if (interactive) ({ close(key) }) else ({}),
-                            onAboutClick = onAboutClick,
-                            onCardClick = if (interactive) ::openCited else ({}),
+                            library,
+                            onBack = { backStack.leave(key) },
+                            onAboutClick = { backStack.open(key, AboutKey) },
+                            // On top of this one, which back returns to.
+                            onCardClick = { backStack.open(key, CardKey(it, key.depth + 1, Random.nextInt())) },
                         )
                     }
                 }
@@ -103,12 +109,29 @@ class CardPane internal constructor(
     fun Detail(
         key: CardKey,
         layout: ListDetailLayout,
-        onAboutClick: () -> Unit,
-    ) = contentAt(key.depth)(key.id, layout, true, onAboutClick)
+    ) = contentAt(key.depth)(key, layout)
 
     @Composable
     fun DetailPlaceholder(layout: ListDetailLayout) {
-        lastCard?.let { contentAt(it.depth)(it.id, layout, false, {}) }
+        lastCard?.let { contentAt(it.depth)(it, layout) }
+    }
+}
+
+// The list's search is still on screen beside the card, so it lets go when the player goes back to the card: a press or a
+// mouse wheel, seen before the card's own controls. Anything else keeps its focus, such as a name cited in the card.
+@Composable
+private fun Modifier.closesTheKeyboard(searchHasFocus: () -> Boolean): Modifier {
+    val focusManager = LocalFocusManager.current
+    return pointerInput(focusManager) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val touched = event.type == PointerEventType.Press || event.type == PointerEventType.Scroll
+                if (touched && searchHasFocus()) {
+                    focusManager.clearFocus()
+                }
+            }
+        }
     }
 }
 
@@ -117,5 +140,5 @@ fun CardStatusBarIcons(
     layout: ListDetailLayout,
     darkIcons: Boolean,
 ) {
-    if (layout.cardSetsStatusBarIcons) StatusBarIcons(darkIcons)
+    if (layout.cardOwnsStatusBar) StatusBarIcons(darkIcons)
 }

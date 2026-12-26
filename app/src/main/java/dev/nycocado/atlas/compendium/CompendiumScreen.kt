@@ -1,91 +1,37 @@
 package dev.nycocado.atlas.compendium
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clipScrollableContainer
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyGridScope
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.nycocado.atlas.R
-import dev.nycocado.atlas.card.Card
 import dev.nycocado.atlas.card.CardColor
 import dev.nycocado.atlas.card.CardKind
 import dev.nycocado.atlas.card.CardSet
 import dev.nycocado.atlas.card.Trait
-import dev.nycocado.atlas.card.face
 import dev.nycocado.atlas.carddetail.LongNameTrait
 import dev.nycocado.atlas.cardpane.ListDetailLayout
 import dev.nycocado.atlas.ui.component.BlankCardImages
-import dev.nycocado.atlas.ui.component.CardThumb
-import dev.nycocado.atlas.ui.component.Dock
-import dev.nycocado.atlas.ui.component.colorName
-import dev.nycocado.atlas.ui.component.pointsText
-import dev.nycocado.atlas.ui.component.shownName
+import dev.nycocado.atlas.ui.component.FrameDock
+import dev.nycocado.atlas.ui.component.RailWidth
+import dev.nycocado.atlas.ui.component.ScreenFrame
+import dev.nycocado.atlas.ui.component.androidBars
 import dev.nycocado.atlas.ui.theme.AtlasTheme
-import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
-import dev.nycocado.atlas.ui.theme.Sizes
-import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.update.AppUpdate
 import dev.nycocado.atlas.update.SampleUpdate
+import dev.nycocado.atlas.update.UpdateState
 import dev.nycocado.atlas.update.UpdateSticker
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.launch
-
-// Starts at the header's side margin, so the rail lines up with the logo above it.
-private val RailWidth = Space.s5 + Sizes.dock + Space.s4
-
-internal val RailMinWidth = 600.dp
-
-private val MoveSpec = tween<IntOffset>(350, easing = FastOutSlowInEasing)
 
 @Composable
 fun CompendiumScreen(
@@ -94,37 +40,52 @@ fun CompendiumScreen(
     onAboutClick: () -> Unit,
     layout: ListDetailLayout,
     update: AppUpdate?,
+    updateState: UpdateState,
     onInstallUpdate: () -> Unit,
     onDismissUpdate: () -> Unit,
+    // Brings the cards back when the other tab is over them; false when they are already there.
+    onShowCards: () -> Boolean,
     onScoreClick: (() -> Unit)?,
+    // A screen that is leaving opens no sheet.
+    inUse: () -> Boolean,
+    showSets: Boolean,
+    onShowSetsChange: (Boolean) -> Unit,
+    onSearchFocusChange: (Boolean) -> Unit,
     dockHighlight: Float = 0f,
 ) {
     val filter by viewModel.filter.collectAsStateWithLifecycle()
-    val cells by viewModel.cells.collectAsStateWithLifecycle()
+    val results by viewModel.results.collectAsStateWithLifecycle()
     val kinds by viewModel.kinds.collectAsStateWithLifecycle()
-    val library by viewModel.library.collectAsStateWithLifecycle()
+    val cards by viewModel.cards.collectAsStateWithLifecycle()
     CompendiumContent(
         filter,
-        cells,
+        results,
         viewModel::updateFilter,
         viewModel::toggleGroup,
         onCardClick,
         onAboutClick,
         layout,
         update = update,
+        updateState = updateState,
         onInstallUpdate = onInstallUpdate,
         onDismissUpdate = onDismissUpdate,
         kinds = kinds,
-        sets = library.setsToChoose,
+        sets = cards.library.setsToChoose,
+        onShowCards = onShowCards,
         onScoreClick = onScoreClick,
+        inUse = inUse,
         dockHighlight = dockHighlight,
+        showSets = showSets,
+        onShowSetsChange = onShowSetsChange,
+        onSearchFocusChange = onSearchFocusChange,
     )
 }
 
 @Composable
 fun CompendiumContent(
     filter: CompendiumFilter,
-    cells: List<GridCell>?,
+    // null until the cards load.
+    results: SearchResults?,
     onFilterChange: ((CompendiumFilter) -> CompendiumFilter) -> Unit,
     onGroupToggle: (String) -> Unit,
     onCardClick: (String) -> Unit,
@@ -132,252 +93,90 @@ fun CompendiumContent(
     layout: ListDetailLayout = ListDetailLayout.Single,
     collapsedAtStart: Float = 0f,
     update: AppUpdate? = null,
+    updateState: UpdateState = UpdateState.Idle,
     onInstallUpdate: () -> Unit = {},
     onDismissUpdate: () -> Unit = {},
     kinds: List<CardKind> = CardKind.entries,
     sets: List<CardSet> = emptyList(),
+    onShowCards: () -> Boolean = { false },
     onScoreClick: (() -> Unit)? = {},
+    inUse: () -> Boolean = { true },
     dockHighlight: Float = 0f,
+    showSets: Boolean = false,
+    onShowSetsChange: (Boolean) -> Unit = {},
+    onSearchFocusChange: (Boolean) -> Unit = {},
 ) {
-    val theme = AtlasTheme.colors
-    val distance = with(LocalDensity.current) { CollapseDistance.toPx() }
-    // Saveable like the grid's position, so coming back from a card restores both together.
-    val collapse =
-        rememberSaveable(distance, saver = HeaderCollapse.saver(distance)) {
-            HeaderCollapse(
-                distance,
-                collapsedAtStart * distance,
-            )
-        }
-    // The text lives here, in Compose state, so no character typed waits for the ViewModel's round trip; the ViewModel
-    // only receives it.
-    val search = rememberTextFieldState(filter.query)
-    val latestOnFilterChange by rememberUpdatedState(onFilterChange)
-    LaunchedEffect(search) {
-        snapshotFlow { search.text.toString() }.collect {
-            latestOnFilterChange { filter -> if (filter.query == it) filter else filter.copy(query = it) }
-        }
-    }
-    val grid = rememberLazyGridState()
-    val scope = rememberCoroutineScope()
-    // A text field keeps focus until something takes it, so the search lets go when the user moves on: tapping
-    // outside it, scrolling the list or opening a card.
+    // The search lets go of the keyboard as another screen opens.
     val focusManager = LocalFocusManager.current
-    val openCard: (String) -> Unit = {
+    val openAbout = {
         focusManager.clearFocus()
-        onCardClick(it)
+        onAboutClick()
     }
-    val toggleGroup: (String) -> Unit = {
-        focusManager.clearFocus()
-        onGroupToggle(it)
-    }
-    LaunchedEffect(grid) {
-        snapshotFlow { grid.isScrollInProgress }.filter { it }.collect { focusManager.clearFocus() }
-    }
-    // Tapping the current destination goes back to the top of the list.
-    val onCardsClick: () -> Unit = {
-        scope.launch { grid.animateScrollToItem(0) }
-        scope.launch { collapse.expand() }
-    }
-    BoxWithConstraints {
-        // Decided by the compendium's own width, not the window's: beside a card on a foldable or a small tablet it
-        // has a phone's room, and takes the phone layout.
-        val rail = maxWidth >= RailMinWidth
-        // On the rail layout nothing sits below the grid, so it keeps clear of the navigation bar itself.
-        val bottom = if (rail) Modifier.windowInsetsPadding(WindowInsets.navigationBars) else Modifier
-        SideEffect {
-            collapse.layout(
-                rail,
-                listAtTop =
-                    grid.firstVisibleItemIndex == 0 && grid.firstVisibleItemScrollOffset == 0,
-            )
-        }
-        Column(
-            Modifier
-                .fillMaxSize()
-                .background(theme.surface)
-                .nestedScroll(collapse)
-                .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } },
-        ) {
-            Header(search, collapse, rail, onAboutClick, showAbout = layout.showAbout)
-            ListAndDock(
-                rail,
-                centered = rail && layout.centersOnRail,
-                Modifier.weight(1f).then(bottom),
-                // Above the grid rather than in it: the grid keeps its first visible item in place, so a banner
-                // arriving after the list showed would land out of sight.
-                banner = {
-                    if (update != null) {
-                        UpdateSticker(
-                            update,
-                            onInstallUpdate,
-                            Modifier.padding(start = Space.s5, end = Space.s5, top = Space.s4),
-                            onDismiss = onDismissUpdate,
-                        )
-                    }
-                },
-                list = {
-                    LazyVerticalGrid(
-                        state = grid,
-                        columns = GridCells.Adaptive(CellMinWidth),
-                        // The grid's own clip leaves out the items fading out after a filter.
-                        modifier = Modifier.clipScrollableContainer(Orientation.Vertical),
-                        contentPadding =
-                            PaddingValues(
-                                start = GridSidePadding,
-                                end = GridSidePadding,
-                                top = Space.s4,
-                                bottom = Space.s5 - CardMargin,
-                            ),
-                        horizontalArrangement = Arrangement.spacedBy(CellGapAcross),
-                        verticalArrangement = Arrangement.spacedBy(CellGapDown),
-                    ) {
-                        fullWidth("filters") { Filters(filter, kinds, sets, onFilterChange) }
-                        if (cells?.isEmpty() == true) {
-                            fullWidth("empty") {
-                                BasicText(
-                                    stringResource(R.string.no_results),
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = Space.s6)
-                                        // Read out as it appears, since the search field keeps the focus.
-                                        .semantics { liveRegion = LiveRegionMode.Polite },
-                                    style =
-                                        AtlasTypography.bodyMd.copy(
-                                            color = theme.onSurfaceVariant,
-                                            textAlign = TextAlign.Center,
-                                        ),
-                                )
-                            }
-                        }
-                        items(cells.orEmpty(), key = { it.gridKey }) { cell ->
-                            val modifier = Modifier.animateItem(placementSpec = MoveSpec)
-                            when (cell) {
-                                is GridCell.Single -> {
-                                    CompendiumCard(
-                                        cell.card,
-                                        tiltAt(cell.index),
-                                        { openCard(cell.card.id) },
-                                        modifier,
-                                    )
-                                }
-
-                                is GridCell.Stack -> {
-                                    GroupStack(cell, tiltAt(cell.index), { toggleGroup(cell.name) }, modifier)
-                                }
-
-                                is GridCell.Collapse -> {
-                                    GroupCollapse(cell, { toggleGroup(cell.name) }, modifier.padding(CardMargin))
-                                }
-
-                                is GridCell.Variant -> {
-                                    CompendiumCard(
-                                        cell.card,
-                                        tiltAt(cell.position - 1),
-                                        { openCard(cell.card.id) },
-                                        modifier,
-                                        cell,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                },
-                dock = {
-                    Dock(
-                        dockHighlight,
-                        onCardsClick,
-                        onScoreClick,
-                        if (rail) {
-                            Modifier
-                        } else {
-                            Modifier
-                                .windowInsetsPadding(WindowInsets.navigationBars)
-                                .padding(start = Space.s4, end = Space.s4, top = Space.s3, bottom = Space.s4)
-                        },
-                        vertical = rail,
-                    )
-                },
-            )
-        }
-    }
-}
-
-// The list, with the banner above it, and the dock as a rail beside it or a bar below it.
-@Composable
-private fun ListAndDock(
-    rail: Boolean,
-    // With the list on its own, a margin as wide as the rail on the other side centers the content on the screen like
-    // the search. Beside a card the list needs that room.
-    centered: Boolean,
-    modifier: Modifier,
-    banner: @Composable () -> Unit,
-    list: @Composable () -> Unit,
-    dock: @Composable () -> Unit,
-) {
-    val capped: @Composable (Modifier) -> Unit = {
-        Box(it, Alignment.TopCenter) {
-            Column(Modifier.widthIn(max = MaxWidth.wide).fillMaxSize()) {
-                banner()
-                Box(Modifier.weight(1f), propagateMinConstraints = true) { list() }
+    val openScore: (() -> Unit)? =
+        onScoreClick?.let {
+            {
+                focusManager.clearFocus()
+                it()
             }
         }
+    // None to show while the cards load.
+    if (showSets && sets.isNotEmpty()) {
+        SetsSheet(
+            sets,
+            filter.sets,
+            onToggle = { id ->
+                onFilterChange { it.copy(sets = if (id in it.sets) it.sets - id else it.sets + id) }
+            },
+            onDismiss = { onShowSetsChange(false) },
+        )
     }
-    if (rail) {
-        Row(modifier) {
-            Box(
-                Modifier
-                    .width(
-                        RailWidth,
-                    ).fillMaxHeight()
-                    .padding(start = Space.s5, end = Space.s4, top = Space.s4, bottom = Space.s4),
-                Alignment.Center,
-            ) { dock() }
-            capped(Modifier.weight(1f).fillMaxHeight())
-            if (centered) Spacer(Modifier.width(RailWidth))
-        }
-    } else {
-        Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-            capped(Modifier.weight(1f).fillMaxWidth())
-            dock()
-        }
-    }
-}
-
-private fun LazyGridScope.fullWidth(
-    key: String,
-    content: @Composable () -> Unit,
-) = item(key = key, span = { GridItemSpan(maxLineSpan) }) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .animateItem(placementSpec = null)
-            .padding(start = CardMargin, end = CardMargin, bottom = CardMargin),
-    ) {
-        content()
-    }
-}
-
-@Composable
-private fun CompendiumCard(
-    card: Card,
-    tilt: Float,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    variant: GridCell.Variant? = null,
-) {
-    val face = card.face()
-    val name = card.shownName()
-    val description =
-        buildList {
-            add(name)
-            face.colors.forEach { add(stringResource(colorName(it))) }
-            face.faceValue?.let { add(LocalResources.current.pointsText(it)) }
-        }.joinToString(", ").let { described ->
-            variant?.let { stringResource(R.string.card_variant_position, described, it.position, it.count) }
-                ?: described
-        }
-    CardThumb(card.image, name, face.colors, description, tilt, onClick, modifier.padding(CardMargin))
+    CardBrowser(
+        CardBrowsing(filter, results, onFilterChange, onGroupToggle),
+        onCardClick = { onCardClick(it.id) },
+        frame = { list ->
+            ScreenFrame(
+                header = { rail, bars ->
+                    SideEffect { collapse.layout(rail) }
+                    Header(search, collapse, rail, openAbout, layout.showAbout, bars, onSearchFocusChange)
+                },
+                collapse,
+                FrameDock(
+                    dockHighlight,
+                    // Tapping the current destination goes back to the top of the list.
+                    onCardsClick = { if (!onShowCards()) backToStart() },
+                    openScore,
+                ),
+                // Beside a card, what Android has at that side of the window is over the card.
+                if (layout.besideCard) {
+                    WindowInsets.androidBars.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)
+                } else {
+                    WindowInsets.androidBars
+                },
+            ) {
+                // With the list on its own, a margin as wide as the rail on the other side centers the content on the
+                // screen like the search. Beside a card the list needs that room.
+                Box(Modifier.padding(end = if (rail && layout.centersOnRail) RailWidth else 0.dp)) { list() }
+            }
+        },
+        banner =
+            update?.let {
+                {
+                    UpdateSticker(
+                        it,
+                        updateState,
+                        onInstallUpdate,
+                        Modifier.wrapContentWidth().widthIn(max = MaxWidth.content),
+                        onDismiss = onDismissUpdate,
+                    )
+                }
+            },
+        filters = {
+            Filters(filter, kinds, sets, onFilterChange) {
+                if (inUse()) onShowSetsChange(true)
+            }
+        },
+        collapsedAtStart = collapsedAtStart,
+    )
 }
 
 @PreviewLightDark
@@ -426,9 +225,10 @@ private fun CompendiumSample(
                         emptyList(),
                     )
                 }.let { if (longName) listOf(LongNameTrait) + it else it }
+        val filter = CompendiumFilter(colors = setOf(CardColor.Green))
         CompendiumContent(
-            CompendiumFilter(colors = setOf(CardColor.Green)),
-            cards.map(CompendiumEntry::Single).toGridCells(emptySet()),
+            filter,
+            SearchResults(filter, cards.map(CompendiumEntry::Single).toGridCells(emptySet())),
             {},
             {},
             {},

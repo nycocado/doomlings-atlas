@@ -1,10 +1,7 @@
 package dev.nycocado.atlas
 
-import android.content.Context
 import androidx.activity.BackEventCompat
 import androidx.annotation.StringRes
-import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
@@ -13,57 +10,31 @@ import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.width
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.scoring.SavedGame
-import dev.nycocado.atlas.scoring.SavedPlayer
 import dev.nycocado.atlas.scoring.scoredSets
 import dev.nycocado.atlas.ui.component.pointsText
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.File
 
 // The Score tab of the dock and the game's flow pushed over it. Catastrophe names from
 // assets/doomlings/classic/cards.json; the Classic set is "Test Base" in the test data.
 @HiltAndroidTest
-class ScoreTest : AtlasBehaviorTest() {
-    private fun openScore() = launchPastNotice().also { button(R.string.dock_score).performClick() }
-
-    private fun startGame() = button(R.string.new_game).performClick()
-
-    private fun token(name: String): SemanticsNodeInteraction = compose.onNodeWithContentDescription(name)
-
-    private val nameField get() = compose.onNode(hasSetTextAction())
-
-    private fun addPlayer(
-        name: String,
-        @StringRes color: Int,
-    ) {
-        button(R.string.add_player).performScrollTo().performClick()
-        nameField.performTextInput(name)
-        button(color).performClick()
-        button(R.string.add).performClick()
-    }
-
-    private fun slot(n: Int) =
-        compose.onNode(hasContentDescription(context.getString(R.string.catastrophe_slot, n), substring = true))
-
-    private fun pickCatastrophe(
-        n: Int,
-        name: String,
-    ) {
-        slot(n).performScrollTo().performClick()
-        // The picker's search, as the grid only holds the cards in sight.
-        compose.onNode(hasSetTextAction()).performTextInput(name)
-        compose.onNodeWithContentDescription(name).performClick()
-    }
-
+class ScoreTest : ScoreBehaviorTest() {
     @Test
     fun scoreIsADockTabThatInvitesToCountAGame() {
         openScore()
@@ -86,6 +57,38 @@ class ScoreTest : AtlasBehaviorTest() {
 
         button(R.string.dock_cards).assertIsSelected()
         card("Altruistic").assertIsDisplayed()
+    }
+
+    @Test
+    fun quickTapsOnTheTabsEndOnTheLastOneTapped() {
+        launchPastNotice()
+
+        tapQuickly(R.string.dock_score, R.string.dock_cards)
+        button(R.string.dock_cards).assertIsSelected()
+        card("Altruistic").assertIsDisplayed()
+
+        tapQuickly(R.string.dock_score, R.string.dock_cards, R.string.dock_score)
+        button(R.string.dock_score).assertIsSelected()
+        button(R.string.new_game).assertIsDisplayed()
+
+        tapQuickly(R.string.dock_cards, R.string.dock_score)
+        button(R.string.dock_score).assertIsSelected()
+        button(R.string.new_game).assertIsDisplayed()
+    }
+
+    // Each tap lands while the screens still change for the one before.
+    private fun tapQuickly(
+        @StringRes vararg tabs: Int,
+    ) {
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        tabs.forEach {
+            // Both screens draw the dock at the same place while they change: the touch goes to the one on top.
+            compose.onAllNodesWithContentDescription(string(it)).onFirst().performClick()
+            compose.mainClock.advanceTimeBy(100)
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
     }
 
     @Test
@@ -146,6 +149,7 @@ class ScoreTest : AtlasBehaviorTest() {
             text(R.string.game_in_progress).assertDoesNotExist()
             compose.waitForIdle()
         }
+        process.restart()
 
         openScore()
 
@@ -255,17 +259,17 @@ class ScoreTest : AtlasBehaviorTest() {
         startGame()
         pickCatastrophe(1, "Ice Age")
 
-        slot(2).performScrollTo().performClick()
+        openPicker(2)
         text(R.string.search_catastrophe).assertIsDisplayed()
         val first = string(R.string.ordinal_1)
         compose
             .onNodeWithContentDescription(context.getString(R.string.catastrophe_taken, "Ice Age", first))
-            .assertIsNotEnabled()
+            .assertIsEnabled()
         assertAccessible()
 
         // The slot's own card can be picked again.
         button(R.string.back).performClick()
-        slot(1).performScrollTo().performClick()
+        openPicker(1)
         compose.onNodeWithContentDescription("Ice Age").assertIsEnabled()
     }
 
@@ -285,13 +289,13 @@ class ScoreTest : AtlasBehaviorTest() {
     }
 
     @Test
-    fun theGameSurvivesRecreation() {
+    fun theGameSurvivesProcessDeath() {
         val scenario = openScore()
         startGame()
         addPlayer("Ana", R.string.gene_pool_blue)
         pickCatastrophe(1, "Ice Age")
 
-        scenario.recreate()
+        killAndRestore(scenario)
 
         token("Ana").assertIsDisplayed()
         slot(1).assertContentDescriptionContains("Ice Age")
@@ -304,6 +308,7 @@ class ScoreTest : AtlasBehaviorTest() {
             addPlayer("Ana", R.string.gene_pool_blue)
             compose.waitForIdle()
         }
+        process.restart()
 
         openScore()
 
@@ -326,12 +331,9 @@ class ScoreTest : AtlasBehaviorTest() {
     @Test
     fun aPlayerWhoseCardLeftTheDataCanStillBeRemoved() {
         val game =
-            SavedGame(
-                listOf(
-                    SavedPlayer("Ana", "classic/gene-pools/retired"),
-                    SavedPlayer("Bruno", "classic/gene-pools/blue"),
-                ),
-            )
+            SavedGame()
+                .withPlayer("Ana", "classic/gene-pools/retired")
+                .withPlayer("Bruno", "classic/gene-pools/blue")
         File(context.filesDir, "game.json").writeText(game.encode())
         openScore()
         button(R.string.continue_game).performClick()
@@ -345,7 +347,7 @@ class ScoreTest : AtlasBehaviorTest() {
 
     @Test
     fun catastrophesGoByTheirNameInTheCardLanguage() {
-        usePortugueseCards()
+        useCardLanguage("pt")
         openScore()
         startGame()
 
@@ -353,13 +355,6 @@ class ScoreTest : AtlasBehaviorTest() {
 
         slot(1).assertContentDescriptionContains("Era Glacial")
     }
-
-    private fun usePortugueseCards() =
-        context
-            .getSharedPreferences(APP_PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(CARD_LANGUAGE, "pt")
-            .commit()
 
     @Test
     fun aCancelledBackGestureOnANewGameKeepsIt() {
@@ -381,11 +376,30 @@ class ScoreTest : AtlasBehaviorTest() {
     }
 
     @Test
+    fun theBackGestureMovesTheGameAsFarAsTheFinger() {
+        val scenario = openScore()
+        startGame()
+        compose.waitForIdle()
+        val title = text(R.string.game_title)
+        val before = title.getBoundsInRoot().left
+
+        scenario.onActivity {
+            val back = it.onBackPressedDispatcher
+            back.dispatchOnBackStarted(BackEventCompat(0f, 0.5f, 0f, BackEventCompat.EDGE_LEFT))
+            back.dispatchOnBackProgressed(BackEventCompat(0.1f, 0.5f, 0.1f, BackEventCompat.EDGE_LEFT))
+        }
+
+        val moved = title.getBoundsInRoot().left - before
+        val width = compose.onRoot().getBoundsInRoot().width
+        assertEquals(0.1f, moved / width, 0.02f)
+    }
+
+    @Test
     fun thePickerFindsACardByItsPrintedNameAndWithoutAccents() {
-        usePortugueseCards()
+        useCardLanguage("pt")
         openScore()
         startGame()
-        slot(1).performClick()
+        openPicker(1)
 
         compose.onNode(hasSetTextAction()).performTextInput("Ice Age")
         compose.onNodeWithContentDescription("Era Glacial").assertIsDisplayed()
@@ -399,7 +413,7 @@ class ScoreTest : AtlasBehaviorTest() {
     fun aQuickSecondTapInThePickerKeepsTheFirstPick() {
         openScore()
         startGame()
-        slot(1).performClick()
+        openPicker(1)
         compose.waitForIdle()
 
         compose.mainClock.autoAdvance = false
@@ -413,14 +427,14 @@ class ScoreTest : AtlasBehaviorTest() {
     }
 
     @Test
-    fun thePickerSurvivesRecreation() {
+    fun thePickerSurvivesProcessDeath() {
         val scenario = openScore()
         startGame()
-        slot(2).performClick()
+        openPicker(2)
         compose.onNode(hasSetTextAction()).performTextInput("Grey")
         compose.waitForIdle()
 
-        scenario.recreate()
+        killAndRestore(scenario)
 
         text(R.string.search_catastrophe).assertDoesNotExist()
         compose.onNode(hasSetTextAction()).assertTextEquals("Grey")
@@ -428,7 +442,7 @@ class ScoreTest : AtlasBehaviorTest() {
     }
 
     @Test
-    fun theOpenSheetSurvivesRecreation() {
+    fun theOpenSheetSurvivesProcessDeath() {
         val scenario = openScore()
         startGame()
         addPlayer("Ana", R.string.gene_pool_blue)
@@ -438,7 +452,7 @@ class ScoreTest : AtlasBehaviorTest() {
         button(R.string.gene_pool_green).performClick()
         compose.waitForIdle()
 
-        scenario.recreate()
+        killAndRestore(scenario)
 
         text(R.string.edit_player).assertIsDisplayed()
         nameField.assertTextEquals("Anabel")
@@ -447,27 +461,73 @@ class ScoreTest : AtlasBehaviorTest() {
     }
 
     @Test
-    fun theConfirmationSurvivesRecreation() {
+    fun theConfirmationSurvivesProcessDeath() {
         val scenario = openScore()
         startGame()
         addPlayer("Ana", R.string.gene_pool_blue)
         button(R.string.back).performClick()
         button(R.string.end_game).performClick()
 
-        scenario.recreate()
+        killAndRestore(scenario)
 
         text(R.string.replace_game_question).assertIsDisplayed()
     }
 
     @Test
-    fun theStepSurvivesRecreation() {
+    fun theStepSurvivesProcessDeath() {
         val scenario = openScore()
         startGame()
         button(R.string.step_result).performClick()
 
-        scenario.recreate()
+        killAndRestore(scenario)
 
         button(R.string.step_result).assertIsSelected()
+    }
+
+    @Test
+    fun theStepIsThereAfterThePlayerClosesTheApp() {
+        openScore().use {
+            startGame()
+            addPlayer("Ana", R.string.gene_pool_blue)
+            button(R.string.step_result).performClick()
+            compose.waitForIdle()
+        }
+        process.restart()
+
+        openScore()
+        button(R.string.continue_game).performClick()
+
+        button(R.string.step_result).assertIsSelected()
+    }
+
+    @Test
+    fun aSaveThatFailsKeepsTheGameOnScreen() {
+        openScore()
+        startGame()
+        addPlayer("Ana", R.string.gene_pool_blue)
+        // Saving writes this file first: a folder in its place makes every save fail.
+        File(context.filesDir, "game.json.new").mkdirs()
+
+        addPlayer("Bruno", R.string.gene_pool_pink)
+        token("Ana").performClick()
+        compose.onNode(hasText(context.getString(R.string.remove_player, "Ana"))).performClick()
+
+        token("Bruno").assertIsDisplayed()
+        token("Ana").assertDoesNotExist()
+    }
+
+    @Test
+    fun theCompendiumAndTheScoringScreensReadTheCardsOnce() {
+        cardDecodings = 0
+        val scenario = openScore()
+        startGame()
+        openPicker(1)
+        compose.onNodeWithContentDescription("AI Takeover").assertIsDisplayed()
+
+        scenario.recreate()
+        compose.onNodeWithContentDescription("AI Takeover").assertIsDisplayed()
+
+        assertEquals(1, cardDecodings)
     }
 
     @Test
@@ -485,7 +545,4 @@ class ScoreTest : AtlasBehaviorTest() {
         text(R.string.edit_player).assertIsDisplayed()
         assertAccessible()
     }
-
-    private fun SemanticsNodeInteraction.assertContentDescriptionContains(text: String) =
-        assert(hasContentDescription(text, substring = true))
 }

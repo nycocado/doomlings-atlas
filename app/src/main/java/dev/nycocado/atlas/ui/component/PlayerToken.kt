@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import coil3.ColorImage
 import coil3.annotation.ExperimentalCoilApi
 import coil3.compose.AsyncImagePreviewHandler
@@ -192,6 +194,8 @@ fun PlayerToken(
     editing: Boolean = false,
     // null for a token that only shows the player, as in the game's summary.
     onClick: (() -> Unit)? = null,
+    // What a tap does, for TalkBack.
+    onClickLabel: String? = null,
 ) {
     val theme = AtlasTheme.colors
     val interactions = remember { MutableInteractionSource() }
@@ -200,7 +204,12 @@ fun PlayerToken(
             .width(size + Space.s4)
             .then(
                 if (onClick != null) {
-                    Modifier.clickable(interactions, FocusRing(theme.focusRing, CircleShape), onClick = onClick)
+                    Modifier.clickable(
+                        interactions,
+                        FocusRing(theme.focusRing, CircleShape),
+                        onClickLabel = onClickLabel,
+                        onClick = onClick,
+                    )
                 } else {
                     Modifier
                 },
@@ -208,7 +217,7 @@ fun PlayerToken(
                 contentDescription = description
                 if (onClick != null) {
                     role = Role.Button
-                    onClick { onClick().let { true } }
+                    onClick(onClickLabel) { onClick().let { true } }
                 }
             },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -220,27 +229,46 @@ fun PlayerToken(
 }
 
 @Composable
-private fun TokenName(
+internal fun TokenName(
     name: String,
     color: androidx.compose.ui.graphics.Color,
     modifier: Modifier = Modifier,
 ) = BoxWithConstraints(modifier.fillMaxWidth()) {
     // The name always shows: on one line, shrinking within the type scale, and only when even labelSm can't hold it,
-    // on two lines with a hyphen, never a bare split.
+    // on two lines with a hyphen, never a bare split. There large text shrinks until the name fits whole, down to
+    // labelSm's size at 100%.
     val small = AtlasTypography.labelSm
     val oneLine =
         rememberTextMeasurer().measure(name, small, maxLines = 1, softWrap = false).size.width <= constraints.maxWidth
+    val sizes =
+        if (oneLine) {
+            NameSize
+        } else {
+            val atNormal =
+                with(LocalDensity.current) {
+                    small.fontSize.value.dp
+                        .toSp()
+                }
+            TextAutoSize.StepBased(
+                minFontSize = if (atNormal < small.fontSize) atNormal else small.fontSize,
+                maxFontSize = small.fontSize,
+            )
+        }
     BasicText(
         name,
         Modifier.fillMaxWidth(),
         style =
-            (if (oneLine) AtlasTypography.labelLg else small)
+            (if (oneLine) AtlasTypography.labelLg else SmallShrinking)
                 .copy(color = color, textAlign = TextAlign.Center, hyphens = Hyphens.Auto),
         maxLines = if (oneLine) 1 else 2,
         overflow = TextOverflow.Ellipsis,
-        autoSize = if (oneLine) NameSize else null,
+        autoSize = sizes,
     )
 }
+
+// labelSm, with lines that shrink along with the text.
+private val SmallShrinking =
+    AtlasTypography.labelSm.run { copy(lineHeight = (lineHeight.value / fontSize.value).em) }
 
 private val NameSize =
     TextAutoSize.StepBased(
@@ -252,7 +280,10 @@ private val NameSize =
 @Composable
 fun AddPlayerToken(
     label: String,
-    onClick: () -> Unit,
+    // What TalkBack says: the label is short, to fit in large text.
+    description: String,
+    // null for one that is leaving, which lets taps through.
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     size: Dp = TokenSize.match,
 ) {
@@ -260,11 +291,11 @@ fun AddPlayerToken(
     Column(
         modifier
             .width(size + Space.s4)
-            .clickable(onClick = onClick)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .clearAndSetSemantics {
-                contentDescription = label
+                contentDescription = description
                 role = Role.Button
-                onClick { onClick().let { true } }
+                if (onClick != null) onClick { onClick().let { true } }
             },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Space.s2),
@@ -389,7 +420,7 @@ internal fun PlayerTokenPreview() =
                 onClick = {},
             )
             PlayerToken("Davi", "retired/gene-pools/gone", null, "Davi", onClick = {})
-            AddPlayerToken("Add player", {})
+            AddPlayerToken("Add player", "Add player", {})
         }
     }
 

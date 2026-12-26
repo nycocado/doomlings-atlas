@@ -17,10 +17,11 @@ class GameStoreTest {
     @Test
     fun aSavedGameIsReadBackAfterARestart() {
         val game =
-            SavedGame(
-                listOf(SavedPlayer("Ana", "classic/gene-pools/blue"), SavedPlayer("Bruno", "classic/gene-pools/pink")),
-                listOf("classic/catastrophes/ice-age", null, "classic/catastrophes/the-big-one"),
-            )
+            SavedGame()
+                .withPlayer("Ana", "classic/gene-pools/blue")
+                .withPlayer("Bruno", "classic/gene-pools/pink")
+                .pickCatastrophe(0, "classic/catastrophes/ice-age")
+                .pickCatastrophe(2, "classic/catastrophes/the-big-one")
         GameStore(file).save(game)
 
         assertEquals(game, GameStore(file).load())

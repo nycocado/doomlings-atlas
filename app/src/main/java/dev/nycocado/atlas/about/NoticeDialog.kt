@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -65,7 +66,8 @@ private fun NoticeContent(onAccept: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(Space.s5),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        UnofficialSticker()
+        // Measured after the button, so it takes the room left, and its text scrolls when it needs more.
+        UnofficialSticker(Modifier.weight(1f, fill = false), rememberScrollState())
         BasicText(
             stringResource(R.string.got_it),
             Modifier

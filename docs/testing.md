@@ -20,31 +20,44 @@ All of them run on the JVM; none needs an emulator or device.
 
 | To run                         | Command                                                     |
 | ------------------------------ | ----------------------------------------------------------- |
-| Everything CI runs             | `./gradlew spotlessApply check validateDebugScreenshotTest` |
+| Before every push              | `./gradlew spotlessApply check validateDebugScreenshotTest` |
 | Unit, data, integration and UI | `./gradlew test` (`:app:testDebugUnitTest` for `app` only)  |
 | One UI test class              | `./gradlew :app:testDebugUnitTest --tests '*NoticeTest'`    |
 | Screenshot tests               | `./gradlew validateDebugScreenshotTest`                     |
 | The commands of the pages      | `./gradlew :pages:test`                                     |
 | Save new screenshot images     | `./gradlew updateDebugScreenshotTest`                       |
 
+On every PR, CI also runs what a change rarely breaks. Run it here when you touch that part:
+
+- `./gradlew assembleDebug`: the debug build, packaged.
+- `./gradlew assembleRelease lintRelease`: the release build, and Lint on it, for `app/src/release`, R8 or a dependency.
+- `python3 -m unittest discover -s .github/scripts`: the tests of the release scripts.
+- `uvx zizmor==1.31.1 .github/`: the audit of the workflows.
+
 ## UI Tests on Robolectric
 
 Robolectric is set up in `app`. The UI tests in `app/src/test` run the real app: the real `MainActivity` with Hilt (`@HiltAndroidTest`, `HiltTestApplication`) and the Classic cards of the packaged data (`TestCardRepositoryModule`), so a new set doesn't move their card names and group sizes. They drive it like a player with Compose's test APIs and check what shows.
 
 - Extend `AtlasBehaviorTest`: it sets the phone-sized window, Hilt and the Compose rule. Put `@HiltAndroidTest` on the test class itself, as Hilt requires.
+- Open the app only through `launch()`, `launchPastNotice()` or `killAndRestore`: what they open is closed after each test. Compose keeps every attached screen in a static list, so one left open stays in memory until the test process runs out of it and hangs, without failing.
+- For the Score tab and a game, extend `ScoreBehaviorTest`, which knows how to start a game, add players and pick catastrophes.
 - Look text up by its string resource (`text(R.string.about)`, `button(R.string.back)`), never hard-coded (points with `pointsText`); take card names from the set's `cards.json` (`assets/doomlings/classic/cards.json`).
 - The notice's "seen" flag lives in the preferences named by `APP_PREFS` and `NOTICE_SEEN`: `launch()` starts as on first launch, `launchPastNotice()` after accepting it.
 - Robolectric runs on Android 16 (SDK 36) with native graphics, set in `app/src/test/resources/robolectric.properties`: Espresso, which Compose tests idle through, can't inject input on Android 17 yet. Change `sdk` there once it can.
+- What only an old Android does runs on that version, with `@Config(sdk = [26])` on the test class (see `FirstFocusTest`).
 - Compose's built-in accessibility checks don't run on Robolectric: they report NOT_RUN, as they only evaluate Android views, not Compose content ("Composable content is not evaluated in this environment"). They are not set up here, and `assertAccessible()` replaces them for labels.
 - `assertAccessible()` is the accessibility sweep that does work here: call it on every screen a test reaches (compendium, trait and catastrophe detail on a phone and beside the list, About, the notice); `AccessibilitySweepTest` proves it fails on a clickable without a label. It fails if any node with a click action has neither text nor a content description, skipping nodes scrolled out of the window. A link in a text has no label of its own, so it passes when the node itself or an ancestor has text. It doesn't check touch size (Compose widens every touch area to 48dp, which is what [docs/design.md](design.md#accessibility) asks for) nor contrast (the design tokens and a visual review cover that).
+- `killAndRestore(scenario)` closes the app and brings it back as Android does when it needs the memory: new ViewModels, only the saved state, the card data and the game in progress read again by new owners, and card data that arrives after the first frames. Use it, not a rotation, to test what a screen keeps: `scenario.recreate()` keeps the ViewModels with their data, so it hides what a slow load loses. Rotate only to test the rotation itself. Its block looks at the screen while the data loads. For an app the player closed and opened again, close the scenario and call `process.restart()` before the next launch: without it the owners live on, and the test passes from memory. Other singletons, as the update check, live on in both; a new owner of saved data goes in `TestProcess`. `onCleared`, `onDispose` and `ON_DESTROY` run too, which Android skips when it kills the process.
+- A card browser, as the compendium, filters its cards off the main thread. `waitForIdle()`, and every search for a node, waits for that too, through `CountingFilterDispatcher`; a ViewModel made in a test, without a screen, has to wait for its cells itself.
+- `showBars(NavigationBarSide.Left)`, before `launch()`, gives the windows Android's status bar and its three navigation buttons, below or at a side; `assertClearOfBars()` then fails on each control or text under one. Call it on every screen whose layout a change touches, with the bar below and, on a phone on its side, at each side. What scrolls counts only at the end of its scroll: call it again after `scrollToEnd(last)`. You name the last thing on the screen, such as `hasText(...)`, because the end moves while content still loads; it fails when that never shows or nothing scrolls. The check covers screens and sheets. With a dialog open it fails, as Robolectric doesn't place dialogs where Android does: there, assert that the button is displayed, is at least 48dp tall and works (see `NoticeTest`), and check its place with the `verify-ui` skill. `AndroidBarsTest` proves it fails when it should.
 - Wide windows: `@Config(qualifiers = "w1280dp-h800dp-xhdpi")` on the test class (see `WideWindowTest`). Use `pressBack(scenario)`, which lets the screen settle first, and `waitUntilDoesNotExist` while the card's pane fades out.
 
 ## What a Change Needs
 
 - **Logic in `shared`** (cards, filter, rules, scoring): unit tests, written first. A scoring rule gets a test with a real pile and its expected score.
 - **Card data** (`cards.json`, enabled sets or types): the data tests pass; a new kind of mistake they can't catch gets a check in `CardDataIntegrityTest`.
-- **A component or screen:** a `@PreviewLightDark` preview, added to the screenshot tests, and the new images saved with `./gradlew updateDebugScreenshotTest` in the same PR.
-- **Behavior on screen** (navigation, back, state after recreation, the unofficial notice): a UI test on Robolectric.
+- **A component or screen:** a `@PreviewLightDark` preview, added to the screenshot tests, and the new images saved with `./gradlew updateDebugScreenshotTest` in the same PR. A screen, a sheet or a dialog also takes `@SmallWindowPreviews` there, which adds a small phone at 200% font scale in Portuguese and a phone on its side. Look at each new image: one that shows a problem still passes.
+- **Behavior on screen** (navigation, back, state after the app is restored, the unofficial notice): a UI test on Robolectric.
 - **The commands of the pages** (`tools/pages`): unit tests, written first. For the template (`.claude/skills/pages/template`), which has no tests, captures of a page of each kind at 390, 720 and 1280 wide in both themes, all looked at.
 - **Motion and wide windows** the screenshots can't show: look at it on the headless emulator with the `verify-ui` skill, and describe what you saw in the PR.
 

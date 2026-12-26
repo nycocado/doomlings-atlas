@@ -2,22 +2,36 @@ package dev.nycocado.atlas.ui.theme
 
 import android.content.res.Configuration.UI_MODE_NIGHT_YES
 import android.content.res.Configuration.UI_MODE_TYPE_NORMAL
+import android.view.View
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.android.tools.screenshot.PreviewTest
+import dev.nycocado.atlas.about.AboutOpenLicensePreview
 import dev.nycocado.atlas.about.AboutPreview
+import dev.nycocado.atlas.about.AboutScrolledPreview
 import dev.nycocado.atlas.about.AboutUpdatePreview
 import dev.nycocado.atlas.about.NoticePreview
 import dev.nycocado.atlas.carddetail.ActionSmallTokenDetailPreview
 import dev.nycocado.atlas.carddetail.BirthOfLifeDetailPreview
 import dev.nycocado.atlas.carddetail.CardDetailLongNamePreview
+import dev.nycocado.atlas.carddetail.CardDetailPastPanelPreview
 import dev.nycocado.atlas.carddetail.CardDetailPreview
+import dev.nycocado.atlas.carddetail.CardDetailScrolledPreview
 import dev.nycocado.atlas.carddetail.CatastropheDetailPreview
 import dev.nycocado.atlas.carddetail.CitedCardDetailPreview
 import dev.nycocado.atlas.carddetail.DecorInkBlocksPreview
 import dev.nycocado.atlas.carddetail.DualColorDetailPreview
 import dev.nycocado.atlas.carddetail.FourColorDetailPreview
+import dev.nycocado.atlas.carddetail.FourColorScrolledPreview
 import dev.nycocado.atlas.carddetail.GenePoolDetailPreview
 import dev.nycocado.atlas.carddetail.InkBlocksPreview
 import dev.nycocado.atlas.carddetail.InkBlocksSample
@@ -38,6 +52,7 @@ import dev.nycocado.atlas.carddetail.TreasureStoryExpandedDetailPreview
 import dev.nycocado.atlas.carddetail.TrinketBlocksPreview
 import dev.nycocado.atlas.carddetail.TrinketDetailPreview
 import dev.nycocado.atlas.cardpane.CardBesideListPreview
+import dev.nycocado.atlas.compendium.CardBrowserPreview
 import dev.nycocado.atlas.compendium.CardGroupCollapsedPreview
 import dev.nycocado.atlas.compendium.CardGroupOpenPreview
 import dev.nycocado.atlas.compendium.CardGroupOpenWidePreview
@@ -60,13 +75,20 @@ import dev.nycocado.atlas.compendium.SearchFieldPreview
 import dev.nycocado.atlas.compendium.SearchFieldTypedPreview
 import dev.nycocado.atlas.compendium.SetsChipPreview
 import dev.nycocado.atlas.compendium.SetsListPreview
+import dev.nycocado.atlas.scoring.CatastrophePickerFullPreview
+import dev.nycocado.atlas.scoring.CatastrophePickerNothingFoundPreview
 import dev.nycocado.atlas.scoring.CatastrophePickerPreview
+import dev.nycocado.atlas.scoring.CatastrophePickerScrolledPreview
 import dev.nycocado.atlas.scoring.ConfirmQuestionPreview
 import dev.nycocado.atlas.scoring.GameMatchPreview
+import dev.nycocado.atlas.scoring.GameNotSavedPreview
 import dev.nycocado.atlas.scoring.GamePilesPreview
 import dev.nycocado.atlas.scoring.PlayerFormEditPreview
 import dev.nycocado.atlas.scoring.PlayerFormNewPreview
+import dev.nycocado.atlas.scoring.PlayerTableLongNamesPreview
+import dev.nycocado.atlas.scoring.PlayerTablePreview
 import dev.nycocado.atlas.scoring.ScoreHomeEmptyPreview
+import dev.nycocado.atlas.scoring.ScoreHomeNotSavedPreview
 import dev.nycocado.atlas.scoring.ScoreHomeSummaryPreview
 import dev.nycocado.atlas.scoring.ScorePartsPreview
 import dev.nycocado.atlas.scoring.StepsHeaderPreview
@@ -75,15 +97,58 @@ import dev.nycocado.atlas.ui.component.CardThumbPreview
 import dev.nycocado.atlas.ui.component.DockPreview
 import dev.nycocado.atlas.ui.component.DockScoreDisabledPreview
 import dev.nycocado.atlas.ui.component.GenePoolChoicesPreview
+import dev.nycocado.atlas.ui.component.HeaderSurfacePreview
 import dev.nycocado.atlas.ui.component.NoCreatures
 import dev.nycocado.atlas.ui.component.PlayerDiscsPreview
 import dev.nycocado.atlas.ui.component.PlayerTokenPreview
 import dev.nycocado.atlas.ui.component.RoundButtonPreview
+import dev.nycocado.atlas.ui.component.ScreenFramePreview
 import dev.nycocado.atlas.ui.component.SunsetBandPreview
 import dev.nycocado.atlas.ui.component.TitleHeaderPreview
 import dev.nycocado.atlas.ui.component.TraitGlyphPreview
 import dev.nycocado.atlas.ui.component.UnofficialNoticePreview
 import dev.nycocado.atlas.update.UpdateStickerPreview
+
+// Where a screen breaks first: a small phone with the largest text and longer words, and a phone on its side. Every screen
+// has it, beside its light and dark images.
+@Preview(name = "Small", device = "spec:width=360dp,height=640dp,dpi=240", fontScale = 2f, locale = "pt")
+@Preview(name = "Sideways", device = "spec:width=800dp,height=360dp,dpi=240")
+annotation class SmallWindowPreviews
+
+// Short enough for a card to scroll.
+private const val SHORT = "spec:width=411dp,height=640dp,dpi=420"
+
+@Preview(name = "Light", device = SHORT)
+@Preview(name = "Dark", device = SHORT, uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL)
+annotation class ShortWindowPreviews
+
+// Android's bars without what they show, which a preview has no place for: its parent view answers for the window.
+@Composable
+private fun UnderBars(
+    status: Dp,
+    navigation: Dp,
+    // Android's three buttons, on a phone turned to that side.
+    left: Dp = 0.dp,
+    content: @Composable () -> Unit,
+) {
+    val view = LocalView.current
+    val (above, below, aside) = with(LocalDensity.current) { listOf(status, navigation, left).map { it.roundToPx() } }
+    SideEffect {
+        val bars =
+            WindowInsetsCompat
+                .Builder()
+                .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, above, 0, 0))
+                .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(aside, 0, 0, below))
+                .build()
+        val parent = view.parent as View
+        ViewCompat.setOnApplyWindowInsetsListener(parent) { _, _ -> bars }
+        ViewCompat.dispatchApplyWindowInsets(parent, bars)
+    }
+    content()
+}
+
+@Composable
+private fun UnderStatusBar(content: @Composable () -> Unit) = UnderBars(28.dp, 0.dp, content = content)
 
 @PreviewTest
 @PreviewLightDark
@@ -147,16 +212,19 @@ fun ScorePartsScreenshot() = NoCreatures { ScorePartsPreview() }
 
 @PreviewTest
 @PreviewLightDark
+@SmallWindowPreviews
 @Composable
 fun ScoreHomeEmptyScreenshot() = NoCreatures { ScoreHomeEmptyPreview() }
 
 @PreviewTest
 @PreviewLightDark
+@SmallWindowPreviews
 @Composable
 fun ScoreHomeSummaryScreenshot() = NoCreatures { ScoreHomeSummaryPreview() }
 
 @PreviewTest
 @PreviewLightDark
+@SmallWindowPreviews
 @Composable
 fun GameMatchScreenshot() = NoCreatures { GameMatchPreview() }
 
@@ -167,11 +235,42 @@ fun GameMatchFontScale200Screenshot() = NoCreatures { GameMatchPreview() }
 
 @PreviewTest
 @PreviewLightDark
+@SmallWindowPreviews
+@Composable
+fun GameNotSavedScreenshot() = NoCreatures { GameNotSavedPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@SmallWindowPreviews
+@Composable
+fun ScoreHomeNotSavedScreenshot() = NoCreatures { ScoreHomeNotSavedPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun PlayerTableScreenshot() = NoCreatures { PlayerTablePreview() }
+
+@PreviewTest
+@Preview(fontScale = 2f, locale = "pt", widthDp = 360, heightDp = 1000)
+@Composable
+fun PlayerTableFontScale200Screenshot() = NoCreatures { PlayerTablePreview() }
+
+@PreviewTest
+@Preview(name = "360dp", widthDp = 360, heightDp = 1200)
+@Preview(name = "FontScale200", widthDp = 360, heightDp = 1600, fontScale = 2f)
+@Preview(name = "RightToLeft", widthDp = 360, heightDp = 1200, locale = "ar")
+@Composable
+fun PlayerTableLongNamesScreenshot() = NoCreatures { PlayerTableLongNamesPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@SmallWindowPreviews
 @Composable
 fun GamePilesScreenshot() = NoCreatures { GamePilesPreview() }
 
 @PreviewTest
 @PreviewLightDark
+@SmallWindowPreviews
 @Composable
 fun PlayerFormEditScreenshot() = NoCreatures { PlayerFormEditPreview() }
 
@@ -183,10 +282,55 @@ fun PlayerFormNewScreenshot() = NoCreatures { PlayerFormNewPreview() }
 @PreviewTest
 @PreviewLightDark
 @Composable
+fun CardBrowserScreenshot() = NoCreatures { CardBrowserPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@SmallWindowPreviews
+@Composable
 fun CatastrophePickerScreenshot() = NoCreatures { CatastrophePickerPreview() }
 
 @PreviewTest
 @PreviewLightDark
+@SmallWindowPreviews
+@Preview(name = "Portuguese", locale = "pt")
+@Preview(name = "Spanish", locale = "es")
+@Composable
+fun CatastrophePickerNothingFoundScreenshot() = NoCreatures { CatastrophePickerNothingFoundPreview() }
+
+@PreviewTest
+@Preview(name = "Light", device = "spec:width=1280dp,height=800dp,dpi=240")
+@Preview(
+    name = "Dark",
+    device = "spec:width=1280dp,height=800dp,dpi=240",
+    uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL,
+)
+@Composable
+fun CatastrophePickerTabletScreenshot() = NoCreatures { CatastrophePickerFullPreview() }
+
+@PreviewTest
+@Preview(name = "Light", device = "spec:width=800dp,height=360dp,dpi=240")
+@Preview(
+    name = "Dark",
+    device = "spec:width=800dp,height=360dp,dpi=240",
+    uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL,
+)
+@Composable
+fun CatastrophePickerSidewaysScreenshot() = NoCreatures { CatastrophePickerFullPreview() }
+
+@PreviewTest
+@Preview(name = "Light", device = "spec:width=800dp,height=360dp,dpi=240")
+@Preview(
+    name = "Dark",
+    device = "spec:width=800dp,height=360dp,dpi=240",
+    uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL,
+)
+@Composable
+fun CatastrophePickerSidewaysScrolledScreenshot() = NoCreatures { CatastrophePickerScrolledPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@SmallWindowPreviews
 @Composable
 fun ConfirmQuestionScreenshot() = NoCreatures { ConfirmQuestionPreview() }
 
@@ -215,8 +359,55 @@ fun PlayerFormEditFontScale200Screenshot() = NoCreatures { PlayerFormEditPreview
 @Composable
 fun CatastrophePickerFontScale200Screenshot() = NoCreatures { CatastrophePickerPreview() }
 
+// Phones on their side with Android's gesture bar, which leave the rail just the room it needs at the least.
+@Preview(name = "Light", device = "spec:width=800dp,height=360dp,dpi=320", locale = "pt")
+@Preview(
+    name = "Dark",
+    device = "spec:width=800dp,height=360dp,dpi=320",
+    locale = "pt",
+    uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL,
+)
+annotation class ShortRailPreviews
+
+// And too little for what is coming soon.
+@Preview(name = "Light", device = "spec:width=711dp,height=320dp,dpi=320", locale = "pt")
+@Preview(
+    name = "Dark",
+    device = "spec:width=711dp,height=320dp,dpi=320",
+    locale = "pt",
+    uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL,
+)
+annotation class ShortestRailPreviews
+
+@PreviewTest
+@ShortRailPreviews
+@Composable
+fun CompendiumShortRailScreenshot() = UnderBars(28.dp, 24.dp) { CompendiumPreview() }
+
+@PreviewTest
+@ShortRailPreviews
+@Composable
+fun CompendiumBarAsideScreenshot() = UnderBars(28.dp, 0.dp, left = 48.dp) { CompendiumPreview() }
+
+@PreviewTest
+@ShortestRailPreviews
+@Composable
+fun CompendiumShortestRailScreenshot() = UnderBars(28.dp, 24.dp) { CompendiumPreview() }
+
+@PreviewTest
+@ShortRailPreviews
+@Composable
+fun ScoreHomeShortRailScreenshot() = NoCreatures { UnderBars(28.dp, 24.dp) { ScoreHomeSummaryPreview() } }
+
 @PreviewTest
 @PreviewLightDark
+@SmallWindowPreviews
+@Composable
+fun ScreenFrameScreenshot() = ScreenFramePreview()
+
+@PreviewTest
+@PreviewLightDark
+@SmallWindowPreviews
 @Composable
 fun CompendiumScreenshot() = CompendiumPreview()
 
@@ -247,8 +438,24 @@ fun CardGroupOpenFontScale200Screenshot() = CardGroupOpenPreview()
 
 @PreviewTest
 @PreviewLightDark
+@SmallWindowPreviews
 @Composable
 fun CardDetailScreenshot() = CardDetailPreview()
+
+@PreviewTest
+@ShortWindowPreviews
+@Composable
+fun CardDetailScrolledScreenshot() = UnderStatusBar { CardDetailScrolledPreview() }
+
+@PreviewTest
+@ShortWindowPreviews
+@Composable
+fun FourColorScrolledScreenshot() = UnderStatusBar { FourColorScrolledPreview() }
+
+@PreviewTest
+@ShortWindowPreviews
+@Composable
+fun CardDetailPastPanelScreenshot() = UnderStatusBar { CardDetailPastPanelPreview() }
 
 @PreviewTest
 @PreviewLightDark
@@ -344,26 +551,55 @@ fun UnofficialNoticeScreenshot() = UnofficialNoticePreview()
 
 @PreviewTest
 @PreviewLightDark
+@SmallWindowPreviews
 @Composable
 fun NoticeScreenshot() = NoticePreview()
 
+// A phone on its side, where the text doesn't fit.
+@PreviewTest
+@Preview(fontScale = 2f, widthDp = 640, heightDp = 360)
+@Composable
+fun NoticeShortWindowFontScale200Screenshot() = NoticePreview()
+
 @PreviewTest
 @PreviewLightDark
+@SmallWindowPreviews
 @Composable
 fun AboutScreenshot() = AboutPreview()
 
 @PreviewTest
 @PreviewLightDark
 @Composable
-fun AboutUpdateScreenshot() = AboutUpdatePreview()
+fun AboutOpenLicenseScreenshot() = AboutOpenLicensePreview()
 
 @PreviewTest
 @PreviewLightDark
+@Composable
+fun AboutScrolledScreenshot() = UnderStatusBar { AboutScrolledPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun AboutUpdateScreenshot() = AboutUpdatePreview()
+
+// Tall enough for every state of the update, at 100% and at 200%.
+private const val STATES_HEIGHT = 1350
+private const val STATES_HEIGHT_FONT_SCALE_200 = 2750
+
+@PreviewTest
+@Preview(name = "Light", widthDp = 360, heightDp = STATES_HEIGHT)
+@Preview(
+    name = "Dark",
+    widthDp = 360,
+    heightDp = STATES_HEIGHT,
+    uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL,
+)
 @Composable
 fun UpdateStickerScreenshot() = UpdateStickerPreview()
 
 @PreviewTest
 @PreviewLightDark
+@SmallWindowPreviews
 @Composable
 fun CompendiumUpdateScreenshot() = CompendiumUpdatePreview()
 
@@ -448,9 +684,24 @@ fun CompendiumTabletScreenshot() = CompendiumPreview()
 fun CompendiumUpdateTabletScreenshot() = CompendiumUpdatePreview()
 
 @PreviewTest
-@Preview(fontScale = 2f, locale = "pt")
+@Preview(name = "Light", widthDp = 360, heightDp = STATES_HEIGHT_FONT_SCALE_200, fontScale = 2f, locale = "pt")
+@Preview(
+    name = "Dark",
+    widthDp = 360,
+    heightDp = STATES_HEIGHT_FONT_SCALE_200,
+    fontScale = 2f,
+    locale = "pt",
+    uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL,
+)
 @Composable
 fun UpdateStickerFontScale200PortugueseScreenshot() = UpdateStickerPreview()
+
+// The language with the longest title, which takes two lines at 200%.
+@PreviewTest
+@Preview(name = "Default", widthDp = 360, heightDp = STATES_HEIGHT, locale = "es")
+@Preview(name = "FontScale200", widthDp = 360, heightDp = STATES_HEIGHT_FONT_SCALE_200, fontScale = 2f, locale = "es")
+@Composable
+fun UpdateStickerSpanishScreenshot() = UpdateStickerPreview()
 
 // One pane of the tablet above: beside a card, the list-detail scene gives the list and the card half the screen each.
 private const val PANE = "spec:width=640dp,height=800dp,dpi=240"
@@ -467,13 +718,7 @@ fun CompendiumBesideCardScreenshot() = CompendiumBesideCardPreview()
 @PreviewTest
 @PanePreviews
 @Composable
-fun CardBesideListScreenshot() = CardBesideListPreview()
-
-// The narrowest rail layout, where the sticker's text and buttons no longer fit on one line.
-@PreviewTest
-@Preview(device = PANE, fontScale = 2f, locale = "pt")
-@Composable
-fun UpdateStickerPaneFontScale200PortugueseScreenshot() = UpdateStickerPreview()
+fun CardBesideListScreenshot() = UnderStatusBar { CardBesideListPreview() }
 
 @PreviewTest
 @Preview(device = PANE, locale = "pt")
@@ -580,6 +825,11 @@ fun HeaderHalfCollapsedScreenshot() = HeaderHalfCollapsedPreview()
 @PreviewTest
 @PreviewLightDark
 @Composable
+fun HeaderSurfaceScreenshot() = HeaderSurfacePreview()
+
+@PreviewTest
+@PreviewLightDark
+@Composable
 fun HeaderRailScreenshot() = HeaderRailPreview()
 
 @PreviewTest
@@ -604,6 +854,7 @@ fun SetPillFontScale200Screenshot() = SetPillPreview()
 
 @PreviewTest
 @PreviewLightDark
+@SmallWindowPreviews
 @Composable
 fun SetsListScreenshot() = SetsListPreview()
 

@@ -21,6 +21,7 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.card.CardKind
 import dev.nycocado.atlas.card.CardLibrary
 import dev.nycocado.atlas.card.CardRepository
+import dev.nycocado.atlas.card.CardSource
 import dev.nycocado.atlas.compendium.CompendiumFilter
 import dev.nycocado.atlas.compendium.CompendiumViewModel
 import dev.nycocado.atlas.compendium.Filters
@@ -41,7 +42,7 @@ class CardKindsTest : AtlasBehaviorTest() {
     private fun viewModel(
         saved: SavedStateHandle,
         cards: CardRepository = repository,
-    ) = CompendiumViewModel(cards, context, saved)
+    ) = CompendiumViewModel(CardSource(cards, context), CountingFilterDispatcher, saved)
 
     // Classic has no Merchants, as after an update that took a kind away. The key comes from a ViewModel, not from here.
     @Test
@@ -105,7 +106,7 @@ class CardKindsTest : AtlasBehaviorTest() {
     ) {
         launchPastNotice().onActivity {
             it.setContent {
-                AtlasTheme { Box(Modifier.width(width().dp)) { Filters(filter, kinds(), emptyList()) {} } }
+                AtlasTheme { Box(Modifier.width(width().dp)) { Filters(filter, kinds(), emptyList(), {}) {} } }
             }
         }
         compose.waitForIdle()

@@ -1,5 +1,7 @@
 <resources>
     <!-- Game terms stay as printed on the cards (docs/design.md), so they are not translated. -->
+    <!-- Not shown: the language of this file, which says what language the texts Android found are in (MainActivity). -->
+    <string name="interface_language">en</string>
     <string name="app_name" translatable="false">Doomlings Atlas</string>
     <string name="unofficial_notice">Unofficial, not affiliated with or endorsed by Doomlings LLC</string>
     <string name="unofficial_label">Unofficial</string>
@@ -10,9 +12,18 @@
     <string name="version">Version %1$s</string>
     <string name="update_available">Version %1$s is out</string>
     <string name="update_install">Download and install</string>
+    <string name="update_install_size">Download and install · %1$s</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_downloading">Downloading…</string>
+    <string name="update_progress">Downloading… %1$s\u00A0of\u00A0%2$s</string>
+    <string name="update_waiting">Waiting for the internet…</string>
+    <string name="update_failed">The download failed. Try again.</string>
     <string name="update_dismiss">Hide the update</string>
     <string name="release_notes">What\'s new</string>
     <string name="update_corrupt">The download came through damaged and was deleted. Try again.</string>
+    <string name="update_no_room">There\'s no room for the update on this phone.</string>
+    <string name="update_unsupported">This version doesn\'t run on this phone.</string>
+    <string name="no_web_links">No app can open web links.</string>
     <string name="licenses_app">App</string>
     <string name="licenses_fonts">Fonts</string>
     <string name="licenses_libraries">Libraries</string>
@@ -22,7 +33,16 @@
     <string name="search_placeholder">Which doomling are you looking for?</string>
     <string name="search_label">Search cards</string>
     <string name="clear_search">Clear search</string>
-    <string name="no_results">No doomling matches your search.</string>
+    <string name="no_results_traits">No trait matches your search.</string>
+    <string name="no_results_ages">No age matches your search.</string>
+    <string name="no_results_catastrophes">No catastrophe matches your search.</string>
+    <string name="no_results_gene_pools">No Gene Pool matches your search.</string>
+    <string name="no_results_meanings_of_life">No Meaning of Life matches your search.</string>
+    <string name="no_results_treasures">No treasure matches your search.</string>
+    <string name="no_results_trinkets">No trinket matches your search.</string>
+    <string name="no_results_merchants">No merchant matches your search.</string>
+    <string name="no_results_filters">No trait matches these filters.</string>
+    <string name="found_without_filters">There are matches without the filters.</string>
 
     <string name="kind_traits" translatable="false">Traits</string>
     <string name="kind_ages" translatable="false">Ages</string>
@@ -59,8 +79,8 @@
     <string name="card_group_collapse">Collapse</string>
     <string name="story_more">Read more</string>
     <string name="story_less">Read less</string>
-    <string name="story_collapsed">Collapsed</string>
-    <string name="story_expanded">Expanded</string>
+    <string name="state_collapsed">Collapsed</string>
+    <string name="state_expanded">Expanded</string>
 
     <string name="color_blue">Blue</string>
     <string name="color_green">Green</string>
@@ -100,8 +120,8 @@
     <string name="dominant">Dominant</string>
     <string name="icon_action">Action</string>
     <string name="icon_attachment">Attachment</string>
-    <string name="icon_drop_of_life">Drop of life</string>
-    <string name="icon_play_when">Play when</string>
+    <string name="icon_drop_of_life">Drop of Life</string>
+    <string name="icon_play_when">Play When</string>
     <string name="icon_spell">Spell</string>
     <string name="icon_suppress">Suppress</string>
     <string name="icon_coral">Coral</string>
@@ -127,15 +147,21 @@
     <string name="step_match">Match</string>
     <string name="step_piles">Piles</string>
     <string name="step_result">Result</string>
+    <string name="step_done">done</string>
     <string name="cancel">Cancel</string>
     <string name="save">Save</string>
     <string name="who_played">Who played?</string>
+    <string name="clockwise">clockwise</string>
+    <string name="start_with_anyone">Start with anyone</string>
+    <string name="next_to_the_left">Next is whoever sits to the left</string>
+    <string name="player_to_the_left">%1$s is to the left</string>
     <string name="edit_player">Edit player</string>
     <string name="player_name">Name</string>
     <string name="at_least_two_players">A game has 2 to 6 players: add at least 2.</string>
     <string name="catastrophes_in_order">Catastrophes, in order</string>
     <string name="third_ends">the 3rd ends it</string>
     <string name="catastrophe_slot">Catastrophe %1$d</string>
+    <string name="catastrophe_missing">not picked yet</string>
     <string name="gene_pool_blue">Blue Gene Pool</string>
     <string name="gene_pool_black">Black Gene Pool</string>
     <string name="gene_pool_rainbow">Rainbow Gene Pool</string>
@@ -145,7 +171,7 @@
     <string name="score_title">Score</string>
     <string name="game_title">New count</string>
     <string name="game_today">Today\'s game · %1$s</string>
-    <string name="game_on_day">Game of %1$s · %2$s</string>
+    <string name="game_on_day">Game from %1$s · %2$s</string>
     <string name="started_today">today, %1$s</string>
     <string name="started_on_day">%1$s, %2$s</string>
     <string name="score_empty_title">Game over?\nLet\'s count the points.</string>
@@ -158,8 +184,11 @@
     <string name="replace_game">End game</string>
     <string name="game_progress">Step %1$d of %2$d · %3$s</string>
     <string name="no_players_yet">No players yet</string>
+    <string name="game_not_saved">The game isn\'t being saved. Check your device\'s free space.</string>
+    <string name="close_message">close</string>
     <string name="build_piles">Build the piles</string>
     <string name="add_player">Add player</string>
+    <string name="add_player_label">Add player</string>
     <string name="new_player">New player</string>
     <string name="gene_pool_hint">one per player</string>
     <string name="gene_pool_taken">%1$s, taken by %2$s</string>
@@ -176,6 +205,8 @@
     <string name="search_catastrophe">Which catastrophe?</string>
     <string name="already_slot">already the %1$s</string>
     <string name="catastrophe_taken">%1$s, already the %2$s catastrophe</string>
+    <string name="swap_catastrophes">swap</string>
+    <string name="move_catastrophe">move here</string>
     <string name="gene_pool_name_blue">Blue</string>
     <string name="gene_pool_name_black">Black</string>
     <string name="gene_pool_name_rainbow">Rainbow</string>
@@ -189,5 +220,9 @@
     <plurals name="scored_sets_notice">
         <item quantity="one">The count covers the %1$s set.</item>
         <item quantity="other">The count covers the %1$s sets.</item>
+    </plurals>
+    <plurals name="scored_catastrophes_for_now">
+        <item quantity="one">For now, only catastrophes from the %1$s set count.</item>
+        <item quantity="other">For now, only catastrophes from the %1$s sets count.</item>
     </plurals>
 </resources>

@@ -41,7 +41,7 @@
     "effects": [
       "[rainbow]Revela[/rainbow] la carta de la parte superior del mazo de traits.\n[purple]Morado[/purple]: Intercambia Cracked con un trait de la pila de traits de un amigo.\n[blue]Azul[/blue]: Devuélvelo a su mano.\n[red]Rojo[/red]: Arrebata 1 de su pila de traits."
     ],
-    "flavor": "¡Tuve una gran caída! ¡Gracias por preguntar!"
+    "flavor": "¡TUVE UNA GRAN CAÍDA! ¡GRACIAS POR PREGUNTAR!"
   },
   "shadow-puppets/traits/dark-thoughts": {
     "name": "Pensamientos Oscuros",
@@ -82,7 +82,8 @@
   "shadow-puppets/traits/immutable": {
     "name": "Inmutable",
     "effects": [
-      "Excepto dominantes, si tienes 6 traits o menos en tu pila de traits, no pueden ser intercambiados ni arrebatados.\nInicio de tus turnos:\nPuedes suprimir 1 trait de tu pila de traits."
+      "Excepto dominantes, si tienes 6 traits o menos en tu pila de traits, no pueden ser intercambiados ni arrebatados.",
+      "Inicio de tus turnos:\nPuedes suprimir 1 trait de tu pila de traits."
     ],
     "flavor": "No sé por qué no cambias de opinión para verlo a mi manera."
   },
@@ -157,7 +158,7 @@
   "shadow-puppets/traits/stitched": {
     "name": "Cosido",
     "effects": [
-      "Inicio de tus turnos: Puedes descartar un trait positivo de tu pila de traits para jugar 1.\nIgnora su acción ({action})."
+      "Inicio de tus turnos:\nPuedes descartar un trait positivo de tu pila de traits para jugar 1.\n[small]Ignora su acción ({action}).[/small]"
     ],
     "flavor": "Hay más remiendos de lo que parece."
   },

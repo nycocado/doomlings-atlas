@@ -18,7 +18,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.toArgb
@@ -52,7 +51,13 @@ import dev.nycocado.atlas.ui.theme.trait
 // Signed values use the typographic minus (docs/design.md).
 fun signed(points: Int) = if (points < 0) "\u2212${-points}" else "$points"
 
-// Android's Portuguese plural rule puts 0 in "one" ("0 ponto"); 0 is plural in both languages, so it has its own string.
+// A card's text as drawn: the data writes a negative number with a hyphen. The hyphen of a range or a word stays. One
+// character for another, so a place in the text is the same in both.
+fun withMinusSigns(text: String) = text.replace(hyphenAsMinus, "\u2212")
+
+private val hyphenAsMinus = Regex("""(?<![\p{L}\p{N}])-(?=\p{N})""")
+
+// Android's Portuguese plural rule puts 0 in "one" ("0 ponto"); 0 is plural in every language, so it has its own string.
 fun Resources.pointsText(points: Int): String =
     if (points == 0) {
         getString(R.string.card_points_zero)
@@ -87,10 +92,6 @@ fun CardThumb(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onClickLabel: String? = null,
-    enabled: Boolean = true,
-    // Below 1 for a card that can't be picked: its art and name fade, its sticker outline and shadow stay whole, as on
-    // every other card.
-    fade: Float = 1f,
     behind: @Composable BoxScope.(sink: Dp) -> Unit = {},
 ) {
     val theme = AtlasTheme.colors
@@ -100,13 +101,12 @@ fun CardThumb(
         modifier
             .rotate(
                 tilt,
-            ).describedButton(description, interactions, onClickLabel, enabled = enabled, onClick = onClick),
+            ).describedButton(description, interactions, onClickLabel, onClick = onClick),
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(CARD_RATIO)) {
             behind(sink)
             AsyncImage(
                 model = cardImage(image),
-                alpha = fade,
                 contentDescription = null,
                 modifier =
                     Modifier
@@ -116,7 +116,7 @@ fun CardThumb(
             )
         }
         Row(
-            Modifier.padding(top = Space.s3).alpha(fade),
+            Modifier.padding(top = Space.s3),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

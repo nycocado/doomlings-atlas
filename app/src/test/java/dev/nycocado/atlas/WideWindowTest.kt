@@ -4,6 +4,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
@@ -70,6 +71,27 @@ class WideWindowTest : AtlasBehaviorTest() {
         pressBack(scenario)
         detailOf("Adorable").assertIsDisplayed()
         text(R.string.search_placeholder).assertIsDisplayed()
+    }
+
+    @Test
+    fun theScoreTabOpensOverACardBesideTheListAndBackReturnsToBoth() {
+        val scenario = launchPastNotice()
+        card("Adorable").performClick()
+
+        button(R.string.dock_score).performClick()
+
+        button(R.string.new_game).assertIsDisplayed()
+        button(R.string.dock_score).assertIsSelected()
+        text(R.string.search_placeholder).assertDoesNotExist()
+        detailOf("Adorable").assertDoesNotExist()
+        pressBack(scenario)
+        detailOf("Adorable").assertIsDisplayed()
+        card("Appealing").assertIsDisplayed()
+
+        button(R.string.dock_score).performClick()
+        button(R.string.dock_cards).performClick()
+        detailOf("Adorable").assertIsDisplayed()
+        button(R.string.dock_cards).assertIsSelected()
     }
 
     @Test

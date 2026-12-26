@@ -75,6 +75,11 @@ android {
     }
     androidResources {
         generateLocaleConfig = true
+        // The languages with a res/values folder, and the regions the libraries have of them. The libraries bring texts in
+        // some 80 other languages, and Android would take the app to have those too: on a phone in Japanese with Portuguese
+        // second, it would stop at the Japanese.
+        localeFilters +=
+            setOf("en", "en-rAU", "en-rCA", "en-rGB", "en-rIN", "es", "es-rUS", "pt", "pt-rBR", "pt-rPT")
     }
     testOptions {
         // Robolectric reads the merged resources and assets, which include the packaged cards.json.
@@ -267,7 +272,15 @@ abstract class PackageCards : DefaultTask() {
         val empty = sets.get() - cards.map { it["set"] }.toSet()
         check(empty.isEmpty()) { "Enabled sets with no cards: ${empty.joinToString()}" }
 
-        val json = temporaryDir.resolve("cards.json").apply { writeText(JsonOutput.toJson(cards)) }
+        // The type first: the decoder picks a card's class by it, and reads the card twice when it comes later.
+        val typeFirst = cards.map { mapOf("type" to it["type"]) + it }
+        val json = temporaryDir.resolve("cards.json").apply { writeText(JsonOutput.toJson(typeFirst)) }
+        val images = cards.map { it["image"] as String }
+        // A Gene Pool card's creature, cut out for the player token, where the set has one.
+        val creatures =
+            cards
+                .filter { it["type"] == "gene-pool" }
+                .map { (it["image"] as String).replace("gene-pools/", "gene-pools/creatures/") }
         val setData =
             temporaryDir.resolve("sets.json").apply {
                 writeText(JsonOutput.toJson(folders.map { JsonSlurper().parse(it.resolve("set.json")) }))
@@ -293,15 +306,8 @@ abstract class PackageCards : DefaultTask() {
             from(json)
             from(setData)
             from(translations)
-            from(source) { include(cards.map { it["image"] as String }) }
-            // A Gene Pool card's creature, cut out for the player token, where the set has one.
-            from(source) {
-                include(
-                    cards
-                        .filter { it["type"] == "gene-pool" }
-                        .map { (it["image"] as String).replace("gene-pools/", "gene-pools/creatures/") },
-                )
-            }
+            // One include for both: an empty one, as in a build with no Gene Pool, would copy the whole folder.
+            from(source) { include(images + creatures) }
             into(output.dir("cards"))
         }
     }
@@ -320,6 +326,11 @@ fun versionCodeOf(version: String): Int {
         "atlas.versionName must be X.Y.Z without leading zeros, above 0.0.0, with the minor and patch below 100: $version"
     }
     return parts[0] * 10000 + parts[1] * 100 + parts[2]
+}
+
+// Lint reads the code KSP and Hilt generate for the unit tests but doesn't wait for it, and crashes on a file half written.
+tasks.configureEach {
+    if (name == "lintAnalyzeDebugUnitTest") mustRunAfter("kspDebugUnitTestKotlin", "hiltAggregateDepsDebugUnitTest")
 }
 
 androidComponents.onVariants { variant ->
