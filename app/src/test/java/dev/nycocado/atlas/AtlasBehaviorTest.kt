@@ -44,6 +44,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.NavigationBarSide
 import org.robolectric.shadows.drawAndroidBars
 import org.robolectric.shadows.removeAndroidBars
+import javax.inject.Inject
 import kotlin.math.roundToInt
 
 // The real app on the JVM: the real activity, Hilt and the card data packaged into the assets. Every test runs a
@@ -58,6 +59,9 @@ abstract class AtlasBehaviorTest {
     // Empty, so a test can launch the activity more than once.
     @get:Rule(order = 1)
     val compose = createEmptyComposeRule()
+
+    @Inject
+    lateinit var process: TestProcess
 
     protected val context: Context = ApplicationProvider.getApplicationContext()
 
@@ -75,6 +79,15 @@ abstract class AtlasBehaviorTest {
             .putBoolean(NOTICE_SEEN, true)
             .commit()
         return launch()
+    }
+
+    // As if the player had picked it in an earlier use of the app.
+    protected fun useCardLanguage(code: String) {
+        context
+            .getSharedPreferences(APP_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(CARD_LANGUAGE, code)
+            .commit()
     }
 
     protected fun string(
@@ -143,8 +156,8 @@ abstract class AtlasBehaviorTest {
     }
 
     // Android closes the app in the background to free memory and later brings it back: only what was saved returns, with new
-    // ViewModels, and the card data arrives after the first frames. whileLoading looks at the screen before it does.
-    // Singletons stay, as the process is the same. pressBack { restored.dispatchKeyEvent(it) } goes back afterwards.
+    // ViewModels and a new TestProcess, and the card data arrives after the first frames. whileLoading looks at the screen
+    // before it does. pressBack { restored.dispatchKeyEvent(it) } goes back afterwards.
     protected fun killAndRestore(
         scenario: ActivityScenario<MainActivity>,
         whileLoading: () -> Unit = {},
@@ -156,6 +169,7 @@ abstract class AtlasBehaviorTest {
             InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(it, saved)
         }
         scenario.close()
+        process.restart()
 
         val restored = saved.writtenOutAndReadBack()
         val data = CompletableDeferred<Unit>()

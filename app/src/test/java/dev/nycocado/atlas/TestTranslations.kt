@@ -58,12 +58,19 @@ private fun classicWithAdorableInTheExpansion(cards: String): String {
 }
 
 // Card ids a test drops from the data, as an update that removes a card would. Read on each library() call, so a new
-// activity sees the change; the test that fills it empties it.
+// TestProcess sees the change; the test that fills it empties it.
 val cardsLeftOutOfTheData = mutableSetOf<String>()
+
+// How many times the cards were decoded.
+var cardDecodings = 0
 
 // While set, the card data and its translations wait for it, as when they load slowly. Set by killAndRestore().
 @Volatile
 var cardDataHeld: Deferred<Unit>? = null
+
+// While set, the translations alone wait for it, after the cards have loaded. The test that sets it clears it.
+@Volatile
+var translationsHeld: Deferred<Unit>? = null
 
 @Module
 @TestInstallIn(components = [SingletonComponent::class], replaces = [CardRepositoryModule::class])
@@ -78,11 +85,13 @@ object TestCardRepositoryModule {
             // filter runs on made-up sets: Adorable alone in "Test Expansion", every other card in "Test Base".
             override suspend fun library(): CardLibrary {
                 cardDataHeld?.await()
+                cardDecodings++
                 return CardLibrary.decode(classicWithAdorableInTheExpansion(packaged("cards.json")), testSets)
             }
 
             override suspend fun translations(): CardTranslations {
                 cardDataHeld?.await()
+                translationsHeld?.await()
                 return CardTranslations(
                     mapOf(CardLanguage.Portuguese to testPortuguese, CardLanguage.Spanish to testSpanish),
                 )
