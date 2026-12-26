@@ -5,6 +5,9 @@ import android.app.DownloadManager
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.Signature
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.core.content.FileProvider
@@ -67,13 +70,17 @@ abstract class UpdateBehaviorTest : AtlasBehaviorTest() {
     protected fun launchWithBanner() =
         launchPastNotice().also {
             compose.waitUntil(5_000) {
-                compose.onAllNodesWithText(string(R.string.update_install)).fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodes(installButton).fetchSemanticsNodes().isNotEmpty()
             }
             app.clearNextStartedActivities()
         }
 
+    // With the size of the update after it, when the Release says it.
+    protected val installButton: SemanticsMatcher
+        get() = hasText(string(R.string.update_install), substring = true) and hasClickAction()
+
     protected fun tapInstall() {
-        text(R.string.update_install).performClick()
+        compose.onNode(installButton).performClick()
         compose.waitForIdle()
     }
 
@@ -113,6 +120,12 @@ abstract class UpdateBehaviorTest : AtlasBehaviorTest() {
         context.sendBroadcast(
             Intent(DownloadManager.ACTION_DOWNLOAD_COMPLETE).putExtra(DownloadManager.EXTRA_DOWNLOAD_ID, id),
         )
+
+    protected open fun awaitText(text: String) {
+        compose.waitUntil("\"$text\"", 6_000) {
+            compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
 
     protected fun awaitStartedActivity(): Intent {
         compose.waitUntil("another app's screen", 5_000) {

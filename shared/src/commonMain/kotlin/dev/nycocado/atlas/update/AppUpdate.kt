@@ -10,6 +10,8 @@ data class AppUpdate(
     val apkUrl: String,
     val sha256: String,
     val releaseUrl: String,
+    // Of the APK, in bytes. Null when the Release doesn't say it.
+    val size: Long? = null,
 )
 
 // latestRelease is the body of GitHub's GET /repos/{owner}/{repo}/releases/latest, which skips drafts and pre-releases.
@@ -28,7 +30,7 @@ fun availableUpdate(
     if (!isNewerVersion(version, installedVersion)) return null
     val apk = release.assets.find { it.name == "doomlings-atlas-${release.tagName}.apk" } ?: return null
     val sha256 = apk.digest?.takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:") ?: return null
-    return AppUpdate(version, apk.browserDownloadUrl, sha256, release.htmlUrl)
+    return AppUpdate(version, apk.browserDownloadUrl, sha256, release.htmlUrl, apk.size)
 }
 
 // A version that can't be read is not newer.
@@ -63,4 +65,5 @@ private class Asset(
     val name: String,
     @SerialName("browser_download_url") val browserDownloadUrl: String,
     val digest: String?,
+    val size: Long? = null,
 )

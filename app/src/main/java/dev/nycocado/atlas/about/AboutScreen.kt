@@ -55,6 +55,7 @@ import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.sticker
 import dev.nycocado.atlas.update.AppUpdate
 import dev.nycocado.atlas.update.SampleUpdate
+import dev.nycocado.atlas.update.UpdateState
 import dev.nycocado.atlas.update.UpdateSticker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -62,6 +63,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun AboutScreen(
     update: AppUpdate?,
+    updateState: UpdateState,
     onInstallUpdate: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -74,7 +76,7 @@ fun AboutScreen(
             .getPackageInfo(context.packageName, 0)
             .versionName
             .orEmpty()
-    AboutContent(version, licenses, onBack, update, onInstallUpdate)
+    AboutContent(version, licenses, onBack, update, updateState, onInstallUpdate)
 }
 
 private fun loadLicenses(context: Context): Licenses {
@@ -106,6 +108,7 @@ fun AboutContent(
     licenses: Licenses?,
     onBack: () -> Unit,
     update: AppUpdate? = null,
+    updateState: UpdateState = UpdateState.Idle,
     onInstallUpdate: () -> Unit = {},
 ) {
     val theme = AtlasTheme.colors
@@ -129,7 +132,7 @@ fun AboutContent(
                     style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant),
                 )
                 if (update != null) {
-                    UpdateSticker(update, onInstallUpdate)
+                    UpdateSticker(update, updateState, onInstallUpdate)
                 }
             }
         }

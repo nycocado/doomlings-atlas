@@ -5,6 +5,7 @@ import android.app.DownloadManager
 import android.content.Intent
 import android.os.Environment
 import android.provider.Settings
+import androidx.compose.ui.test.performClick
 import androidx.core.net.toUri
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
@@ -14,7 +15,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.shadows.ShadowToast
 import java.io.File
 
 // The update from the tap on its button to what opens the installer.
@@ -29,7 +29,6 @@ class UpdateInstallTest : UpdateBehaviorTest() {
 
         // The app may not install others yet, so the setting that lets it comes before the installer.
         assertEquals(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, awaitStartedActivity().action)
-        assertNull(ShadowToast.getLatestToast())
     }
 
     @Test
@@ -39,10 +38,7 @@ class UpdateInstallTest : UpdateBehaviorTest() {
         tapInstall()
         val file = finishDownload(0, content = "abd")
 
-        compose.waitUntil(5_000) {
-            compose.waitForIdle()
-            ShadowToast.getTextOfLatestToast() == string(R.string.update_corrupt)
-        }
+        awaitText(string(R.string.update_corrupt))
         assertFalse(file.exists())
         assertNull(app.nextStartedActivity)
         tapInstall()
@@ -55,8 +51,10 @@ class UpdateInstallTest : UpdateBehaviorTest() {
 
         tapInstall()
         failDownload(0)
+        awaitText(string(R.string.update_failed))
+        tapInstall()
 
-        tapUntilDownload(1)
+        awaitDownload(1)
         assertNull(app.nextStartedActivity)
     }
 
@@ -66,7 +64,8 @@ class UpdateInstallTest : UpdateBehaviorTest() {
 
         tapInstall()
         awaitDownload(0)
-        tapInstall()
+        awaitText(string(R.string.update_downloading))
+        text(R.string.update_downloading).performClick()
 
         assertNoDownload(1)
     }
@@ -191,10 +190,11 @@ class UpdateInstallTest : UpdateBehaviorTest() {
         announceEnd(0)
         compose.waitForIdle()
         downloadManager.remove(0)
+        awaitText(string(R.string.update_install))
+        tapInstall()
 
-        tapUntilDownload(1)
+        awaitDownload(1)
         assertNull(app.nextStartedActivity)
-        assertNull(ShadowToast.getLatestToast())
     }
 
     @Test
@@ -233,10 +233,7 @@ class UpdateInstallTest : UpdateBehaviorTest() {
         tapInstall()
         finishDownload(0)
 
-        compose.waitUntil(5_000) {
-            compose.waitForIdle()
-            ShadowToast.getTextOfLatestToast() == string(R.string.update_corrupt)
-        }
+        awaitText(string(R.string.update_corrupt))
         assertFalse(keptApk.exists())
         assertNull(app.nextStartedActivity)
     }
@@ -273,11 +270,4 @@ class UpdateInstallTest : UpdateBehaviorTest() {
         download(downloadManager.enqueue(request))!!.status = status
         return file
     }
-
-    // The app learns of the end a moment later, and until then the button takes no taps.
-    private fun tapUntilDownload(id: Long) =
-        compose.waitUntil("download $id", 5_000) {
-            tapInstall()
-            download(id) != null
-        }
 }

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -74,6 +75,7 @@ import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.update.AppUpdate
 import dev.nycocado.atlas.update.SampleUpdate
+import dev.nycocado.atlas.update.UpdateState
 import dev.nycocado.atlas.update.UpdateSticker
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
@@ -90,6 +92,7 @@ fun CompendiumScreen(
     onAboutClick: () -> Unit,
     layout: ListDetailLayout,
     update: AppUpdate?,
+    updateState: UpdateState,
     onInstallUpdate: () -> Unit,
     onDismissUpdate: () -> Unit,
     onScoreClick: (() -> Unit)?,
@@ -108,6 +111,7 @@ fun CompendiumScreen(
         onAboutClick,
         layout,
         update = update,
+        updateState = updateState,
         onInstallUpdate = onInstallUpdate,
         onDismissUpdate = onDismissUpdate,
         kinds = kinds,
@@ -128,6 +132,7 @@ fun CompendiumContent(
     layout: ListDetailLayout = ListDetailLayout.Single,
     collapsedAtStart: Float = 0f,
     update: AppUpdate? = null,
+    updateState: UpdateState = UpdateState.Idle,
     onInstallUpdate: () -> Unit = {},
     onDismissUpdate: () -> Unit = {},
     kinds: List<CardKind> = CardKind.entries,
@@ -200,18 +205,6 @@ fun CompendiumContent(
                 rail,
                 centered = rail && layout.centersOnRail,
                 Modifier.weight(1f).then(bottom),
-                // Above the grid rather than in it: the grid keeps its first visible item in place, so a banner
-                // arriving after the list showed would land out of sight.
-                banner = {
-                    if (update != null) {
-                        UpdateSticker(
-                            update,
-                            onInstallUpdate,
-                            Modifier.padding(start = Space.s5, end = Space.s5, top = Space.s4),
-                            onDismiss = onDismissUpdate,
-                        )
-                    }
-                },
                 list = {
                     LazyVerticalGrid(
                         state = grid,
@@ -222,12 +215,33 @@ fun CompendiumContent(
                             PaddingValues(
                                 start = GridSidePadding,
                                 end = GridSidePadding,
-                                top = Space.s4,
+                                // The update's item always takes the gap below it.
+                                top = Space.s4 - CellGapDown,
                                 bottom = Space.s5 - CardMargin,
                             ),
                         horizontalArrangement = Arrangement.spacedBy(CellGapAcross),
                         verticalArrangement = Arrangement.spacedBy(CellGapDown),
                     ) {
+                        // Always there, empty with no update: the grid keeps its first visible item in place, so a banner of
+                        // its own arriving after the list showed would land out of sight.
+                        item("update", span = { GridItemSpan(maxLineSpan) }) {
+                            if (update != null) {
+                                UpdateSticker(
+                                    update,
+                                    updateState,
+                                    onInstallUpdate,
+                                    Modifier
+                                        .padding(
+                                            start = CardMargin,
+                                            end = CardMargin,
+                                            top = CellGapDown,
+                                            bottom = Space.s4 - CellGapDown,
+                                        ).wrapContentWidth()
+                                        .widthIn(max = MaxWidth.content),
+                                    onDismiss = onDismissUpdate,
+                                )
+                            }
+                        }
                         fullWidth("filters") { Filters(filter, kinds, sets, onFilterChange) }
                         if (cells?.isEmpty() == true) {
                             fullWidth("empty") {
@@ -299,7 +313,7 @@ fun CompendiumContent(
     }
 }
 
-// The list, with the banner above it, and the dock as a rail beside it or a bar below it.
+// The list, and the dock as a rail beside it or a bar below it.
 @Composable
 private fun ListAndDock(
     rail: Boolean,
@@ -307,16 +321,12 @@ private fun ListAndDock(
     // the search. Beside a card the list needs that room.
     centered: Boolean,
     modifier: Modifier,
-    banner: @Composable () -> Unit,
     list: @Composable () -> Unit,
     dock: @Composable () -> Unit,
 ) {
     val capped: @Composable (Modifier) -> Unit = {
         Box(it, Alignment.TopCenter) {
-            Column(Modifier.widthIn(max = MaxWidth.wide).fillMaxSize()) {
-                banner()
-                Box(Modifier.weight(1f), propagateMinConstraints = true) { list() }
-            }
+            Box(Modifier.widthIn(max = MaxWidth.wide).fillMaxSize(), propagateMinConstraints = true) { list() }
         }
     }
     if (rail) {

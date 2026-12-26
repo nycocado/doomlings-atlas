@@ -24,10 +24,20 @@ sealed interface UpdateState {
     // Looking for this version's APK on the phone, or checking it.
     data object Checking : UpdateState
 
-    data object Downloading : UpdateState
+    // Bytes. The total is null until someone says it, the Release or the download itself.
+    data class Downloading(
+        val downloaded: Long,
+        val total: Long?,
+        val waitingForNetwork: Boolean = false,
+    ) : UpdateState
+
+    // Both stay until the player tries again. A download the player cancels goes back to Idle instead.
+    sealed interface Failure : UpdateState
+
+    data object Failed : Failure
 
     // The download wasn't the Release's APK and was deleted.
-    data object Corrupt : UpdateState
+    data object Corrupt : Failure
 
     // What only an activity can do, which InstallUpdate takes up once.
     sealed interface Step : UpdateState
@@ -63,7 +73,7 @@ class Updater
         private val cleaning = scope.launch { deleteInstalled() }
 
         fun install(update: AppUpdate) {
-            if (mutableState.value != UpdateState.Idle) return
+            if (mutableState.value != UpdateState.Idle && mutableState.value !is UpdateState.Failure) return
             mutableState.value = UpdateState.Checking
             scope.launch {
                 cleaning.join()
@@ -76,7 +86,6 @@ class Updater
             if (context.packageManager.canRequestPackageInstalls()) install(update)
         }
 
-        // The activity took the step, or told the player that the download was damaged.
         fun taken() {
             mutableState.value = UpdateState.Idle
         }
@@ -87,23 +96,34 @@ class Updater
             // One that ended while the app was closed.
             downloads.finished(update.version)?.let { if (keep(it, apk) && isUpdate(apk, update)) return handOver(apk) }
             val id = downloads.start(update) ?: return UpdateState.OpenReleasePage
-            mutableState.value = UpdateState.Downloading
-            val file = finished(id)
+            val download = ended(id, update.size) ?: return UpdateState.Idle
             return when {
-                file == null || !keep(file, apk) -> UpdateState.Idle
+                !download.succeeded || download.file == null || !keep(download.file, apk) -> UpdateState.Failed
                 isUpdate(apk, update) -> handOver(apk)
                 else -> UpdateState.Corrupt
             }
         }
 
-        // Null when the download failed or the player cancelled it. Download Manager is asked again and again: it says that
-        // a cancelled download ended before the download is gone, and never says how far one is.
-        private suspend fun finished(id: Long): File? {
+        // Null when the player cancelled it. Download Manager is asked again and again: it says that a cancelled download
+        // ended before the download is gone, and never says how far one is.
+        private suspend fun ended(
+            id: Long,
+            size: Long?,
+        ): ApkDownload? {
+            var pendingPolls = 0
             while (true) {
-                // Only with a screen to act on the end: Android doesn't let a backgrounded app open the installer.
+                // Only with a screen to show it and to act on the end: Android doesn't let a backgrounded app open the
+                // installer.
                 mutableState.subscriptionCount.first { it > 0 }
                 val download = downloads.find(id) ?: return null
-                if (download.ended) return download.file.takeIf { download.succeeded }
+                if (download.ended) return download
+                pendingPolls = if (download.pending) pendingPolls + 1 else 0
+                mutableState.value =
+                    UpdateState.Downloading(
+                        download.downloaded,
+                        download.total ?: size,
+                        download.paused || pendingPolls > PENDING_POLLS,
+                    )
                 delay(POLL_MILLIS)
             }
         }
@@ -149,6 +169,9 @@ class Updater
     }
 
 private const val POLL_MILLIS = 500L
+
+// With no network a download never starts, and Download Manager doesn't say why. With one it starts in a moment.
+private const val PENDING_POLLS = 5
 
 private const val APK_PREFIX = "doomlings-atlas-v"
 

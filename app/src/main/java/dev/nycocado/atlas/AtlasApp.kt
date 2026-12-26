@@ -129,8 +129,9 @@ fun AtlasApp(flags: FeatureFlags) {
     val updates: UpdateViewModel = hiltViewModel()
     val update by updates.update.collectAsStateWithLifecycle()
     val banner by updates.banner.collectAsStateWithLifecycle()
+    val updateState by updates.state.collectAsStateWithLifecycle()
     InstallUpdate(
-        updates.state.collectAsStateWithLifecycle().value,
+        updateState,
         update?.releaseUrl,
         updates::taken,
         updates::backFromSetting,
@@ -207,6 +208,7 @@ fun AtlasApp(flags: FeatureFlags) {
                                 onAboutClick = { backStack.open(AboutKey) },
                                 layout = layout,
                                 update = banner,
+                                updateState = updateState,
                                 onInstallUpdate = updates::install,
                                 onDismissUpdate = updates::dismiss,
                                 onScoreClick = if (flags.score) ({ backStack.open(ScoreKey) }) else null,
@@ -260,7 +262,7 @@ fun AtlasApp(flags: FeatureFlags) {
                         }
                         entry<AboutKey> {
                             StatusBarIcons(dark = false)
-                            AboutScreen(update, updates::install) { backStack.leave(AboutKey) }
+                            AboutScreen(update, updateState, updates::install) { backStack.leave(AboutKey) }
                         }
                     },
             )

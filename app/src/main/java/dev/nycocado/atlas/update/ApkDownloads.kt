@@ -13,9 +13,16 @@ internal class ApkDownload(
     val name: String,
     private val status: Int,
     val file: File?,
+    val downloaded: Long,
+    // Null until the server says it.
+    val total: Long?,
 ) {
     val succeeded get() = status == DownloadManager.STATUS_SUCCESSFUL
     val ended get() = succeeded || status == DownloadManager.STATUS_FAILED
+    val pending get() = status == DownloadManager.STATUS_PENDING
+
+    // By Download Manager itself, always for the network: it is gone, or didn't answer and will be tried again.
+    val paused get() = status == DownloadManager.STATUS_PAUSED
 }
 
 // Download Manager, which goes on with a download after the app is closed. It holds only the update's: at most one.
@@ -83,6 +90,8 @@ internal class ApkDownloads(
             getString(getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE)).orEmpty(),
             getInt(getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)),
             getString(getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI))?.toUri()?.toFile(),
+            getLong(getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)),
+            getLong(getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)).takeIf { it > 0 },
         )
 }
 
