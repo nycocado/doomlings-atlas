@@ -5,6 +5,7 @@ import dev.nycocado.atlas.card.CardKind
 import dev.nycocado.atlas.card.CardLanguage
 import dev.nycocado.atlas.card.CardTranslations
 import dev.nycocado.atlas.card.NamedCard
+import dev.nycocado.atlas.card.Trait
 import dev.nycocado.atlas.card.decodeCards
 import dev.nycocado.atlas.card.decodeTranslations
 import kotlin.test.Test
@@ -98,5 +99,13 @@ class SearchDataTest {
             listOf("Rainbow Horn", "Rainbow Keratin", "Rainbow Magic", "Rainbow Scutes"),
             names("arcoiris", CardLanguage.Portuguese),
         )
+    }
+
+    @Test
+    fun aSubspeciesFindsAllItsTraits() {
+        val dinolings = cards.filterIsInstance<Trait>().filter { "Dinoling" in it.subspecies }
+        assertEquals(47, dinolings.size)
+
+        assertEquals(emptySet(), dinolings.toSet() - found("Dinoling").toSet())
     }
 }

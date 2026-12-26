@@ -423,6 +423,18 @@ class CompendiumFilterTest {
     }
 
     @Test
+    fun aSubspeciesIsSearchedBelowTheNames() {
+        val cards =
+            listOf(
+                trait("Aaa").copy(subspecies = listOf("Dinoling")),
+                trait("Bbb", effect = "Draw a card for each Dinoling."),
+                trait("Proud Dinoling"),
+            )
+        assertEquals(listOf("Proud Dinoling", "Aaa", "Bbb"), found(cards, "dinoling"))
+        assertEquals(cards.map { it.name }.toSet(), found(cards, "dinolng").toSet())
+    }
+
+    @Test
     fun aNameTypedJoinedRanksAsTheNameItself() {
         val cards = listOf(trait("Tar Snap-Trap"), trait("Snap-Trap"), trait("Snap-Trapper"), trait("Oversnap Trap"))
         val inOrder = listOf("Snap-Trap", "Snap-Trapper", "Tar Snap-Trap", "Oversnap Trap")
