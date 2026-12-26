@@ -116,6 +116,18 @@ class Training(unittest.TestCase):
         # Without learning, no epoch beats the first.
         self.assertEqual(len(self.train("a", lr=0.0, epochs=9, patience=2)), 3)
 
+    def test_a_damaged_photo_is_named_before_the_first_epoch(self):
+        for workers, broken in ((0, self.fit[3]), (2, self.held_out[1])):
+            path = self.root / "final" / broken["image"]
+            whole = path.read_bytes()
+            path.write_bytes(whole[: len(whole) // 2])
+            with self.subTest(workers=workers), self.assertRaises(SystemExit) as stopped:
+                self.train("a", workers=workers)
+            self.assertIn(broken["image"], str(stopped.exception))
+            self.assertIn("damaged", str(stopped.exception))
+            self.assertFalse((self.root / "a" / "last.pt").exists())
+            path.write_bytes(whole)
+
     def test_the_weights_say_which_photos_they_saw(self):
         self.train("a", epochs=1)
         _, saved = tc.load(self.root / "a" / "best.pt", "cpu")

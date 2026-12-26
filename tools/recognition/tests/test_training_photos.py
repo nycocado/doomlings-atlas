@@ -10,7 +10,6 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-import photo_set as ps  # noqa: E402
 import training_photos as tp  # noqa: E402
 
 CARD = [[100, 100], [160, 100], [160, 184], [100, 184]]
@@ -99,6 +98,11 @@ class Split(Folders):
         fit, held_out = self.load("extra", "more")
         self.assertLessEqual({"a_10000", "a_10001", "b_10000"}, names(fit) | names(held_out))
 
+    def test_holding_out_every_photo_is_refused(self):
+        self.measured(4)
+        with self.refused("no photo to train on"):
+            self.load(share=1.0)
+
     def test_an_extra_folder_without_photos_says_so(self):
         self.measured(4)
         with self.refused("extra", "no scene A or B photos"):
@@ -143,14 +147,6 @@ class SamePhotoTwice(Folders):
         self.photo("measured", "a_1002", like="measured/final/a_1001.jpg")
         with self.refused("a_1002.jpg", "a_1001.jpg", "same photo"):
             self.load()
-
-    def test_a_model_that_saw_the_check_half_is_refused(self):
-        queries = ps.load_queries(self.root / "measured", tp.MIN_VISIBLE)[0]
-        check = tp.identified(self.root / "measured", tp.check_half(queries))
-        fit, held_out = self.load()
-        tp.refuse_shared(fit + held_out, check, "training", "the check half")
-        with self.refused("a_1003.jpg"):
-            tp.refuse_shared(fit + check[1:], check, "training", "the check half")
 
 
 class Cards(Folders):

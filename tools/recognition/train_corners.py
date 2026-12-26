@@ -99,6 +99,22 @@ class HeldOut(Dataset):
         return photo, tc.move(corners, m)
 
 
+class Damage(Dataset):
+    """What is wrong with each photo, or None."""
+
+    def __init__(self, photos):
+        self.photos = photos
+
+    def __len__(self):
+        return len(self.photos)
+
+    def __getitem__(self, i):
+        try:
+            ps.load_photo(self.photos[i]["data"], self.photos[i])
+        except SystemExit as e:
+            return str(e)
+
+
 def as_is(sample):
     return sample
 
@@ -115,7 +131,7 @@ def held_out_report(net, loader, size, device):
     return {
         "error": round(float(np.minimum(worst, WORST).mean()), 5),
         "found": round(float(np.mean(found)), 4),
-        "all corners within 2%": round(float(np.mean(np.array(worst) <= 0.02)), 4),
+        "all corners within 2%, of all cards": round(float(np.mean(np.array(worst) <= 0.02)), 4),
     }
 
 
@@ -167,6 +183,9 @@ def train(fit, held_out, settings, out, device, workers, resume=False, pretraine
     # The time limit ends a run whose workers hang for another reason.
     cv2.setNumThreads(0)
     options = {"num_workers": workers, "timeout": WAIT if workers else 0}
+    # In the middle of the training, a photo that can't be read would end it with the error of a worker.
+    if bad := [d for d in DataLoader(Damage(fit + held_out), batch_size=None, collate_fn=as_is, **options) if d]:
+        sys.exit("\n".join(bad))
     held_out_photos = DataLoader(HeldOut(held_out, seed), batch_size=None, collate_fn=as_is, **options)
     per_epoch = -(-len(fit) // batch)
     steps = per_epoch * settings["epochs"]

@@ -85,6 +85,8 @@ def hold_out(photos, share, seed):
     sides = ([], [])
     for p in photos:
         sides[(p["data"], p["scene"], table(p["image"])) in held].append(p)
+    if not sides[0]:
+        sys.exit(f"holding out {share:g} of the photos leaves no photo to train on")
     return sides
 
 
