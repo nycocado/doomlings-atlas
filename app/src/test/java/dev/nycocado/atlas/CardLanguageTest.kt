@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -64,6 +65,18 @@ class CardLanguageTest : AtlasBehaviorTest() {
         card("Antlers").performClick()
         detailOf("Chifres").assertIsDisplayed()
         portuguese.assertIsSelected()
+    }
+
+    @Test
+    fun aTranslatedNameEqualToThePrintedOneShowsOnce() {
+        launchPastNotice()
+        scrollListTo(cardNamed("Saliva"))
+        card("Saliva").performClick()
+
+        portuguese.performClick()
+
+        detailOf("Baba.").assertIsDisplayed()
+        compose.onAllNodesWithText("Saliva").assertCountEquals(1)
     }
 
     @Test

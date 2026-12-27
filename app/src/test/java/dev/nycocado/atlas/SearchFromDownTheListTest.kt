@@ -46,7 +46,7 @@ class SearchFromDownTheListTest : AtlasBehaviorTest() {
     @Test
     fun theListGoesToItsStartWithTheResultsAndNotBefore() {
         var filter by mutableStateOf(CompendiumFilter())
-        var results by mutableStateOf(SearchResults("", traits(1..60)))
+        var results by mutableStateOf(SearchResults(CompendiumFilter(), traits(1..60)))
         launchPastNotice().onActivity { activity ->
             activity.setContent {
                 AtlasTheme { CompendiumContent(filter, results, { change -> filter = change(filter) }, {}, {}, {}) }
@@ -61,7 +61,7 @@ class SearchFromDownTheListTest : AtlasBehaviorTest() {
         assertEquals("trait", filter.query)
         card("Trait 50").assertIsDisplayed()
 
-        results = SearchResults("trait", traits(1..40) + traits(50..60))
+        results = SearchResults(CompendiumFilter(query = "trait"), traits(1..40) + traits(50..60))
 
         card("Trait 1").assertIsDisplayed()
         search.assertIsFocused()
@@ -70,13 +70,13 @@ class SearchFromDownTheListTest : AtlasBehaviorTest() {
     // The same search with other cells, as when a card group opens.
     @Test
     fun theSameSearchKeepsThePlace() {
-        var results by mutableStateOf(SearchResults("", traits(1..60)))
+        var results by mutableStateOf(SearchResults(CompendiumFilter(), traits(1..60)))
         launchPastNotice().onActivity { activity ->
             activity.setContent { AtlasTheme { CompendiumContent(CompendiumFilter(), results, {}, {}, {}, {}) } }
         }
         scrollListTo(cardNamed("Trait 50"))
 
-        results = SearchResults("", traits(1..70))
+        results = SearchResults(CompendiumFilter(), traits(1..70))
 
         card("Trait 50").assertIsDisplayed()
     }

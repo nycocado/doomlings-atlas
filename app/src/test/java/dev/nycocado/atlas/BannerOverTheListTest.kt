@@ -184,7 +184,7 @@ class BannerOverTheListTest : UpdateBehaviorTest() {
     @Test
     fun theCardsMoveTogetherWithTheFiltersAfterAResultWithTheSameCards() {
         show(MANY)
-        results = traits(0..<MANY).copy(query = "Trait")
+        results = traits(0..<MANY).copy(filter = CompendiumFilter(query = "Trait"))
         compose.waitForIdle()
 
         assertMovesAtOnce { update = SampleUpdate }
@@ -291,7 +291,7 @@ class BannerOverTheListTest : UpdateBehaviorTest() {
 
     private fun traits(numbers: IntRange) =
         SearchResults(
-            "",
+            CompendiumFilter(),
             numbers
                 .map { CompendiumEntry.Single(FishCollector.copy(id = "trait-$it", name = "Trait $it")) }
                 .toGridCells(emptySet()),

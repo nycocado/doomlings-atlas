@@ -280,6 +280,8 @@ private val NameSize =
 @Composable
 fun AddPlayerToken(
     label: String,
+    // What TalkBack says: the label is short, to fit in large text.
+    description: String,
     // null for one that is leaving, which lets taps through.
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -291,7 +293,7 @@ fun AddPlayerToken(
             .width(size + Space.s4)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .clearAndSetSemantics {
-                contentDescription = label
+                contentDescription = description
                 role = Role.Button
                 if (onClick != null) onClick { onClick().let { true } }
             },
@@ -418,7 +420,7 @@ internal fun PlayerTokenPreview() =
                 onClick = {},
             )
             PlayerToken("Davi", "retired/gene-pools/gone", null, "Davi", onClick = {})
-            AddPlayerToken("Add player", {})
+            AddPlayerToken("Add player", "Add player", {})
         }
     }
 

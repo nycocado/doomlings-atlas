@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -47,6 +48,8 @@ fun UnofficialFooter(
                 color = theme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 textDecoration = TextDecoration.Underline,
+                // Balanced, or a language's last word is left alone on a second line.
+                lineBreak = LineBreak.Heading,
             ),
     )
 }

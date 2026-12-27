@@ -132,7 +132,7 @@ class PhoneBrowsingTest : AtlasBehaviorTest() {
             compose.onNode(it).assertIsSelected()
             compose.onNode(it).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
         }
-        text(R.string.no_results).assertIsDisplayed()
+        text(R.string.no_results_filters).assertIsDisplayed()
 
         compose.onNode(colorless).performClick()
 

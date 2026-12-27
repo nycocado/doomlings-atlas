@@ -51,6 +51,12 @@ import dev.nycocado.atlas.ui.theme.trait
 // Signed values use the typographic minus (docs/design.md).
 fun signed(points: Int) = if (points < 0) "\u2212${-points}" else "$points"
 
+// A card's text as drawn: the data writes a negative number with a hyphen. The hyphen of a range or a word stays. One
+// character for another, so a place in the text is the same in both.
+fun withMinusSigns(text: String) = text.replace(hyphenAsMinus, "\u2212")
+
+private val hyphenAsMinus = Regex("""(?<![\p{L}\p{N}])-(?=\p{N})""")
+
 // Android's Portuguese plural rule puts 0 in "one" ("0 ponto"); 0 is plural in every language, so it has its own string.
 fun Resources.pointsText(points: Int): String =
     if (points == 0) {

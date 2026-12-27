@@ -1,6 +1,7 @@
 package dev.nycocado.atlas.scoring
 
-import android.content.res.Resources
+import android.content.Context
+import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -11,22 +12,24 @@ import dev.nycocado.atlas.R
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.Date
 import kotlin.time.Clock
 import kotlin.time.Instant
 import java.time.Instant as JavaInstant
 
 // When a game started, in the device's zone and the interface language: the time alone for a game of today, the date
 // before it otherwise.
-private fun Resources.started(
+private fun Context.started(
     instant: Instant,
     now: Instant,
     today: Int,
     onDay: Int,
 ): String {
     val zone = ZoneId.systemDefault()
-    val locale = configuration.locales[0]
+    val locale = resources.configuration.locales[0]
     val started = JavaInstant.ofEpochMilli(instant.toEpochMilliseconds()).atZone(zone)
-    val time = started.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale))
+    // Android's, as java.time doesn't know the phone's 12 or 24-hour setting.
+    val time = DateFormat.getTimeFormat(this).format(Date(instant.toEpochMilliseconds()))
     return if (started.toLocalDate() ==
         JavaInstant.ofEpochMilli(now.toEpochMilliseconds()).atZone(zone).toLocalDate()
     ) {
@@ -49,14 +52,14 @@ internal fun nowOnResume(): Instant {
 
 // "today, 14:32", beside the summary's title.
 fun gameStarted(
-    resources: Resources,
+    context: Context,
     instant: Instant,
     now: Instant,
-) = resources.started(instant, now, R.string.started_today, R.string.started_on_day)
+) = context.started(instant, now, R.string.started_today, R.string.started_on_day)
 
 // "Today's game · 14:32", over the flow's title.
 fun gameEyebrow(
-    resources: Resources,
+    context: Context,
     instant: Instant,
     now: Instant,
-) = resources.started(instant, now, R.string.game_today, R.string.game_on_day)
+) = context.started(instant, now, R.string.game_today, R.string.game_on_day)

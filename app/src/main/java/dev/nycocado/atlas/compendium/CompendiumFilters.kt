@@ -38,7 +38,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,17 +80,9 @@ internal fun Filters(
     kinds: List<CardKind>,
     sets: List<CardSet>,
     onFilterChange: ((CompendiumFilter) -> CompendiumFilter) -> Unit,
+    onSetsClick: () -> Unit,
 ) {
     val theme = AtlasTheme.colors
-    var showSets by rememberSaveable { mutableStateOf(false) }
-    if (showSets) {
-        SetsSheet(
-            sets,
-            filter.sets,
-            onToggle = { id -> onFilterChange { it.copy(sets = if (id in it.sets) it.sets - id else it.sets + id) } },
-            onDismiss = { showSets = false },
-        )
-    }
     Column(Modifier.fillMaxWidth()) {
         // The controls center on wide screens; the title below stays in line with the first column of cards.
         Column(Modifier.widthIn(max = MaxWidth.content).align(Alignment.CenterHorizontally)) {
@@ -145,15 +136,15 @@ internal fun Filters(
             }
             // No set to offer while the cards load.
             if (sets.isNotEmpty()) {
-                SetsChip(filter.sets.size) { showSets = true }
+                SetsChip(filter.sets.size, onClick = onSetsClick)
             }
         }
     }
 }
 
-// The smallest a color's name shrinks to fit, fixed in dp: a 10sp minimum grows with the font scale, and at 200% long
-// names (Colorless, Vermelho) don't fit even at that minimum.
-private val minLabelSize: TextUnit
+// The smallest a color's name or the search's hint shrinks to fit, fixed in dp: a 10sp minimum grows with the font scale,
+// and at 200% long names (Colorless, Vermelho) don't fit even at that minimum.
+internal val minLabelSize: TextUnit
     @Composable get() = with(LocalDensity.current) { 10.dp.toSp() }
 
 @Composable
@@ -362,5 +353,7 @@ private fun FiltersSample(
     filter: CompendiumFilter,
     sets: List<CardSet> = emptyList(),
 ) = AtlasTheme {
-    Box(Modifier.background(AtlasTheme.colors.surface).padding(Space.s4)) { Filters(filter, CardKind.entries, sets) {} }
+    Box(Modifier.background(AtlasTheme.colors.surface).padding(Space.s4)) {
+        Filters(filter, CardKind.entries, sets, {}, {})
+    }
 }

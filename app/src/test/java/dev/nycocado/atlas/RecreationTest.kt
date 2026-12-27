@@ -61,7 +61,7 @@ class RecreationTest : AtlasBehaviorTest() {
         try {
             killAndRestore(scenario)
 
-            text(R.string.no_results).assertDoesNotExist()
+            text(R.string.no_results_traits).assertDoesNotExist()
             card("Altruistic").assertDoesNotExist()
         } finally {
             translationsHeld = null

@@ -34,6 +34,8 @@ val testPortuguese =
             ),
         "classic/traits/self-replicating" to
             CardText("Autocópia", listOf("Jogue 1 carta. Ignore a ação dela ({action}).", "Volte para a mão.")),
+        // Its name is the same in both languages, as in the shipped Portuguese.
+        "classic/traits/saliva" to CardText("Saliva", flavor = "Baba."),
         "classic/catastrophes/ice-age" to
             CardText("Era Glacial", listOf("Descarte cartas da mão.", "Menos pontos vermelhos.")),
         "classic/catastrophes/mass-extinction" to

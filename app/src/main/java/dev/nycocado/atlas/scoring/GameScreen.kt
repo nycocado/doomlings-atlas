@@ -56,6 +56,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -78,6 +79,7 @@ import dev.nycocado.atlas.ui.component.HeaderCollapse
 import dev.nycocado.atlas.ui.component.TitleHeader
 import dev.nycocado.atlas.ui.component.describedButton
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
+import dev.nycocado.atlas.ui.component.withMinusSigns
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
@@ -117,7 +119,7 @@ fun GameScreen(
     val game by viewModel.game.collectAsStateWithLifecycle()
     val cards by viewModel.cards.collectAsStateWithLifecycle()
     val library = cards.library
-    val resources = LocalResources.current
+    val context = LocalContext.current
     val now = nowOnResume()
     val current = game
     LeaveWithoutGame(current, onBack)
@@ -125,7 +127,7 @@ fun GameScreen(
         current?.step ?: GameStep.Match,
         viewModel::openStep,
         onBack,
-        current?.startedAt?.let { gameEyebrow(resources, it, now) },
+        current?.startedAt?.let { gameEyebrow(context, it, now) },
         current?.let {
             MatchState(
                 it.players.map { player ->
@@ -501,7 +503,12 @@ private fun SlotFace(catastrophe: NamedCatastrophe?) {
                         color = if (catastrophe == null) theme.onSurfaceVariant else theme.onSurface,
                     ),
             )
-            val text = if (catastrophe == null) stringResource(R.string.pick_catastrophe_hint) else catastrophe.effect
+            val text =
+                if (catastrophe == null) {
+                    stringResource(R.string.pick_catastrophe_hint)
+                } else {
+                    catastrophe.effect?.let(::withMinusSigns)
+                }
             if (text != null) {
                 BasicText(
                     text,
