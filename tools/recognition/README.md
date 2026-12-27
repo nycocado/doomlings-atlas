@@ -872,7 +872,7 @@ The weights of the combined score are the ones chosen in [Trained Recognition](#
 - **Against today's models:** the small trained model with the image alone and the trained detector get 7.6 points more [5.8, 9.6] than the small untrained one with `sam2` and all signals, and 5.8 more [4.2, 7.5] than the large one. On sets the model never saw, 6.8 [5.0, 8.8] and 5.0 [3.4, 6.7].
 - **The trained detector still helps a trained model:** with the small one and the image alone, 1.9 points [0.9, 3.0] more than `sam2`, and 2.1 [1.0, 3.1] on sets it never saw.
 - **Small or large, with the image alone:** no clear difference, +0.2 [-0.3, +0.8] for the small one and 0.0 [-0.9, +0.9] on sets they never saw.
-- **The other signals** change nothing for the small model on sets it saw. On sets it never saw they give 0.7 points [0.1, 1.4], 0.6 of them from the name.
+- **The other signals** change nothing for the small model on sets it saw. On sets it never saw they give 0.7 points [0.1, 1.4]. The name gives 0.6 of them [0.0, 1.1], which may be chance.
 - **Cards covered by another one,** 77 photos: 96.1% with the small trained model, the image alone and the trained detector, and 90.9% on sets it never saw.
 
 **How sure the app can be,** with the trained detector and the image alone. The points are chosen on the tuning half. Each cell is the share of the check half that opens directly (photos) / how many of them are wrong:
