@@ -20,7 +20,7 @@ None needs an emulator or device. All of them run on the JVM, but those of the p
 
 | To run                         | Command                                                     |
 | ------------------------------ | ----------------------------------------------------------- |
-| Before every push              | `./gradlew spotlessApply check validateDebugScreenshotTest` |
+| Everything, before a PR        | `./gradlew spotlessApply check validateDebugScreenshotTest` |
 | Unit, data, integration and UI | `./gradlew test` (`:app:testDebugUnitTest` for `app` only)  |
 | One UI test class              | `./gradlew :app:testDebugUnitTest --tests '*NoticeTest'`    |
 | Screenshot tests               | `./gradlew validateDebugScreenshotTest`                     |
@@ -35,6 +35,11 @@ On every PR, CI also runs what a change rarely breaks. Run it here when you touc
 - The commands of the pages, above: also for a change to their template, to `design/` or to the app's fonts, which they read.
 - On Windows and macOS, the commands of the pages: `pages.yml` runs their tests there, as part of the PR.
 - `uvx zizmor==1.31.1 .github/`: the audit of the workflows.
+
+Two build errors that aren't the change's fault:
+
+- **"Number of loaded files in snapshots differs":** delete `app/build/kspCaches` of that checkout.
+- **"Could not initialize class ksp.com.intellij.ide.plugins.PluginEnabler":** the Gradle daemon is broken, and other builds may be using it. Leave it running and start another by giving different arguments: `./gradlew -Dorg.gradle.jvmargs=-Xmx2049m <tasks>`.
 
 ## UI Tests on Robolectric
 
@@ -59,10 +64,10 @@ Robolectric is set up in `app`. The UI tests in `app/src/test` run the real app:
 
 - **Logic in `shared`** (cards, filter, rules, scoring): unit tests, written first. A scoring rule gets a test with a real pile and its expected score.
 - **Card data** (`cards.json`, enabled sets or types): the data tests pass; a new kind of mistake they can't catch gets a check in `CardDataIntegrityTest`.
-- **A component or screen:** a `@PreviewLightDark` preview, added to the screenshot tests, and the new images saved with `./gradlew updateDebugScreenshotTest` in the same PR. A screen, a sheet or a dialog also takes `@SmallWindowPreviews` there, which adds a small phone at 200% font scale in Portuguese and a phone on its side. Look at each new image: one that shows a problem still passes. A new kind of control, or one in a place that could cut its focus ring, also gets an image with the focus in `FocusScreenshots.kt`.
+- **A component or screen:** a `@PreviewLightDark` preview, added to the screenshot tests, and the new images saved with `./gradlew updateDebugScreenshotTest` in the same PR. A screen, a sheet or a dialog also takes `@SmallWindowPreviews` there, which adds a small phone at 200% font scale in Portuguese and a phone on its side. Look at each new image: one that shows a problem still passes. Judge a focus ring, a color or a position by the pixels of the image, not by what the semantics say. A screen is also tested with text at 200% in a window 320dp wide (see `LargeTextTest`), which finds what the 360dp of those previews hides. A new kind of control, or one in a place that could cut its focus ring, also gets an image with the focus in `FocusScreenshots.kt`.
 - **Behavior on screen** (navigation, back, state after the app is restored, the unofficial notice): a UI test on Robolectric.
 - **The commands of the pages** (`tools/pages`): unit tests, written first. For the template (`.claude/skills/pages/template`), which has no tests, captures of a page of each kind at 390, 720 and 1280 wide in both themes, all looked at.
-- **Motion and wide windows** the screenshots can't show: look at it on the headless emulator with the `verify-ui` skill, and describe what you saw in the PR.
+- **What the images and Robolectric can't show,** such as motion: look at it on an emulator, and describe what you saw in the PR. For a PR an agent wrote, the [screen check](agents/review.md#the-screen-check) does it.
 
 Test behavior through public interfaces, not implementation details, and take expected values from an independent source (the rulesheet, a card, a worked example), never from the code under test.
 

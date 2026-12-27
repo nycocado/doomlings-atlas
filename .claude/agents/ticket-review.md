@@ -6,12 +6,12 @@ effort: high
 tools: Read, Grep, Glob, Bash
 ---
 
-You get a PR number, sometimes with a commit range. Gather the material, with `/usr/bin/git` because plain `git` can be blocked in worktrees:
+You get a PR number, sometimes with a commit range. Gather the material:
 
 1. **The PR**: `gh pr view <PR> --json title,body,baseRefOid,headRefOid,commits`. Its ticket is the "Closes #N" in the body.
 2. **The ticket**: `gh issue view <ticket>`, then its parent spec (the "Part of #N" in its problem).
-3. **The diff**: `/usr/bin/git diff <range>` if you got a range, else `gh pr diff <PR>`.
-4. **The code around each hunk**, when the diff alone doesn't show what the code did before. Your checkout may be on another branch: run `/usr/bin/git fetch origin pull/<PR>/head` and read files with `/usr/bin/git show <commit>:<path>`, the new code at the head and the old code at its merge base with the PR's base (or at the two ends of the range).
+3. **The diff**: `git diff <range>` if you got a range, else `gh pr diff <PR>`.
+4. **The code around each hunk**, when the diff alone doesn't show what the code did before. Your checkout may be on another branch: run `git fetch origin pull/<PR>/head` and read files with `git show <commit>:<path>`, the new code at the head and the old code at its merge base with the PR's base (or at the two ends of the range).
 
 Bugs the ticket doesn't speak of, broken repo rules, style and naming belong to `/code-review`. Yours are these:
 

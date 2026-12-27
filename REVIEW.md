@@ -18,7 +18,12 @@ For each screen, state or rule the diff touches, act as a player and follow the 
 - **Accessibility:** what TalkBack announces and reaches, a focus ring that shows.
 - **Game rules:** limits, ties, repeated cards, zero and negative values, against [docs/rules](docs/rules/README.md).
 
-A problem from this list is a violation of this file, not a nit, even when it only affects layout or accessibility.
+## What Else to Check
+
+- **New tests:** each one fails without the change it covers. Follow it against the old code: a test that would have passed there proves nothing.
+- **Text:** what a changed document or comment says is true in the code.
+
+A problem from either list is a violation of this file, not a nit, even when it only affects layout or accessibility.
 
 ## Proof for Each Finding
 
