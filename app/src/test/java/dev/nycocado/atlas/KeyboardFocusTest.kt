@@ -18,8 +18,10 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyChild
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -48,16 +50,16 @@ import dev.nycocado.atlas.ui.theme.FocusRingReach
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-
-// The app with a real keyboard, a D-pad or switch access: buttons take the focus only there. Card names and group sizes come
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter.from
+
+// The app with a real keyboard, a D-pad or switch access: buttons take the focus only there. Card names and group sizes come
 // from assets/doomlings/classic/cards.json.
 @OptIn(ExperimentalTestApi::class)
 @HiltAndroidTest
@@ -346,8 +348,6 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
         assertRing(card("Adorable"))
     }
 
-    // Whole, with its ring, in what the list shows of itself.
-    private fun assertInSight(name: String) {
     // Robolectric leaves it to the window below also with another one over it.
     private fun ActivityScenario<MainActivity>.windowFocus(has: Boolean) {
         onActivity {
@@ -389,7 +389,14 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
         assertEquals(string(R.string.dock_cards), focused())
     }
 
-        val node = card(name).assertIsFocused().fetchSemanticsNode()
+    // Whole, with its ring, in what the list shows of itself.
+    private fun assertInSight(name: String) {
+        card(name).assertIsFocused()
+        assertShown(name)
+    }
+
+    private fun assertShown(name: String) {
+        val node = card(name).fetchSemanticsNode()
         val list =
             generateSequence(
                 node,
@@ -457,15 +464,136 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
 
     @Test
     @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun aCardOpenedByTouchLeavesTheListWhereItIs() {
-        InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+    fun aCardOpenedByTouchThatIsStillInSightLeavesTheListWhereItIs() {
+        touch()
         launchPastNotice()
         val place = placeInTheList("Adorable")
 
-        card("Bark").performClick()
+        card("Altruistic").performClick()
 
-        detailOf("Bark").assertIsDisplayed()
+        detailOf("Altruistic").assertIsDisplayed()
         assertEquals(place, placeInTheList("Adorable"), 1f)
+    }
+
+    private fun firstInTheList(): Pair<String, Float> =
+        compose
+            .onAllNodes(hasAnyAncestor(scrollingList) and hasClickAction())
+            .fetchSemanticsNodes()
+            .first { it.description.isNotEmpty() && it.boundsInRoot.height > 0 }
+            .run { description to positionInRoot.y }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun aCardOpenedByTouchDownTheListStaysInSightAndClosingItPutsTheListBack() = opensByTouchAndPutsTheListBack()
+
+    // Its five columns start their rows at cards that start none in the two it has beside the card.
+    @Test
+    @Config(qualifiers = "w1000dp-h800dp-xhdpi")
+    fun aCardOpenedByTouchPutsTheListBackAlsoInAnOddNumberOfColumns() = opensByTouchAndPutsTheListBack()
+
+    private fun opensByTouchAndPutsTheListBack() {
+        touch()
+        val scenario = launchPastNotice()
+        listOf("Bark", "Boredom", "Cold Blood", "Echolocation").forEach { name ->
+            scrollListTo(cardNamed(name))
+            val before = firstInTheList()
+
+            card(name).performClick()
+            detailOf(name).assertIsDisplayed()
+            assertShown(name)
+
+            pressBack(scenario)
+            detailOf(name).assertDoesNotExist()
+            assertEquals(name, before, firstInTheList())
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun theListScrolledBesideACardOpenedByTouchStaysWhereThePlayerLeavesItAsItCloses() {
+        touch()
+        val scenario = launchPastNotice()
+        scrollListTo(cardNamed("Cold Blood"))
+        card("Cold Blood").performClick()
+        compose
+            .onAllNodes(scrollingList)
+            .onFirst()
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 3_000f) }
+        compose.waitForIdle()
+        val (left, place) = firstInTheList()
+
+        compose.mainClock.advanceTimeBy(1_000)
+        assertEquals(left to place, firstInTheList())
+
+        pressBack(scenario)
+        compose.onNode(described(left)).assertIsDisplayed()
+    }
+
+    @Test
+    fun aCardOpenedByTouchOnAPhoneLeavesTheListWhereItIs() {
+        touch()
+        val scenario = launchPastNotice()
+        scrollListTo(cardNamed("Cold Blood"))
+        val before = firstInTheList()
+        card("Cold Blood").performClick()
+
+        pressBack(scenario)
+
+        assertEquals(before, firstInTheList())
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun theLeftArrowGoesFromTheOpenCardToTheOneOfTheList() {
+        launchPastNotice()
+        openWithTheKeyboard("Boredom")
+
+        listOf(button(R.string.back), text(R.string.unofficial_notice)).forEach {
+            it.requestFocus()
+            press(Key.DirectionLeft)
+            assertInSight("Boredom")
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun theLeftArrowGoesFromACardOpenedByTouchToTheOneOfTheList() {
+        touch()
+        val scenario = launchPastNotice()
+        card("Boredom").performClick()
+        scenario.onActivity { it.window.decorView.requestFocusFromTouch() }
+
+        text(R.string.unofficial_notice).requestFocus()
+        press(Key.DirectionLeft)
+
+        assertInSight("Boredom")
+    }
+
+    // Only the list: a filter took the card out of it.
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun theLeftArrowGoesToTheListAlsoWithoutTheOpenCardInIt() {
+        launchPastNotice()
+        openWithTheKeyboard("Adorable")
+        text(R.string.kind_ages).performClick()
+        text(R.string.unofficial_notice).requestFocus()
+
+        press(Key.DirectionLeft)
+
+        assertTrue(
+            "at ${focused()}",
+            focusedNode().run { generateSequence(this) { it.parent } }.any {
+                SemanticsProperties.VerticalScrollAxisRange in
+                    it.config
+            },
+        )
+        assertTrue(
+            "still at the card",
+            focusedNode().positionInRoot.x < compose
+                .onRoot()
+                .fetchSemanticsNode()
+                .size.width / 2,
+        )
     }
 
     @Test
@@ -735,7 +863,7 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
         launch()
 
         scrollsWithTheKeyboard(
-            scrollingList and hasAnyDescendant(hasText(string(R.string.unofficial_explanation))),
+            scrollingList and hasAnyDescendant(hasText(string(R.string.unofficial_notice))),
             above = string(R.string.got_it),
         )
     }

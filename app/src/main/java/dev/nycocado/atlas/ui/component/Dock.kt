@@ -6,6 +6,7 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,8 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.Layout
@@ -143,7 +146,14 @@ fun Dock(
             if (fit != null) {
                 Modifier.padding(vertical = fit.padding)
             } else {
-                Modifier.fillMaxWidth().padding(horizontal = Space.s2)
+                // Past the last item the arrow would go up to whatever is at the right of the header.
+                Modifier
+                    .focusProperties {
+                        onExit =
+                            { if (requestedFocusDirection == FocusDirection.Right) cancelFocusChange() }
+                    }.focusGroup()
+                    .fillMaxWidth()
+                    .padding(horizontal = Space.s2)
             },
         ) {
             shown.forEach { (destination, onClick) ->

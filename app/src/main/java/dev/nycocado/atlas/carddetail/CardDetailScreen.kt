@@ -17,6 +17,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -57,6 +58,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -126,6 +130,7 @@ import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.Stroke
 import dev.nycocado.atlas.ui.theme.focusInView
 import dev.nycocado.atlas.ui.theme.inkOver
+import dev.nycocado.atlas.ui.theme.screenStays
 import dev.nycocado.atlas.ui.theme.sticker
 import dev.nycocado.atlas.ui.theme.trait
 import dev.nycocado.atlas.ui.theme.traitPaint
@@ -146,6 +151,8 @@ fun CardDetailScreen(
     onBack: () -> Unit,
     onAboutClick: () -> Unit,
     onCardClick: (String) -> Unit,
+    // What the left arrow goes to.
+    atLeft: FocusRequester? = null,
 ) {
     // A new angle each time the card opens, kept while it stays open, rotation included. Never within 1.5° of
     // straight, where the card stops looking like it lies on the table. The scroll starts at the top the same way. Both
@@ -183,6 +190,8 @@ fun CardDetailScreen(
             onLanguageChange = onLanguageChange,
             library = library,
             onCardClick = onCardClick,
+            stays = screenStays(),
+            atLeft = atLeft,
         )
     }
 }
@@ -190,8 +199,6 @@ fun CardDetailScreen(
 @Composable
 fun CardDetailContent(
     card: Card,
-            stays = screenStays(),
-            atLeft = atLeft,
     tilt: Float,
     onBack: () -> Unit,
     onAboutClick: () -> Unit,
@@ -204,6 +211,9 @@ fun CardDetailContent(
     onCardClick: (String) -> Unit = {},
     initialStoryExpanded: Boolean = false,
     scroll: ScrollState = rememberScrollState(),
+    // Not on its way out, as when the back gesture shows the screen below.
+    stays: Boolean = true,
+    atLeft: FocusRequester? = null,
 ) {
     val theme = AtlasTheme.colors
     val face = translations.face(card, language)
@@ -211,9 +221,6 @@ fun CardDetailContent(
     val colored = face.colors.isNotEmpty()
     val fills = if (colored) face.colors.map { theme.trait(it).fill } else listOf(theme.surfaceSunk)
     val dots = if (colored) theme.inkOver(face.colors) else theme.outlineSoft
-    // Not on its way out, as when the back gesture shows the screen below.
-    stays: Boolean = true,
-    atLeft: FocusRequester? = null,
     // Status bar icons take the color the design puts on the panel, then on the page once the panel has scrolled past.
     val onPanel = if (colored) dots else theme.onSurface
     val panelHeight = with(LocalDensity.current) { PanelHeight.roundToPx() }
@@ -229,7 +236,7 @@ fun CardDetailContent(
                 .heightIn(min = maxHeight),
         ) {
             Box {
-                Panel(card.image, tilt, fills, dots, onBack)
+                Panel(card.image, tilt, fills, dots, onBack, atLeft)
                 face.faceValue?.let {
                     PointsBadge(it, Modifier.align(Alignment.BottomEnd).clearOfSides().offset(x = (-64).dp, y = 30.dp))
                 }
@@ -372,6 +379,7 @@ private fun Panel(
     fills: List<Color>,
     dots: Color,
     onBack: () -> Unit,
+    atLeft: FocusRequester?,
 ) {
     val theme = AtlasTheme.colors
     Box(
@@ -446,7 +454,19 @@ private fun Panel(
                     ).clip(Radius.cardLg),
         )
         // After the card, so a card picked up and dragged passes under it.
-        RoundButton(R.drawable.ic_back, R.string.back, onBack, Modifier.padding(start = Space.s4, top = Space.s5))
+        Box(
+            Modifier
+                .padding(start = Space.s4, top = Space.s5)
+                // Everything in the card is at the right of this button, so the left arrow would stop here first.
+                .focusProperties {
+                    onEnter = {
+                        val direction = requestedFocusDirection
+                        if (direction == FocusDirection.Left) atLeft?.requestFocus(direction)
+                    }
+                }.focusGroup(),
+        ) {
+            RoundButton(R.drawable.ic_back, R.string.back, onBack)
+        }
     }
 }
 
