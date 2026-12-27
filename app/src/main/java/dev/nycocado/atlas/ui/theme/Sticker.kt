@@ -26,20 +26,30 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.drawscope.Stroke as StrokeStyle
 
+// A sticker's shadow, for what isn't one: offset down and to the right, never blurred.
+fun Modifier.hardShadow(
+    shape: Shape,
+    color: Color,
+    shadow: Dp,
+): Modifier =
+    drawBehind {
+        if (shadow > 0.dp) {
+            translate(shadow.toPx(), shadow.toPx()) {
+                drawOutline(shape.createOutline(size, layoutDirection, this), color)
+            }
+        }
+    }
+
 fun Modifier.sticker(
     shape: Shape,
     fill: Color,
     outline: Color,
     stroke: Dp = Stroke.sticker,
     shadow: Dp = 0.dp,
+    shadowColor: Color = outline,
 ): Modifier =
-    drawBehind {
-        if (shadow > 0.dp) {
-            translate(shadow.toPx(), shadow.toPx()) {
-                drawOutline(shape.createOutline(size, layoutDirection, this), outline)
-            }
-        }
-    }.background(fill, shape)
+    hardShadow(shape, shadowColor, shadow)
+        .background(fill, shape)
         .border(stroke, outline, shape)
         // The fill and any clipped content (card images) are antialiased at the same edge as the border, which lets a
         // light seam show between the sticker and its shadow. A thin stroke centered on that edge covers it.

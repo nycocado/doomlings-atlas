@@ -6,7 +6,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -140,7 +139,7 @@ class RecreationTest : AtlasBehaviorTest() {
         button(R.string.dock_score).performClick()
         button(R.string.new_game).performClick()
         compose
-            .onNode(hasContentDescription(context.getString(R.string.catastrophe_slot, 1), substring = true))
+            .onNode(described(context.getString(R.string.catastrophe_slot, 1), substring = true))
             .performScrollTo()
             .performClick()
         val title = context.getString(R.string.nth_catastrophe, string(R.string.ordinal_1))

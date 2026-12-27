@@ -3,7 +3,6 @@ package dev.nycocado.atlas.carddetail
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,6 +28,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -37,6 +39,7 @@ import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.Shader
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -50,12 +53,11 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import dev.nycocado.atlas.R
@@ -78,10 +80,13 @@ import dev.nycocado.atlas.card.TraitIcon
 import dev.nycocado.atlas.card.Trinket
 import dev.nycocado.atlas.card.face
 import dev.nycocado.atlas.ui.component.signed
+import dev.nycocado.atlas.ui.component.style
+import dev.nycocado.atlas.ui.component.tagged
 import dev.nycocado.atlas.ui.component.withMinusSigns
 import dev.nycocado.atlas.ui.theme.AtlasColors
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Sizes
@@ -224,7 +229,7 @@ private fun StoryToggle(
     Box(
         Modifier
             .heightIn(min = Sizes.touchTarget)
-            .clickable(role = Role.Button, onClick = onToggle)
+            .clickable(null, FocusRing.AroundText, role = Role.Button, onClick = onToggle)
             .semantics { stateDescription = state },
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -359,60 +364,66 @@ private fun EffectText(
     // Kept across recompositions, so an unchanged text stays equal and isn't laid out again.
     val brushes = remember(parts, theme) { parts.map { (it as? TextPart.Words)?.ink?.let(theme::brush) } }
     val gradients = mutableListOf<Pair<IntRange, GradientBrush>>()
-    val arrows = mutableMapOf<String, Color>()
+    val citations = mutableListOf<Citation>()
+    var laidOut by remember { mutableStateOf<TextLayoutResult?>(null) }
     val text =
         buildAnnotatedString {
-            withStyle(SpanStyle(localeList = LocaleList(language.code))) {
-                parts.forEachIndexed { i, part ->
-                    val partStart = length
-                    when (part) {
-                        is TextPart.Words -> {
-                            val start = length
-                            val words = withMinusSigns(part.text)
-                            val cited = mutableListOf<IntRange>()
-                            var at = 0
-                            for ((range, citedCard) in library.citations(card, part.text)) {
-                                append(words.substring(at, range.first))
-                                val from = length
-                                // No-break spaces keep the name on one line, in the displayed text only.
-                                append(words.substring(range).replace(' ', '\u00A0'))
-                                // A word joiner keeps the arrow beside the name: an invisible format character, with
-                                // nothing for TalkBack to say. It must be text of its own, as a line can still break
-                                // before an inline content whose alternate text is the joiner.
-                                append('\u2060')
-                                appendInlineContent(ARROW + citedCard.id, "\u2060")
-                                val nameAndArrow = from until length
-                                cited += nameAndArrow
-                                val ink = citedInk(citedCard, theme)
-                                arrows[ARROW + citedCard.id] = ink
-                                addLink(
-                                    LinkAnnotation.Clickable(
-                                        citedCard.id,
-                                        TextLinkStyles(SpanStyle(color = ink)),
-                                    ) { onCardClick(citedCard.id) },
-                                    nameAndArrow.first,
-                                    nameAndArrow.last + 1,
-                                )
-                                at = range.last + 1
-                            }
-                            append(words.substring(at))
-                            brushes[i]?.let { brush ->
-                                val span = start until length
-                                val style = SpanStyle(brush = brush)
-                                if (brush is GradientBrush) gradients += span to brush
-                                // A cited name keeps its citation style, which an ink drawn over it would hide.
-                                span.without(cited).forEach { addStyle(style, it.first, it.last + 1) }
-                            }
+            parts.forEachIndexed { i, part ->
+                val partStart = length
+                when (part) {
+                    is TextPart.Words -> {
+                        val start = length
+                        val words = withMinusSigns(part.text)
+                        val cited = mutableListOf<IntRange>()
+                        var at = 0
+                        for ((range, citedCard) in library.citations(card, part.text)) {
+                            append(words.substring(at, range.first))
+                            val from = length
+                            // No-break spaces keep the name on one line, in the displayed text only.
+                            append(words.substring(range).replace(' ', '\u00A0'))
+                            // A word joiner keeps the arrow beside the name: an invisible format character, with
+                            // nothing for TalkBack to say. It must be text of its own, as a line can still break
+                            // before an inline content whose alternate text is the joiner.
+                            append('\u2060')
+                            appendInlineContent(ARROW + from, "\u2060")
+                            val nameAndArrow = from until length
+                            cited += nameAndArrow
+                            val ink = citedInk(citedCard, theme)
+                            citations += Citation(nameAndArrow, ink, part.style.fontSize)
+                            addLink(
+                                LinkAnnotation.Clickable(
+                                    citedCard.id,
+                                    TextLinkStyles(
+                                        SpanStyle(color = ink),
+                                        focusedStyle = SpanStyle(color = theme.surfaceSticker),
+                                    ),
+                                ) { onCardClick(citedCard.id) },
+                                nameAndArrow.first,
+                                nameAndArrow.last + 1,
+                            )
+                            at = range.last + 1
                         }
-
-                        // The name is the inline content's alternate text, which TalkBack reads in its place.
-                        is TextPart.Icon -> {
-                            appendInlineContent(part.token.code, titles.getValue(part.token))
+                        append(words.substring(at))
+                        brushes[i]?.let { brush ->
+                            val span = start until length
+                            val style = SpanStyle(brush = brush)
+                            if (brush is GradientBrush) gradients += span to brush
+                            // A cited name keeps its citation style, which an ink drawn over it would hide.
+                            span.without(cited).forEach { addStyle(style, it.first, it.last + 1) }
                         }
                     }
-                    if (part.small) addStyle(SpanStyle(fontSize = AtlasTypography.bodyMd.fontSize), partStart, length)
+
+                    // The name is the inline content's alternate text, which TalkBack reads in its place.
+                    is TextPart.Icon -> {
+                        appendInlineContent(part.token.code, titles.getValue(part.token))
+                    }
                 }
+                if (part.small) addStyle(SpanStyle(fontSize = part.style.fontSize), partStart, length)
             }
+            // Each place in the text has one language, and a cited name is the printed one in a translation too.
+            val names = citations.map { it.span }
+            names.forEach { addStyle(CardLanguage.English.style, it.first, it.last + 1) }
+            (0 until length).without(names).forEach { addStyle(language.style, it.first, it.last + 1) }
         }
     val inline =
         tokens.associate { token ->
@@ -421,20 +432,34 @@ private fun EffectText(
                     Symbol(token.symbol, Modifier.fillMaxSize(), actionColors)
                 }
         } +
-            arrows.mapValues { (_, color) ->
-                InlineTextContent(Placeholder(0.8.em, 0.8.em, PlaceholderVerticalAlign.Center)) {
-                    Image(
-                        painterResource(R.drawable.ic_arrow_outward),
-                        null,
-                        Modifier.fillMaxSize(),
-                        colorFilter = ColorFilter.tint(color),
-                    )
-                }
+            citations.associate { cited ->
+                ARROW + cited.span.first to
+                    InlineTextContent(Placeholder(0.8.em, 0.8.em, PlaceholderVerticalAlign.Center)) {
+                        val arrow = painterResource(R.drawable.ic_arrow_outward)
+                        Spacer(
+                            Modifier.fillMaxSize().drawBehind {
+                                val color = if (cited.isFocusedIn(laidOut, theme)) theme.surfaceSticker else cited.ink
+                                with(arrow) { draw(size, colorFilter = ColorFilter.tint(color)) }
+                            },
+                        )
+                    }
             }
     BasicText(
         text,
+        Modifier.drawBehind {
+            laidOut?.let { layout ->
+                citations
+                    .filter {
+                        it.isFocusedIn(
+                            layout,
+                            theme,
+                        )
+                    }.forEach { drawFocused(it, layout, theme.surfaceSticker) }
+            }
+        },
         style = AtlasTypography.bodyLg.copy(color = theme.onSurface),
         onTextLayout = { layout ->
+            laidOut = layout
             gradients.forEach { (span, brush) ->
                 brush.extent =
                     span.minOf { layout.getBoundingBox(it).left }..span.maxOf { layout.getBoundingBox(it).right }
@@ -443,6 +468,63 @@ private fun EffectText(
         inlineContent = inline,
     )
 }
+
+private class Citation(
+    // Of the name and its arrow in the text.
+    val span: IntRange,
+    val ink: Color,
+    val fontSize: TextUnit,
+)
+
+private val TextPart.style get() = if (small) AtlasTypography.bodyMd else AtlasTypography.bodyLg
+
+// A link keeps its focus to itself: all that shows it is the style it then gives its text.
+private fun Citation.isFocusedIn(
+    layout: TextLayoutResult?,
+    theme: AtlasColors,
+) = layout != null &&
+    layout.layoutInput.text.spanStyles
+        .any { it.start == span.first && it.item.color == theme.surfaceSticker }
+
+// Nothing goes around a link, which Compose cuts to its text: with the focus, the name and its arrow turn to the color of the
+// bubble on one shape in their ink. Behind the text, as a span's own background would stop at the arrow.
+private fun DrawScope.drawFocused(
+    cited: Citation,
+    layout: TextLayoutResult,
+    onInk: Color,
+) {
+    val name = cited.span.first..cited.span.last - ARROW_LENGTH
+    val more = 2.dp.toPx()
+    // The text in large print can break even a name in two.
+    for (line in layout.getLineForOffset(cited.span.first)..layout.getLineForOffset(cited.span.last)) {
+        val here = cited.span.filter { layout.getLineForOffset(it) == line }.map(layout::getBoundingBox)
+        val left = here.minOf { it.left } - more
+        val baseline = layout.getLineBaseline(line)
+        val top = baseline - (cited.fontSize * FONT_ASCENT).toPx() - more
+        val bottom = baseline + (cited.fontSize * FONT_DESCENT).toPx() + more
+        drawRoundRect(
+            cited.ink,
+            Offset(left, top),
+            Size(here.maxOf { it.right } - left, bottom - top),
+            CornerRadius(4.dp.toPx()),
+        )
+        val letters = name.filter { layout.getLineForOffset(it) == line }.map(layout::getBoundingBox)
+        if (letters.isEmpty()) continue
+        val start = letters.minOf { it.left }
+        drawRect(
+            onInk,
+            Offset(start, baseline + 3.dp.toPx()),
+            Size(letters.maxOf { it.right } - start, 2.dp.toPx()),
+        )
+    }
+}
+
+// The body font's own metrics, in em, as the line's height has more than the letters.
+private const val FONT_ASCENT = 0.984f
+private const val FONT_DESCENT = 0.316f
+
+// The word joiner and the arrow's place.
+private const val ARROW_LENGTH = 2
 
 // Its own inline content ids, apart from the tokens' codes.
 private const val ARROW = "arrow:"

@@ -28,7 +28,6 @@ data class AtlasColors(
     val primary: Color,
     val onPrimary: Color,
     val error: Color,
-    val focusRing: Color,
     val yellowInk: Color,
     // The wonder ink's stops: orange, teal, blue.
     val wonderInk: List<Color>,
@@ -84,7 +83,6 @@ internal val DayColors =
         primary = Color(0xFF23173B),
         onPrimary = Color(0xFFFFF4E8),
         error = Color(0xFFB3261E),
-        focusRing = Color(0xFF23173B),
         yellowInk = Color(0xFF8A6100),
         wonderInk = listOf(Color(0xFF9A5D04), Color(0xFF0D6D61), Color(0xFF046476)),
         traitBlue = TraitColors(Color(0xFF0192D0), Color(0xFF23173B), Color(0xFF00658F), Color(0xFFDCF1FB)),
@@ -112,7 +110,6 @@ internal val GameNightColors =
         primary = Color(0xFFF7C443),
         onPrimary = Color(0xFF23173B),
         error = Color(0xFFFFB4AB),
-        focusRing = Color(0xFFF7C443),
         yellowInk = Color(0xFFF7C443),
         wonderInk = listOf(Color(0xFFFAA325), Color(0xFF16B5A1), Color(0xFF07A7C4)),
         traitBlue = TraitColors(Color(0xFF0192D0), Color(0xFF23173B), Color(0xFF7FCDF5), Color(0xFF0D3447)),

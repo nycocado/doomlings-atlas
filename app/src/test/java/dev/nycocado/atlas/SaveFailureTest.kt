@@ -88,7 +88,7 @@ class SaveFailureTest : ScoreBehaviorTest() {
 
         pickCatastrophe(1, "Ice Age")
 
-        slot(1).assertContentDescriptionContains("Ice Age")
+        slot(1).assertDescriptionContains("Ice Age")
         message.assertIsDisplayed()
     }
 

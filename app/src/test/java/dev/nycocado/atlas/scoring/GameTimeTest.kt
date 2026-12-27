@@ -36,7 +36,7 @@ class GameTimeTest {
         val now = at("2026-11-29T21:05:00")
 
         assertEquals("hoje, 14:32", gameStarted(context, started, now))
-        assertEquals("Partida de hoje · 14:32", gameEyebrow(context, started, now))
+        assertEquals("Partida de hoje\u00A0· 14:32", gameEyebrow(context, started, now))
     }
 
     @Test
@@ -44,7 +44,7 @@ class GameTimeTest {
         val now = at("2026-11-30T09:00:00")
 
         assertEquals("29/11/2026, 14:32", gameStarted(context, started, now))
-        assertEquals("Partida de 29/11/2026 · 14:32", gameEyebrow(context, started, now))
+        assertEquals("Partida de 29/11/2026\u00A0· 14:32", gameEyebrow(context, started, now))
     }
 
     @Test
@@ -54,14 +54,15 @@ class GameTimeTest {
 
         Settings.System.putString(context.contentResolver, Settings.System.TIME_12_24, "24")
         assertEquals("today, 14:32", gameStarted(context, started, started))
-        assertEquals("Game from 11/29/26 · 14:32", gameEyebrow(context, started, now))
+        assertEquals("Game from 11/29/26\u00A0· 14:32", gameEyebrow(context, started, now))
 
         Settings.System.putString(context.contentResolver, Settings.System.TIME_12_24, "12")
-        assertEquals("today, 2:32 PM", gameStarted(context, started, started))
+        assertEquals("today, 2:32\u00A0PM", gameStarted(context, started, started))
     }
 
-    // Android's space before AM and PM: a narrow one in its newer data, but for the English of the United States.
-    private val space = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) "\u202F" else " "
+    // Before AM and PM, one that keeps them on the line of the time: in its newer data Android has a narrow one of its own,
+    // but for the English of the United States.
+    private val space = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) "\u202F" else "\u00A0"
 
     private fun assertClock(
         with12Hours: String,
@@ -76,7 +77,7 @@ class GameTimeTest {
 
     @Test
     @Config(sdk = [26, 36], qualifiers = "en-rUS")
-    fun anEnglishPhonesClock() = assertClock("today, 2:32 PM", "today, 14:32")
+    fun anEnglishPhonesClock() = assertClock("today, 2:32\u00A0PM", "today, 14:32")
 
     @Test
     @Config(sdk = [26, 36], qualifiers = "en-rGB")

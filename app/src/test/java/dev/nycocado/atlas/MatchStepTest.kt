@@ -2,6 +2,7 @@ package dev.nycocado.atlas
 
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
@@ -28,11 +29,9 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -65,6 +64,8 @@ import dev.nycocado.atlas.scoring.SixPlayers
 import dev.nycocado.atlas.scoring.SlotChip
 import dev.nycocado.atlas.scoring.sampleGenePool
 import dev.nycocado.atlas.ui.component.TokenName
+import dev.nycocado.atlas.ui.component.roomForNames
+import dev.nycocado.atlas.ui.component.sharedNameSize
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.PlayerCard
 import org.junit.After
@@ -107,7 +108,7 @@ class MatchStepTest : ScoreBehaviorTest() {
         button: String,
         acted: () -> Int,
     ) {
-        val node = compose.onNode(hasText(button) or hasContentDescription(button))
+        val node = compose.onNode(hasText(button) or described(button))
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
         // As two presses of Enter: a finger can't reach the button while the sheet moves.
@@ -314,13 +315,13 @@ class MatchStepTest : ScoreBehaviorTest() {
 
         val taken = context.getString(R.string.catastrophe_taken, "Grey Goo", string(R.string.ordinal_2))
         compose
-            .onNodeWithContentDescription(taken)
+            .onNode(described(taken))
             .performScrollTo()
             .assertIsEnabled()
             .performClick()
 
-        slot(1).assertContentDescriptionContains("Grey Goo")
-        slot(2).assertContentDescriptionContains("Ice Age")
+        slot(1).assertDescriptionContains("Grey Goo")
+        slot(2).assertDescriptionContains("Ice Age")
     }
 
     private val SemanticsNodeInteraction.tapLabel get() = fetchSemanticsNode().config[SemanticsActions.OnClick].label
@@ -336,7 +337,7 @@ class MatchStepTest : ScoreBehaviorTest() {
         fun openAtTheTakenCard(slot: Int): SemanticsNodeInteraction {
             openPicker(slot)
             compose.onNode(hasSetTextAction()).performTextInput("Grey Goo")
-            return compose.onNodeWithContentDescription(taken).assertIsDisplayed()
+            return compose.onNode(described(taken)).assertIsDisplayed()
         }
 
         val swapped = openAtTheTakenCard(1)
@@ -351,7 +352,7 @@ class MatchStepTest : ScoreBehaviorTest() {
         openPicker(3)
         compose.onNode(hasSetTextAction()).performTextInput("Grey Goo")
         val inTheFirst = context.getString(R.string.catastrophe_taken, "Grey Goo", string(R.string.ordinal_1))
-        assertEquals(string(R.string.move_catastrophe), compose.onNodeWithContentDescription(inTheFirst).tapLabel)
+        assertEquals(string(R.string.move_catastrophe), compose.onNode(described(inTheFirst)).tapLabel)
     }
 
     private fun chipAt(
@@ -453,9 +454,9 @@ class MatchStepTest : ScoreBehaviorTest() {
 
         fun nth(n: Int) = context.getString(R.string.catastrophe_slot, n)
         token("Ana").assertDescribedAs("Ana", string(R.string.gene_pool_blue))
-        slot(1).assertDescribedAs(nth(1), "Ice Age")
-        slot(2).assertDescribedAs(nth(2), missing)
-        slot(3).assertDescribedAs(nth(3), string(R.string.worlds_end), missing)
+        slot(1).assertTextEquals(listOf(nth(1), "Ice Age").joinToString(", "))
+        slot(2).assertTextEquals(listOf(nth(2), missing).joinToString(", "))
+        slot(3).assertTextEquals(listOf(nth(3), string(R.string.worlds_end), missing).joinToString(", "))
     }
 
     @Test
@@ -482,7 +483,7 @@ class MatchStepTest : ScoreBehaviorTest() {
             it.setContent {
                 AtlasTheme {
                     val match = MatchState(players, listOf(null, null, null), emptyList(), emptyList())
-                    GameContent(GameStep.Match, {}, {}, null, match, NoActions, message = { c, _ -> covered = c })
+                    GameContent(GameStep.Match, {}, {}, null, match, NoActions, message = { c, _, _ -> covered = c })
                 }
             }
         }
@@ -529,6 +530,88 @@ class MatchStepTest : ScoreBehaviorTest() {
         assertFalse(layout.cut)
         assertEquals(2, layout.lineCount)
         assertTrue(layout.line > normalLine)
+    }
+
+    // At 200%, side by side as in the summary on a phone 360dp wide, with 8dp or 4dp between two.
+    private fun drawTogether(names: () -> List<String>) =
+        launchPastNotice().onActivity {
+            it.setContent {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
+                    AtlasTheme {
+                        val rooms = with(LocalDensity.current) { listOf(64.dp.roundToPx(), 68.dp.roundToPx()) }
+                        val room = roomForNames(names(), rooms)
+                        val size = sharedNameSize(names(), room)
+                        Column(Modifier.width(with(LocalDensity.current) { room.toDp() })) {
+                            names().forEach { name -> TokenName(name, AtlasTheme.colors.onSurface, size = size) }
+                        }
+                    }
+                }
+            }
+        }
+
+    private fun layoutOf(name: String): TextLayoutResult {
+        val layouts = mutableListOf<TextLayoutResult>()
+        // What breaks a name after its hyphen is part of its text.
+        compose
+            .onNodeWithText(name.replace("-", "-\u200B"))
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        return layouts.single()
+    }
+
+    // Tells the size drawn, on any number of lines.
+    private val TextLayoutResult.ascent get() = getLineBaseline(0) - getLineTop(0)
+
+    @Test
+    fun namesSideBySideInLargeTextShareTheSizeOfTheLongest() {
+        val names = listOf("Ana", "Fernanda", "Maria Clara", "Jean-Pierre")
+        drawTogether { names }
+
+        val layouts = names.map(::layoutOf)
+        assertEquals(1, layouts.map { it.ascent }.distinct().size)
+        assertTrue(layouts.none { it.cut })
+    }
+
+    @Test
+    fun aNameThatFitsOnlyWithLessRoomBetweenNamesIsNotCut() {
+        var names by mutableStateOf(listOf("Ana"))
+        drawTogether { names }
+
+        val cut =
+            listOf("José Carlos Silva", "Luis Miguel Santos", "Maria Clara Souza").filter {
+                names = listOf("Ana", it)
+                compose.waitForIdle()
+                layoutOf(it).cut
+            }
+
+        assertEquals(emptyList<String>(), cut)
+    }
+
+    @Test
+    fun aNameCutAtAnySizeLeavesTheOthersTheirs() {
+        val tooLong = "Maximilianenrique".repeat(4)
+        var names by mutableStateOf(listOf("Bia", "Fernanda"))
+        drawTogether { names }
+        val before = layoutOf("Bia").run { ascent to size.width }
+
+        names = listOf("Bia", "Fernanda", tooLong)
+        compose.waitForIdle()
+
+        assertTrue(layoutOf(tooLong).cut)
+        assertEquals(before, layoutOf("Bia").run { ascent to size.width })
+    }
+
+    @Test
+    fun aNameTakesTheNewSizeAsTheOthersChange() {
+        var names by mutableStateOf(listOf("Ana", "Fernanda"))
+        drawTogether { names }
+        val small = layoutOf("Ana").ascent
+
+        names = listOf("Ana", "Bia")
+        compose.waitForIdle()
+
+        assertTrue(layoutOf("Ana").ascent > small)
+        assertEquals(layoutOf("Bia").ascent, layoutOf("Ana").ascent)
     }
 
     @Test

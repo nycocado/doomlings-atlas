@@ -3,7 +3,6 @@ package dev.nycocado.atlas
 import androidx.activity.compose.setContent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
@@ -29,7 +28,7 @@ class MinusTest : AtlasBehaviorTest() {
         launchPastNotice()
         text(R.string.kind_catastrophes).performClick()
         compose.onNode(hasSetTextAction()).performTextInput("-1 for every red trait")
-        compose.onNode(hasContentDescription("Ice Age")).performClick()
+        compose.onNode(described("Ice Age")).performClick()
 
         compose.onNodeWithText("\u22121 for every red trait in your trait pile.").assertIsDisplayed()
     }

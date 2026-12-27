@@ -1,5 +1,7 @@
 package dev.nycocado.atlas.compendium
 
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.nycocado.atlas.ui.theme.Space
 
@@ -10,7 +12,18 @@ internal val CardMargin = 8.dp
 // The grid's side padding, where the first cell starts: the cards sit at the screen margin.
 internal val GridSidePadding = Space.s5 - CardMargin
 
-internal val CellMinWidth = 150.dp
+private val CellMinWidth = 150.dp
+
+// As many as fit, and never one alone: a card as wide as a narrow window would be taller than it.
+internal object CardColumns : GridCells {
+    override fun Density.calculateCrossAxisCellSizes(
+        availableSize: Int,
+        spacing: Int,
+    ): List<Int> {
+        val fit = (availableSize + spacing) / (CellMinWidth.roundToPx() + spacing)
+        return with(GridCells.Fixed(fit.coerceAtLeast(2))) { calculateCrossAxisCellSizes(availableSize, spacing) }
+    }
+}
 
 // Between two cells; the cards' own margins add the rest of the 18dp across and 22dp down.
 internal val CellGapAcross = 18.dp - CardMargin * 2

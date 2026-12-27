@@ -7,12 +7,14 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -22,15 +24,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
@@ -38,11 +45,13 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.nycocado.atlas.R
+import dev.nycocado.atlas.card.CardName
 import dev.nycocado.atlas.card.GenePool
 import dev.nycocado.atlas.ui.component.describedButton
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.CardSmRadius
+import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.PlayerCard
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
@@ -50,12 +59,14 @@ import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.Stroke
 import dev.nycocado.atlas.ui.theme.pressSink
 import dev.nycocado.atlas.ui.theme.sinkingSticker
+import dev.nycocado.atlas.ui.theme.sticker
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 // A catastrophe as the game shows it: its name and first effect in the card language.
 data class NamedCatastrophe(
     val id: String,
-    val name: String,
+    val name: CardName,
     val image: String,
     val effect: String? = null,
 )
@@ -75,13 +86,15 @@ internal fun PlayerEntry.spoken(more: String? = null): String =
 @Composable
 internal fun spokenCatastrophe(
     slot: Int,
-    what: String,
-): String =
-    listOfNotNull(
-        stringResource(R.string.catastrophe_slot, slot + 1),
-        if (slot == CATASTROPHES - 1) stringResource(R.string.worlds_end) else null,
-        what,
-    ).joinToString()
+    what: AnnotatedString,
+): AnnotatedString {
+    val number = stringResource(R.string.catastrophe_slot, slot + 1)
+    val end = if (slot == CATASTROPHES - 1) stringResource(R.string.worlds_end) else null
+    return buildAnnotatedString {
+        listOfNotNull(number, end).forEach { append("$it, ") }
+        append(what)
+    }
+}
 
 // The big forward button of the scoring screens: a sunset-sea pill with the label in display type and a chevron (or
 // another icon) after it.
@@ -100,24 +113,25 @@ internal fun ForwardButton(
         modifier
             .fillMaxWidth()
             .heightIn(min = 60.dp)
-            .describedButton(label, interactions, shape = CircleShape, enabled = enabled, onClick = onClick),
+            .describedButton(label, interactions, ring = FocusRing.around(), enabled = enabled, onClick = onClick),
+        propagateMinConstraints = true,
     ) {
         Row(
             Modifier
-                .matchParentSize()
                 .sinkingSticker(
                     sink,
                     CircleShape,
                     if (enabled) theme.sunsetSea else theme.surfaceSunk,
                     theme.outline,
                     if (enabled) Shadow.stickerLg else 0.dp,
-                ).padding(horizontal = Space.s5),
+                ).padding(horizontal = Space.s5, vertical = Space.s3),
             horizontalArrangement = Arrangement.spacedBy(Space.s2, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val ink = if (enabled) theme.onSunset else theme.onSurfaceVariant
             BasicText(
                 label,
+                Modifier.weight(1f, fill = false),
                 style = AtlasTypography.titleLg.copy(color = ink, textAlign = TextAlign.Center),
             )
             Image(
@@ -144,17 +158,17 @@ internal fun QuietButton(
         modifier
             .fillMaxWidth()
             .heightIn(min = 54.dp)
-            .describedButton(label, interactions, shape = CircleShape, onClick = onClick),
+            .describedButton(label, interactions, ring = FocusRing.around(), onClick = onClick),
+        propagateMinConstraints = true,
     ) {
         Box(
             Modifier
-                .matchParentSize()
                 .sinkingSticker(sink, CircleShape, theme.surfaceSticker, theme.outline, Shadow.sticker),
             contentAlignment = Alignment.Center,
         ) {
             BasicText(
                 label,
-                Modifier.padding(horizontal = Space.s4),
+                Modifier.padding(horizontal = Space.s4, vertical = Space.s3),
                 style = AtlasTypography.labelLg.copy(color = theme.onSurface, textAlign = TextAlign.Center),
             )
         }
@@ -170,8 +184,8 @@ internal fun SectionTitle(
     small: Boolean = false,
 ) {
     val theme = AtlasTheme.colors
-    // The hint goes below the title when the line can't hold both, and a word too long for the line breaks with a
-    // hyphen, never bare.
+    // The hint goes below the title when the line can't hold both whole. A word too long for the line breaks with a hyphen,
+    // never bare.
     FlowRow(
         modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(Space.s3, Alignment.Start),
@@ -188,6 +202,7 @@ internal fun SectionTitle(
             Box(Modifier.weight(1f), Alignment.BottomEnd) {
                 BasicText(
                     hint,
+                    Modifier.width(IntrinsicSize.Max),
                     style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant),
                 )
             }
@@ -205,16 +220,24 @@ internal fun InfoLine(
 ) {
     val theme = AtlasTheme.colors
     val style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant)
+    // 16dp at 100%.
+    val icon = with(LocalDensity.current) { style.fontSize.toDp() * (16 / 13f) }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
         Image(
             painterResource(R.drawable.ic_info_circle),
             null,
-            Modifier.size(16.dp),
+            // Centered on the first line, whose middle is as far above its baseline as in the font.
+            Modifier.alignBy { it.measuredHeight / 2 + (it.measuredHeight * LINE_MIDDLE).roundToInt() }.size(icon),
             colorFilter = ColorFilter.tint(theme.onSurfaceVariant),
         )
-        if (balanced) BalancedText(text, style) else BasicText(text, style = style)
+        Box(Modifier.alignBy(FirstBaseline)) {
+            if (balanced) BalancedText(text, style) else BasicText(text, style = style)
+        }
     }
 }
+
+// From the baseline to the middle of a line of text, as a share of the info glyph beside it.
+private const val LINE_MIDDLE = 0.28f
 
 // Handwritten because text that wraps takes all the width it is given, however short its lines.
 @Composable
@@ -255,21 +278,41 @@ internal fun DashedRule(modifier: Modifier = Modifier) {
     )
 }
 
+// A number in one of the 30dp discs, which don't grow with the text.
+@Composable
+internal fun DiscNumber(
+    number: Int,
+    ink: Color,
+) = with(LocalDensity.current) {
+    val style = AtlasTypography.titleMd
+    BasicText(
+        "$number",
+        style =
+            style.copy(
+                color = ink,
+                fontSize =
+                    style.fontSize.value.dp
+                        .toSp(),
+                lineHeight =
+                    style.lineHeight.value.dp
+                        .toSp(),
+            ),
+    )
+}
+
 // The sticker label of the catastrophe that ends the game, tilted.
 @Composable
 internal fun WorldsEndBadge(
     text: String,
     modifier: Modifier = Modifier,
-    small: Boolean = false,
-    tilt: Float = 3f,
 ) {
     val theme = AtlasTheme.colors
     BasicText(
         text.uppercase(),
         modifier
-            .rotate(tilt)
-            .sinkingSticker(0.dp, CircleShape, theme.highlight, theme.outline, if (small) 0.dp else 2.dp)
-            .padding(horizontal = if (small) Space.s2 else Space.s3, vertical = if (small) 1.dp else 3.dp),
+            .rotate(3f)
+            .sticker(CircleShape, theme.highlight, theme.outline, shadow = 2.dp)
+            .padding(horizontal = Space.s3, vertical = 3.dp),
         style = AtlasTypography.labelSm.copy(color = theme.onHighlight, textAlign = TextAlign.Center),
     )
 }
@@ -330,8 +373,25 @@ internal fun ScorePartsPreview() =
             ) {
                 EmptyCardPlace(52.dp, 72.dp)
                 WorldsEndBadge("World's End")
-                WorldsEndBadge("World's End", small = true, tilt = -4f)
             }
             InfoLine("The count covers the Classic set.")
+        }
+    }
+
+@PreviewLightDark
+@Composable
+internal fun DiscNumberPreview() =
+    AtlasTheme {
+        val theme = AtlasTheme.colors
+        Row(
+            Modifier.background(theme.surface).padding(Space.s4),
+            horizontalArrangement = Arrangement.spacedBy(Space.s2),
+        ) {
+            listOf(theme.primary to theme.onPrimary, theme.highlight to theme.onHighlight).forEachIndexed {
+                i,
+                (disc, ink),
+                ->
+                Box(Modifier.size(30.dp).background(disc, CircleShape), Alignment.Center) { DiscNumber(i + 1, ink) }
+            }
         }
     }

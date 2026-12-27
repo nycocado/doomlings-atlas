@@ -1,6 +1,7 @@
 package dev.nycocado.atlas.ui.theme
 
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -17,7 +18,8 @@ fun AtlasTheme(
     val colors = if (dark) GameNightColors else DayColors
     CompositionLocalProvider(
         LocalAtlasColors provides colors,
-        LocalIndication provides FocusRing(colors.focusRing),
+        LocalIndication provides FocusRing.around(),
+        LocalBringIntoViewSpec provides focusInView(),
         content = content,
     )
 }

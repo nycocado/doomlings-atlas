@@ -11,6 +11,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
@@ -144,10 +146,11 @@ fun AtlasApp(flags: FeatureFlags) {
             noticeSeen = true
         }
     }
+    val cards = viewModel.cards.collectAsStateWithLifecycle()
     val cardPane =
         rememberCardPane(
             backStack,
-            viewModel.cards.collectAsStateWithLifecycle(),
+            cards,
             viewModel::chooseCardLanguage,
         )
     val layout = rememberListDetailLayout(windowDirective, cardPane.isOpen)
@@ -274,8 +277,11 @@ fun AtlasApp(flags: FeatureFlags) {
             )
         }
     }
-    // Last, so no screen covers it.
-    UpdateAnnouncement(updateState)
+    // Last and side by side, so nothing covers either: Compose keeps from TalkBack what another node covers.
+    Row(Modifier.safeDrawingPadding()) {
+        ScreenAnnouncement(backStack.keys.last(), layout.sideBySide, cards.value)
+        UpdateAnnouncement(updateState)
+    }
 }
 
 // Gives a screen an owner for a ViewModel that lives as long as this opening of it, where hiltViewModel() alone gives one

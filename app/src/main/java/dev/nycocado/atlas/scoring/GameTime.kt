@@ -38,7 +38,9 @@ private fun Context.started(
     val started = JavaInstant.ofEpochMilli(instant.toEpochMilliseconds()).atZone(zone)
     // Android's, as java.time doesn't know the phone's 12 or 24-hour setting.
     val hours = if (DateFormat.is24HourFormat(applicationContext)) "Hm" else "hm"
-    val time = started.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, hours), locale))
+    val clock = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, hours), locale)
+    // AM and PM stay on the line of the time.
+    val time = started.format(clock).replace(' ', '\u00A0')
     return if (started.toLocalDate() ==
         JavaInstant.ofEpochMilli(now.toEpochMilliseconds()).atZone(zone).toLocalDate()
     ) {

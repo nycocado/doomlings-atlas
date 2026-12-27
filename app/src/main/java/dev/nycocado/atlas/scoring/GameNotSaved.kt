@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -44,6 +45,7 @@ import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.MaxWidth
+import dev.nycocado.atlas.ui.theme.MdRadius
 import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
@@ -64,6 +66,7 @@ internal fun GameNotSaved(
     viewModel: GameViewModel,
     // Under a sheet or a question.
     covered: Boolean,
+    short: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val untold by viewModel.saveFailureUntold.collectAsStateWithLifecycle()
@@ -98,6 +101,7 @@ internal fun GameNotSaved(
         MessageSticker(
             stringResource(R.string.game_not_saved),
             viewModel::saveFailureTold,
+            short,
             modifier.padding(bottom = Shadow.sticker),
         )
     }
@@ -109,6 +113,8 @@ internal fun GameNotSaved(
 internal fun MessageSticker(
     text: String,
     onClose: () -> Unit,
+    // In a window that leaves little height, where it covers less of the screen by being wider.
+    short: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val theme = AtlasTheme.colors
@@ -116,18 +122,19 @@ internal fun MessageSticker(
     Box(modifier.fillMaxWidth().padding(horizontal = Space.s5), Alignment.Center) {
         Row(
             Modifier
-                .widthIn(max = MaxWidth.compact)
+                .widthIn(max = if (short) MaxWidth.content else MaxWidth.compact)
                 .fillMaxWidth()
+                .heightIn(min = 48.dp)
                 .sticker(Radius.md, theme.primary, theme.outline, shadow = Shadow.sticker)
                 .clickable(
                     interactions,
-                    FocusRing(theme.focusRing, Radius.md),
+                    FocusRing.around(MdRadius),
                     onClickLabel = stringResource(R.string.close_message),
                     onClick = onClose,
                 )
                 // TalkBack reads it as it comes in.
                 .semantics { liveRegion = LiveRegionMode.Polite }
-                .padding(horizontal = 18.dp, vertical = 14.dp),
+                .padding(horizontal = 18.dp, vertical = if (short) Space.s2 else 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Space.s3),
         ) {
@@ -147,6 +154,6 @@ internal fun MessageSticker(
 internal fun MessageStickerPreview() =
     AtlasTheme {
         Box(Modifier.background(AtlasTheme.colors.surface).padding(vertical = Space.s4)) {
-            MessageSticker(stringResource(R.string.game_not_saved), {})
+            MessageSticker(stringResource(R.string.game_not_saved), {}, short = false)
         }
     }

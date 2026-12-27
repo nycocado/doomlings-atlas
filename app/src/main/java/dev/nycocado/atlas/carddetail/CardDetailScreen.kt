@@ -17,7 +17,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -28,6 +27,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -76,11 +76,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.intl.LocaleList
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -112,21 +107,24 @@ import dev.nycocado.atlas.card.face
 import dev.nycocado.atlas.cardpane.CardStatusBarIcons
 import dev.nycocado.atlas.cardpane.ListDetailLayout
 import dev.nycocado.atlas.ui.component.BlankCardImages
+import dev.nycocado.atlas.ui.component.NameText
 import dev.nycocado.atlas.ui.component.RoundButton
 import dev.nycocado.atlas.ui.component.UnofficialFooter
 import dev.nycocado.atlas.ui.component.androidBars
 import dev.nycocado.atlas.ui.component.pointsText
 import dev.nycocado.atlas.ui.component.shownName
 import dev.nycocado.atlas.ui.component.signed
+import dev.nycocado.atlas.ui.component.spokenName
+import dev.nycocado.atlas.ui.component.tagged
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
-import dev.nycocado.atlas.ui.theme.FocusRingReach
 import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.Stroke
+import dev.nycocado.atlas.ui.theme.focusInView
 import dev.nycocado.atlas.ui.theme.inkOver
 import dev.nycocado.atlas.ui.theme.sticker
 import dev.nycocado.atlas.ui.theme.trait
@@ -167,9 +165,11 @@ fun CardDetailScreen(
     // A card without the chosen language shows its printed text; the choice itself stays.
     val languages = (card as? NamedCard)?.let { translations.languages(it) }.orEmpty()
     val language = chosen.takeIf { it in languages } ?: CardLanguage.English
-    val edge = statusBarEdge(layout)
-    val ring = with(LocalDensity.current) { FocusRingReach.roundToPx() }
-    CompositionLocalProvider(LocalBringIntoViewSpec provides remember(edge, ring) { IntoViewBelow(edge, ring) }) {
+    // Below the status bar's strip, when a keyboard goes back up the page, and above the navigation bar.
+    val edge = with(LocalDensity.current) { statusBarEdge(layout).toDp() }
+    val below =
+        if (layout.cardOwnsStatusBar) WindowInsets.androidBars.asPaddingValues().calculateBottomPadding() else 0.dp
+    CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(below, above = edge)) {
         CardDetailContent(
             card = card,
             tilt = tilt,
@@ -236,17 +236,18 @@ fun CardDetailContent(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Column {
-                        BasicText(
-                            if (card is NamedCard) {
-                                tagged(
-                                    card.name,
-                                    CardLanguage.English,
-                                )
+                        val spokenName = card.spokenName()
+                        NameText(
+                            card.shownName().tagged(),
+                            AtlasTypography.display.copy(color = theme.onSurface),
+                            if (card is GenePool) {
+                                Modifier.clearAndSetSemantics {
+                                    heading()
+                                    text = spokenName
+                                }
                             } else {
-                                AnnotatedString(card.shownName())
+                                Modifier.semantics(mergeDescendants = true) { heading() }
                             },
-                            Modifier.semantics { heading() },
-                            style = AtlasTypography.display.copy(color = theme.onSurface),
                         )
                         AnimatedContent(
                             face.name
@@ -256,9 +257,9 @@ fun CardDetailContent(
                             label = "translated name",
                         ) { shown ->
                             shown?.let { (name, shownLanguage) ->
-                                BasicText(
+                                NameText(
                                     tagged(name, shownLanguage),
-                                    style = AtlasTypography.titleLg.copy(color = theme.onSurfaceVariant),
+                                    AtlasTypography.titleLg.copy(color = theme.onSurfaceVariant),
                                 )
                             }
                         }
@@ -344,20 +345,8 @@ private fun statusBarEdge(layout: ListDetailLayout): Int {
     }
 }
 
-// A keyboard's focus going back up the page brings its control, with the focus ring around it, below the
-// status bar's strip and not behind it.
-private class IntoViewBelow(
-    private val edge: Int,
-    private val ring: Int,
-) : BringIntoViewSpec {
-    override fun calculateScrollDistance(
-        offset: Float,
-        size: Float,
-        containerSize: Float,
-    ) = super.calculateScrollDistance(offset - ring - edge, size + 2 * ring, containerSize - edge)
-}
-
-// The same for TalkBack, which doesn't ask the BringIntoViewSpec: it scrolls to where the page is cut. The page goes on
+// Where TalkBack stops as it goes back up the page: unlike a keyboard's focus, it doesn't ask the BringIntoViewSpec and scrolls
+// to where the page is cut. The page goes on
 // up to the screen's top, where the panel shows before any scroll, and is cut at the bar's edge once the strip is there.
 private fun Modifier.endsUnderStatusBar(
     edge: Int,
@@ -524,12 +513,6 @@ internal fun cardString(
             ).getString(id, *args)
     }
 }
-
-// Text tagged with its language, so TalkBack reads a translation in its own language, not the interface's.
-internal fun tagged(
-    text: String,
-    language: CardLanguage,
-) = buildAnnotatedString { withStyle(SpanStyle(localeList = LocaleList(language.code))) { append(text) } }
 
 @PreviewLightDark
 @Composable

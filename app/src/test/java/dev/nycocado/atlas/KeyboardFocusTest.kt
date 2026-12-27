@@ -1,0 +1,778 @@
+package dev.nycocado.atlas
+
+import androidx.activity.BackEventCompat
+import androidx.activity.OnBackPressedDispatcher
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyChild
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import dagger.hilt.android.testing.HiltAndroidTest
+import dev.nycocado.atlas.ui.component.FadeDepth
+import dev.nycocado.atlas.ui.theme.FocusRingReach
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+// The app with a real keyboard, a D-pad or switch access: buttons take the focus only there. Card names and group sizes come
+// from assets/doomlings/classic/cards.json.
+@OptIn(ExperimentalTestApi::class)
+@HiltAndroidTest
+class KeyboardFocusTest : ScoreBehaviorTest() {
+    private val search get() = compose.onNode(hasSetTextAction())
+
+    @Before
+    fun keyboard() = InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+
+    @After
+    fun touch() = InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+
+    private fun press(key: Key) {
+        compose.onRoot().performKeyInput { pressKey(key) }
+        compose.waitForIdle()
+    }
+
+    private fun openWithTheKeyboard(name: String) {
+        card(name).requestFocus()
+        press(Key.Enter)
+        detailOf(name).assertIsDisplayed()
+    }
+
+    private fun gesture(
+        scenario: ActivityScenario<MainActivity>,
+        end: OnBackPressedDispatcher.() -> Unit,
+    ) {
+        scenario.onActivity {
+            val back = it.onBackPressedDispatcher
+            back.dispatchOnBackStarted(BackEventCompat(0.1f, 0.5f, 0.2f, BackEventCompat.EDGE_LEFT))
+            back.dispatchOnBackProgressed(BackEventCompat(0.3f, 0.5f, 0.5f, BackEventCompat.EDGE_LEFT))
+        }
+        compose.waitForIdle()
+        scenario.onActivity { it.onBackPressedDispatcher.end() }
+        compose.waitForIdle()
+    }
+
+    private fun focusedNode() =
+        compose
+            .onAllNodes(isFocused())
+            .fetchSemanticsNodes()
+            // The notice is a window over the compendium's, each with a focus of its own.
+            .last()
+
+    private val androidsBar
+        get() = compose.onRoot().fetchSemanticsNode().run { size.height - with(layoutInfo.density) { 48.dp.toPx() } }
+
+    private fun assertFocusedAbove(end: Float) {
+        val bottom =
+            focusedNode().run {
+                val ring = with(layoutInfo.density) { FocusRingReach.toPx() }
+                // The bounds follow a card's tilt but stop where the list cuts it.
+                maxOf(boundsInRoot.bottom, positionInRoot.y + size.height) + ring - 1
+            }
+        assertTrue("${focused()} ends at $bottom, past $end", bottom <= end)
+    }
+
+    private fun focused() =
+        focusedNode()
+            .config
+            .let { config ->
+                config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()
+                    ?: config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }
+            }
+
+    // Everything that takes the focus until the dock does.
+    private fun walkToTheDock(key: Key): List<String?> {
+        val walked = mutableListOf<String?>()
+        val dockTop = button(R.string.dock_cards).fetchSemanticsNode().boundsInRoot.top
+        while (focused() != string(R.string.dock_cards)) {
+            walked += focused()
+            assertTrue("never at the dock: $walked", walked.size < 60)
+            assertFocusedAbove(dockTop)
+            press(key)
+        }
+        return walked
+    }
+
+    @Test
+    fun movingDownReachesTheCardsBelowTheFirstScreenAndTheDock() {
+        launchPastNotice()
+        text(R.string.kind_catastrophes).performClick()
+        text(R.string.kind_catastrophes).requestFocus()
+
+        val walked = walkToTheDock(Key.DirectionDown)
+
+        // The last row of the 15 catastrophes, two to a row, holds one.
+        assertTrue("$walked", "The Four Horsemen" in walked)
+        assertEquals("$walked", 8, walked.count { it in Catastrophes })
+    }
+
+    @Test
+    fun tabReachesEveryCardAndThenTheDock() {
+        launchPastNotice()
+        text(R.string.kind_catastrophes).performClick()
+        text(R.string.kind_catastrophes).requestFocus()
+
+        val walked = walkToTheDock(Key.Tab)
+
+        assertEquals(Catastrophes, walked.filter { it in Catastrophes })
+    }
+
+    @Test
+    fun movingDownThePickerReachesItsLastCardAboveAndroidsBar() {
+        showBars(NavigationBarSide.Below)
+        openScore()
+        startGame()
+        openPicker(1)
+        compose.onNode(described(Catastrophes.first())).requestFocus()
+
+        repeat(7) {
+            press(Key.DirectionDown)
+            assertFocusedAbove(androidsBar)
+        }
+
+        assertEquals(Catastrophes.last(), focused())
+    }
+
+    @Test
+    fun tabDownTheAboutPageStopsAboveAndroidsBar() {
+        showBars(NavigationBarSide.Below)
+        launchPastNotice()
+        button(R.string.about).performClick()
+        button(R.string.back).requestFocus()
+
+        // The libraries are read from a file.
+        compose.waitUntil { compose.onAllNodes(hasText("GPL-3.0")).fetchSemanticsNodes().isNotEmpty() }
+        val walked =
+            List(20) {
+                press(Key.Tab)
+                assertFocusedAbove(androidsBar)
+                focused()
+            }
+        assertEquals("$walked", 20, walked.toSet().size)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun movingDownAGameStopsAboveTheButton() {
+        openScore()
+        startGame()
+        button(R.string.add_player).requestFocus()
+        val button = button(R.string.build_piles).fetchSemanticsNode().boundsInRoot.top
+
+        repeat(3) {
+            press(Key.DirectionDown)
+            slot(it + 1).assertIsFocused()
+            assertFocusedAbove(button)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun movingDownAGameStopsAboveTheMessageThatItIsNotSaved() {
+        openScore()
+        blockedSave.mkdirs()
+        startGame()
+        val message = text(R.string.game_not_saved).assertIsDisplayed()
+        button(R.string.add_player).requestFocus()
+
+        repeat(3) {
+            press(Key.DirectionDown)
+            slot(it + 1).assertIsFocused()
+            assertFocusedAbove(message.fetchSemanticsNode().boundsInRoot.top)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun movingDownTheScoreTabStopsAboveTheMessageThatTheGameIsNotSaved() {
+        openScore()
+        startGame()
+        blockedSave.mkdirs()
+        addPlayer("Ana", R.string.gene_pool_blue)
+        button(R.string.back).performClick()
+        val message = text(R.string.game_not_saved).assertIsDisplayed()
+
+        listOf(R.string.end_game, R.string.continue_game).forEach {
+            button(it).requestFocus()
+            compose.waitForIdle()
+            assertFocusedAbove(message.fetchSemanticsNode().boundsInRoot.top)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-xhdpi")
+    fun movingAcrossTheKindsStopsClearOfTheFade() {
+        launchPastNotice()
+        text(R.string.kind_traits).requestFocus()
+        val row = compose.onNode(hasScrollToIndexAction() and hasAnyChild(isSelectable()))
+        val fade = with(compose.density) { FadeDepth.toPx() }
+
+        // The ones between the first and the last of Classic's 4, on the way there and back.
+        listOf(
+            Key.DirectionRight,
+            Key.DirectionRight,
+            Key.DirectionRight,
+            Key.DirectionLeft,
+            Key.DirectionLeft,
+        ).forEach {
+            press(it)
+            if (focused() == string(R.string.kind_gene_pools)) return@forEach
+            val inside = row.fetchSemanticsNode().boundsInRoot.deflate(fade - 1)
+            val kind = focusedNode().run { Rect(positionInRoot, size.toSize()) }
+            assertTrue(
+                "${focused()} at $kind is in the fade of $inside",
+                kind.left >= inside.left && kind.right <= inside.right,
+            )
+        }
+    }
+
+    // Classic has 6 Kidneys.
+    @Test
+    fun openingAndClosingACardGroupKeepsTheFocusOnIt() {
+        launchPastNotice()
+        search.performTextInput("Kidney")
+        compose.onNode(collapsedStack("Kidney", 6)).requestFocus().assertIsFocused()
+
+        press(Key.Enter)
+        compose.onNode(openGroup("Kidney", 6)).assertIsFocused()
+
+        press(Key.Enter)
+        compose.onNode(collapsedStack("Kidney", 6)).assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun openingACardBesideTheListKeepsTheFocusOnIt() {
+        launchPastNotice()
+        card("Adorable").requestFocus()
+
+        press(Key.Enter)
+
+        detailOf("Adorable").assertIsDisplayed()
+        card("Adorable").assertIsFocused()
+    }
+
+    // By what is drawn: a control can have the focus and no ring. Its outer line passes between 6 and 9dp from the control's side,
+    // where nothing else is as dark.
+    private fun assertRing(control: SemanticsNodeInteraction) {
+        val node = control.assertIsFocused().fetchSemanticsNode()
+        val dp = node.layoutInfo.density.density
+        val center = node.boundsInRoot.center
+        val side = center.x - node.size.width / 2
+        val screen = compose.onRoot().captureToImage().toPixelMap()
+        val beside = (-10..-5).map { screen[(side + it * dp).toInt(), center.y.toInt()] }
+        assertTrue("no ring, only $beside", RingInk in beside)
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun theCardShowsItsRingAsItOpensBesideTheListAndAsItCloses() {
+        val scenario = launchPastNotice()
+        card("Boredom").requestFocus()
+        assertRing(card("Boredom"))
+
+        press(Key.Enter)
+        detailOf("Boredom").assertIsDisplayed()
+        assertRing(card("Boredom"))
+
+        pressBack(scenario)
+        assertRing(card("Boredom"))
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun aCardGroupShowsItsRingAsItOpensAndAsItCloses() {
+        launchPastNotice()
+        search.performTextInput("Kidney")
+        compose.onNode(collapsedStack("Kidney", 6)).requestFocus()
+
+        press(Key.Enter)
+        assertRing(compose.onNode(openGroup("Kidney", 6)))
+
+        press(Key.Enter)
+        assertRing(compose.onNode(collapsedStack("Kidney", 6)))
+    }
+
+    @Test
+    fun aCardClosedOnAPhoneShowsItsRing() {
+        val scenario = launchPastNotice()
+        openWithTheKeyboard("Adorable")
+
+        pressBack(scenario)
+
+        assertRing(card("Adorable"))
+    }
+
+    // Whole, with its ring, in what the list shows of itself.
+    private fun assertInSight(name: String) {
+        val node = card(name).assertIsFocused().fetchSemanticsNode()
+        val list =
+            generateSequence(
+                node,
+            ) { it.parent }.first { SemanticsProperties.VerticalScrollAxisRange in it.config }
+        val ring = with(node.layoutInfo.density) { FocusRingReach.toPx() } - 1
+        val top = node.positionInRoot.y - ring
+        val bottom = node.positionInRoot.y + node.size.height + ring
+        val shown = list.boundsInRoot
+        assertTrue("$name from $top to $bottom, in $shown", top >= shown.top && bottom <= shown.bottom)
+    }
+
+    private fun placeInTheList(name: String) = card(name).fetchSemanticsNode().positionInRoot.y
+
+    // The list has fewer columns beside the card, so what was down its rows is farther down.
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun aCardDownTheListStaysInSightAsItOpensBesideItAndAsItCloses() {
+        val scenario = launchPastNotice()
+        listOf("Boredom", "Cold Blood", "Echolocation").forEach { name ->
+            scrollListTo(cardNamed(name))
+            card(name).requestFocus()
+            assertInSight(name)
+
+            press(Key.Enter)
+            detailOf(name).assertIsDisplayed()
+            assertInSight(name)
+
+            pressBack(scenario)
+            detailOf(name).assertDoesNotExist()
+            assertInSight(name)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun theCardWalkedToBesideTheOpenOneStaysInSightAsThatOneCloses() {
+        val scenario = launchPastNotice()
+        openWithTheKeyboard("Adorable")
+        repeat(4) { press(Key.DirectionDown) }
+        val walkedTo = focused()!!.substringBefore(",")
+
+        pressBack(scenario)
+
+        assertInSight(walkedTo)
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun theListScrolledAfterACardOpensBesideItStaysWhereThePlayerLeavesIt() {
+        launchPastNotice()
+        openWithTheKeyboard("Boredom")
+        val brought = placeInTheList("Boredom")
+        compose
+            .onAllNodes(scrollingList)
+            .onFirst()
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 300f) }
+        compose.waitForIdle()
+        val left = placeInTheList("Boredom")
+        assertTrue("the list stayed at $brought", left < brought - 100)
+
+        compose.mainClock.advanceTimeBy(1_000)
+
+        assertEquals(left, placeInTheList("Boredom"), 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun aCardOpenedByTouchLeavesTheListWhereItIs() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+        launchPastNotice()
+        val place = placeInTheList("Adorable")
+
+        card("Bark").performClick()
+
+        detailOf("Bark").assertIsDisplayed()
+        assertEquals(place, placeInTheList("Adorable"), 1f)
+    }
+
+    @Test
+    fun backFromACardOnAPhoneReturnsTheFocusToIt() {
+        val scenario = launchPastNotice()
+        scrollListTo(cardNamed("Altruistic"))
+        card("Altruistic").requestFocus()
+        press(Key.Enter)
+        detailOf("Altruistic").assertIsDisplayed()
+
+        pressBack(scenario)
+
+        card("Altruistic").assertIsFocused().assertIsDisplayed()
+    }
+
+    @Test
+    fun backFromACardOfAGroupReturnsTheFocusToIt() {
+        val scenario = launchPastNotice()
+        search.performTextInput("Kidney")
+        compose.onNode(collapsedStack("Kidney", 6)).performClick()
+        val variant = described(context.getString(R.string.card_variant_position, "", 2, 6), substring = true)
+        compose.onNode(variant).requestFocus()
+        press(Key.Enter)
+        detailOf("Kidney").assertIsDisplayed()
+
+        pressBack(scenario)
+
+        compose.onNode(variant).assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun closingACardBesideTheListReturnsTheFocusToIt() {
+        val scenario = launchPastNotice()
+        card("Adorable").requestFocus()
+        press(Key.Enter)
+        text(R.string.unofficial_notice).requestFocus().assertIsFocused()
+
+        pressBack(scenario)
+
+        detailOf("Adorable").assertDoesNotExist()
+        card("Adorable").assertIsFocused()
+    }
+
+    // It gives the focus back once, as it closes: everything else has the focus where the player puts it.
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun beforeTheCardClosesTheFocusEntersTheListAsAnywhereElse() {
+        launchPastNotice()
+        openWithTheKeyboard("Adorable")
+        text(R.string.unofficial_notice).requestFocus().assertIsFocused()
+
+        press(Key.Tab)
+        search.assertIsFocused()
+
+        text(R.string.unofficial_notice).requestFocus()
+        text(R.string.kind_ages).requestFocus().assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun aControlOfTheListWithTheFocusAsTheCardClosesKeepsIt() {
+        val scenario = launchPastNotice()
+        openWithTheKeyboard("Adorable")
+        text(R.string.unofficial_notice).requestFocus()
+        text(R.string.kind_ages).requestFocus().assertIsFocused()
+
+        pressBack(scenario)
+
+        text(R.string.kind_ages).assertIsFocused()
+    }
+
+    // The cards passed on the way have the focus too.
+    private fun walksToTheOpenCardAndBack(name: String) {
+        val scenario = launchPastNotice()
+        openWithTheKeyboard(name)
+        val besideTheList =
+            compose
+                .onRoot()
+                .fetchSemanticsNode()
+                .size.width / 2
+        val walked = mutableListOf<String?>()
+        while (focusedNode().positionInRoot.x < besideTheList) {
+            walked += focused()
+            assertTrue("never at the open card: $walked", walked.size < 10)
+            press(Key.DirectionRight)
+        }
+        assertTrue("$walked", walked.size > 1)
+
+        pressBack(scenario)
+
+        detailOf(name).assertDoesNotExist()
+        card(name).assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun walkingToTheOpenCardWithTheArrowsReturnsTheFocusToTheOneInTheFirstColumn() =
+        walksToTheOpenCardAndBack("Adorable")
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun walkingToTheOpenCardWithTheArrowsReturnsTheFocusToTheOneInTheSecondColumn() =
+        walksToTheOpenCardAndBack("Altruistic")
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun aCardClosedAfterAndroidClosesTheAppReturnsTheFocusToIt() {
+        val scenario = launchPastNotice()
+        openWithTheKeyboard("Adorable")
+
+        val restored = killAndRestore(scenario)
+        detailOf("Adorable").assertIsDisplayed()
+        pressBack { restored.dispatchKeyEvent(it) }
+
+        detailOf("Adorable").assertDoesNotExist()
+        card("Adorable").assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun aControlOfTheListKeepsTheFocusAlsoAfterAndroidClosesTheApp() {
+        val scenario = launchPastNotice()
+        openWithTheKeyboard("Adorable")
+
+        val restored = killAndRestore(scenario)
+        text(R.string.kind_ages).requestFocus().assertIsFocused()
+        pressBack { restored.dispatchKeyEvent(it) }
+
+        text(R.string.kind_ages).assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun aClickOfAMouseOnAnotherCardTakesTheFocusFromTheOneAKeyboardOpened() {
+        launchPastNotice()
+        openWithTheKeyboard("Adorable")
+        text(R.string.unofficial_notice).requestFocus()
+
+        card("Altruistic").performMouseInput { click() }
+        compose.waitForIdle()
+
+        detailOf("Altruistic").assertIsDisplayed()
+        card("Adorable").assertIsNotFocused()
+    }
+
+    @Test
+    fun backFromAnotherScreenDoesNotReturnTheFocusToACardClosedBefore() {
+        val scenario = launchPastNotice()
+        openWithTheKeyboard("Adorable")
+        pressBack(scenario)
+        card("Adorable").assertIsFocused()
+
+        listOf(R.string.about, R.string.dock_score).forEach {
+            button(it).requestFocus()
+            press(Key.Enter)
+            button(R.string.about).assertDoesNotExist()
+            pressBack(scenario)
+
+            button(R.string.about).assertExists()
+            card("Adorable").assertIsNotFocused()
+        }
+    }
+
+    @Test
+    fun aGroupKeepsTheFocusAlsoAfterACardWasOpenedAndClosed() {
+        val scenario = launchPastNotice()
+        openWithTheKeyboard("Adorable")
+        pressBack(scenario)
+        search.performTextInput("Kidney")
+        compose.onNode(collapsedStack("Kidney", 6)).requestFocus()
+
+        press(Key.Enter)
+        compose.onNode(openGroup("Kidney", 6)).assertIsFocused()
+
+        press(Key.Enter)
+        compose.onNode(collapsedStack("Kidney", 6)).assertIsFocused()
+    }
+
+    @Test
+    fun theBackGestureReturnsTheFocusToTheCardAndACancelledOneTakesNothing() {
+        val scenario = launchPastNotice()
+        openWithTheKeyboard("Adorable")
+        button(R.string.back).requestFocus()
+
+        gesture(scenario) { dispatchOnBackCancelled() }
+        detailOf("Adorable").assertIsDisplayed()
+        card("Adorable").assertDoesNotExist()
+        button(R.string.back).assertIsFocused()
+
+        gesture(scenario) { onBackPressed() }
+        card("Adorable").assertIsFocused()
+    }
+
+    @Test
+    fun aCardClosedAfterTheScreenIsMadeAgainReturnsTheFocusToIt() {
+        val scenario = launchPastNotice()
+        openWithTheKeyboard("Adorable")
+
+        scenario.recreate()
+        compose.waitForIdle()
+        pressBack(scenario)
+
+        card("Adorable").assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun aCardClosedAfterThePhoneIsFoldedAndUnfoldedReturnsTheFocusToIt() {
+        val scenario = launchPastNotice()
+        openWithTheKeyboard("Adorable")
+
+        listOf("w411dp-h891dp-xxhdpi", UNFOLDED).forEach {
+            RuntimeEnvironment.setQualifiers(it)
+            scenario.recreate()
+            compose.waitForIdle()
+            detailOf("Adorable").assertIsDisplayed()
+        }
+        pressBack(scenario)
+
+        detailOf("Adorable").assertDoesNotExist()
+        card("Adorable").assertIsFocused()
+    }
+
+    @Test
+    fun aKeyThatClosesACardOpenedByTouchDoesNotGiveItTheFocus() {
+        touch()
+        val scenario = launchPastNotice()
+        card("Adorable").performClick()
+        detailOf("Adorable").assertIsDisplayed()
+        // As a key leaves touch mode in an open window.
+        scenario.onActivity { it.window.decorView.requestFocusFromTouch() }
+        compose.waitForIdle()
+
+        pressBack(scenario)
+
+        card("Adorable").assertIsDisplayed().assertIsNotFocused()
+    }
+
+    @Test
+    fun backFromACardOpenedByTouchFocusesNothing() {
+        touch()
+        val scenario = launchPastNotice()
+        card("Adorable").performClick()
+
+        pressBack(scenario)
+
+        compose.onNode(isFocused()).assertDoesNotExist()
+    }
+
+    @Test
+    fun theHeaderOpensForItsButtonThatTakesTheFocus() {
+        launchPastNotice()
+        scrollListTo(cardNamed("Altruistic"))
+        compose.onNode(scrollingList).performTouchInput { swipeUp() }
+        button(R.string.about).assertIsNotDisplayed()
+
+        button(R.string.about).requestFocus()
+
+        button(R.string.about).assertIsFocused().assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h320dp-xhdpi")
+    fun theNoticeScrollsWithTheKeyboardWhereItDoesNotFit() {
+        RuntimeEnvironment.setFontScale(2f)
+        launch()
+
+        scrollsWithTheKeyboard(
+            scrollingList and hasAnyDescendant(hasText(string(R.string.unofficial_explanation))),
+            above = string(R.string.got_it),
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h320dp-xhdpi")
+    fun theQuestionScrollsWithTheKeyboardWhereItDoesNotFit() {
+        RuntimeEnvironment.setFontScale(2f)
+        val scenario = openScore()
+        button(R.string.new_game).performScrollTo()
+        startGame()
+        button(R.string.add_player).performScrollTo().performClick()
+        nameField.performTextInput("Ana")
+        // The sheet scrolls to them in a window this short.
+        button(R.string.gene_pool_blue).performScrollTo().performClick()
+        button(R.string.add).performScrollTo().performClick()
+        pressBack(scenario)
+        button(R.string.end_game).performScrollTo().performClick()
+
+        scrollsWithTheKeyboard(hasText(string(R.string.replace_game_question)), above = string(R.string.cancel))
+    }
+
+    private fun scrollsWithTheKeyboard(
+        text: SemanticsMatcher,
+        above: String,
+    ) {
+        val scroll = { compose.onNode(text).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange] }
+        assertTrue("it fits", scroll().maxValue() > 0f)
+        compose.onNode(hasText(above)).requestFocus()
+
+        // It gives the focus back to the button once its end shows.
+        pressInDialog(Key.DirectionUp, above)
+        assertNotEquals(above, focused())
+        repeat(40) { if (focused() != above) pressInDialog(Key.DirectionDown, above) }
+
+        assertEquals(above, focused())
+        assertEquals(scroll().maxValue(), scroll().value())
+
+        repeat(40) { if (scroll().value() > 0f) pressInDialog(Key.DirectionUp, above) }
+        assertEquals(0f, scroll().value())
+    }
+
+    @Test
+    fun aNoticeThatFitsHasOnlyItsButtonToFocus() {
+        launch()
+        compose.waitForIdle()
+
+        repeat(3) {
+            pressInDialog(Key.Tab, string(R.string.got_it))
+            assertEquals(string(R.string.got_it), focused())
+        }
+    }
+
+    private fun pressInDialog(
+        key: Key,
+        button: String,
+    ) {
+        compose.onNode(isRoot() and hasAnyDescendant(hasText(button))).performKeyInput { pressKey(key) }
+        compose.waitForIdle()
+    }
+}
+
+private val RingInk = Color(0xFF23173B)
+
+private const val UNFOLDED = "w1280dp-h800dp-xhdpi"
+
+private val Catastrophes =
+    listOf(
+        "AI Takeover",
+        "Deus Ex Machina",
+        "Glacial Meltdown",
+        "Grey Goo",
+        "Ice Age",
+        "Mass Extinction",
+        "Mega Tsunami",
+        "Nuclear Winter",
+        "Overpopulation",
+        "Pulse Event",
+        "Retrovirus",
+        "Solar Flare",
+        "Super Volcano",
+        "The Big One",
+        "The Four Horsemen",
+    )

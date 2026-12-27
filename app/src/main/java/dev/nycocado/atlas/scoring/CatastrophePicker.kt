@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -79,6 +78,9 @@ fun CatastrophePickerScreen(
 }
 
 @Composable
+internal fun pickerTitle(slot: Int) = stringResource(R.string.nth_catastrophe, ordinal(slot))
+
+@Composable
 internal fun ordinal(slot: Int) =
     stringResource(
         when (slot) {
@@ -102,8 +104,6 @@ internal fun CatastrophePicker(
     onBack: () -> Unit,
     collapsedAtStart: Float = 0f,
 ) {
-    // The search lets go as the screen leaves, or the keyboard would stay over the one below until this one is gone.
-    val focusManager = LocalFocusManager.current
     // Picking a card of another slot leaves that one empty.
     val moves = picked.getOrNull(slot) == null
     val swap = stringResource(if (moves) R.string.move_catastrophe else R.string.swap_catastrophes)
@@ -112,7 +112,7 @@ internal fun CatastrophePicker(
         onCardClick = { onPick(it.id) },
         frame = { list ->
             ScreenFrame(
-                stringResource(R.string.nth_catastrophe, ordinal(slot)),
+                pickerTitle(slot),
                 collapse,
                 eyebrow =
                     stringResource(
@@ -122,8 +122,10 @@ internal fun CatastrophePicker(
                             R.string.pick_the_one_that_came
                         },
                     ),
+                // The search lets go as the screen leaves, or the keyboard would stay over the one below until this one is
+                // gone.
                 onBack = {
-                    focusManager.clearFocus()
+                    leaveSearch()
                     onBack()
                 },
                 // Spaced as the compendium's.
@@ -134,6 +136,7 @@ internal fun CatastrophePicker(
                     ) {
                         SearchField(
                             search,
+                            onSearchFocusChange,
                             Modifier.widthIn(max = MaxWidth.content),
                             label = stringResource(R.string.search_catastrophe),
                             placeholder = stringResource(R.string.search_catastrophe),

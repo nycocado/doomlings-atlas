@@ -1,5 +1,13 @@
 package dev.nycocado.atlas
 
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
@@ -12,19 +20,28 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import dagger.hilt.android.testing.HiltAndroidTest
+import dev.nycocado.atlas.card.Catastrophe
+import dev.nycocado.atlas.compendium.CardBrowsing
+import dev.nycocado.atlas.compendium.CompendiumEntry
+import dev.nycocado.atlas.compendium.CompendiumFilter
+import dev.nycocado.atlas.compendium.SearchResults
+import dev.nycocado.atlas.compendium.toGridCells
+import dev.nycocado.atlas.scoring.CatastrophePicker
+import dev.nycocado.atlas.ui.theme.AtlasTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -40,13 +57,74 @@ class CatastrophePickerTest : ScoreBehaviorTest() {
                 isHeading() and hasText(context.getString(R.string.nth_catastrophe, string(R.string.ordinal_1))),
             )
 
-    private fun catastrophe(name: String) = compose.onNodeWithContentDescription(name)
+    private fun catastrophe(name: String) = compose.onNode(described(name))
 
     private fun openThePicker() =
         openScore().also {
             startGame()
             openPicker(1)
         }
+
+    // The picker alone, in a window that can change its width. The names are made up.
+    private var width by mutableStateOf(400.dp)
+    private var listed by mutableStateOf(0..7)
+
+    private fun slidesOf(
+        name: String,
+        change: () -> Unit,
+    ): List<Offset> {
+        launchPastNotice().onActivity {
+            it.setContent {
+                val cards =
+                    listed.map { n ->
+                        CompendiumEntry.Single(Catastrophe("$n", "classic", "", "Card $n", emptyList(), 0))
+                    }
+                AtlasTheme {
+                    Box(Modifier.requiredWidth(width)) {
+                        CatastrophePicker(
+                            0,
+                            CardBrowsing(
+                                CompendiumFilter(),
+                                SearchResults(CompendiumFilter(), cards.toGridCells(emptySet())),
+                                {},
+                                {},
+                            ),
+                            listOf(null, null, null),
+                            emptyList(),
+                            {},
+                            {},
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        val before = catastrophe(name).fetchSemanticsNode().positionInRoot
+        compose.mainClock.autoAdvance = false
+        change()
+        // For longer than any motion of the app.
+        val places =
+            List(40) {
+                compose.mainClock.advanceTimeByFrame()
+                catastrophe(name).fetchSemanticsNode().positionInRoot
+            }
+        assertNotEquals(before, places.last())
+        return places.filterNot { it == before }.distinct()
+    }
+
+    @Test
+    fun theCardsSlideWhenWhatIsListedChanges() {
+        val places = slidesOf("Card 3") { listed = 1..7 }
+
+        assertTrue("$places", places.size > 5)
+    }
+
+    @Test
+    fun theCardsTakeTheirPlacesAtOnceWhenOnlyTheWindowChanges() {
+        val places = slidesOf("Card 3") { width = 360.dp }
+
+        assertEquals("$places", 1, places.size)
+    }
 
     // Nothing found
 
@@ -115,7 +193,7 @@ class CatastrophePickerTest : ScoreBehaviorTest() {
         compose.onNode(scrollingList).performTouchInput { swipeUp() }
 
         search.assertIsNotFocused()
-        scrollToEnd(hasContentDescription("The Four Horsemen"))
+        scrollToEnd(described("The Four Horsemen"))
         catastrophe("The Four Horsemen").assertIsDisplayed()
     }
 
@@ -166,7 +244,7 @@ class CatastrophePickerTest : ScoreBehaviorTest() {
     @Test
     fun theListComesBackToItsPlaceAfterAndroidClosesTheApp() {
         val scenario = openThePicker()
-        scrollToEnd(hasContentDescription("The Four Horsemen"))
+        scrollToEnd(described("The Four Horsemen"))
         val place = catastrophe("The Four Horsemen").place()
 
         killAndRestore(scenario) { title.assertIsNotDisplayed() }
@@ -272,7 +350,7 @@ class CatastrophePickerTest : ScoreBehaviorTest() {
         openOnItsSide(NavigationBarSide.Right)
 
         assertClearOfBars()
-        scrollToEnd(hasContentDescription("The Four Horsemen"))
+        scrollToEnd(described("The Four Horsemen"))
         assertClearOfBars()
     }
 
@@ -302,18 +380,14 @@ class CatastrophePickerWideWindowTest : ScoreBehaviorTest() {
         scenario.recreate()
         val cards =
             compose
-                .onAllNodes(hasContentDescription("", substring = true) and isCard)
+                .onAllNodes(isCard)
                 .fetchSemanticsNodes()
         val top = cards.minOf { it.boundsInRoot.top }
         return cards.count { it.boundsInRoot.top < top + it.size.height / 2 }
     }
 
     private val isCard =
-        SemanticsMatcher("is a catastrophe") { node ->
-            node.config
-                .getOrElse(SemanticsProperties.ContentDescription) { emptyList() }
-                .any { it in names }
-        }
+        SemanticsMatcher("is a catastrophe") { it.description in names }
 
     // From assets/doomlings/classic/cards.json, by name.
     private val names =

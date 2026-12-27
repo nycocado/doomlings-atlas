@@ -4,6 +4,7 @@ import dev.nycocado.atlas.card.CardColor
 import dev.nycocado.atlas.card.CardKind
 import dev.nycocado.atlas.card.CardLanguage
 import dev.nycocado.atlas.card.CardLibrary
+import dev.nycocado.atlas.card.CardName
 import dev.nycocado.atlas.card.CardText
 import dev.nycocado.atlas.card.CardTranslations
 import dev.nycocado.atlas.card.CardsInLanguage
@@ -94,13 +95,36 @@ class BrowsedCardsTest {
     ) = inPortuguese
         .browse(CompendiumFilter(CardKind.Catastrophe, query), namedInCardLanguage = namedInCardLanguage)!!
         .cells(emptySet())
-        .map { (it as GridCell.Single).shownName }
+        .map { (it as GridCell.Single).shownName!!.text }
 
     @Test
     fun theNamesAndTheirOrderAreThePrintedOnesUnlessAskedInTheCardLanguage() {
         assertEquals(listOf("Grey Goo", "Ice Age", "Solar Flare"), names("", namedInCardLanguage = false))
         // Accents aside, and the printed name where there is no other.
         assertEquals(listOf("Árvore", "Era Glacial", "Grey Goo"), names("", namedInCardLanguage = true))
+    }
+
+    @Test
+    fun eachNameSaysTheLanguageItIsWrittenIn() {
+        fun languages(namedInCardLanguage: Boolean) =
+            inPortuguese
+                .browse(CompendiumFilter(CardKind.Catastrophe), namedInCardLanguage = namedInCardLanguage)!!
+                .cells(emptySet())
+                .map { (it as GridCell.Single).shownName!!.run { text to language } }
+
+        assertEquals(
+            listOf("Grey Goo", "Ice Age", "Solar Flare").map { it to CardLanguage.English },
+            languages(namedInCardLanguage = false),
+        )
+        assertEquals(
+            listOf(
+                "Árvore" to CardLanguage.Portuguese,
+                "Era Glacial" to CardLanguage.Portuguese,
+                // Without a translation it keeps the printed name.
+                "Grey Goo" to CardLanguage.English,
+            ),
+            languages(namedInCardLanguage = true),
+        )
     }
 
     // "g" starts the name of Grey Goo, and only a word of "Era Glacial".
@@ -122,12 +146,13 @@ class BrowsedCardsTest {
             )
         val browsed = cards.browse(CompendiumFilter(), namedInCardLanguage = true)!!
 
-        assertEquals(listOf<GridCell>(GridCell.Stack("Kidney", kidneys, 0, "Rim")), browsed.cells(emptySet()))
+        val name = CardName("Rim", CardLanguage.Portuguese)
+        assertEquals(listOf<GridCell>(GridCell.Stack("Kidney", kidneys, 0, name)), browsed.cells(emptySet()))
         assertEquals(
             listOf(
-                GridCell.Collapse("Kidney", 2, "Rim"),
-                GridCell.Variant(kidneys[0], 1, 2, "Rim"),
-                GridCell.Variant(kidneys[1], 2, 2, "Rim"),
+                GridCell.Collapse("Kidney", 2, name),
+                GridCell.Variant(kidneys[0], 1, 2, name),
+                GridCell.Variant(kidneys[1], 2, 2, name),
             ),
             browsed.cells(setOf("Kidney")),
         )
