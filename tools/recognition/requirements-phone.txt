@@ -1,0 +1,6 @@
+-r requirements-test.txt
+litert-torch==0.12.0
+litert-converter==0.7.0
+litert-quantizer==0.13.0
+ai-edge-litert==2.5.0
+transformers==5.25.0

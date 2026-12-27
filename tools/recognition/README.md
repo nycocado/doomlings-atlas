@@ -263,6 +263,55 @@ First it opens every photo and card image, and stops with the names of the damag
 - **Time:** 103 minutes in all on an RTX 4060 Laptop, 82 of them for the 8 trainings.
 - **For a quick try:** `--photos 64 --epochs 2 --every 40`, with another `--out`.
 
+## Models for the Phone
+
+The two models [ADR 0017](../../docs/adr/0017-card-recognition-by-image-with-trained-models.md) chose, the trained corner detector and the small trained image model, converted to LiteRT files in 16 bits, and measured against the trained ones on the computer and on a phone (#419). The conversion needs a venv of its own, so the one of the recorded results stays as it was:
+
+```sh
+uv venv -p 3.11 ~/.cache/atlas-recognition/venv-litert
+VIRTUAL_ENV=~/.cache/atlas-recognition/venv-litert uv pip install -r tools/recognition/requirements-phone.txt
+export HF_HOME=~/.cache/atlas-recognition/hf
+systemd-run --user --scope -p MemoryMax=6G \
+  ~/.cache/atlas-recognition/venv-litert/bin/python tools/recognition/convert_models.py
+systemd-run --user --scope -p MemoryMax=6G \
+  ~/.cache/atlas-recognition/venv-litert/bin/python tools/recognition/converted_models.py
+```
+
+**Conversion** (`convert_models.py`, 25 s): writes `corners.tflite`, `cards.tflite` and `models.json` to `--out` (default `~/.cache/atlas-recognition/litert`, never in the repo).
+
+- **`models.json`** is the text file to commit with the models. It says which weights each one comes from, with their settings and how many photos they saw, which versions converted them, and that they are under the notice of the Doomlings assets.
+- **Input:** both take RGB from 0 to 255, 512 × 512 for the detector and 224 × 308 for the image model, one image at a time.
+- **Output:** the 4 maps of the corners, and the 384 values of the class token, which have to be normalized before they are compared.
+- **What differs from the trained networks** (`phone_models.py`), with the same weights:
+  - The place of each patch is worked out for our image size and kept. As transformers computes it, LiteRT's GPU engine refuses the model.
+  - GELU is written out by its tanh formula. The ready-made operation also ran whole here, but the [published conversion](https://huggingface.co/litert-community/DINOv2-ViT-S14-LiteRT) says it isn't checked on Mali GPUs.
+  - The batch norms of the detector go into the convolutions before them.
+- **What the published conversion also changes and ours doesn't:** the attention, which already has no array of 5 dimensions in the version of transformers used here, and the layer norm. It divides by 64 before squaring, so that large values fit in 16 bits. The values of our model are small, and there the division loses them: in 16 bits it left the embeddings 0.993 alike on average (cosine), and 0.9998 without it, on 43 images, none of the check half.
+- **Check:** it stops if an answer of a converted model is less than 0.999 alike to the trained one's on 16 card images.
+
+**Measurement** (`converted_models.py`): the way of [From Photo to Card](#from-photo-to-card) with the image alone, three times: with PyTorch, with LiteRT on the processor and with LiteRT on the graphics card.
+
+- **What each one tests:** on the processor, LiteRT keeps the weights in 16 bits and **computes in 32**, so that run tests the conversion and the weights, and nothing about a phone's GPU. On the graphics card it computes in 16 bits, with the GPU engine LiteRT also has on phones, but through WebGPU instead of OpenCL and on another GPU. It is a better hint, still not a proof: only a phone tells.
+- **Card images:** their embeddings come from the converted model too, on the processor. The run on the graphics card compares with those same ones, as an app that ships them would.
+- **Yes or no:** a no if the converted models put the right card first less often than PyTorch by more than chance, with the whole 95% interval below zero.
+- **Margin:** chosen again on the tuning half with the rule of ADR 0017, and measured on the check half.
+- **Refused:** weights that saw a photo of the check half, or any measured photo for the image model, and converted files that `models.json` doesn't tie to those weights.
+- **Options:** `--corners`, `--cards` (the weights), `--models`, `--data`, `--out`, `--on cpu gpu` and `--every`. What a run saved in `--out` is taken by the next, unless the photos, the weights or the card images changed.
+
+**On a phone** (`phone_check.py`): the same way on some photos of the check half (`--photos`, 100), on the GPU and then on the processor alone. It says how far the corners are from the computer's, which photos have another first card, and the load time, the time per image and the memory of each model.
+
+```sh
+phone_check.py --prepare            # downloads LiteRT for Android and builds the program, no phone needed
+phone_check.py --here               # tries all of it on this computer
+phone_check.py --phone <number>     # on the phone, by its number in adb devices
+```
+
+- **Ask the owner of the phone first.** Every `adb` command names the phone.
+- **Nothing is installed.** A small program (`phone/run_model.cc`), the two libraries of LiteRT, the models and the images go to `/data/local/tmp/atlas-recognition-check`, and the folder is deleted at the end, also after an error. If the cable comes off, delete it with `adb -s <number> shell rm -r /data/local/tmp/atlas-recognition-check`.
+- **The images are cut on the computer,** from the corners the phone found, so its times leave out decoding the photo and straightening the card.
+- **It needs** the Android NDK (27.1.12297006) and `converted_models.py`'s output.
+- **Limits:** a program run from a shell isn't an app, and Android may give an app other processor cores. The load time is without the cache of compiled GPU programs that an app can keep.
+
 ## Lint and Tests
 
 CI runs the tests, which need only the packages of `requirements-test.txt` and no photos or weights: they draw their own cards. It also checks the scripts with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. From `tools/recognition`:
@@ -848,7 +897,7 @@ The small model that saw every set already gave the name no weight, so for it th
 
 ### Both Trainings Together
 
-What the app would do from the photo to the card, with both trained models: the detector of #338 finds the corners, and the image models of #339 compare the card both ways up. A one-off measurement on 2026-12-27 for [ADR 0017](../../docs/adr/0017-card-recognition-by-image-with-trained-models.md), from the detections, signals and weights the two runs saved. No script here repeats it. Its rows with untrained image models and all signals give the numbers of [From Photo to Card](#from-photo-to-card-1) again.
+What the app would do from the photo to the card, with both trained models: the detector of #338 finds the corners, and the image models of #339 compare the card both ways up. A one-off measurement on 2026-12-27 for [ADR 0017](../../docs/adr/0017-card-recognition-by-image-with-trained-models.md), from the detections, signals and weights the two runs saved. Of its rows, a script here repeats only the one ADR 0017 chose, the small trained model with the image alone and the trained detector ([Models for the Phone](#models-for-the-phone)). Its rows with untrained image models and all signals give the numbers of [From Photo to Card](#from-photo-to-card-1) again.
 
 Each cell is top-1 / top-5 on the check half, 877 photos:
 
@@ -889,3 +938,30 @@ At 0.5%, the first card has to be at least 0.0806 ahead of the second with the s
 **Time:** on an RTX 4060 Laptop, over 50 photos, the detector and the small model take 31 ms per photo together, and EasyOCR 330 ms more, since it reads the 8 name areas both ways up. This says nothing about the time on a phone.
 
 Limits: those of [From Photo to Card](#from-photo-to-card-1) and [Trained Recognition](#trained-recognition-1) hold here too. The photos have only the mild blur, noise and compression of `phone_cam.py`, so nothing here says how the models do on a clearly bad photo.
+
+### Models for the Phone
+
+`converted_models.py` on 2026-12-27, with the two models ADR 0017 chose. Nothing here ran on a phone yet.
+
+`corners.tflite` takes 6.1 MB and `cards.tflite` 44.0 MB. PyTorch gives again the numbers of [Both Trainings Together](#both-trainings-together), photo by photo.
+
+On the check half, 877 photos:
+
+| | PyTorch, 32 bits | LiteRT, processor (computes in 32 bits) | LiteRT, graphics card (computes in 16 bits) |
+| --- | --- | --- | --- |
+| top-1 | 98.9% (867) | 98.7% (866) | 98.9% (867) |
+| top-5 | 99.3% (871) | 99.3% (871) | 99.3% (871) |
+| top-1 minus PyTorch, 95% interval | | -0.1 points [-0.3, 0.0] | 0.0 [0.0, 0.0] |
+| photos with another first card | | 1 | 0 |
+| worst corner more than 2% of the card's width from PyTorch's | | 2 photos | 6 photos |
+| margin for 0.5% wrong, from the tuning half | 0.0806 | 0.0801 | 0.0758 |
+| open directly with it / wrong | 860 / 2 | 859 / 1 | 861 / 2 |
+| open directly with 0.0806 / wrong | 860 / 2 | 859 / 1 | 860 / 2 |
+
+- **Yes, they go to the app,** as far as the computer can tell: neither run is worse than PyTorch by more than chance.
+- **The margin stays at 0.08.** On the processor, the one chosen again opens the same 859 photos as 0.0806. On the graphics card, one more.
+- **The photo that changed,** `b_1323.jpg`, is a Swarm that becomes another Swarm of the same set, with nearly the same drawing. PyTorch was already unsure of it, 0.005 ahead. It is among the first 5 on both sides.
+- **The corners** differ by 0.02% of the card's width on the median photo on the processor, and 0.07% on the graphics card. In the photos where they differ most, the first card stays the same.
+- **On a GPU:** both models ran whole on the one of this computer (RTX 4060 Laptop, through WebGPU), 854 and 205 operations. LiteRT's older check of what a GPU accepts found nothing against either file, but it also passed the version that this engine refused, so it proves little.
+
+These are the same synthetic photos as before, so nothing here says how the models do on real cards.

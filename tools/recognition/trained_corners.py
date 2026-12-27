@@ -108,20 +108,32 @@ def read_maps(scores):
     return (np.array(corners) + 0.5) * STRIDE - 0.5
 
 
-def find(scores_of, photo, size):
-    """The corners of the main card, clockwise, or None when they make no card. scores_of gives the maps of a view."""
+def looks(photo, size):
+    """The way to the corners of the main card: a generator that gives a view of the photo, takes its maps and goes on,
+    and returns what find does. So whoever runs the network may do it for many photos at once."""
     h, w = photo.shape[:2]
     center, side = ((w - 1) / 2, (h - 1) / 2), max(h, w)
     found = None
     for _ in range(2):
         view, m = look(photo, center, side, 0, size)
-        corners = move(read_maps(scores_of(view)), back(m))
+        corners = move(read_maps((yield view)), back(m))
         q = np.float32(corners)
         if not cv2.isContourConvex(q) or cv2.contourArea(q, oriented=True) <= 0:
             break
         found = corners
         center, side = close_up(corners)
     return found
+
+
+def find(scores_of, photo, size):
+    """The corners of the main card, clockwise, or None when they make no card. scores_of gives the maps of a view."""
+    way = looks(photo, size)
+    view = next(way)
+    while True:
+        try:
+            view = way.send(scores_of(view))
+        except StopIteration as end:
+            return end.value
 
 
 def mobilenet():
