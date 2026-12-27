@@ -33,7 +33,7 @@ class Folders(unittest.TestCase):
             for corners, visible, up in cards or [(CARD, 1.0, True)]
         ]
         label = {"image": f"{name}.jpg", "scene": name[0].upper(), "width": 300, "height": 400, "flash": False}
-        (self.root / folder / "labels" / f"{name}.json").write_text(json.dumps({**label, "cards": cards}))
+        (self.root / folder / "labels" / f"{name}.json").write_text(json.dumps({**label, "cards": cards}), encoding="utf-8")
         path = self.root / folder / "final" / f"{name}.jpg"
         if like:
             path.write_bytes((self.root / like).read_bytes())

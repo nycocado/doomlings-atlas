@@ -226,7 +226,7 @@ class Training(unittest.TestCase):
                 with self.assertRaises(SystemExit) as stopped:
                     self.train("a")
                     tr.load(folder / "best.pt", tiny)
-                self.assertIn(f"{folder}/{name}", str(stopped.exception))
+                self.assertIn(str(folder / name), str(stopped.exception))
                 self.assertIn(f"If {folder} is the folder of a training, delete or move it", str(stopped.exception))
                 shutil.rmtree(folder)
                 self.assertEqual(self.losses(self.train("a")), whole)
@@ -239,7 +239,7 @@ class Training(unittest.TestCase):
         self.assertEqual(shown, {i for i in self.cards if "overlush" not in i})
         self.assertEqual(set(photos["card images"]), shown)
         self.assertEqual(rp.left_out_cards(self.cards, "group 2") & shown, set())
-        log = [json.loads(x) for x in (self.root / "a" / "log.jsonl").read_text().splitlines()]
+        log = [json.loads(x) for x in (self.root / "a" / "log.jsonl").read_text(encoding="utf-8").splitlines()]
         self.assertEqual([x["epoch"] for x in log], [0, 1])
 
     def test_leaving_no_photo_is_refused(self):

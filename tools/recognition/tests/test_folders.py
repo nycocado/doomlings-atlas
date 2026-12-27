@@ -3,6 +3,7 @@ import importlib
 import io
 import json
 import os
+import platform
 import sys
 import tempfile
 import unittest
@@ -187,12 +188,17 @@ class Missing(Folders):
     def setUp(self):
         super().setUp()
         os.environ["ATLAS_RECOGNITION"] = str(self.tmp / "mine")
+        # Where every script runs: elsewhere some stop before they look for a file.
+        for name, here in (("system", "Linux"), ("machine", "x86_64")):
+            patch = mock.patch.object(platform, name, return_value=here)
+            patch.start()
+            self.addCleanup(patch.stop)
 
     def made(self, *names):
         for name in names:
             path = self.tmp / "mine" / name
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text("{}")
+            path.write_text("{}", encoding="utf-8")
 
     def says(self, path, by, option, script, *given, more=()):
         said = self.stopped(script, *given)
@@ -208,6 +214,12 @@ class Missing(Folders):
             "photo_to_card",
             more=[AGAIN, "leave trained out"],
         )
+
+    def test_the_data_of_tesseract(self):
+        os.environ["TESSDATA_PREFIX"] = str(self.tmp)
+        said = self.stopped("name_reading", "--readers", "tesseract")
+        for word in ("eng.traineddata", str(self.tmp), "TESSDATA_PREFIX"):
+            self.assertIn(word, said)
 
     def test_the_weights_of_both_trainings(self):
         for command in (("convert_models",), ("converted_models",), ("phone_check", "--here")):
@@ -237,6 +249,7 @@ class Missing(Folders):
                 self.says(f"litert/measured/{name}", "converted_models.py", "--measured", "phone_check", "--here")
                 self.made(f"litert/measured/{name}")
 
+    @unittest.skipIf(os.name == "nt", "Windows itself takes link/.. as the folder the link is in")
     def test_a_file_behind_a_link_is_not_missing(self):
         self.made("far/deep/other", "far/best.pt")
         (self.tmp / "link").symlink_to(self.tmp / "mine/far/deep", target_is_directory=True)

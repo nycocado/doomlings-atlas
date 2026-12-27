@@ -66,11 +66,11 @@ class Teaching(Folders):
         """cards: (id, corners, height, face up)"""
         self.photo(folder, name)
         path = self.root / folder / "labels" / f"{name}.json"
-        lab = json.loads(path.read_text())
+        lab = json.loads(path.read_text(encoding="utf-8"))
         lab["cards"] = [
             {"id": i, "corners": c, "height_mm": h, "face_up": up, "visible_fraction": 1.0} for i, c, h, up in cards
         ]
-        path.write_text(json.dumps(lab))
+        path.write_text(json.dumps(lab), encoding="utf-8")
 
     def taught(self, *extra, share=0.2):
         return rp.load(self.root / "measured", [self.root / e for e in extra], share, 1)

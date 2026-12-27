@@ -143,7 +143,7 @@ class Labels(Folder):
         def queries(corners):
             shown = {"id": "x", "face_up": True, "visible_fraction": 1.0, "corners": corners.tolist()}
             label = {"image": "a_1000.jpg", "scene": "A", "flash": False, "cards": [shown]}
-            (self.root / "labels" / "a_1000.json").write_text(json.dumps(label))
+            (self.root / "labels" / "a_1000.json").write_text(json.dumps(label), encoding="utf-8")
             return ps.load_queries(self.root, tp.MIN_VISIBLE)[0]
 
         path = self.root / "detections-sam2.json"
@@ -163,7 +163,7 @@ class Photos(Folder):
         for i in range(4):
             card = {"id": "x", "face_up": True, "visible_fraction": 1.0, "corners": [[0, 0], [1, 0], [1, 1], [0, 1]]}
             label = {"image": f"a_{1000 + i}.jpg", "scene": "A", "flash": False, "cards": [card]}
-            (self.root / "labels" / f"a_{1000 + i}.json").write_text(json.dumps(label))
+            (self.root / "labels" / f"a_{1000 + i}.json").write_text(json.dumps(label), encoding="utf-8")
             cv2.imwrite(str(self.root / "final" / f"a_{1000 + i}.jpg"), np.full((8, 8, 3), 50 * i, np.uint8))
         self.queries = ps.load_queries(self.root, tp.MIN_VISIBLE)[0]
         self.hashes = ps.photo_hashes(self.root, self.queries)

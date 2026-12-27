@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import os
+import platform
 import signal
 import subprocess
 import sys
@@ -26,6 +27,8 @@ import phone_check as pc  # noqa: E402
 import phone_models as pm  # noqa: E402
 import trained_corners as tc  # noqa: E402
 import zero_shot as zs  # noqa: E402
+
+on_linux = unittest.skipUnless(platform.system() == "Linux", "phone_check.py runs only on Linux")
 
 
 def stopped(run, *args):
@@ -107,13 +110,43 @@ class Converting(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             model, weights, others = (Path(folder, n) for n in ("a.tflite", "best.pt", "others.pt"))
             for path in (model, weights, others):
-                path.write_text(path.name)
+                path.write_text(path.name, encoding="utf-8")
             entry = {"sha256": cm.sha256(model), "weights": {"sha256": hashlib.sha256(b"best.pt").hexdigest()}}
-            Path(folder, lr.SOURCE).write_text(json.dumps({"models": {"a.tflite": entry}}))
+            Path(folder, lr.SOURCE).write_text(json.dumps({"models": {"a.tflite": entry}}), encoding="utf-8")
             self.assertEqual(lr.sources(folder, {"a.tflite": weights}), {"a.tflite": entry})
             self.assertIn("doesn't come from", stopped(lr.sources, folder, {"a.tflite": others}))
-            model.write_text("another")
+            model.write_text("another", encoding="utf-8")
             self.assertIn("isn't the file", stopped(lr.sources, folder, {"a.tflite": weights}))
+
+
+class OtherSystems(unittest.TestCase):
+    """What a script says where it can't run, before anything else, and that it goes on where it can."""
+
+    def says(self, run, system, processor):
+        with (
+            mock.patch.object(platform, "system", return_value=system),
+            mock.patch.object(platform, "machine", return_value=processor),
+            mock.patch.object(sys, "argv", ["script.py", "--corners", "nowhere.pt", *(["--here"] if run is pc.main else [])]),
+        ):
+            return stopped(run)
+
+    def test_the_conversion_names_the_systems_it_runs_on(self):
+        for system, processor in (("Windows", "AMD64"), ("Darwin", "x86_64"), ("Linux", "aarch64")):
+            with self.subTest(system, processor=processor):
+                said = self.says(cm.main, system, processor)
+                for word in ("convert_models.py", "Linux", "x86_64", "Apple processor", "WSL", processor):
+                    self.assertIn(word, said)
+        for system, processor in (("Linux", "x86_64"), ("Darwin", "arm64")):
+            with self.subTest(system, processor=processor):
+                self.assertIn("nowhere.pt", self.says(cm.main, system, processor))
+
+    def test_the_phone_script_says_it_is_for_linux(self):
+        for system, name in (("Windows", "Windows"), ("Darwin", "macOS")):
+            with self.subTest(system):
+                said = self.says(pc.main, system, "arm64")
+                for word in ("phone_check.py runs only on Linux", name):
+                    self.assertIn(word, said)
+        self.assertIn("nowhere.pt", self.says(pc.main, "Linux", "x86_64"))
 
 
 class Measuring(unittest.TestCase):
@@ -134,6 +167,7 @@ class Measuring(unittest.TestCase):
         self.assertEqual((adr["open, check"], adr["wrong, check"]), (2, 1))
 
 
+@on_linux
 class Program(unittest.TestCase):
     SAID = (
         "load_ms 812.5\noperations 205\nran_on 205 GPU CL\nran_on 0 CPU\nrun_ms 40.00\nrun_ms 10.00\nrun_ms 12.00\n"
@@ -190,6 +224,7 @@ with pc.Phone("123", [{root!r} + "/run_model"]) as phone:
 """
 
 
+@on_linux
 class ThePhone(unittest.TestCase):
     """With an adb that runs everything on this computer."""
 
@@ -206,12 +241,12 @@ class ThePhone(unittest.TestCase):
 
     def adb(self, fails="nothing"):
         adb = self.root / "platform-tools" / "adb"
-        adb.write_text(FAKE_ADB.format(root=self.root, fails=fails))
+        adb.write_text(FAKE_ADB.format(root=self.root, fails=fails), encoding="utf-8")
         adb.chmod(0o755)
 
     def phone(self, program="echo load_ms 1"):
         path = self.root / "run_model"
-        path.write_text(f"#!/bin/sh\n{program}\n")
+        path.write_text(f"#!/bin/sh\n{program}\n", encoding="utf-8")
         return pc.Phone("123", [path])
 
     def left(self):
@@ -222,7 +257,7 @@ class ThePhone(unittest.TestCase):
             self.assertEqual(len(self.left()), 1)
             raise ValueError
         self.assertEqual(self.left(), [])
-        self.assertTrue(all(c.startswith("-s 123 ") for c in (self.root / "asked").read_text().splitlines()))
+        self.assertTrue(all(c.startswith("-s 123 ") for c in (self.root / "asked").read_text(encoding="utf-8").splitlines()))
 
     def test_another_folder_is_left_alone(self):
         (self.root / "phone-other").mkdir()
@@ -268,11 +303,11 @@ class ThePhone(unittest.TestCase):
 
     def test_the_state_of_the_phone(self):
         dumpsys = self.root / "dumpsys"
-        dumpsys.write_text("#!/bin/sh\n[ $1 = battery ] && echo '  temperature: 321' || echo '  mWakefulness=Asleep'\n")
+        dumpsys.write_text("#!/bin/sh\n[ $1 = battery ] && echo '  temperature: 321' || echo '  mWakefulness=Asleep'\n", encoding="utf-8")
         dumpsys.chmod(0o755)
         with mock.patch.dict(os.environ, {"PATH": f"{self.root}:{os.environ['PATH']}"}):
             self.assertEqual(self.phone().state(), {"battery, C": 32.1, "screen": "Asleep"})
-            dumpsys.write_text("#!/bin/sh\necho nothing\n")
+            dumpsys.write_text("#!/bin/sh\necho nothing\n", encoding="utf-8")
             self.assertEqual(self.phone().state(), {"battery, C": None, "screen": None})
 
     def test_a_stopped_script_stops_its_program_and_deletes_the_folder(self):
@@ -283,17 +318,18 @@ class ThePhone(unittest.TestCase):
             script = subprocess.Popen([sys.executable, "-c", code], stderr=subprocess.DEVNULL)
             running = self.root / "running"
             for _ in range(600):
-                if running.exists() and running.read_text().strip():
+                if running.exists() and running.read_text(encoding="utf-8").strip():
                     break
                 time.sleep(0.1)
             script.send_signal(number)
             self.assertNotEqual(script.wait(30), 0)
             with self.subTest(number):
                 self.assertEqual(self.left(), [])
-                stat = Path("/proc", running.read_text().strip(), "stat")
-                self.assertTrue(not stat.exists() or stat.read_text().split()[2] == "Z")
+                stat = Path("/proc", running.read_text(encoding="utf-8").strip(), "stat")
+                self.assertTrue(not stat.exists() or stat.read_text(encoding="utf-8").split()[2] == "Z")
 
 
+@on_linux
 class OnAPlace(unittest.TestCase):
     """The way with the models on one place, where one of them may fail."""
 
@@ -404,6 +440,7 @@ class OnAPlace(unittest.TestCase):
             self.assertNotIn("each photo, ms", r)
 
 
+@on_linux
 class Output(unittest.TestCase):
     def test_a_folder_with_answers_of_another_run_is_refused(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -413,16 +450,17 @@ class Output(unittest.TestCase):
                 self.assertIn("another run", stopped(pc.main))
 
 
+@on_linux
 class Downloads(unittest.TestCase):
     def test_a_file_that_is_there_counts_only_if_it_is_the_right_one(self):
         with tempfile.TemporaryDirectory() as folder:
             theirs, path = Path(folder, "theirs"), Path(folder, "sdk.zip")
-            theirs.write_text("right")
-            path.write_text("junk")
+            theirs.write_text("right", encoding="utf-8")
+            path.write_text("junk", encoding="utf-8")
             with mock.patch.object(pc, "DOWNLOADS", {"sdk.zip": (theirs.as_uri(), cm.sha256(theirs))}):
                 pc.download(Path(folder))
-                self.assertEqual(path.read_text(), "right")
-                theirs.write_text("changed")
+                self.assertEqual(path.read_text(encoding="utf-8"), "right")
+                theirs.write_text("changed", encoding="utf-8")
                 pc.download(Path(folder))
                 path.unlink()
                 self.assertIn("isn't the file", stopped(pc.download, Path(folder)))

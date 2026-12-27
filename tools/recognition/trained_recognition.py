@@ -17,7 +17,6 @@ import sys
 import time
 from pathlib import Path
 
-import cv2
 import numpy as np
 import torch
 from torch.utils.data import DataLoader
@@ -29,6 +28,7 @@ import photo_set as ps
 import photo_to_card as pp
 import points_color as pc
 import recognition_photos as rp
+import system
 import train_corners as tc
 import train_recognition as tr
 import training_photos as tp
@@ -53,9 +53,8 @@ SAME_AMOUNT = "trained with the set, without the next group"
 
 def refuse_damaged(photos, cards, workers):
     """Stops the script if a photo or card image can't be read, before anything that takes hours."""
-    cv2.setNumThreads(0)
-    options = {"num_workers": workers, "timeout": tc.WAIT if workers else 0}
-    bad = [d for d in DataLoader(tc.Damage(photos), batch_size=None, collate_fn=tc.as_is, **options) if d]
+    loader = DataLoader(tc.Damage(photos), batch_size=None, collate_fn=tc.as_is, **system.loading(workers))
+    bad = [d for d in loader if d]
     for c in cards.values():
         try:
             zs.card_art(c)
@@ -342,7 +341,12 @@ def main():
 
     matches = pp.signal_matches(printed, cards)
     tuning = nr.tuning_half(queries)
-    settings = {**vars(a), "queries": len(queries), "check half": int((~tuning).sum()), "skipped": dict(skipped)}
+    settings = {
+        **system.as_saved(vars(a)),
+        "queries": len(queries),
+        "check half": int((~tuning).sum()),
+        "skipped": dict(skipped),
+    }
     result = {"settings": settings, "setups": {}}
     for setup in a.images:
         ways, weights, groups, fair = measure(sims[setup], printed["names"], matches, queries, cards, tuning)
@@ -365,10 +369,11 @@ def main():
         }
     md = markdown(result)
     print(md)
-    Path(a.out, "report.json").write_text(json.dumps(result, indent=1))
-    Path(a.out, "report.md").write_text(md)
+    system.write_text(f"{a.out}/report.json", json.dumps(result, indent=1))
+    system.write_text(f"{a.out}/report.md", md)
     step("done")
 
 
 if __name__ == "__main__":
+    system.say_in_utf8()
     main()
