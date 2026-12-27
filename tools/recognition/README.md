@@ -2,7 +2,7 @@
 
 Step 1 of the card scanner plan (#300, #302): how well do off-the-shelf image models identify a card once it is straightened? It measures identification alone, without a corner detector, on the synthetic photos of [tools/synth](../synth/README.md).
 
-The later steps have sections of their own below. Only the [Trained Corner Detector](#trained-corner-detector) of step 3 is trained.
+The later steps have sections of their own below. Only the [Trained Corner Detector](#trained-corner-detector) is trained.
 
 ## The Assets
 
@@ -146,7 +146,7 @@ Options: `--data`, `--out` (default `tools/recognition/out/corners`), `--detecto
 
 ## Trained Corner Detector
 
-The first test of step 3 (#338): a small network trained on the synthetic photos to find the 4 corners of the main card, against SAM 2.
+The first test of trained models (#338): a small network trained on the synthetic photos to find the 4 corners of the main card, against SAM 2.
 
 - **Network** (`trained_corners.py`): MobileNetV3-Large without its classifier, a feature pyramid and a head that gives one map per corner, 3.1 million parameters in all. SAM 2.1 tiny has 31.4 million as loaded here. It sees 512 × 512 px (`--size`).
 - **Two looks:** it sees the whole photo first, then a close-up of the card it found there, whose corners count. In the whole photo, 2% of a median card's width is 1.7 px of what the network sees; in the close-up it is about 4 px. If the close-up gives no card, the first look counts.
@@ -623,9 +623,9 @@ Each cell is top-1 / top-5, and the brackets hold the 95% interval of the differ
 
 | Small model | n | `sam2` | trained | difference in top-1, points | only trained right | only `sam2` right |
 | --- | --- | --- | --- | --- | --- | --- |
-| overall | 877 | 91.2% / 94.9% | 94.1% / 97.2% | +2.9 [+1.4, +4.3] | 35 | 10 |
+| overall | 877 | 91.2% / 94.9% | 94.1% / 97.1% | +2.9 [+1.4, +4.3] | 35 | 10 |
 | scene A | 504 | 93.1% / 96.6% | 95.0% / 97.2% | +2.0 [+0.2, +3.8] | 15 | 5 |
-| scene B | 373 | 88.7% / 92.5% | 92.8% / 97.0% | +4.0 [+1.3, +6.7] | 20 | 5 |
+| scene B | 373 | 88.7% / 92.5% | 92.8% / 97.1% | +4.0 [+1.3, +6.7] | 20 | 5 |
 | scene B, covered by another card | 77 | 74.0% / 75.3% | 87.0% / 92.2% | +13.0 [+3.9, +22.1] | 12 | 2 |
 | scene B, not covered | 296 | 92.6% / 97.0% | 94.3% / 98.3% | +1.7 [-0.3, +3.7] | 8 | 3 |
 | flash | 153 | 91.5% / 96.1% | 92.8% / 96.1% | +1.3 [-2.0, +4.6] | 4 | 2 |
@@ -637,9 +637,9 @@ Each cell is top-1 / top-5, and the brackets hold the 95% interval of the differ
 | scene A | 504 | 94.6% / 97.4% | 95.6% / 97.6% | +1.0 [-0.2, +2.2] | 8 | 3 |
 | scene B | 373 | 90.9% / 93.8% | 93.8% / 97.9% | +2.9 [+0.3, +5.6] | 18 | 7 |
 | scene B, covered by another card | 77 | 75.3% / 75.3% | 87.0% / 92.2% | +11.7 [+1.3, +22.1] | 13 | 4 |
-| scene B, not covered | 296 | 94.9% / 98.7% | 95.6% / 99.3% | +0.7 [-1.0, +2.7] | 5 | 3 |
+| scene B, not covered | 296 | 94.9% / 98.6% | 95.6% / 99.3% | +0.7 [-1.0, +2.7] | 5 | 3 |
 | flash | 153 | 91.5% / 96.1% | 92.2% / 96.7% | +0.7 [-1.3, +2.6] | 2 | 1 |
-| no flash | 724 | 93.4% / 95.9% | 95.4% / 97.9% | +2.1 [+0.5, +3.6] | 24 | 9 |
+| no flash | 724 | 93.4% / 95.9% | 95.4% / 97.9% | +2.1 [+0.6, +3.6] | 24 | 9 |
 
 **Corners.** The median error takes every corner of the found cards by itself, as a share of the card's width:
 
@@ -649,8 +649,8 @@ Each cell is top-1 / top-5, and the brackets hold the 95% interval of the differ
 | scene A | 504 | 99.4% | 100.0% | 0.8% | 0.6% | 40.9% | 54.2% |
 | scene B | 373 | 95.4% | 99.5% | 0.9% | 0.6% | 49.3% | 69.7% |
 | scene B, covered by another card | 77 | 79.2% | 97.4% | 1.0% | 0.7% | 31.2% | 15.6% |
-| scene B, not covered | 296 | 99.7% | 100.0% | 0.9% | 0.6% | 54.0% | 83.8% |
-| flash | 153 | 98.7% | 99.4% | 0.9% | 0.6% | 48.4% | 63.4% |
+| scene B, not covered | 296 | 99.7% | 100.0% | 0.9% | 0.6% | 54.1% | 83.8% |
+| flash | 153 | 98.7% | 99.3% | 0.9% | 0.6% | 48.4% | 63.4% |
 | no flash | 724 | 97.5% | 99.9% | 0.9% | 0.6% | 43.6% | 60.2% |
 
 On covered cards the trained detector finds more, but fewer have all 4 corners right. On the 60 of them that both find, its three best corners are nearer the labelled ones than SAM 2's, but its worst corner is further off: a median of 5.2% of the width, against 3.4% (a one-off check, not in the script).
@@ -664,6 +664,8 @@ On covered cards the trained detector finds more, but fewer have all 4 corners r
 | 2% | 89.7% / 1.1% (9) | 93.3% / 1.7% (14) | 93.6% / 1.9% (16) | 95.8% / 1.9% (16) |
 | 5% | 95.1% / 4.7% (39) | 97.0% / 3.9% (33) | 96.8% / 4.1% (35) | 99.9% / 5.0% (44) |
 
+The certainty at the proposed point, the least the first card must be ahead of the second to open directly, is 0.0553 with SAM 2 and 0.0529 with the trained detector for the small model, and 0.0496 and 0.0455 for the large one.
+
 **What labelled corners would still add.** The same photos and the same weighted score, with the signals read for #342 on the labelled corners. There the right way up is known, while a detector's card is read both ways up. Top-1:
 
 | Split | n | small model: `sam2` | trained | labelled | large model: `sam2` | trained | labelled |
@@ -676,11 +678,11 @@ On covered cards the trained detector finds more, but fewer have all 4 corners r
 
 With the small model, the trained detector is 0.6 points behind labelled corners, with an interval that includes zero [-1.7, +0.6]. With the large one it is 1.5 points behind [-2.4, -0.6]. This comparison was a one-off check that the script doesn't include.
 
-**The training:** 3,743 photos to train on and 413 held out, 1,917 of them the extra ones. All 60 epochs ran, in 42 minutes on an RTX 4060 Laptop, and the 53rd was the best. The measurement of both detectors took 34 minutes. The whole run peaked at 5.6 GB of memory, page cache included, and 3.5 GB of the GPU. On that GPU SAM 2 takes 0.15 s per photo and the trained detector 0.01 s, which says nothing about the time on a phone.
+**The training:** 3,743 photos to train on and 413 held out, 1,917 of them the extra ones. All 60 epochs ran, in 42 minutes on an RTX 4060 Laptop, and the 53rd was the best. The measurement of both detectors took 34 minutes. The whole run peaked at 5.6 GB of memory, page cache included. On that GPU SAM 2 takes 0.15 s per photo and the trained detector 0.01 s, which says nothing about the time on a phone.
 
 Limits:
 
 - **Much of the gain is on few cards.** Cards covered by another one are 77 of the 877 photos, and give 10 of the 25 photos gained with the small model and 9 of the 16 with the large one. On the uncovered cards of scene B the interval includes zero with both models, and on scene A with the large one, so there the lead may be chance. The same goes for the 153 photos with flash, with both models.
-- **The detector learned from the generator that measures it:** the same hands, tables, playmats and lights. SAM 2 never saw them. Part of the lead may not hold on real photos, and nothing here measures how much. Synthetic numbers choose between options, they don't promise accuracy ([ADR 0014](../../docs/adr/0014-synthetic-training-data-from-blender.md)).
+- **The detector learned from the generator that measures it:** the same hands, tables, playmats and lights. SAM 2's network never saw them, though the thresholds and the main card rule of our `sam2` detector were compared on older photos of the same generator ([Corner Error and Corner Detection](#corner-error-and-corner-detection)). Part of the lead may not hold on real photos, and nothing here measures how much. Synthetic numbers choose between options, they don't promise accuracy ([ADR 0014](../../docs/adr/0014-synthetic-training-data-from-blender.md)).
 - **The points of certainty come from photos the detector learned from.** At the 1% point, the check half stays under 1% wrong with both detectors and both models. At the 5% point the trained detector with the large model opens all but one photo and is slightly over, with 5.0% wrong (44 of 876).
 - **One training, one seed.** The intervals cover the draw of the photos, not how much another training would change.
