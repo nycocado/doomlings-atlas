@@ -126,7 +126,9 @@ class OtherSystems(unittest.TestCase):
         with (
             mock.patch.object(platform, "system", return_value=system),
             mock.patch.object(platform, "machine", return_value=processor),
-            mock.patch.object(sys, "argv", ["script.py", "--corners", "nowhere.pt", *(["--here"] if run is pc.main else [])]),
+            mock.patch.object(
+                sys, "argv", ["script.py", "--corners", "nowhere.pt", *(["--here"] if run is pc.main else [])]
+            ),
         ):
             return stopped(run)
 
@@ -257,7 +259,9 @@ class ThePhone(unittest.TestCase):
             self.assertEqual(len(self.left()), 1)
             raise ValueError
         self.assertEqual(self.left(), [])
-        self.assertTrue(all(c.startswith("-s 123 ") for c in (self.root / "asked").read_text(encoding="utf-8").splitlines()))
+        self.assertTrue(
+            all(c.startswith("-s 123 ") for c in (self.root / "asked").read_text(encoding="utf-8").splitlines())
+        )
 
     def test_another_folder_is_left_alone(self):
         (self.root / "phone-other").mkdir()
@@ -303,7 +307,10 @@ class ThePhone(unittest.TestCase):
 
     def test_the_state_of_the_phone(self):
         dumpsys = self.root / "dumpsys"
-        dumpsys.write_text("#!/bin/sh\n[ $1 = battery ] && echo '  temperature: 321' || echo '  mWakefulness=Asleep'\n", encoding="utf-8")
+        dumpsys.write_text(
+            "#!/bin/sh\n[ $1 = battery ] && echo '  temperature: 321' || echo '  mWakefulness=Asleep'\n",
+            encoding="utf-8",
+        )
         dumpsys.chmod(0o755)
         with mock.patch.dict(os.environ, {"PATH": f"{self.root}:{os.environ['PATH']}"}):
             self.assertEqual(self.phone().state(), {"battery, C": 32.1, "screen": "Asleep"})

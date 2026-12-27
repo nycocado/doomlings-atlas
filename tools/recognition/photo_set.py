@@ -8,6 +8,7 @@ import os
 import sys
 import tempfile
 import threading
+import warnings
 
 import cv2
 import numpy as np
@@ -69,7 +70,10 @@ def warn_as_libjpeg(content):
     from torchvision.io import decode_jpeg
 
     try:
-        decode_jpeg(torch.frombuffer(bytearray(content), dtype=torch.uint8))
+        with warnings.catch_warnings():
+            # That torchvision will leave this to another library.
+            warnings.simplefilter("ignore", DeprecationWarning)
+            decode_jpeg(torch.frombuffer(bytearray(content), dtype=torch.uint8))
     except RuntimeError as e:
         os.write(2, f"JPEG: {e}".encode())
 
