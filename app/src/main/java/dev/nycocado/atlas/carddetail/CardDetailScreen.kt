@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -126,6 +127,8 @@ import kotlin.random.Random
 @Composable
 fun CardDetailScreen(
     card: Card,
+    // Changes each time a card opens, the same one included.
+    opening: Int,
     translations: CardTranslations,
     chosen: CardLanguage,
     onLanguageChange: (CardLanguage) -> Unit,
@@ -136,10 +139,19 @@ fun CardDetailScreen(
     onCardClick: (String) -> Unit,
 ) {
     // A new angle each time the card opens, kept while it stays open, rotation included. Never within 1.5° of
-    // straight, where the card stops looking like it lies on the table.
-    val tilt =
-        rememberSaveable(card.id) {
-            if (Random.nextBoolean()) lerp(-3f, -1.5f, Random.nextFloat()) else lerp(1.5f, 2.5f, Random.nextFloat())
+    // straight, where the card stops looking like it lies on the table. The scroll starts at the top the same way. Both
+    // under a key, as rememberSaveable gives back what another opening saved whatever its inputs.
+    val (tilt, scroll) =
+        key(opening) {
+            val tilt =
+                rememberSaveable {
+                    if (Random.nextBoolean()) {
+                        lerp(-3f, -1.5f, Random.nextFloat())
+                    } else {
+                        lerp(1.5f, 2.5f, Random.nextFloat())
+                    }
+                }
+            tilt to rememberScrollState()
         }
     // A card without the chosen language shows its printed text; the choice itself stays.
     val languages = (card as? NamedCard)?.let { translations.languages(it) }.orEmpty()
@@ -147,6 +159,7 @@ fun CardDetailScreen(
     CardDetailContent(
         card = card,
         tilt = tilt,
+        scroll = scroll,
         onBack = onBack,
         onAboutClick = onAboutClick,
         layout = layout,
@@ -173,6 +186,7 @@ fun CardDetailContent(
     library: CardLibrary = CardLibrary.loading,
     onCardClick: (String) -> Unit = {},
     initialStoryExpanded: Boolean = false,
+    scroll: ScrollState = rememberScrollState(),
 ) {
     val theme = AtlasTheme.colors
     val face = translations.face(card, language)
@@ -188,8 +202,7 @@ fun CardDetailContent(
         // At least screen-tall, so the notice sits at the bottom of short cards and right after long ones.
         Column(
             Modifier
-                // Back to the top for each card, as the pane stays when another card opens.
-                .verticalScroll(rememberSaveable(card.id, saver = ScrollState.Saver) { ScrollState(0) })
+                .verticalScroll(scroll)
                 .heightIn(min = maxHeight),
         ) {
             Box {

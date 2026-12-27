@@ -21,12 +21,17 @@ import dev.nycocado.atlas.carddetail.CardDetailScreen
 import dev.nycocado.atlas.leave
 import dev.nycocado.atlas.ui.theme.StatusBarIcons
 import kotlinx.serialization.Serializable
+import kotlin.random.Random
 
 @Serializable
 data class CardKey(
     val id: String,
     // How many cards sit under this one, each opened from a name cited in the one below.
     val depth: Int = 0,
+    // Tells one opening from the next, so each card starts at its top, with a tilt of its own: a card opened from the
+    // list takes over the saved state of the one before it at its depth. Random, so it never repeats one of a card that
+    // is still leaving the screen.
+    val opening: Int = 0,
 ) : NavKey
 
 // The back stack is the only record of the open card, so it is restored with it.
@@ -55,32 +60,37 @@ class CardPane internal constructor(
     val isOpen: Boolean get() = backStack.any { it is CardKey }
 
     fun open(id: String) {
+        // The card already open stays as it is.
+        if (openCards.singleOrNull()?.id == id) return
+        val key = CardKey(id, opening = Random.nextInt())
         backStack.removeAll { it is CardKey }
-        backStack.add(CardKey(id))
+        backStack.add(key)
     }
 
     // On top of the open card, which back returns to.
     fun openCited(id: String) {
-        backStack.add(CardKey(id, backStack.count { it is CardKey }))
+        backStack.add(CardKey(id, openCards.size, Random.nextInt()))
     }
+
+    private val openCards get() = backStack.filterIsInstance<CardKey>()
 
     fun close(key: CardKey) = backStack.leave(key)
 
     // Movable, so it keeps its tilt and scroll. One per depth, as a cited card and its citer are on screen together.
-    private val contents = mutableMapOf<Int, @Composable (String, ListDetailLayout, Boolean, () -> Unit) -> Unit>()
+    private val contents = mutableMapOf<Int, @Composable (CardKey, ListDetailLayout, Boolean, () -> Unit) -> Unit>()
 
     private fun contentAt(depth: Int) =
         contents.getOrPut(depth) {
-            movableContentOf { id: String, layout: ListDetailLayout, interactive: Boolean, onAboutClick: () -> Unit ->
-                val key = CardKey(id, depth)
+            movableContentOf { key: CardKey, layout: ListDetailLayout, interactive: Boolean, onAboutClick: () -> Unit ->
                 val (language, library, translations) = cards.value
-                val lookup = library.lookup(id)
-                if (lookup == CardLookup.Missing && interactive) LaunchedEffect(id) { close(key) }
+                val lookup = library.lookup(key.id)
+                if (lookup == CardLookup.Missing && interactive) LaunchedEffect(key) { close(key) }
                 // The sheet shows beside the list even while the cards load.
                 Box(if (layout.sideBySide) Modifier.sheet() else Modifier) {
                     if (lookup is CardLookup.Found) {
                         CardDetailScreen(
                             lookup.card,
+                            key.opening,
                             translations,
                             language,
                             onLanguageChange,
@@ -100,11 +110,11 @@ class CardPane internal constructor(
         key: CardKey,
         layout: ListDetailLayout,
         onAboutClick: () -> Unit,
-    ) = contentAt(key.depth)(key.id, layout, true, onAboutClick)
+    ) = contentAt(key.depth)(key, layout, true, onAboutClick)
 
     @Composable
     fun DetailPlaceholder(layout: ListDetailLayout) {
-        lastCard?.let { contentAt(it.depth)(it.id, layout, false, {}) }
+        lastCard?.let { contentAt(it.depth)(it, layout, false, {}) }
     }
 }
 

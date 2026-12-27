@@ -68,12 +68,12 @@ import dev.nycocado.atlas.card.CardsInLanguage
 import dev.nycocado.atlas.card.Catastrophe
 import dev.nycocado.atlas.card.GenePool
 import dev.nycocado.atlas.card.cardImage
-import dev.nycocado.atlas.compendium.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.component.AddPlayerToken
 import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.PlayerToken
 import dev.nycocado.atlas.ui.component.TitleHeader
 import dev.nycocado.atlas.ui.component.describedButton
+import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
@@ -161,7 +161,7 @@ fun GameContent(
     // null with the sheet closed.
     var editing by rememberSerializable { mutableStateOf<Editing?>(null) }
     val grid = rememberLazyGridState()
-    val collapse = rememberHeaderCollapse { step == GameStep.Match && grid.canScrollForward }
+    val collapse = rememberHeaderCollapse(grid.takeIf { step == GameStep.Match }, loaded = match != null && !loading)
     // Each step opens with the header whole.
     LaunchedEffect(step) { collapse.expand() }
     Column(Modifier.fillMaxSize().background(theme.surface).nestedScroll(collapse)) {
@@ -169,7 +169,7 @@ fun GameContent(
             stringResource(R.string.game_title),
             eyebrow = eyebrow,
             onBack = onBack,
-            collapsed = collapse::fraction,
+            collapse = collapse,
         ) {
             if (match != null && !loading) StepsRow(step, onStep)
         }

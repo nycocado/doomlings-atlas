@@ -32,15 +32,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -65,6 +67,7 @@ import dev.nycocado.atlas.ui.component.CardThumb
 import dev.nycocado.atlas.ui.component.Dock
 import dev.nycocado.atlas.ui.component.colorName
 import dev.nycocado.atlas.ui.component.pointsText
+import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.component.shownName
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
@@ -96,12 +99,12 @@ fun CompendiumScreen(
     dockHighlight: Float = 0f,
 ) {
     val filter by viewModel.filter.collectAsStateWithLifecycle()
-    val cells by viewModel.cells.collectAsStateWithLifecycle()
+    val results by viewModel.results.collectAsStateWithLifecycle()
     val kinds by viewModel.kinds.collectAsStateWithLifecycle()
     val cards by viewModel.cards.collectAsStateWithLifecycle()
     CompendiumContent(
         filter,
-        cells,
+        results,
         viewModel::updateFilter,
         viewModel::toggleGroup,
         onCardClick,
@@ -120,7 +123,8 @@ fun CompendiumScreen(
 @Composable
 fun CompendiumContent(
     filter: CompendiumFilter,
-    cells: List<GridCell>?,
+    // null until the cards load.
+    results: SearchResults?,
     onFilterChange: ((CompendiumFilter) -> CompendiumFilter) -> Unit,
     onGroupToggle: (String) -> Unit,
     onCardClick: (String) -> Unit,
@@ -136,15 +140,6 @@ fun CompendiumContent(
     dockHighlight: Float = 0f,
 ) {
     val theme = AtlasTheme.colors
-    val distance = with(LocalDensity.current) { CollapseDistance.toPx() }
-    // Saveable like the grid's position, so coming back from a card restores both together.
-    val collapse =
-        rememberSaveable(distance, saver = HeaderCollapse.saver(distance)) {
-            HeaderCollapse(
-                distance,
-                collapsedAtStart * distance,
-            )
-        }
     // The text lives here, in Compose state, so no character typed waits for the ViewModel's round trip; the ViewModel
     // only receives it.
     val search = rememberTextFieldState(filter.query)
@@ -155,6 +150,9 @@ fun CompendiumContent(
         }
     }
     val grid = rememberLazyGridState()
+    val collapse = rememberHeaderCollapse(grid, loaded = results != null, collapsedAtStart)
+    // The list comes back to a place down its cards. Seen once: scrolling while the cards load doesn't count.
+    val restoredPlace = remember(grid) { grid.firstVisibleItemIndex > 0 || grid.firstVisibleItemScrollOffset > 0 }
     val scope = rememberCoroutineScope()
     // A text field keeps focus until something takes it, so the search lets go when the user moves on: tapping
     // outside it, scrolling the list or opening a card.
@@ -170,6 +168,17 @@ fun CompendiumContent(
     LaunchedEffect(grid) {
         snapshotFlow { grid.isScrollInProgress }.filter { it }.collect { focusManager.clearFocus() }
     }
+    // The results of a new search start at the best match. Once they arrive, not as the player types, and with a jump: an
+    // animated scroll would count as the player's and close the keyboard. The search answered last is saved with the
+    // grid's place, so coming back to a search doesn't count as a new one.
+    var answered by rememberSaveable { mutableStateOf(filter.query) }
+    SideEffect {
+        if (results != null && results.query != answered) {
+            answered = results.query
+            grid.requestScrollToItem(0)
+            scope.launch { collapse.expand() }
+        }
+    }
     // Tapping the current destination goes back to the top of the list.
     val onCardsClick: () -> Unit = {
         scope.launch { grid.animateScrollToItem(0) }
@@ -181,13 +190,7 @@ fun CompendiumContent(
         val rail = maxWidth >= RailMinWidth
         // On the rail layout nothing sits below the grid, so it keeps clear of the navigation bar itself.
         val bottom = if (rail) Modifier.windowInsetsPadding(WindowInsets.navigationBars) else Modifier
-        SideEffect {
-            collapse.layout(
-                rail,
-                listAtTop =
-                    grid.firstVisibleItemIndex == 0 && grid.firstVisibleItemScrollOffset == 0,
-            )
-        }
+        SideEffect { collapse.layout(rail) }
         Column(
             Modifier
                 .fillMaxSize()
@@ -213,6 +216,9 @@ fun CompendiumContent(
                     }
                 },
                 list = {
+                    // Until the cards load there are only the filters to draw, and a grid with just them would lose the
+                    // place it comes back to.
+                    if (results == null && restoredPlace) return@ListAndDock
                     LazyVerticalGrid(
                         state = grid,
                         columns = GridCells.Adaptive(CellMinWidth),
@@ -229,7 +235,7 @@ fun CompendiumContent(
                         verticalArrangement = Arrangement.spacedBy(CellGapDown),
                     ) {
                         fullWidth("filters") { Filters(filter, kinds, sets, onFilterChange) }
-                        if (cells?.isEmpty() == true) {
+                        if (results?.cells?.isEmpty() == true) {
                             fullWidth("empty") {
                                 BasicText(
                                     stringResource(R.string.no_results),
@@ -246,7 +252,7 @@ fun CompendiumContent(
                                 )
                             }
                         }
-                        items(cells.orEmpty(), key = { it.gridKey }) { cell ->
+                        items(results?.cells.orEmpty(), key = { it.gridKey }) { cell ->
                             val modifier = Modifier.animateItem(Motion.spec(), Motion.spec(), Motion.spec())
                             when (cell) {
                                 is GridCell.Single -> {
@@ -424,7 +430,7 @@ private fun CompendiumSample(
                 }.let { if (longName) listOf(LongNameTrait) + it else it }
         CompendiumContent(
             CompendiumFilter(colors = setOf(CardColor.Green)),
-            cards.map(CompendiumEntry::Single).toGridCells(emptySet()),
+            SearchResults("", cards.map(CompendiumEntry::Single).toGridCells(emptySet())),
             {},
             {},
             {},

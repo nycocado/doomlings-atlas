@@ -29,6 +29,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 import javax.inject.Inject
 
+// What the list shows, and the search it answers, which can be behind what is typed.
+data class SearchResults(
+    val query: String,
+    val cells: List<GridCell>,
+)
+
 @HiltViewModel
 class CompendiumViewModel
     @Inject
@@ -56,21 +62,24 @@ class CompendiumViewModel
         private var savedOpenGroups by savedState.saved { emptySet<String>() }
         private val mutableOpenGroups = MutableStateFlow(savedOpenGroups)
 
-        // A new letter drops the filter still running for the last one.
+        // With the search they answer. A new letter drops the filter still running for the last one.
         @OptIn(ExperimentalCoroutinesApi::class)
-        private val entries: Flow<List<CompendiumEntry>?> =
+        private val entries: Flow<Pair<String, List<CompendiumEntry>>?> =
             combine(cards, mutableFilter, ::Pair)
                 .mapLatest { (cards, filter) ->
                     // mapLatest runs this in the coroutine that brings the next filter, until it first suspends.
                     yield()
                     val job = currentCoroutineContext().job
-                    cards.filterCompendium(filter) { job.ensureActive() }?.let(cards.library::groupByName)
+                    cards
+                        .filterCompendium(filter) { job.ensureActive() }
+                        ?.let { filter.query to cards.library.groupByName(it) }
                 }.flowOn(filterDispatcher)
 
         // Toggling a group only redoes the cells, not the filter. Keeps the last ones until the filter ends.
-        val cells: StateFlow<List<GridCell>?> =
-            combine(entries, mutableOpenGroups) { entries, open -> entries?.toGridCells(open) }
-                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        val results: StateFlow<SearchResults?> =
+            combine(entries, mutableOpenGroups) { entries, open ->
+                entries?.let { (query, found) -> SearchResults(query, found.toGridCells(open)) }
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
         init {
             viewModelScope.launch {

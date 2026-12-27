@@ -1,6 +1,17 @@
 package dev.nycocado.atlas
 
 import android.os.Looper
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.SavedStateHandle
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.card.Age
@@ -10,8 +21,10 @@ import dev.nycocado.atlas.card.CardRepository
 import dev.nycocado.atlas.card.CardSource
 import dev.nycocado.atlas.card.CardText
 import dev.nycocado.atlas.card.CardTranslations
+import dev.nycocado.atlas.compendium.CompendiumContent
 import dev.nycocado.atlas.compendium.CompendiumViewModel
 import dev.nycocado.atlas.compendium.GridCell
+import dev.nycocado.atlas.ui.theme.AtlasTheme
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -59,22 +72,79 @@ class FilterOffMainThreadTest : AtlasBehaviorTest() {
     @Test
     fun theListKeepsItsLastResultsUntilTheNewOnesAreReady() {
         val viewModel = CompendiumViewModel(CardSource(repository, context), Held, SavedStateHandle())
-        screen.launch { viewModel.cells.collect {} }
+        screen.launch { viewModel.results.collect {} }
         settle()
-        assertNull(viewModel.cells.value)
+        assertNull(viewModel.results.value)
         Held.run()
         settle()
-        val all = viewModel.cells.value!!
+        val all = viewModel.results.value!!
 
         viewModel.updateFilter { it.copy(query = "Antlers") }
         settle()
-        assertEquals(all, viewModel.cells.value)
+        assertEquals(all, viewModel.results.value)
 
         Held.run()
         settle()
-        val first = viewModel.cells.value!!.first() as GridCell.Single
-        assertEquals("classic/traits/antlers", first.card.id)
+        assertEquals("classic/traits/antlers", viewModel.firstCard?.id)
     }
+
+    @Test
+    fun resultsThatArriveLateMoveTheListOnce() {
+        val viewModel = CompendiumViewModel(CardSource(repository, context), Held, SavedStateHandle())
+        launchPastNotice().onActivity { activity ->
+            activity.setContent {
+                val filter by viewModel.filter.collectAsState()
+                val results by viewModel.results.collectAsState()
+                AtlasTheme {
+                    CompendiumContent(
+                        filter,
+                        results,
+                        viewModel::updateFilter,
+                        viewModel::toggleGroup,
+                        {},
+                        {},
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        Held.run()
+        swipeTheListUp()
+        val before = listPlace()
+
+        val search = compose.onNode(hasSetTextAction())
+        search.performClick()
+        search.performTextInput("a")
+        compose.waitForIdle()
+        assertEquals("a", viewModel.filter.value.query)
+        // The last results again, with a card group open, are not those of the new search.
+        viewModel.toggleGroup("Swarm")
+        compose.waitForIdle()
+        assertEquals(before, listPlace())
+
+        Held.run()
+        card("Adorable").assertIsDisplayed()
+
+        swipeTheListUp()
+        val after = listPlace()
+        viewModel.toggleGroup("Swarm")
+        Held.run()
+        compose.waitForIdle()
+        assertEquals(after, listPlace())
+    }
+
+    private fun swipeTheListUp() {
+        compose.onNode(scrollingList).performTouchInput { swipeUp() }
+        card("Adorable").assertIsNotDisplayed()
+    }
+
+    // How far down the list is.
+    private fun listPlace() =
+        compose
+            .onNode(scrollingList)
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.VerticalScrollAxisRange]
+            .value()
 
     // Stops the app's own preparation in the middle of the texts of Antlers, which the search then needs.
     @Test
@@ -94,13 +164,13 @@ class FilterOffMainThreadTest : AtlasBehaviorTest() {
             }
         val source = CardSource(withPortuguese(portuguese), context)
         val viewModel = CompendiumViewModel(source, CountingFilterDispatcher, SavedStateHandle())
-        screen.launch { viewModel.cells.collect {} }
+        screen.launch { viewModel.results.collect {} }
 
         try {
             waitFor { reached.count == 0L }
-            waitFor { viewModel.cells.value != null }
+            waitFor { viewModel.results.value != null }
             viewModel.updateFilter { it.copy(query = "Antlers") }
-            waitFor { (viewModel.cells.value!!.first() as? GridCell.Single)?.card?.id == antlers }
+            waitFor { viewModel.firstCard?.id == antlers }
         } finally {
             release.countDown()
         }
@@ -132,7 +202,7 @@ class FilterOffMainThreadTest : AtlasBehaviorTest() {
         val portuguese = HeldTranslations()
         val source = CardSource(withPortuguese(portuguese), context) {}
         val viewModel = CompendiumViewModel(source, CountingFilterDispatcher, SavedStateHandle())
-        screen.launch { viewModel.cells.collect {} }
+        screen.launch { viewModel.results.collect {} }
 
         try {
             // No card has it, so this search reads every trait; it stops in the first.
@@ -148,9 +218,11 @@ class FilterOffMainThreadTest : AtlasBehaviorTest() {
         settle()
 
         assertEquals(1, portuguese.asked.get())
-        val first = viewModel.cells.value!!.first() as GridCell.Single
-        assertTrue(first.card is Age)
+        assertTrue(viewModel.firstCard is Age)
     }
+
+    private val CompendiumViewModel.firstCard
+        get() = results.value?.let { it.cells.first() as? GridCell.Single }?.card
 
     private fun waitFor(condition: () -> Boolean) =
         compose.waitUntil(5_000) {
