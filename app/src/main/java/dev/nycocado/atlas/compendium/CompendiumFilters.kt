@@ -78,7 +78,6 @@ import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.FocusRingReach
 import dev.nycocado.atlas.ui.theme.MaxWidth
-import dev.nycocado.atlas.ui.theme.MdRadius
 import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
@@ -192,8 +191,9 @@ private fun ColorDisc(
     val focusRing =
         remember {
             // With no gap, as the next color starts right beside. Around a chosen one it clears the outline that has,
-            // even where it then touches a chosen neighbor's: its own would be cut in three places.
-            FocusRing(MdRadius, sides = 2.dp, top = Space.s1, bottom = 6.dp) { if (chosen) 3.dp else 0.dp }
+            // even where it then touches a chosen neighbor's: its own would be cut in three places. MdRadius would cut the
+            // ends of the longest name, "Vermelho" on a narrow phone.
+            FocusRing(16.dp, sides = 3.dp, top = 5.dp, bottom = 8.dp) { if (chosen) 2.dp else 0.dp }
         }
     Column(
         modifier

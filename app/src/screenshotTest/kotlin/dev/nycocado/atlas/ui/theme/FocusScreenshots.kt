@@ -28,6 +28,7 @@ import dev.nycocado.atlas.carddetail.CitedCardDetailPreview
 import dev.nycocado.atlas.carddetail.LanguageSelectorPreview
 import dev.nycocado.atlas.carddetail.TreasureStoryExpandedDetailPreview
 import dev.nycocado.atlas.compendium.ColorDiscPreview
+import dev.nycocado.atlas.compendium.FiltersPreview
 import dev.nycocado.atlas.compendium.FiltersTwoColorsPreview
 import dev.nycocado.atlas.compendium.HeaderPreview
 import dev.nycocado.atlas.compendium.KindSegmentsPreview
@@ -300,3 +301,10 @@ fun QuestionTextFocusedScreenshot() = Tabbed(3) { ConfirmQuestionPreview() }
 @Preview(name = "Dark", widthDp = 360, uiMode = UI_MODE_NIGHT_YES)
 @Composable
 fun NeighborColorsFocusedScreenshot() = Tabbed(2) { FiltersTwoColorsPreview() }
+
+// The longest name at the width a 360dp phone leaves for the colors.
+@PreviewTest
+@Preview(name = "Light", device = "spec:width=344dp,height=200dp,dpi=480", locale = "pt")
+@Preview(name = "Dark", device = "spec:width=344dp,height=200dp,dpi=480", locale = "pt", uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun LongestColorNameFocusedScreenshot() = Tabbed(4) { FiltersPreview() }
