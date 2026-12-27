@@ -326,7 +326,7 @@ run tools/recognition/phone_check.py --phone <number>   # on the phone, by its n
 
 ## Lint and Tests
 
-CI runs the tests, which need only the packages of `requirements-test.txt` and no photos or weights: they draw their own cards. One reads the card data, to see that every set is in one of the [groups](#trained-recognition) the trainings leave out, so CI runs them when that data changes too. It also checks the scripts with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. From `tools/recognition`:
+CI runs the tests, which need only the packages of `requirements-test.txt` and no photos or weights: they draw their own cards. One reads the card data, to see that every set is in one of the [groups](#trained-recognition) the trainings leave out, and that each group has about a third of the cards, so CI runs them when a set's `cards.json` changes too. It also checks the scripts with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. From `tools/recognition`:
 
 ```sh
 pip install -r requirements-lint.txt -r requirements-test.txt \
