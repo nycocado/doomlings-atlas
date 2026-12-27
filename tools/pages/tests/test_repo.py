@@ -8,6 +8,7 @@ from unittest import mock
 from pictures import DAY, without_git
 
 from comparison import Version
+from problem import Problem
 from repo import REFERENCE, Repo
 
 
@@ -72,6 +73,14 @@ class SavedImages(unittest.TestCase):
         ((version,), _) = Repo(self.root).saved_images(base, head)
 
         self.assertEqual(version.after_path, self.path("Coração novo"))
+
+
+class Programs(unittest.TestCase):
+    def test_a_program_that_isnt_installed_is_named(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {"PATH": folder}):
+            for name, ask in (("git", lambda it: it.commit("HEAD")), ("gh", lambda it: it.commits_of(1))):
+                with self.subTest(name), self.assertRaisesRegex(Problem, f"^{name} is not installed"):
+                    ask(Repo(Path(folder)))
 
 
 class OtherRepository(unittest.TestCase):

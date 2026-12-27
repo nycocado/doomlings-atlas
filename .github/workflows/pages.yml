@@ -41,8 +41,13 @@ jobs:
       - run: python tools/pages/pages.py published ci-report
       - name: List the hash of each file of the page
         run: python -m json.tool $HOME/.cache/atlas-pages/ci-report/published.json
-      - name: Say that nothing is left to publish
-        run: python tools/pages/pages.py build ci-report
+      # In Python, as the two shells look for a text in other ways.
+      - name: Check that nothing is left to publish
+        run: >-
+          python -c "import subprocess, sys;
+          said = subprocess.check_output([sys.executable, 'tools/pages/pages.py', 'build', 'ci-report'], encoding='utf-8');
+          print(said);
+          sys.exit('To publish: nothing' not in said.splitlines())"
       # The packages for this Python, which had none until here: the commands above found those of setup.
       - run: pip install -r tools/pages/requirements.txt
       - if: ${{ !cancelled() }}

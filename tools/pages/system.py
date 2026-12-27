@@ -41,13 +41,18 @@ def say_in_utf8():
         it.reconfigure(encoding="utf-8")
 
 
+def setup_with(on_windows, elsewhere):
+    """The line that runs setup, to paste from any folder, with the Python called [on_windows] or [elsewhere]."""
+    command = Path(__file__).resolve().parent / "pages.py"
+    return f'{on_windows if os.name == "nt" else elsewhere} "{command}" setup'
+
+
 def too_old():
     """What to say when this Python is older than the pinned packages need, or None."""
     if sys.version_info[:2] >= (3, 12):  # noqa: UP036
         return None
     version = ".".join(map(str, sys.version_info[:2]))
-    other = "py -3.13" if os.name == "nt" else "python3.13"
     return (
         f"tools/pages needs Python 3.12 or newer, and this one is {version}, {sys.executable}: "
-        f"call a newer one by its name, as in {other} tools/pages/pages.py setup"
+        f"call a newer one by its name, as in {setup_with('py -3.13', 'python3.13')}"
     )

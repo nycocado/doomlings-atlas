@@ -20,7 +20,7 @@ uv run --no-project --python 3.13 tools/pages/pages.py setup
 
 The other commands use that venv, or the Python that runs them when there is none. They never install anything: without the packages, they say to run `setup`.
 
-The pages are in `~/.cache/atlas-pages`, outside every worktree, as they outlive it. `ATLAS_PAGES` puts them in another folder.
+The pages are in `~/.cache/atlas-pages`, outside every worktree, as they outlive it. `ATLAS_PAGES` puts them in another folder; `XDG_CACHE_HOME` doesn't move them.
 
 ## Layout
 

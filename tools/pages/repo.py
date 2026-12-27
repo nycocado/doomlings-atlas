@@ -61,7 +61,7 @@ class Repo:
 
     def _has(self, commit):
         command = ["git", "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}"]
-        return subprocess.run(command, cwd=self.root, stdout=subprocess.DEVNULL).returncode == 0
+        return self._done(command).returncode == 0
 
     def _git(self, *arguments):
         return self._run("git", *arguments).decode()
@@ -70,7 +70,14 @@ class Repo:
         return [it for it in self._git(*arguments).split("\0") if it]
 
     def _run(self, *command):
-        done = subprocess.run(command, cwd=self.root, stdout=subprocess.PIPE)
+        done = self._done(command)
         if done.returncode:
             raise Problem(f"failed: {' '.join(command)}")
         return done.stdout
+
+    def _done(self, command):
+        try:
+            return subprocess.run(command, cwd=self.root, stdout=subprocess.PIPE)
+        except FileNotFoundError:
+            # Windows doesn't say which.
+            raise Problem(f"{command[0]} is not installed, or not in the PATH") from None

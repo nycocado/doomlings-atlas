@@ -596,6 +596,14 @@ class Data(PageTest):
 
                 self.assert_problem("drawing/mockup.html")
 
+    def test_a_home_with_an_accented_capital_is_refused_however_it_is_written(self):
+        home = Path("/home/Élia")
+        for written in ("/home/Élia/a.png", "/HOME/ÉLIA/a.png", "/home/élia/a.png"):
+            with self.subTest(written), mock.patch("page.Path.home", return_value=home):
+                self.page({"type": "text", "text": written})
+
+                self.assert_problem("a path of this machine is in the data")
+
     def test_type_and_spacing_come_from_the_tokens(self):
         self.page()
         self.build()

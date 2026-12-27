@@ -48,6 +48,7 @@ class CommandLine(unittest.TestCase):
         # Two where lib64 is a link to lib.
         packages = min(self.venv.glob("**/site-packages"))
         if name:
+            (packages / name).parent.mkdir(exist_ok=True)
             (packages / name).write_text(content, encoding="utf-8")
         return self.venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
@@ -123,7 +124,8 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(self.run_it("build", "8-report", python=bare).returncode, 1)
 
     def test_without_its_packages_it_says_in_one_line_how_to_install_them(self):
-        said = "tools/pages needs Pillow and NumPy: run tools/pages/pages.py setup, with Python 3.12 or newer\n"
+        python = "python" if os.name == "nt" else "python3"
+        said = f'tools/pages needs Pillow and NumPy: {python} "{COMMAND}" setup\n'
 
         self.assertEqual(self.run_it("build", "7-report", python=(sys.executable, "-S")).stderr, said)
 
@@ -132,6 +134,13 @@ class CommandLine(unittest.TestCase):
         done = self.run_it("build", "7-report")
         self.assert_one_line(done)
         self.assertEqual(done.stderr, said)
+
+    def test_packages_copied_halfway_are_as_none(self):
+        for content in ("import PIL._gone", "raise ImportError('a part of it is missing')"):
+            with self.subTest(content):
+                self.make_venv("PIL/__init__.py", content)
+
+                self.assert_one_line(self.run_it("build", "7-report"), "tools/pages needs Pillow and NumPy")
 
     def test_a_venv_whose_python_is_gone_is_as_none(self):
         python = self.make_venv()
@@ -197,7 +206,7 @@ class CommandLine(unittest.TestCase):
             "sys.path[0] = str(__import__('pathlib').Path(sys.argv[0]).parent); "
             "runpy.run_path(sys.argv[0], run_name='__main__')"
         )
-        another = "py -3.13 tools/pages/pages.py setup" if os.name == "nt" else "python3.13 tools/pages/pages.py setup"
+        another = f'{"py -3.13" if os.name == "nt" else "python3.13"} "{COMMAND}" setup'
         for command in (["build", "7-report"], ["setup"]):
             with self.subTest(command):
                 done = self.run_it(*command, python=(sys.executable, "-c", run))

@@ -171,7 +171,8 @@ def _check_paths(name, content):
     home = str(Path.home())
     # As it is, as a text of JSON has it and as an address, which are only different on Windows.
     ways = (home, compact(home)[1:-1], Path.home().as_posix())
-    if len(home) > 1 and any(it.lower().encode() in content.lower() for it in ways):
+    text = content.decode(errors="replace").lower()
+    if len(home) > 1 and any(it.lower() in text for it in ways):
         raise Problem(f"a path of this machine is in {name}: {home}")
 
 

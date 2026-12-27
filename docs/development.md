@@ -20,7 +20,7 @@ How to build the app and how the code is kept consistent. Most of it runs in CI,
 
 ## Python Tools
 
-What every tool in `tools/` follows, so it works on Linux, macOS and Windows:
+What a new tool in `tools/` follows, so it works on Linux, macOS and Windows, and an older one from the next time it is changed; [#426](https://github.com/nycocado/doomlings-atlas/issues/426) brings `tools/recognition` to it:
 
 - **Command:** a Python file, the same on the three systems, and no shell script: `python <file>` on Windows, `python3 <file>` elsewhere. It may look for its own venv. Its README shows `python -m venv` first, and `uv` as another way.
 - **Folder it writes to:** one variable, `ATLAS_<TOOL>`, and one default for the three systems, decided in one place in the code.

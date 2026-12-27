@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from problem import Problem
-from system import INTERRUPTED, pages_folder, say_in_utf8, too_old
+from system import INTERRUPTED, pages_folder, say_in_utf8, setup_with, too_old
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -13,16 +13,29 @@ ROOT = Path(__file__).resolve().parents[2]
 if too_old():
     sys.exit(too_old())
 
+PACKAGES = ("numpy", "PIL")
+
+
+def _is_of_packages(error):
+    """Whether an import failed for want of the packages, or inside one that an install stopped halfway left."""
+    names = [error.name or ""]
+    at = error.__traceback__
+    while at:
+        names.append(at.tb_frame.f_globals.get("__name__", ""))
+        at = at.tb_next
+    return any(it.partition(".")[0] in PACKAGES for it in names)
+
+
 try:
     from crops import Piece, sheet
     from page import Source, build, published
     from raster import Box, Raster
     from repo import Repo
     from update import Commits, compare_page, page_folder, page_name, start_page
-except ModuleNotFoundError as error:
-    if error.name not in ("numpy", "PIL"):
+except ImportError as error:
+    if not _is_of_packages(error):
         raise
-    sys.exit("tools/pages needs Pillow and NumPy: run tools/pages/pages.py setup, with Python 3.12 or newer")
+    sys.exit(f"tools/pages needs Pillow and NumPy: {setup_with('python', 'python3')}")
 except KeyboardInterrupt:
     sys.exit(INTERRUPTED)
 
