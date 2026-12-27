@@ -61,7 +61,8 @@ class ScoringScreensTest : AtlasBehaviorTest() {
         compose.onNode(hasSetTextAction()).performTextInput("Ana")
         button(R.string.gene_pool_blue).performClick()
         button(R.string.add).performClick()
-        compose.onAllNodesWithContentDescription("Ana").assertCountEquals(2)
+        val ana = context.getString(R.string.gene_pool_blue).let { "Ana, $it" }
+        compose.onAllNodesWithContentDescription(ana).assertCountEquals(2)
 
         button(R.string.step_result).performClick()
         val result = context.getString(R.string.game_progress, 3, 3, string(R.string.step_result))

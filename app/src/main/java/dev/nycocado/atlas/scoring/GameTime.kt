@@ -1,6 +1,12 @@
 package dev.nycocado.atlas.scoring
 
 import android.content.res.Resources
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.nycocado.atlas.R
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -30,16 +36,27 @@ private fun Resources.started(
     }
 }
 
+// Now, read again whenever the app comes back to the front: left open overnight, a game of today becomes yesterday's.
+@Composable
+internal fun nowOnResume(): Instant {
+    var now by remember { mutableStateOf(Clock.System.now()) }
+    LifecycleResumeEffect(Unit) {
+        now = Clock.System.now()
+        onPauseOrDispose {}
+    }
+    return now
+}
+
 // "today, 14:32", beside the summary's title.
 fun gameStarted(
     resources: Resources,
     instant: Instant,
-    now: Instant = Clock.System.now(),
+    now: Instant,
 ) = resources.started(instant, now, R.string.started_today, R.string.started_on_day)
 
 // "Today's game · 14:32", over the flow's title.
 fun gameEyebrow(
     resources: Resources,
     instant: Instant,
-    now: Instant = Clock.System.now(),
+    now: Instant,
 ) = resources.started(instant, now, R.string.game_today, R.string.game_on_day)

@@ -20,6 +20,10 @@ class GameViewModel
         // null with no game in progress.
         val game: StateFlow<SavedGame?> = inProgress.game
 
+        val saveFailureUntold: StateFlow<Boolean> = inProgress.failureUntold
+
+        fun saveFailureTold() = inProgress.failureTold()
+
         fun openStep(step: GameStep) = inProgress.change { it.copy(step = step) }
 
         fun startGame() = inProgress.start()

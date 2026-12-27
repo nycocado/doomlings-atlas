@@ -63,10 +63,14 @@ import dev.nycocado.atlas.compendium.SetsListPreview
 import dev.nycocado.atlas.scoring.CatastrophePickerPreview
 import dev.nycocado.atlas.scoring.ConfirmQuestionPreview
 import dev.nycocado.atlas.scoring.GameMatchPreview
+import dev.nycocado.atlas.scoring.GameNotSavedPreview
 import dev.nycocado.atlas.scoring.GamePilesPreview
 import dev.nycocado.atlas.scoring.PlayerFormEditPreview
 import dev.nycocado.atlas.scoring.PlayerFormNewPreview
+import dev.nycocado.atlas.scoring.PlayerTableLongNamesPreview
+import dev.nycocado.atlas.scoring.PlayerTablePreview
 import dev.nycocado.atlas.scoring.ScoreHomeEmptyPreview
+import dev.nycocado.atlas.scoring.ScoreHomeNotSavedPreview
 import dev.nycocado.atlas.scoring.ScoreHomeSummaryPreview
 import dev.nycocado.atlas.scoring.ScorePartsPreview
 import dev.nycocado.atlas.scoring.StepsHeaderPreview
@@ -173,6 +177,35 @@ fun GameMatchScreenshot() = NoCreatures { GameMatchPreview() }
 @Preview(fontScale = 2f)
 @Composable
 fun GameMatchFontScale200Screenshot() = NoCreatures { GameMatchPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@SmallWindowPreviews
+@Composable
+fun GameNotSavedScreenshot() = NoCreatures { GameNotSavedPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@SmallWindowPreviews
+@Composable
+fun ScoreHomeNotSavedScreenshot() = NoCreatures { ScoreHomeNotSavedPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun PlayerTableScreenshot() = NoCreatures { PlayerTablePreview() }
+
+@PreviewTest
+@Preview(fontScale = 2f, locale = "pt", widthDp = 360, heightDp = 1000)
+@Composable
+fun PlayerTableFontScale200Screenshot() = NoCreatures { PlayerTablePreview() }
+
+@PreviewTest
+@Preview(name = "360dp", widthDp = 360, heightDp = 1200)
+@Preview(name = "FontScale200", widthDp = 360, heightDp = 1600, fontScale = 2f)
+@Preview(name = "RightToLeft", widthDp = 360, heightDp = 1200, locale = "ar")
+@Composable
+fun PlayerTableLongNamesScreenshot() = NoCreatures { PlayerTableLongNamesPreview() }
 
 @PreviewTest
 @PreviewLightDark

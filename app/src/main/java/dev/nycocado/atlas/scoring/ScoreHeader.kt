@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
@@ -92,6 +93,7 @@ private fun StepItem(
     val label = stringResource(step.label())
     val isCurrent = step == current
     val done = step.ordinal < current.ordinal
+    val doneState = stringResource(R.string.step_done)
     val fill by animateColorAsState(
         when {
             isCurrent -> theme.highlight
@@ -120,6 +122,7 @@ private fun StepItem(
             .clearAndSetSemantics {
                 contentDescription = label
                 selected = isCurrent
+                if (done) stateDescription = doneState
                 role = Role.Tab
                 onClick { onClick().let { true } }
             }.padding(horizontal = Space.s1),
