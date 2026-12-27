@@ -93,8 +93,11 @@ jobs:
           fi
           changelog=$RUNNER_TEMP/changelog/CHANGELOG.md
           # Read as release-pr.yml reads it to tag the merge: keep the two the same.
-          newest_version=$(sed -n 's/^## \([0-9]*\.[0-9]*\.[0-9]*\) .*/v\1/p' "$changelog" | head -1)
-          if [ -L "$changelog" ] || [ "$newest_version" != "$VERSION" ]; then
+          newest_version=
+          if [ ! -L "$changelog" ]; then
+            newest_version=$(sed -n 's/^## \([0-9]*\.[0-9]*\.[0-9]*\) .*/v\1/p' "$changelog" | head -1)
+          fi
+          if [ "$newest_version" != "$VERSION" ]; then
             echo "::error::The newest version of the new CHANGELOG.md is not $VERSION"
             exit 1
           fi
