@@ -2,6 +2,7 @@ package dev.nycocado.atlas
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
@@ -43,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.scene.SinglePaneSceneStrategy
 import androidx.navigation3.ui.NavDisplay
 import dev.nycocado.atlas.about.AboutScreen
 import dev.nycocado.atlas.about.NoticeDialog
@@ -91,8 +93,7 @@ data class CatastropheKey(
 // The list's share of the window when a card opens beside it.
 private const val LIST_PANE_SHARE = 0.5f
 
-// How screens change unless their entry says otherwise. The library's own fade takes 700ms, and the screen leaving takes
-// every tap until it ends.
+// How screens change unless their entry says otherwise. The library's own fade takes 700ms.
 private fun crossfade() = fadeIn(Motion.spec()) togetherWith fadeOut(Motion.spec())
 
 // Between the dock's tabs the back gesture crossfades too, as the dock and its highlight stay.
@@ -178,6 +179,13 @@ fun AtlasApp(flags: FeatureFlags) {
             shouldHandleSinglePaneLayout = layout.sideBySide,
             directive = layout.directive,
         )
+    val scenes =
+        remember(listDetail, backStack) {
+            listOf(
+                ClosingScreens(listDetail, layout.directive, backStack),
+                ClosingScreens(SinglePaneSceneStrategy(), null, backStack),
+            )
+        }
     // The list and the card share one scene beside each other, which NavDisplay sees as having nothing to go back to:
     // without this, back leaves the app instead of closing the card.
     BackHandler(enabled = backStack.cardBesideList, onBack = backStack::back)
@@ -194,13 +202,19 @@ fun AtlasApp(flags: FeatureFlags) {
                 popTransitionSpec = { crossfade() },
                 // The predictive one stays the library's: the finger drives it, and the app's easing barely moves the screen
                 // in the first part of a swipe.
-                sceneStrategies = listOf(listDetail),
+                sceneStrategies = scenes,
                 entryProvider =
                     entryProvider {
                         entry<CompendiumKey>(
                             metadata =
                                 ListDetailSceneStrategy.listPane(
-                                    detailPlaceholder = { cardPane.DetailPlaceholder(layout) },
+                                    // Under the list, which already has the whole window and takes the taps, but drawn over it.
+                                    detailPlaceholder = {
+                                        cardPane.DetailPlaceholder(
+                                            layout,
+                                            Modifier.renderInSharedTransitionScopeOverlay { true },
+                                        )
+                                    },
                                 ) +
                                     ListDetailSceneStrategy.preferredPaneSize(width = LIST_PANE_SHARE) +
                                     ListDetailSceneStrategy.paneAnimation(boundsAnimationSpec = snap()),
@@ -234,8 +248,8 @@ fun AtlasApp(flags: FeatureFlags) {
                             metadata =
                                 ListDetailSceneStrategy.detailPane() +
                                     ListDetailSceneStrategy.paneAnimation(
-                                        enterTransition = fadeIn(Motion.spec()),
-                                        exitTransition = fadeOut(Motion.spec()),
+                                        // The card pane fades it, as it leaves too.
+                                        enterTransition = EnterTransition.None,
                                         boundsAnimationSpec = snap(),
                                     ),
                         ) { key ->
@@ -257,7 +271,7 @@ fun AtlasApp(flags: FeatureFlags) {
                             StatusBarIcons(dark = false)
                             GameScreen(
                                 hiltViewModel(),
-                                onBack = { backStack.leave(GameKey) },
+                                onBack = { backStack.backFrom(GameKey) },
                                 onPickCatastrophe = { backStack.open(GameKey, CatastropheKey(it)) },
                                 inUse = { backStack.inUse(GameKey) },
                             )
