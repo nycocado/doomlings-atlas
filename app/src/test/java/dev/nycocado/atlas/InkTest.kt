@@ -52,7 +52,7 @@ class InkTest : AtlasBehaviorTest() {
         launchPastNotice()
         open("Hyper-Intelligence")
 
-        val text = effect("Choose a color. Opponents discard 1 trait of that color")
+        val text = effect("Choose a color.\nOpponents discard 1 trait of that color")
         assertFalse(text.text.contains('['))
         assertTrue(text.stylesOver("Choose a color.").any { it.brush is ShaderBrush })
         assertTrue(text.stylesOver("Opponents").none { it.brush != null })

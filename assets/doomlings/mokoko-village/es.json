@@ -269,7 +269,7 @@
   "mokoko-village/traits/sundering": {
     "name": "Ruptura",
     "effects": [
-      "Inicio de tus turnos: [rainbow]Elige un color[/rainbow].\nSi tienes traits de ese [rainbow]color[/rainbow] en tu pila de traits, descártalos."
+      "Inicio de tus turnos:\n[rainbow]Elige un color[/rainbow].\nSi tienes traits de ese [rainbow]color[/rainbow] en tu pila de traits, descártalos."
     ],
     "flavor": "Di su nombre y dejará de existir."
   },

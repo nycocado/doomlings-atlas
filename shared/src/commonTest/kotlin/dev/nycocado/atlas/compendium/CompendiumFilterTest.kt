@@ -471,6 +471,17 @@ class CompendiumFilterTest {
     }
 
     @Test
+    fun aPhraseAcrossALineBreakIsAnExactMatch() {
+        val cards =
+            listOf(
+                trait("Aaa", effect = "Then discard another trait."),
+                trait("Bbb", effect = "Play another trait.\nThen discard 1 trait."),
+            )
+        assertEquals(listOf("Bbb", "Aaa"), found(cards, "trait. then discard"))
+        assertEquals(listOf("Bbb", "Aaa"), found(cards, "trait.  then discard"))
+    }
+
+    @Test
     fun typosIgnoreCaseAndAccentsInTheTranslation() {
         assertEquals(listOf("Venomous"), found("ROÚBR", CardLanguage.Portuguese))
         assertEquals(listOf("Venomous"), found("VENÉNOOS", CardLanguage.Portuguese))

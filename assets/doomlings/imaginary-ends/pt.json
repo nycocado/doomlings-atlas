@@ -477,7 +477,7 @@
   "imaginary-ends/traits/stygian": {
     "name": "Estígio",
     "effects": [
-      "[yellow]Escolha uma cor.[/yellow] Suprima todos os traits dessa cor na sua pilha de traits.",
+      "[yellow]Escolha uma cor.[/yellow]\nSuprima todos os traits dessa cor na sua pilha de traits.",
       "-2 para cada [yellow]cor[/yellow] na sua pilha de traits."
     ],
     "flavor": "Deixa que eu cuido das luzes."

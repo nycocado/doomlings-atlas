@@ -1585,7 +1585,7 @@
     "effects": [
       {
         "kind": "worlds-end",
-        "text": "[rainbow]Choose a color.[/rainbow] Opponents discard 1 trait of that color from their trait pile at random."
+        "text": "[rainbow]Choose a color.[/rainbow]\nOpponents discard 1 trait of that color from their trait pile at random."
       }
     ],
     "genePool": null,
@@ -2086,7 +2086,7 @@
     "flavor": "Nothing matters!",
     "effects": [
       {
-        "text": "Bring about the next catastrophe. Skip all turns. Ignore all age effects along the way. Do not stabilize."
+        "text": "Bring about the next catastrophe. Skip all turns. Ignore all age effects along the way.\nDo not stabilize."
       }
     ],
     "genePool": null,
@@ -2421,7 +2421,7 @@
     "flavor": "How many fingers am I holding up? Wait, hold on, they're still growing back",
     "effects": [
       {
-        "text": "Anytime you discard a trait from your trait pile,\n[small](including this one),[/small]\ndraw 1. Play it immediately.\n[small](Unless restricted.)[/small]\nIgnore actions ({action})."
+        "text": "Anytime you discard a trait from your trait pile,\n[small](including this one),[/small]\ndraw 1. Play it immediately.\n[small](Unless restricted.)[/small]\n[small]Ignore actions ({action}).[/small]"
       }
     ],
     "genePool": null,
@@ -2919,7 +2919,7 @@
     "flavor": "Yes...yes! Feast, my parasitic friends!",
     "effects": [
       {
-        "text": "+2 for every trait in your lowest [rainbow]color[/rainbow] count.\n(Must have 2 or more [rainbow]colors[/rainbow]. If there's a tie, pick 1!)"
+        "text": "+2 for every trait in your lowest [rainbow]color[/rainbow] count.\n(Must have 2 or more [rainbow]colors[/rainbow].\n[small]If there's a tie, pick 1!)[/small]"
       }
     ],
     "genePool": null,
@@ -3178,7 +3178,7 @@
     "effects": [
       {
         "kind": "worlds-end",
-        "text": "[rainbow]Choose a color.[/rainbow] Opponents receive -1 for each trait of that color in their trait pile."
+        "text": "[rainbow]Choose a color.[/rainbow]\nOpponents receive -1 for each trait of that color in their trait pile."
       }
     ],
     "genePool": null,
@@ -3207,7 +3207,7 @@
     "effects": [
       {
         "kind": "action",
-        "text": "Play another trait. Then discard 1 trait from your trait pile."
+        "text": "Play another trait.\nThen discard 1 trait from your trait pile."
       }
     ],
     "genePool": null,

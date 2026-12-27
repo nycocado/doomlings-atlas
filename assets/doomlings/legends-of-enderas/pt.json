@@ -270,7 +270,8 @@
   "legends-of-enderas/traits/gizmo": {
     "name": "Geringonça",
     "effects": [
-      "Anexe.\nEscolha 1. Se o hospedeiro for:\n[green]Verde[/green]: Preveja a próxima age.\n[purple]Roxo[/purple]: Estabilize até 6.\n[blue]Azul[/blue]: Compre 2 cartas.\n[red]Vermelho[/red]: +2.\nDepois, jogue outro trait."
+      "Anexe.\nEscolha 1. Se o hospedeiro for:\n[green]Verde[/green]: Preveja a próxima age.\n[purple]Roxo[/purple]: Estabilize até 6.\n[blue]Azul[/blue]: Compre 2 cartas.\n[red]Vermelho[/red]: +2",
+      "Depois, jogue outro trait."
     ],
     "flavor": "Ela faz o que você quiser! Ou o que ela quiser! Ou o que for!"
   },
@@ -285,7 +286,7 @@
     "name": "Ossos Ocos",
     "effects": [
       "Para jogar, você deve descartar 1 trait positivo da sua pilha de traits.",
-      "[rainbow]Escolha uma cor[/rainbow]. Os oponentes descartam 2 traits dessa [rainbow]cor[/rainbow] da pilha de traits deles."
+      "[rainbow]Escolha uma cor[/rainbow].\nOs oponentes descartam 2 traits dessa [rainbow]cor[/rainbow] da pilha de traits deles."
     ],
     "flavor": "Não sou gordo. Só tenho ossos ocos."
   },

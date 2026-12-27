@@ -892,7 +892,7 @@
     "flavor": "Speak its name and it shall be no more.",
     "effects": [
       {
-        "text": "Start of your turns: [rainbow]Choose a color[/rainbow].\nIf you have traits of that [rainbow]color[/rainbow] in your trait pile, discard them."
+        "text": "Start of your turns:\n[rainbow]Choose a color[/rainbow].\nIf you have traits of that [rainbow]color[/rainbow] in your trait pile, discard them."
       }
     ],
     "genePool": null,

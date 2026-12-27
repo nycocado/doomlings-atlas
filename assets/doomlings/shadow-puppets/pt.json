@@ -41,7 +41,7 @@
     "effects": [
       "[rainbow]Revele[/rainbow] a carta do topo do baralho de traits.\n[purple]Roxo[/purple]: Troque Cracked por um trait da pilha de traits de um amigo.\n[blue]Azul[/blue]: Devolva-o à mão dele.\n[red]Vermelho[/red]: Roube 1 da pilha de traits dele."
     ],
-    "flavor": "Tive uma queda e tanto! Obrigado por perguntar!"
+    "flavor": "TIVE UMA QUEDA E TANTO! OBRIGADO POR PERGUNTAR!"
   },
   "shadow-puppets/traits/dark-thoughts": {
     "name": "Pensamentos Sombrios",
@@ -82,7 +82,8 @@
   "shadow-puppets/traits/immutable": {
     "name": "Imutável",
     "effects": [
-      "Exceto dominantes, se você tiver 6 traits ou menos na sua pilha de traits, eles não podem ser trocados nem roubados.\nInício dos seus turnos:\nVocê pode suprimir 1 trait da sua pilha de traits."
+      "Exceto dominantes, se você tiver 6 traits ou menos na sua pilha de traits, eles não podem ser trocados nem roubados.",
+      "Início dos seus turnos:\nVocê pode suprimir 1 trait da sua pilha de traits."
     ],
     "flavor": "Não sei por que você não muda de ideia para ver do meu jeito."
   },
@@ -157,7 +158,7 @@
   "shadow-puppets/traits/stitched": {
     "name": "Costurado",
     "effects": [
-      "Início dos seus turnos: Você pode descartar um trait positivo da sua pilha de traits para jogar 1.\nIgnore a ação dele ({action})."
+      "Início dos seus turnos:\nVocê pode descartar um trait positivo da sua pilha de traits para jogar 1.\n[small]Ignore a ação dele ({action}).[/small]"
     ],
     "flavor": "Tem mais remendo do que parece."
   },

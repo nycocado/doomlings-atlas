@@ -462,7 +462,7 @@
   "upgrade/traits/fey": {
     "name": "Hada",
     "effects": [
-      "Puedes jugar Fey en cualquier momento.\nTodos los jugadores reciben:\n+1 Gene Pool."
+      "[small]Puedes jugar Fey en cualquier momento.[/small]\nTodos los jugadores reciben:\n+1 Gene Pool."
     ],
     "flavor": "Hada. Ángel degradado. A veces colecciona dientes."
   },

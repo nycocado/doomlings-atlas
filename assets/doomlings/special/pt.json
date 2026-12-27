@@ -8,7 +8,7 @@
   "special/traits/amatoxins": {
     "name": "Amatoxinas",
     "effects": [
-      "Você pode descartar até 3 traits da sua pilha de traits.\nOs oponentes recebem:\n-2 para cada cor diferente descartada dessa forma."
+      "Você pode descartar até 3 traits da sua pilha de traits.\nOs oponentes recebem:\n-2 para cada [rainbow]cor[/rainbow] diferente descartada dessa forma."
     ],
     "flavor": "Sei que parece fofo, mas na verdade é incrivelmente perigoso."
   },
@@ -36,7 +36,7 @@
   "special/traits/conjured": {
     "name": "Conjurado",
     "effects": [
-      "Não pode ser jogado da sua mão! Você pode jogar Conjured da pilha de descarte se jogar 2 ou mais [rainbow]cores[/rainbow] no seu turno."
+      "[small]Não pode ser jogado da sua mão![/small]\nVocê pode jogar Conjured da pilha de descarte se jogar 2 ou mais [rainbow]cores[/rainbow] no seu turno."
     ],
     "flavor": "Foi mal aparecer assim, mas você não devia mesmo ler livros antigos em voz alta."
   },
@@ -118,7 +118,7 @@
   "special/traits/rainbow-scutes": {
     "name": "Placas Arco-Íris",
     "effects": [
-      "[rainbow]Escolha uma cor.[/rainbow] Os oponentes devem mover 1 trait de valor positivo dessa [rainbow]cor[/rainbow] da pilha de traits deles para a sua."
+      "[rainbow]Escolha uma cor.[/rainbow]\nOs oponentes devem mover 1 trait de valor positivo dessa [rainbow]cor[/rainbow] da pilha de traits deles para a sua."
     ],
     "flavor": "Tartarugamente incrível!"
   },

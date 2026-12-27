@@ -76,6 +76,26 @@ class CardDataIntegrityTest {
         )
     }
 
+    // Only this way around: Sneaky prints the World's End icon without an effect of that kind.
+    @Test
+    fun everyTraitHasTheIconOfEachOfItsEffectKinds() {
+        val iconOf =
+            mapOf(
+                EffectKind.Action to TraitIcon.Action,
+                EffectKind.PlayWhen to TraitIcon.PlayWhen,
+                EffectKind.WorldsEnd to TraitIcon.WorldsEnd,
+            )
+        assertEquals(
+            emptyList(),
+            cards.filterIsInstance<Trait>().flatMap { trait ->
+                trait.effects
+                    .mapNotNull { iconOf[it.kind] }
+                    .filter { it !in trait.icons }
+                    .map { "${trait.id}: $it" }
+            },
+        )
+    }
+
     @Test
     fun everyTokenIsAKnownIcon() {
         val known =
