@@ -162,16 +162,16 @@ The first test of step 3 (#338): a small network trained on the synthetic photos
 - **Held out:** a tenth (`--held-out`) of the photos of each folder and scene decides when to stop and which epoch is kept. All views of one table go to the same side.
 - **The check half is never used.** The script stops if a photo to train on, or one held out, is a photo of the check half (same SHA-256) or has its number. The same goes for a photo in two folders. The weights file lists every photo it saw, and `photo_to_card.py` refuses one that saw the check half.
 
-**The extra photos** of #338 are 900 of scene A and 1,000 of scene B, numbered from 10000, with seed 1. They must not enter the measured folder, so they are rendered in a second copy of the repo, such as a `git worktree`, with its own `tools/synth` set up as in [its README](../synth/README.md#setup). From that copy's `tools/synth`:
+**The extra photos** of #338 are 909 of scene A and 1,008 of scene B, numbered from 10000, with seed 1. They must not enter the measured folder, so they are rendered in a second copy of the repo, such as a `git worktree`, with its own `tools/synth` set up as in [its README](../synth/README.md#setup). From that copy's `tools/synth`:
 
 ```sh
-python3 scripts/bl.py -P scripts/scene.py -- --scene A --start 10000 --count 900 --seed 1
-python3 scripts/bl.py -P scripts/scene.py -- --scene B --start 10000 --count 1000 --seed 1
+python3 scripts/bl.py -P scripts/scene.py -- --scene A --start 10000 --count 909 --seed 1
+python3 scripts/bl.py -P scripts/scene.py -- --scene B --start 10000 --count 1008 --seed 1
 .venv/bin/python scripts/phone_cam.py --all
 python3 scripts/check_labels.py
 ```
 
-A photo takes about 22 s on an RTX 4060 Laptop, about 12 hours in all. The same number always gives the same photo, so the render can be split into smaller runs of `--start` and `--count`, and `scene.py` renders again every number it is given, finished or not. After an interruption, give the first missing number as `--start` and only what is left as `--count`: if scene A stopped after 10299, `--start 10300 --count 600`. `phone_cam.py --all` makes again the photo of every render still in `out/raw`, which can be deleted once its photo is in `out/final`. That copy's `out` is the folder for `--extra`.
+A photo takes about 22 s on an RTX 4060 Laptop, about 12 hours in all. The same number always gives the same photo, so the render can be split into smaller runs of `--start` and `--count`, and `scene.py` renders again every number it is given, finished or not. After an interruption, give the first missing number as `--start` and only what is left as `--count`: if scene A stopped after 10299, `--start 10300 --count 609`. `phone_cam.py --all` makes again the photo of every render still in `out/raw`, which can be deleted once its photo is in `out/final`. That copy's `out` is the folder for `--extra`.
 
 **Training** (`train_corners.py`): up to 60 epochs, one view per photo in each, turned at random and with changed colors. It stops after 15 epochs (`--patience`) without a lower error on the photos held out: the mean of each card's worst corner, as a share of its width, at most 10%.
 
@@ -218,7 +218,7 @@ ruff check . && ruff format --check .   # ruff format . applies the format
 
 ## Results
 
-These are identification numbers on synthetic photos, with perfect labelled corners except in [Corner Error and Corner Detection](#corner-error-and-corner-detection-1), not a claim about how well the scanner works: that is measured on real photos only ([ADR 0014](../../docs/adr/0014-synthetic-training-data-from-blender.md)). What they mean for the pipeline is for the recognition ADR of step 2 (#300) to conclude.
+These are identification numbers on synthetic photos, with perfect labelled corners except in [Corner Error and Corner Detection](#corner-error-and-corner-detection-1) and [From Photo to Card](#from-photo-to-card-1), not a claim about how well the scanner works: that is measured on real photos only ([ADR 0014](../../docs/adr/0014-synthetic-training-data-from-blender.md)). What they mean for the pipeline is for the recognition ADR of step 2 (#300) to conclude.
 
 1,754 queries (1,008 A, 746 B), on the photos rendered for #342. The older numbers, on photos with the defects of #341, are in this file's history.
 
@@ -615,4 +615,72 @@ Limits:
 
 ### From Photo to Card
 
-Not measured yet: the detector of #338 isn't trained.
+The check half, 877 photos that the trained detector never saw. Step 1's setup is the small image model (DINOv2 small), and the best setup of #305 the large one (DINOv2 base).
+
+**Yes: the trained detector beats SAM 2 by more than chance, with both image models.** The right card comes first 2.9 points more often with the small model and 1.8 with the large one. It has a tenth of SAM 2's parameters. The limits below say how far this goes.
+
+Each cell is top-1 / top-5, and the brackets hold the 95% interval of the difference.
+
+| Small model | n | `sam2` | trained | difference in top-1, points | only trained right | only `sam2` right |
+| --- | --- | --- | --- | --- | --- | --- |
+| overall | 877 | 91.2% / 94.9% | 94.1% / 97.2% | +2.9 [+1.4, +4.3] | 35 | 10 |
+| scene A | 504 | 93.1% / 96.6% | 95.0% / 97.2% | +2.0 [+0.2, +3.8] | 15 | 5 |
+| scene B | 373 | 88.7% / 92.5% | 92.8% / 97.0% | +4.0 [+1.3, +6.7] | 20 | 5 |
+| scene B, covered by another card | 77 | 74.0% / 75.3% | 87.0% / 92.2% | +13.0 [+3.9, +22.1] | 12 | 2 |
+| scene B, not covered | 296 | 92.6% / 97.0% | 94.3% / 98.3% | +1.7 [-0.3, +3.7] | 8 | 3 |
+| flash | 153 | 91.5% / 96.1% | 92.8% / 96.1% | +1.3 [-2.0, +4.6] | 4 | 2 |
+| no flash | 724 | 91.2% / 94.6% | 94.3% / 97.4% | +3.2 [+1.5, +4.8] | 31 | 8 |
+
+| Large model | n | `sam2` | trained | difference in top-1, points | only trained right | only `sam2` right |
+| --- | --- | --- | --- | --- | --- | --- |
+| overall | 877 | 93.0% / 95.9% | 94.9% / 97.7% | +1.8 [+0.5, +3.2] | 26 | 10 |
+| scene A | 504 | 94.6% / 97.4% | 95.6% / 97.6% | +1.0 [-0.2, +2.2] | 8 | 3 |
+| scene B | 373 | 90.9% / 93.8% | 93.8% / 97.9% | +2.9 [+0.3, +5.6] | 18 | 7 |
+| scene B, covered by another card | 77 | 75.3% / 75.3% | 87.0% / 92.2% | +11.7 [+1.3, +22.1] | 13 | 4 |
+| scene B, not covered | 296 | 94.9% / 98.7% | 95.6% / 99.3% | +0.7 [-1.0, +2.7] | 5 | 3 |
+| flash | 153 | 91.5% / 96.1% | 92.2% / 96.7% | +0.7 [-1.3, +2.6] | 2 | 1 |
+| no flash | 724 | 93.4% / 95.9% | 95.4% / 97.9% | +2.1 [+0.5, +3.6] | 24 | 9 |
+
+**Corners.** The median error takes every corner of the found cards by itself, as a share of the card's width:
+
+| Split | n | found, `sam2` | trained | median error, `sam2` | trained | all 4 corners within 2%, of all cards, `sam2` | trained |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| overall | 877 | 97.7% | 99.8% | 0.9% | 0.6% | 44.5% | 60.8% |
+| scene A | 504 | 99.4% | 100.0% | 0.8% | 0.6% | 40.9% | 54.2% |
+| scene B | 373 | 95.4% | 99.5% | 0.9% | 0.6% | 49.3% | 69.7% |
+| scene B, covered by another card | 77 | 79.2% | 97.4% | 1.0% | 0.7% | 31.2% | 15.6% |
+| scene B, not covered | 296 | 99.7% | 100.0% | 0.9% | 0.6% | 54.0% | 83.8% |
+| flash | 153 | 98.7% | 99.4% | 0.9% | 0.6% | 48.4% | 63.4% |
+| no flash | 724 | 97.5% | 99.9% | 0.9% | 0.6% | 43.6% | 60.2% |
+
+On covered cards the trained detector finds more, but fewer have all 4 corners right. On the 60 of them that both find, its three best corners are nearer the labelled ones than SAM 2's, but its worst corner is further off: a median of 5.2% of the width, against 3.4% (a one-off check, not in the script).
+
+**How sure the app can be**, on the check half, with the points chosen on the tuning half. Each cell is the share that opens directly / the share of those that are wrong (and how many):
+
+| Wrong at most | small model, `sam2` | trained | large model, `sam2` | trained |
+| --- | --- | --- | --- | --- |
+| 0.5% | 83.4% / 0.1% (1) | 87.8% / 0.1% (1) | 87.8% / 0.1% (1) | 91.1% / 0.0% (0) |
+| 1% (proposed) | 88.4% / 0.8% (6) | 90.5% / 0.8% (6) | 91.0% / 0.6% (5) | 92.7% / 0.9% (7) |
+| 2% | 89.7% / 1.1% (9) | 93.3% / 1.7% (14) | 93.6% / 1.9% (16) | 95.8% / 1.9% (16) |
+| 5% | 95.1% / 4.7% (39) | 97.0% / 3.9% (33) | 96.8% / 4.1% (35) | 99.9% / 5.0% (44) |
+
+**What labelled corners would still add.** The same photos and the same weighted score, with the signals read for #342 on the labelled corners. There the right way up is known, while a detector's card is read both ways up. Top-1:
+
+| Split | n | small model: `sam2` | trained | labelled | large model: `sam2` | trained | labelled |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| overall | 877 | 91.2% | 94.1% | 94.6% | 93.0% | 94.9% | 96.4% |
+| scene A | 504 | 93.1% | 95.0% | 94.8% | 94.6% | 95.6% | 96.6% |
+| scene B | 373 | 88.7% | 92.8% | 94.4% | 90.9% | 93.8% | 96.0% |
+| scene B, covered by another card | 77 | 74.0% | 87.0% | 93.5% | 75.3% | 87.0% | 93.5% |
+| scene B, not covered | 296 | 92.6% | 94.3% | 94.6% | 94.9% | 95.6% | 96.6% |
+
+With the small model, the trained detector is 0.6 points behind labelled corners, with an interval that includes zero [-1.7, +0.6]. With the large one it is 1.5 points behind [-2.4, -0.6]. This comparison was a one-off check that the script doesn't include.
+
+**The training:** 3,743 photos to train on and 413 held out, 1,917 of them the extra ones. All 60 epochs ran, in 42 minutes on an RTX 4060 Laptop, and the 53rd was the best. The measurement of both detectors took 34 minutes. The whole run peaked at 5.6 GB of memory, page cache included, and 3.5 GB of the GPU. On that GPU SAM 2 takes 0.15 s per photo and the trained detector 0.01 s, which says nothing about the time on a phone.
+
+Limits:
+
+- **Much of the gain is on few cards.** Cards covered by another one are 77 of the 877 photos, and give 10 of the 25 photos gained with the small model and 9 of the 16 with the large one. On the uncovered cards of scene B the interval includes zero with both models, and on scene A with the large one, so there the lead may be chance. The same goes for the 153 photos with flash, with both models.
+- **The detector learned from the generator that measures it:** the same hands, tables, playmats and lights. SAM 2 never saw them. Part of the lead may not hold on real photos, and nothing here measures how much. Synthetic numbers choose between options, they don't promise accuracy ([ADR 0014](../../docs/adr/0014-synthetic-training-data-from-blender.md)).
+- **The points of certainty come from photos the detector learned from.** At the 1% point, the check half stays under 1% wrong with both detectors and both models. At the 5% point the trained detector with the large model opens all but one photo and is slightly over, with 5.0% wrong (44 of 876).
+- **One training, one seed.** The intervals cover the draw of the photos, not how much another training would change.
