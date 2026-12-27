@@ -35,8 +35,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
+// How far the content scrolls to close a header whose title leaves.
 private val CollapseDistance = 96.dp
 
 // The collapse of the header over content, a lazy grid or list or a page (HeaderCollapse.page), kept across recreation; null
@@ -71,14 +73,15 @@ internal fun rememberHeaderCollapse(
 // Material 3's collapsing app bars come with their own TopAppBar, and the design system is our own (ADR 0006).
 @Stable
 internal class HeaderCollapse(
-    // How far the content's scroll takes to collapse the header, in pixels.
-    private val distance: Float = 1f,
+    // How far the content scrolls to close a header whose title leaves, in pixels.
+    private val titleDistance: Float = 1f,
     initial: Float = 0f,
     rail: Boolean = false,
     // Closed for something that needs the room, and not moved by the player since.
     private var gaveRoom: Boolean = false,
 ) : NestedScrollConnection {
-    private var collapsed by mutableFloatStateOf(initial * distance)
+    // From 0, open, to 1, closed: as a share, so it means the same after the window or the text size changes what leaves.
+    private var collapsed by mutableFloatStateOf(initial)
 
     internal var content by mutableStateOf<ScrollableState?>(null)
     internal var loaded by mutableStateOf(true)
@@ -91,6 +94,13 @@ internal class HeaderCollapse(
     private var bandGives by mutableIntStateOf(0)
     internal val given get() = titleGives + bandGives
 
+    // How tall each of them is, written with it.
+    private var titleLeaves by mutableIntStateOf(0)
+    private var bandLeaves by mutableIntStateOf(0)
+
+    // Where only the band leaves, just as far as it is tall: for longer, the page would seem stuck under the finger.
+    private val distance get() = if (titleLeaves > 0) titleDistance else bandLeaves.toFloat()
+
     private var pageHeight by mutableIntStateOf(0)
 
     // The rail layout's header is a single row with nothing to collapse, so it neither collapses nor scrolls along. The
@@ -100,22 +110,21 @@ internal class HeaderCollapse(
         private set
 
     companion object {
-        // As a fraction, because the density can change before it is read back and the distance with it. With the layout
-        // it was in, so a rotation out of the rail layout still counts as leaving it.
+        // With the layout it was in, so a rotation out of the rail layout still counts as leaving it.
         fun saver(distance: Float) =
             listSaver<HeaderCollapse, Any>(
-                { listOf(it.collapsed / it.distance, it.rail, it.gaveRoom) },
+                { listOf(it.collapsed, it.rail, it.gaveRoom) },
                 { HeaderCollapse(distance, (it[0] as Float).coerceIn(0f, 1f), it[1] as Boolean, it[2] as Boolean) },
             )
     }
 
     // Called before each frame's layout.
     fun layout(rail: Boolean) {
-        if (this.rail && !rail) collapsed = if (content.atTop) 0f else distance
+        if (this.rail && !rail) collapsed = if (content.atTop) 0f else 1f
         this.rail = rail
     }
 
-    fun fraction() = if (rail) 0f else collapsed / distance
+    fun fraction() = if (rail) 0f else collapsed
 
     // Content that fits only because the header collapsed doesn't count: opening it would hide the end again.
     val closedOverContentThatFits get() = loaded && fraction() > 0f && content.fits()
@@ -164,9 +173,9 @@ internal class HeaderCollapse(
 
     // For something that needs the room more than the title does. A control of the header with the focus keeps it open.
     suspend fun givesRoom() {
-        if (rail || hidesFocus || collapsed == distance) return
+        if (rail || hidesFocus || collapsed == 1f) return
         gaveRoom = true
-        moveTo(distance)
+        moveTo(1f)
     }
 
     // Once that leaves. A header the player has moved stays as they left it, and so does one over content scrolled down.
@@ -182,36 +191,53 @@ internal class HeaderCollapse(
             moving = launch { animate(collapsed, end, animationSpec = Motion.spec()) { value, _ -> collapsed = value } }
         }
 
-    private fun drag(by: Float) {
-        if (by == 0f) return
+    // Toward open or closed by as much of these pixels as is left of the way, which it returns.
+    private fun drag(
+        by: Float,
+        end: Float,
+    ): Float {
+        val left = distance * abs(end - collapsed)
+        if (by <= 0f || left == 0f) return 0f
         gaveRoom = false
         moving?.cancel()
-        collapsed += by
+        collapsed = if (by >= left) end else collapsed + (end - collapsed) * (by / left)
+        return minOf(by, left)
     }
 
-    // The header's title row. When it shares its box with something that stays, height gives its part of the box.
-    fun Modifier.collapsingTitle(height: (Int) -> Int = { it }) = collapsing(height) { titleGives = it }
+    // The header's title row. When it shares its box with something that stays, height gives its part of the box: none where
+    // the title stays too.
+    fun Modifier.collapsingTitle(height: (Int) -> Int = { it }) =
+        collapsing(height) { leaves, gives ->
+            titleLeaves = leaves
+            titleGives = gives
+        }
+
+    private var focusInTitle by mutableStateOf(false)
 
     // Whether what a keyboard has just moved to is in the part that collapses.
-    internal var hidesFocus by mutableStateOf(false)
-        private set
+    internal val hidesFocus get() = focusInTitle && titleLeaves > 0
 
     // For the controls in the part that collapses, which take a keyboard's focus while out of sight too: the header opens for
     // them.
-    fun Modifier.opensForFocus() = onFocusChanged { hidesFocus = it.hasFocus }
+    fun Modifier.opensForFocus() = onFocusChanged { focusInTitle = it.hasFocus }
 
-    fun Modifier.collapsingBand() = collapsing({ it }) { bandGives = it }
+    fun Modifier.collapsingBand() =
+        collapsing({ it }) { leaves, gives ->
+            bandLeaves = leaves
+            bandGives = gives
+        }
 
     // Cuts off the top of a part as the header collapses, sliding the rest up. Read at layout, so scrolling skips
     // recomposition.
     private fun Modifier.collapsing(
         // The part of the height that collapses.
         height: (Int) -> Int,
-        gives: (Int) -> Unit,
+        measured: (leaves: Int, gives: Int) -> Unit,
     ) = clipToBounds().layout { measurable, constraints ->
         val placeable = measurable.measure(constraints)
-        val hidden = (height(placeable.height) * fraction()).roundToInt()
-        gives(hidden)
+        val leaves = height(placeable.height)
+        val hidden = (leaves * fraction()).roundToInt()
+        measured(leaves, hidden)
         layout(placeable.width, placeable.height - hidden) { placeable.place(0, -hidden) }
     }
 
@@ -220,9 +246,7 @@ internal class HeaderCollapse(
         source: NestedScrollSource,
     ): Offset {
         if (rail || available.y >= 0 || !canScrollForward) return Offset.Zero
-        val used = minOf(-available.y, distance - collapsed)
-        drag(used)
-        return Offset(0f, -used)
+        return Offset(0f, -drag(-available.y, end = 1f))
     }
 
     override fun onPostScroll(
@@ -231,9 +255,7 @@ internal class HeaderCollapse(
         source: NestedScrollSource,
     ): Offset {
         if (rail || available.y <= 0) return Offset.Zero
-        val used = minOf(available.y, collapsed)
-        drag(-used)
-        return Offset(0f, used)
+        return Offset(0f, drag(available.y, end = 0f))
     }
 
     override suspend fun onPostFling(
@@ -260,11 +282,11 @@ internal class HeaderCollapse(
                 closedOverContentThatFits -> 0f
 
                 // Content that took all the room the header gave keeps it as it is: springing open would hide its end again.
-                rail || collapsed <= 0f || collapsed >= distance || !canScrollForward -> null
+                rail || collapsed <= 0f || collapsed >= 1f || !canScrollForward -> null
 
-                collapsed < distance / 2 -> 0f
+                collapsed < 0.5f -> 0f
 
-                else -> distance
+                else -> 1f
             }
 
     private val canScrollForward get() = content?.canScrollForward == true

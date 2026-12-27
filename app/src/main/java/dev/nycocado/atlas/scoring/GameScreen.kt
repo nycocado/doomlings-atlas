@@ -221,11 +221,18 @@ fun GameContent(
         collapse.expand()
     }
     ScreenFrame(
-        stringResource(R.string.game_title),
+        header = { width, _, bars ->
+            GameHeader(
+                eyebrow,
+                onBack,
+                step.takeIf { match != null && !loading },
+                { if (opensMore()) onStep(it) },
+                collapse,
+                width,
+                bars,
+            )
+        },
         collapse,
-        eyebrow = eyebrow,
-        onBack = onBack,
-        stays = { if (match != null && !loading) StepsRow(step) { if (opensMore()) onStep(it) } },
     ) {
         if (match != null && !loading) {
             Box {

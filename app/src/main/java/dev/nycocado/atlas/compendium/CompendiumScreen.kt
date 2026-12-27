@@ -128,7 +128,7 @@ fun CompendiumContent(
                     open()
                 }
             ScreenFrame(
-                header = { rail, bars ->
+                header = { _, rail, bars ->
                     SideEffect { collapse.layout(rail) }
                     Header(search, collapse, rail, opening(onAboutClick), shown.showAbout, bars) {
                         this@CardBrowser.onSearchFocusChange(it)

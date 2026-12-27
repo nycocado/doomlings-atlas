@@ -71,7 +71,10 @@ import dev.nycocado.atlas.ui.component.DialogRoom
 import dev.nycocado.atlas.ui.component.FrameDock
 import dev.nycocado.atlas.ui.component.PlayerToken
 import dev.nycocado.atlas.ui.component.ScreenFrame
+import dev.nycocado.atlas.ui.component.TitleHeader
 import dev.nycocado.atlas.ui.component.TokenSize
+import dev.nycocado.atlas.ui.component.WideWindow
+import dev.nycocado.atlas.ui.component.logoRow
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.component.roomForNames
 import dev.nycocado.atlas.ui.component.scrollFade
@@ -183,7 +186,15 @@ fun ScoreHomeContent(
     var messageRoom by remember { mutableIntStateOf(0) }
     val collapse = rememberHeaderCollapse(scroll, loaded = !loading)
     ScreenFrame(
-        stringResource(R.string.score_title),
+        header = { width, rail, bars ->
+            TitleHeader(
+                stringResource(R.string.score_title),
+                logoRow = logoRow(rail),
+                collapse = collapse,
+                titleStays = width >= WideWindow,
+                bars = bars,
+            )
+        },
         collapse,
         dock = FrameDock(dockHighlight, onCardsClick, onScoreClick, dockRail),
     ) {
