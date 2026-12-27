@@ -10,13 +10,13 @@ import functools
 import hashlib
 import importlib.metadata
 import json
-import os
 import sys
 from pathlib import Path
 
 import numpy as np
 import torch
 
+import folders
 import litert_run as lr
 import name_reading as nr
 import phone_models as pm
@@ -26,10 +26,8 @@ import trained_corners as tc
 import trained_recognition as trec
 import zero_shot as zs
 
-OUT = os.path.expanduser("~/.cache/atlas-recognition/litert")
 # The image setup ADR 0017 chose, trained with every set.
 SETUP = "step1"
-IMAGE_WEIGHTS = trec.training_folder(trec.OUT, SETUP, None) / "best.pt"
 LIBRARIES = ("litert-torch", "litert-converter", "litert-quantizer", "ai-edge-litert", "torch", "transformers")
 # How alike the answers of a trained and a converted model have to be on every image tried, as a cosine from -1 to 1.
 SAME = 0.999
@@ -88,12 +86,34 @@ def refuse_changed(name, trained, converted):
     return round(least, 6)
 
 
-def main():
+def add_weights(ap):
+    """The options of every script that reads the weights of both trainings."""
+    corners = Path(folders.of("train_corners"), "best.pt")
+    cards = trec.training_folder(folders.of("trained_recognition"), SETUP, None) / "best.pt"
+    ap.add_argument("--corners", type=Path, default=corners, help="the weights of train_corners.py")
+    ap.add_argument("--cards", type=Path, default=cards, help="the image weights of trained_recognition.py")
+
+
+def refuse_missing_weights(a):
+    folders.refuse_missing_weights(a.corners, tc.SCRIPT, "--corners")
+    folders.refuse_missing_weights(a.cards, tr.SCRIPT, "--cards")
+
+
+def arguments():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--corners", type=Path, default=Path(tco.OUT, "best.pt"), help="the weights of train_corners.py")
-    ap.add_argument("--cards", type=Path, default=IMAGE_WEIGHTS, help="the image weights of trained_recognition.py")
-    ap.add_argument("--out", type=Path, default=OUT, help="where the converted models go, never in the repo")
-    a = ap.parse_args()
+    add_weights(ap)
+    ap.add_argument(
+        "--out",
+        type=Path,
+        default=folders.of("convert_models"),
+        help="where the converted models go, never into Git",
+    )
+    return ap.parse_args()
+
+
+def main():
+    a = arguments()
+    refuse_missing_weights(a)
     a.out.mkdir(parents=True, exist_ok=True)
     some = list(zs.load_cards().values())[::60]
     art = [zs.card_art(c) for c in some]

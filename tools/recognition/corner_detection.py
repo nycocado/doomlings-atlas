@@ -17,6 +17,7 @@ import cv2
 import numpy as np
 import torch
 
+import folders
 import name_reading as nr
 import photo_set as ps
 import zero_shot as zs
@@ -419,12 +420,12 @@ def markdown(result):
     return "\n".join(lines)
 
 
-def main():
+def arguments():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument(
         "--data", default=os.path.join(zs.ROOT, "tools", "synth", "out"), help="tools/synth's output folder"
     )
-    ap.add_argument("--out", default=os.path.join(zs.ROOT, "tools", "recognition", "out", "corners"))
+    ap.add_argument("--out", default=folders.of("corner_detection"))
     ap.add_argument("part", choices=("tolerance", "orientation", "detectors"), help="what to measure")
     ap.add_argument("--detectors", nargs="+", choices=DETECTORS, default=list(DETECTORS))
     ap.add_argument("--reuse", action="store_true", help="take the detections saved by an earlier run on the same data")
@@ -443,6 +444,11 @@ def main():
     a = ap.parse_args()
     if a.no_identify and a.part != "detectors":
         ap.error(f"--no-identify leaves nothing to measure in {a.part}")
+    return a
+
+
+def main():
+    a = arguments()
     device = "cuda" if torch.cuda.is_available() else "cpu"
     os.makedirs(a.out, exist_ok=True)
     cards = zs.load_cards()

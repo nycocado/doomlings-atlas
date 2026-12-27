@@ -19,12 +19,12 @@ from torch.utils.data import DataLoader, Dataset
 from torchvision.transforms import v2
 
 import corner_detection as cd
+import folders
 import photo_set as ps
 import trained_corners as tc
 import training_photos as tp
 import zero_shot as zs
 
-OUT = os.path.expanduser("~/.cache/atlas-recognition/training/corners")
 # How wide the card is in the first look, as a share of the view: 0.10 to 0.24 in scenes A and B, and a little beyond.
 FIRST_WIDTH = (0.09, 0.26)
 # How far the card may be from the middle of the first look, as a share of the view. In scenes A and B it is 0.06. It
@@ -244,7 +244,7 @@ def train(fit, held_out, settings, out, device, workers, resume=False, pretraine
     return history
 
 
-def main():
+def arguments():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument(
         "--data",
@@ -252,7 +252,7 @@ def main():
         help="tools/synth's output folder, with the photos that measure: only the tuning half and scene C are used",
     )
     ap.add_argument("--extra", nargs="*", default=[], help="more folders like it, whose photos are only for training")
-    ap.add_argument("--out", default=OUT, help="where the weights and the log go")
+    ap.add_argument("--out", help="where the weights and the log go")
     ap.add_argument("--resume", action="store_true", help="go on with the training in --out")
     ap.add_argument("--seed", type=int, default=338)
     ap.add_argument("--epochs", type=int, default=60)
@@ -266,6 +266,12 @@ def main():
     a = ap.parse_args()
     if a.size % 32:
         ap.error("--size must be a multiple of 32")
+    a.out = folders.of_training("train_corners", a.out)
+    return a
+
+
+def main():
+    a = arguments()
     # The matrix products of CUDA repeat only with this set before the first one.
     os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
     torch.use_deterministic_algorithms(True, warn_only=True)

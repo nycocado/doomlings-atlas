@@ -1,4 +1,5 @@
-# The venv, the model weights and the report, which shows card names and may hold card art: see README.md.
+# The two venvs and everything the scripts write, which shows card names and may hold card art: see README.md.
 /.venv/
+/.venv-litert/
 /out/
 __pycache__/

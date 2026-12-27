@@ -18,6 +18,7 @@ import torch
 import torchvision
 from PIL import Image
 
+import folders
 import photo_set as ps
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -376,10 +377,10 @@ def contact_sheet(data, queries_by_image, cards, failures, path, n=12):
         cv2.imwrite(path, cv2.cvtColor(np.vstack(tiles), cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 80])
 
 
-def main():
+def arguments():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--data", default=os.path.join(ROOT, "tools", "synth", "out"), help="tools/synth's output folder")
-    ap.add_argument("--out", default=os.path.join(ROOT, "tools", "recognition", "out"))
+    ap.add_argument("--out", default=folders.of("zero_shot"))
     ap.add_argument("--models", nargs="+", default=["dinov2-small", "mobilenet-v3-large"], help="also dinov2-base")
     ap.add_argument("--pool", nargs="+", choices=POOLS, default=["cls"], help="DINOv2 image summaries to compare")
     ap.add_argument("--art", action="store_true", help="match only the art area of the card, per card type")
@@ -387,7 +388,11 @@ def main():
     ap.add_argument("--min-visible", type=float, default=0.5, help="skip main cards less visible than this")
     ap.add_argument("--batch", type=int, default=64)
     ap.add_argument("--sheet", action="store_true", help="also write a contact sheet of failures (card art, local)")
-    a = ap.parse_args()
+    return ap.parse_args()
+
+
+def main():
+    a = arguments()
     device = "cuda" if torch.cuda.is_available() else "cpu"
     os.makedirs(a.out, exist_ok=True)
     cards = load_cards()

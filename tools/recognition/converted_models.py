@@ -18,12 +18,12 @@ import torch
 
 import convert_models as cm
 import corner_detection as cd
+import folders
 import litert_run as lr
 import name_reading as nr
 import photo_set as ps
 import photo_to_card as pp
 import recognition_photos as rp
-import train_corners as tco
 import train_recognition as tr
 import trained_corners as tc
 import trained_recognition as trec
@@ -176,23 +176,38 @@ def markdown(result):
     return "\n".join(lines)
 
 
-def add_weights(ap):
+def add_models(ap):
     """The options every script that runs the converted models has."""
-    ap.add_argument("--corners", type=Path, default=Path(tco.OUT, "best.pt"), help="the weights of train_corners.py")
-    ap.add_argument("--cards", type=Path, default=cm.IMAGE_WEIGHTS, help="the image weights of trained_recognition.py")
-    ap.add_argument("--models", type=Path, default=Path(cm.OUT), help="the output folder of convert_models.py")
+    cm.add_weights(ap)
+    ap.add_argument(
+        "--models", type=Path, default=folders.of("convert_models"), help="the output folder of convert_models.py"
+    )
     ap.add_argument(
         "--data", default=os.path.join(zs.ROOT, "tools", "synth", "out"), help="tools/synth's output folder"
     )
 
 
-def main():
+def models_of(a):
+    """What models.json says of each converted model. Stops the script if a file is missing or isn't the right one."""
+    cm.refuse_missing_weights(a)
+    weights = {"corners.tflite": a.corners, "cards.tflite": a.cards}
+    for name in (lr.SOURCE, *weights):
+        folders.refuse_missing(a.models / name, "convert_models.py", "--models")
+    return lr.sources(a.models, weights)
+
+
+def arguments():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    add_weights(ap)
-    ap.add_argument("--out", type=Path, default=Path(cm.OUT, "measured"))
+    add_models(ap)
+    ap.add_argument("--out", type=Path, default=folders.of("converted_models"))
     ap.add_argument("--without-gpu", action="store_true", help="run LiteRT on the processor alone")
     ap.add_argument("--every", type=int, default=1, help="take only every n-th pair of photos, for a quick try")
-    a = ap.parse_args()
+    return ap.parse_args()
+
+
+def main():
+    a = arguments()
+    models = models_of(a)
     if a.every > 1:
         # A quick try doesn't replace what the whole measurement saved.
         a.out = a.out / f"every-{a.every}"
@@ -200,7 +215,6 @@ def main():
     device = "cuda" if torch.cuda.is_available() else "cpu"
     cards = zs.load_cards()
     queries, _ = ps.load_queries(a.data, tp.MIN_VISIBLE)
-    models = lr.sources(a.models, {"corners.tflite": a.corners, "cards.tflite": a.cards})
     refuse_seen(a.corners, a.cards, a.data, queries, cards)
     queries = pp.some_pairs(queries, a.every)
     hashes = ps.photo_hashes(a.data, queries)
