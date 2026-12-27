@@ -6,7 +6,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
@@ -22,6 +24,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performFirstLinkClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.DpRect
@@ -229,6 +232,104 @@ class ClosingScreenTest : ScoreBehaviorTest() {
     @Test
     fun thePickerFinishesAfterALongGesture() = assertPickerFinishes(0.8f)
 
+    private fun scrollList() {
+        compose.onNode(scrollingList).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 1900f) }
+        compose.waitForIdle()
+    }
+
+    // Of the card there is on every frame, in the list or beside it.
+    private fun placeInTheList() =
+        card("Clever").getBoundsInRoot().run {
+            left.value.roundToInt() to
+                top.value.roundToInt()
+        }
+
+    @Test
+    @Config(qualifiers = "w900dp-h800dp-xhdpi")
+    fun aScrolledListGoesBackToItsPlaceInOneStep() {
+        val scenario = launchPastNotice()
+        scrollList()
+        val alone = placeInTheList()
+        card("Clever").performClick()
+        compose.waitForIdle()
+        val beside = placeInTheList()
+        compose.mainClock.autoAdvance = false
+        scenario.letGo()
+
+        val places =
+            List(12) {
+                compose.mainClock.advanceTimeByFrame()
+                placeInTheList()
+            }
+
+        assertEquals(listOf(beside, alone), places.distinct())
+    }
+
+    @Test
+    @Config(qualifiers = "w900dp-h800dp-xhdpi")
+    fun andToTheSamePlaceWithAnotherCardOpenedMeanwhile() {
+        val scenario = launchPastNotice()
+        scrollList()
+        val alone = placeInTheList()
+        card("Clever").performClick()
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        scenario.letGo()
+        compose.mainClock.advanceTimeByFrame()
+
+        card("Cold Blood").performClick()
+        compose.mainClock.autoAdvance = true
+        detailOf("Cold Blood").assertIsDisplayed()
+        pressBack(scenario)
+
+        assertEquals(alone, placeInTheList())
+    }
+
+    private fun scrollByFinger(meanwhile: () -> Unit = {}) {
+        touch { down(Offset(width * 0.2f, height * 0.7f)) }
+
+        fun scroll() =
+            repeat(8) {
+                touch { moveBy(Offset(0f, -40f)) }
+                compose.mainClock.advanceTimeByFrame()
+            }
+        scroll()
+        meanwhile()
+        scroll()
+        touch { up() }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+    }
+
+    // The grid crashes if it is measured at the width it had, in the columns it gets.
+    @Test
+    @Config(qualifiers = "w900dp-h800dp-xhdpi")
+    fun aFingerScrollsTheListAsTheCardBesideItCloses() {
+        val scenario = launchPastNotice()
+        scrollList()
+        card("Clever").performClick()
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+
+        scenario.letGo()
+        compose.mainClock.advanceTimeByFrame()
+        scrollByFinger()
+
+        detailOf("Clever").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w900dp-h800dp-xhdpi")
+    fun andAsItOpens() {
+        launchPastNotice()
+        scrollList()
+        compose.mainClock.autoAdvance = false
+
+        scrollByFinger { card("Clever").performSemanticsAction(SemanticsActions.OnClick) }
+
+        detailOf("Clever").assertIsDisplayed()
+    }
+
     // From when the list is there, a few frames after the button, until the card is gone.
     @Test
     fun aCardTappedAtAnyMomentAfterTheBackButtonOpens() {
@@ -300,20 +401,78 @@ class ClosingScreenTest : ScoreBehaviorTest() {
         assertEquals(0f, difference(once, closing()), 0.001f)
     }
 
-    private fun tapTwice(place: DpRect) {
+    // As the Score tab, which has only the library's.
+    @Test
+    fun aScreenClosedByTheSystemsBackHasOneFadeAlone() {
+        val scenario = launchPastNotice()
+
+        // Where the list has nothing, what is there halfway is of the screen alone.
+        fun left(open: () -> Unit): Float {
+            compose.waitForIdle()
+            val below = screen()
+            val empty = below[0, below.height / 2]
+            open()
+            compose.waitForIdle()
+            val whole = screen()
+            compose.mainClock.autoAdvance = false
+            scenario.letGo()
+            compose.mainClock.advanceTimeBy(200)
+            val half = screen()
+            compose.mainClock.autoAdvance = true
+
+            fun drawn(
+                screen: PixelMap,
+                at: Pair<Int, Int>,
+            ) = abs(screen[at.first, at.second].red - empty.red)
+            return (0 until below.width step 8)
+                .flatMap { x -> (0 until below.height step 8).map { y -> x to y } }
+                .filter { (x, y) -> below[x, y] == empty && drawn(whole, x to y) > 0.5f }
+                .map { drawn(half, it) / drawn(whole, it) }
+                .average()
+                .toFloat()
+        }
+
+        val ofTheTab = left { button(R.string.dock_score).performClick() }
+        assertEquals(ofTheTab, left { button(R.string.about).performClick() }, 0.02f)
+    }
+
+    @Test
+    fun aCardOpenedAgainAfterAGestureComesBackFromWhereItWas() {
+        val scenario = launchPastNotice()
+        card("Altruistic").performClick()
+        scenario.holdBack(0.3f)
+        compose.mainClock.autoAdvance = false
+        scenario.letGo()
+        compose.mainClock.advanceTimeBy(150)
+        val last = screen()
+        card("Altruistic").performClick()
+
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeByFrame()
+
+        assertEquals(0f, difference(last, screen()), 0.2f)
+    }
+
+    private fun tapTwice(
+        place: DpRect,
+        apart: Long = 100,
+    ) {
         compose.mainClock.autoAdvance = false
         repeat(2) {
             tapAt(place)
-            compose.mainClock.advanceTimeBy(100)
+            compose.mainClock.advanceTimeBy(apart)
         }
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
     }
 
-    private fun tapAt(place: DpRect) =
-        compose.onAllNodes(isRoot()).onFirst().performTouchInput {
-            click(Offset((place.left + place.width / 2).toPx(), (place.top + place.height / 2).toPx()))
-        }
+    private fun touch(act: TouchInjectionScope.() -> Unit) =
+        compose.onAllNodes(isRoot()).onFirst().performTouchInput(act)
+
+    private fun TouchInjectionScope.middle(place: DpRect) =
+        Offset((place.left + place.width / 2).toPx(), (place.top + place.height / 2).toPx())
+
+    private fun tapAt(place: DpRect) = touch { click(middle(place)) }
 
     // With the header closed, the search is where the card's back button was.
     @Test
@@ -393,6 +552,7 @@ class ClosingScreenTest : ScoreBehaviorTest() {
             letGo()
         }
 
+    // Far enough apart for the game's button to be at its place again.
     @Test
     @Config(qualifiers = TALL)
     fun tappingBackTwiceOnThePickerLeavesTheGameOpen() {
@@ -401,8 +561,80 @@ class ClosingScreenTest : ScoreBehaviorTest() {
         openPicker(1)
         compose.waitForIdle()
 
-        tapTwice(button(R.string.back).getBoundsInRoot())
+        tapTwice(button(R.string.back).getBoundsInRoot(), apart = 200)
 
+        button(R.string.step_match).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = TALL)
+    fun norDoTheTwoTapsCloseItWithAnotherFingerOnTheScreen() {
+        openScore()
+        startGame()
+        openPicker(1)
+        compose.waitForIdle()
+        val back = button(R.string.back).getBoundsInRoot()
+        compose.mainClock.autoAdvance = false
+        touch { down(1, Offset(right - 1, bottom - 1)) }
+
+        repeat(2) {
+            touch {
+                down(2, middle(back))
+                advanceEventTime(40)
+                up(2)
+            }
+            compose.mainClock.advanceTimeBy(200)
+        }
+        touch { up(1) }
+        compose.mainClock.autoAdvance = true
+
+        button(R.string.step_match).assertIsDisplayed()
+    }
+
+    @Test
+    fun anotherFingerTapsACardWhileTheSecondTapIsHeld() {
+        launchPastNotice()
+        compose.waitForIdle()
+        val other = card("Adorable").getBoundsInRoot()
+        card("Altruistic").performClick()
+        compose.waitForIdle()
+        val back = button(R.string.back).getBoundsInRoot()
+        compose.mainClock.autoAdvance = false
+        tapAt(back)
+        compose.mainClock.advanceTimeBy(100)
+
+        touch { down(1, middle(back)) }
+        compose.mainClock.advanceTimeBy(50)
+        touch {
+            down(2, middle(other))
+            advanceEventTime(40)
+            up(2)
+        }
+        compose.mainClock.advanceTimeBy(50)
+        touch { up(1) }
+        compose.mainClock.autoAdvance = true
+
+        detailOf("Adorable").assertIsDisplayed()
+    }
+
+    // The game's button, tapped as the picker slides in over it, closes nothing.
+    @Test
+    @Config(qualifiers = TALL)
+    fun aBackButtonThatClosedNothingLeavesTheNextOneItsTap() {
+        openScore()
+        startGame()
+        compose.waitForIdle()
+        val back = button(R.string.back).getBoundsInRoot()
+        compose.mainClock.autoAdvance = false
+        slot(1).performClick()
+        compose.mainClock.advanceTimeBy(64)
+        tapAt(back)
+        compose.mainClock.advanceTimeBy(280)
+
+        tapAt(back)
+        compose.mainClock.autoAdvance = true
+
+        compose.onNode(described("AI Takeover")).assertDoesNotExist()
         button(R.string.step_match).assertIsDisplayed()
     }
 
