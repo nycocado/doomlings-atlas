@@ -1,6 +1,7 @@
 package dev.nycocado.atlas
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -16,6 +17,10 @@ import org.robolectric.RuntimeEnvironment
 @HiltAndroidTest
 class LastWordsTest : ScoreBehaviorTest() {
     private val alone = mutableListOf<String>()
+    private val license =
+        SemanticsMatcher("a license") {
+            it.config.getOrNull(SemanticsActions.OnClick)?.label == string(R.string.show_license)
+        }
 
     private fun everywhere(walk: ActivityScenario<MainActivity>.(look: () -> Unit) -> Unit) {
         listOf("en", "pt", "es").forEach { language ->
@@ -38,6 +43,8 @@ class LastWordsTest : ScoreBehaviorTest() {
         return compose
             .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
             .fetchSemanticsNodes()
+            // A library's name isn't a sentence.
+            .filter { node -> generateSequence(node) { it.parent }.none(license::matches) }
             .flatMap { node ->
                 mutableListOf<TextLayoutResult>().also {
                     node.config[SemanticsActions.GetTextLayoutResult].action!!(it)
@@ -77,6 +84,8 @@ class LastWordsTest : ScoreBehaviorTest() {
         everywhere { look ->
             look()
             button(R.string.about).performClick()
+            // They load off the main thread.
+            compose.waitUntil(10_000) { compose.onAllNodes(license).fetchSemanticsNodes().isNotEmpty() }
             look()
         }
 
