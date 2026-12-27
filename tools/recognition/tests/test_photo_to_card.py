@@ -1,4 +1,5 @@
 import contextlib
+import io
 import json
 import sys
 import tempfile
@@ -153,9 +154,7 @@ class Labels(Folder):
             self.assertEqual(rows["overall"]["found"], found)
 
 
-class SeenPhotos(Folder):
-    """The check that the trained detector is not measured on photos it saw."""
-
+class Photos(Folder):
     def setUp(self):
         super().setUp()
         for d in ("final", "labels"):
@@ -167,6 +166,10 @@ class SeenPhotos(Folder):
             cv2.imwrite(str(self.root / "final" / f"a_{1000 + i}.jpg"), np.full((8, 8, 3), 50 * i, np.uint8))
         self.queries = ps.load_queries(self.root, tp.MIN_VISIBLE)[0]
         self.hashes = ps.photo_hashes(self.root, self.queries)
+
+
+class SeenPhotos(Photos):
+    """The check that the trained detector is not measured on photos it saw."""
 
     def refuse(self, training, held_out):
         weights = self.root / "best.pt"
@@ -188,6 +191,23 @@ class SeenPhotos(Folder):
             self.refuse({"a_9000.jpg": self.hashes["a_1001.jpg"]}, {})
         with self.refused("a_1001.jpg", "same number"):
             self.refuse({"a_1001.jpg": "another"}, {})
+
+
+class OtherNetwork(Photos):
+    def test_its_weights_are_refused_before_any_detector_runs(self):
+        weights = self.root / "best.pt"
+        torch.save({"photos": {}, "settings": {"size": 64}}, weights)
+        args = ["photo_to_card.py", "--data", str(self.root), "--out", str(self.root), "--weights", str(weights)]
+        for more in ([], ["--reuse"]):
+            with (
+                self.subTest(more),
+                mock.patch.object(sys, "argv", args + more),
+                mock.patch.object(zs, "load_cards", return_value={}),
+                mock.patch.object(p2c, "detect", side_effect=AssertionError("a detector ran")),
+                contextlib.redirect_stdout(io.StringIO()),
+                self.refused(str(weights), "starting weights", "batch norm eps"),
+            ):
+                p2c.main()
 
 
 class SavedDetections(Folder):
