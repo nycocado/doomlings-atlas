@@ -21,7 +21,7 @@ Where the mockup leaves `docs/design.md`, say so when you show it. If it is appr
 
 ## 3. Capture It
 
-Read Approved mockup in the ticket. If it is empty, start the page with `tools/pages/pages new mockup <ticket>`; if it links an artifact, that design never changes, and yours is a new page, `new mockup <ticket>-2` ([which number](../pages/SKILL.md#1-start)). Work in the folder the command makes, such as `~/.cache/atlas-pages/<ticket>-mockup/`: a worktree may be removed with everything git doesn't see in it, and nothing of a mockup goes into the repo. If the folder is already there, the command says what to do.
+Read Approved mockup in the ticket. If it is empty, start the page with `python3 tools/pages/pages.py new mockup <ticket>`; if it links an artifact, that design never changes, and yours is a new page, `new mockup <ticket>-2` ([which number](../pages/SKILL.md#1-start)). Work in the folder the command makes, such as `~/.cache/atlas-pages/<ticket>-mockup/`: a worktree may be removed with everything git doesn't see in it, and nothing of a mockup goes into the repo. If the folder is already there, the command says what to do.
 
 Draw in its `drawing/`: `mockup.html`, with its styles and the fonts and art it uses copied beside it, all by relative path. That folder is published with the page, so that whoever builds the screen reads exact sizes and colors there instead of measuring the captures. From inside it:
 

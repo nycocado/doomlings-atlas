@@ -23,6 +23,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "doomlings-atlas"
-include(":app", ":shared", ":pages")
-// The commands behind the pages agents make for the maintainer: no part of the app.
-project(":pages").projectDir = file("tools/pages")
+include(":app", ":shared")

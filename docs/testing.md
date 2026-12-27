@@ -10,13 +10,13 @@ Which tests a change needs, where they live and how to check the running app. Co
 | Data        | The real card data and translations of every set in `assets/doomlings` | JVM                     | `shared/src/androidHostTest` (`CardDataIntegrityTest`) |
 | Integration | Real parts together: a ViewModel with saved state, Android resources   | JVM with Robolectric    | `app/src/test`                                         |
 | UI          | Compose screens: what shows, taps, navigation, accessibility           | JVM with Robolectric    | `app/src/test`                                         |
-| Tools       | The commands in `tools/pages`, on small images made in the test        | JVM                     | `tools/pages/src/test`                                 |
+| Tools       | The commands in `tools/pages`, on small images made in the test        | Python                  | `tools/pages/tests`                                    |
 | Screenshot  | How a preview looks, against a saved image                             | JVM (preview rendering) | `app/src/screenshotTest`                               |
 | End to end  | The installed APK, as a player uses it                                 | Headless emulator only  | Not set up; checked by hand before a release           |
 
 ## Running Tests
 
-All of them run on the JVM; none needs an emulator or device.
+None needs an emulator or device. All of them run on the JVM, but those of the pages, which run on Python ([setup](../tools/pages/README.md#lint-and-tests)).
 
 | To run                         | Command                                                     |
 | ------------------------------ | ----------------------------------------------------------- |
@@ -24,7 +24,7 @@ All of them run on the JVM; none needs an emulator or device.
 | Unit, data, integration and UI | `./gradlew test` (`:app:testDebugUnitTest` for `app` only)  |
 | One UI test class              | `./gradlew :app:testDebugUnitTest --tests '*NoticeTest'`    |
 | Screenshot tests               | `./gradlew validateDebugScreenshotTest`                     |
-| The commands of the pages      | `./gradlew :pages:test`                                     |
+| The commands of the pages      | `python -m unittest discover -s tools/pages/tests`          |
 | Save new screenshot images     | `./gradlew updateDebugScreenshotTest`                       |
 
 On every PR, CI also runs what a change rarely breaks. Run it here when you touch that part:
@@ -32,6 +32,8 @@ On every PR, CI also runs what a change rarely breaks. Run it here when you touc
 - `./gradlew assembleDebug`: the debug build, packaged.
 - `./gradlew assembleRelease lintRelease`: the release build, and Lint on it, for `app/src/release`, R8 or a dependency.
 - `python3 -m unittest discover -s .github/scripts`: the tests of the workflows' scripts.
+- The commands of the pages, above: also for a change to their template, to `design/` or to the app's fonts, which they read.
+- On Windows and macOS, the commands of the pages: `pages.yml` runs their tests there, as part of the PR.
 - `uvx zizmor==1.31.1 .github/`: the audit of the workflows.
 
 ## UI Tests on Robolectric

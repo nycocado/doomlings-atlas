@@ -21,6 +21,18 @@ jobs:
           persist-credentials: false
       - name: Test the workflows' scripts
         run: python3 -m unittest discover -s .github/scripts
+      # Here and not in a workflow of their own, as synth and recognition have: the tests also read the template of the
+      # pages, design/ and the app's fonts, and this job runs on every PR, whatever it changes.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Lint and test the commands of the pages
+        working-directory: tools/pages
+        run: |
+          pip install -r requirements.txt -r requirements-lint.txt
+          ruff check --output-format github .
+          ruff format --check .
+          python -m unittest discover -s tests
       - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
