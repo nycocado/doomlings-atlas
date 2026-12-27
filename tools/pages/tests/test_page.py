@@ -434,7 +434,7 @@ class Data(PageTest):
         self.assertEqual((self.built()["commit"], self.built()["date"]), ("", ""))
         html = (self.folder / "page/index.html").read_text()
         self.assertIn("<title></title>", html)
-        self.assertRegex(html, '<meta name="description" content="" ?/?>')
+        self.assertIn('<meta name="claude:search" content="">', html)
 
         self.page(lang="")
         self.assert_problem("no words for the language")
