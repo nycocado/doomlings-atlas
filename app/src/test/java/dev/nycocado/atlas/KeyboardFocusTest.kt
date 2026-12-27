@@ -50,11 +50,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 // The app with a real keyboard, a D-pad or switch access: buttons take the focus only there. Card names and group sizes come
+import org.robolectric.util.ReflectionHelpers
+import org.robolectric.util.ReflectionHelpers.ClassParameter.from
 // from assets/doomlings/classic/cards.json.
 @OptIn(ExperimentalTestApi::class)
 @HiltAndroidTest
@@ -345,6 +348,47 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
 
     // Whole, with its ring, in what the list shows of itself.
     private fun assertInSight(name: String) {
+    // Robolectric leaves it to the window below also with another one over it.
+    private fun ActivityScenario<MainActivity>.windowFocus(has: Boolean) {
+        onActivity {
+            val tree = it.window.decorView.viewTreeObserver
+            ReflectionHelpers.callInstanceMethod<Unit>(
+                tree,
+                "dispatchOnWindowFocusChange",
+                from(Boolean::class.java, has),
+            )
+        }
+        compose.waitForIdle()
+    }
+
+    // As under a sheet or a dialog, whose window then has the keyboard.
+    @Test
+    fun aControlWithTheFocusShowsNoRingInAWindowWithoutIt() {
+        val scenario = launchPastNotice()
+        card("Adorable").requestFocus()
+        assertRing(card("Adorable"))
+
+        scenario.windowFocus(false)
+        assertThrows(AssertionError::class.java) { assertRing(card("Adorable")) }
+
+        scenario.windowFocus(true)
+        assertRing(card("Adorable"))
+    }
+
+    @Test
+    fun theRightArrowStopsAtTheLastItemOfTheDock() {
+        launchPastNotice()
+        button(R.string.dock_cards).requestFocus()
+
+        press(Key.DirectionRight)
+        assertEquals(string(R.string.dock_score), focused())
+        press(Key.DirectionRight)
+        assertEquals(string(R.string.dock_score), focused())
+
+        press(Key.DirectionLeft)
+        assertEquals(string(R.string.dock_cards), focused())
+    }
+
         val node = card(name).assertIsFocused().fetchSemanticsNode()
         val list =
             generateSequence(
