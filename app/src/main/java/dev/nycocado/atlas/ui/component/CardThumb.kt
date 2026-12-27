@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.AnnotatedString
@@ -105,13 +106,20 @@ fun CardThumb(
                         .clip(Radius.cardSm),
             )
         }
-        Row(
-            Modifier.padding(top = Space.s3),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            colors.forEach { TraitGlyph(it, theme.trait(it).ink, 16.dp) }
-            NameText(name, AtlasTypography.titleMd.copy(color = theme.onSurface))
+        val glyphs = @Composable { colors.forEach { TraitGlyph(it, theme.trait(it).ink, 16.dp) } }
+        val label = @Composable { NameText(name, AtlasTypography.titleMd.copy(color = theme.onSurface)) }
+        val gap = Arrangement.spacedBy(6.dp)
+        if (colors.size > 2 && LocalDensity.current.fontScale > 1f) {
+            // So many leave a large name no room for its words: it goes below them when it doesn't fit beside.
+            FlowRow(Modifier.padding(top = Space.s3), gap, itemVerticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = gap) { glyphs() }
+                label()
+            }
+        } else {
+            Row(Modifier.padding(top = Space.s3), gap, Alignment.CenterVertically) {
+                glyphs()
+                label()
+            }
         }
     }
 }

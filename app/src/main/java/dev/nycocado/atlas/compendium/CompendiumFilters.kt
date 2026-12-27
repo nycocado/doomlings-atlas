@@ -82,6 +82,8 @@ import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.Stroke
+import dev.nycocado.atlas.ui.theme.endsTogetherInLargeText
+import dev.nycocado.atlas.ui.theme.evenInLargeText
 import dev.nycocado.atlas.ui.theme.focusInView
 import dev.nycocado.atlas.ui.theme.sticker
 import dev.nycocado.atlas.ui.theme.trait
@@ -129,9 +131,9 @@ internal fun Filters(
                     exit = fadeOut(Motion.spec()),
                 ) {
                     BasicText(
-                        stringResource(R.string.color_hint),
+                        stringResource(R.string.color_hint).endsTogetherInLargeText(),
                         Modifier.padding(bottom = 3.dp),
-                        style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant),
+                        style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant).evenInLargeText(),
                     )
                 }
             }

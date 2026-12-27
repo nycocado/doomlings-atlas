@@ -87,6 +87,7 @@ import dev.nycocado.atlas.ui.theme.PlayerCard
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Space
+import dev.nycocado.atlas.ui.theme.evenInLargeText
 import dev.nycocado.atlas.ui.theme.focusInView
 import dev.nycocado.atlas.ui.theme.hardShadow
 import dev.nycocado.atlas.ui.theme.sticker
@@ -273,13 +274,17 @@ private fun ColumnScope.Invitation(
             .padding(top = Space.s2, bottom = Space.s3)
             .semantics { heading() },
         style =
-            AtlasTypography.headline.copy(color = theme.onSurface, textAlign = TextAlign.Center),
+            AtlasTypography.headline
+                .copy(color = theme.onSurface, textAlign = TextAlign.Center)
+                .evenInLargeText(),
     )
     BasicText(
         stringResource(R.string.score_empty_body),
         Modifier.fillMaxWidth().padding(horizontal = Space.s2),
         style =
-            AtlasTypography.bodyMd.copy(color = theme.onSurfaceVariant, textAlign = TextAlign.Center),
+            AtlasTypography.bodyMd
+                .copy(color = theme.onSurfaceVariant, textAlign = TextAlign.Center)
+                .evenInLargeText(),
     )
     Spacer(Modifier.weight(1f))
     if (scoredSetNames.isNotEmpty()) {
@@ -342,7 +347,10 @@ private fun Summary(
             BasicText(
                 stringResource(R.string.no_players_yet),
                 Modifier.fillMaxWidth(),
-                style = AtlasTypography.bodyMd.copy(color = theme.onSurfaceVariant, textAlign = TextAlign.Center),
+                style =
+                    AtlasTypography.bodyMd
+                        .copy(color = theme.onSurfaceVariant, textAlign = TextAlign.Center)
+                        .evenInLargeText(),
             )
         } else {
             Players(summary.players)
@@ -519,7 +527,7 @@ internal fun ConfirmQuestion(
                 .scrollsWithTheKeyboard(scroll, FocusRing.around(CardSmRadius))
                 .scrollFade(scroll, Orientation.Vertical)
                 .verticalScroll(scroll),
-            style = AtlasTypography.bodyLg.copy(color = theme.onSurface),
+            style = AtlasTypography.bodyLg.copy(color = theme.onSurface).evenInLargeText(),
         )
         FlowRow(
             Modifier.fillMaxWidth(),

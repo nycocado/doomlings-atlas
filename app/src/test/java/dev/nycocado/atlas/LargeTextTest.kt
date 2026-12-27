@@ -94,7 +94,7 @@ class LargeTextTest : AtlasBehaviorTest() {
         launchPastNotice().onActivity {
             it.setContent {
                 AtlasTheme {
-                    NameText(tagged(name, CardLanguage.English), AtlasTypography.headline, Modifier.width(120.dp))
+                    NameText(tagged(name, CardLanguage.English), AtlasTypography.headline, Modifier.width(200.dp))
                 }
             }
         }

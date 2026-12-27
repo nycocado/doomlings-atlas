@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Shader
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -51,9 +52,11 @@ import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Constraints
@@ -82,6 +85,7 @@ import dev.nycocado.atlas.card.face
 import dev.nycocado.atlas.ui.component.signed
 import dev.nycocado.atlas.ui.component.style
 import dev.nycocado.atlas.ui.component.tagged
+import dev.nycocado.atlas.ui.component.widest
 import dev.nycocado.atlas.ui.component.withMinusSigns
 import dev.nycocado.atlas.ui.theme.AtlasColors
 import dev.nycocado.atlas.ui.theme.AtlasTheme
@@ -357,7 +361,15 @@ private fun EffectText(
     library: CardLibrary,
     onCardClick: (String) -> Unit,
     actionColors: List<Color>,
-) {
+) = BoxWithConstraints {
+    val room = constraints.maxWidth
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    // Whether they fit on a line of their own, with the arrow after them.
+    val fits = { words: String, style: TextStyle ->
+        measurer.widest(listOf(words), style) + with(density) { (style.fontSize * ARROW_EMS).toPx() } <= room
+    }
+    var cutsAWord = false
     val theme = AtlasTheme.colors
     val tokens = parts.filterIsInstance<TextPart.Icon>().map { it.token }.distinct()
     val titles = tokens.associateWith { it.title(language) }
@@ -379,8 +391,12 @@ private fun EffectText(
                         for ((range, citedCard) in library.citations(card, part.text)) {
                             append(words.substring(at, range.first))
                             val from = length
-                            // No-break spaces keep the name on one line, in the displayed text only.
-                            append(words.substring(range).replace(' ', '\u00A0'))
+                            // No-break spaces keep the name on one line, in the displayed text only. One longer than the line
+                            // breaks between its words, or the line would end in the middle of one.
+                            val name = words.substring(range)
+                            val onOneLine = name.replace(' ', '\u00A0')
+                            append(if (fits(onOneLine, part.style)) onOneLine else name)
+                            cutsAWord = cutsAWord || name.split(' ').any { !fits(it, part.style) }
                             // A word joiner keeps the arrow beside the name: an invisible format character, with
                             // nothing for TalkBack to say. It must be text of its own, as a line can still break
                             // before an inline content whose alternate text is the joiner.
@@ -434,7 +450,7 @@ private fun EffectText(
         } +
             citations.associate { cited ->
                 ARROW + cited.span.first to
-                    InlineTextContent(Placeholder(0.8.em, 0.8.em, PlaceholderVerticalAlign.Center)) {
+                    InlineTextContent(Placeholder(ARROW_EMS.em, ARROW_EMS.em, PlaceholderVerticalAlign.Center)) {
                         val arrow = painterResource(R.drawable.ic_arrow_outward)
                         Spacer(
                             Modifier.fillMaxSize().drawBehind {
@@ -457,7 +473,11 @@ private fun EffectText(
                     }.forEach { drawFocused(it, layout, theme.surfaceSticker) }
             }
         },
-        style = AtlasTypography.bodyLg.copy(color = theme.onSurface),
+        style =
+            AtlasTypography.bodyLg.copy(
+                color = theme.onSurface,
+                hyphens = if (cutsAWord) Hyphens.Auto else Hyphens.Unspecified,
+            ),
         onTextLayout = { layout ->
             laidOut = layout
             gradients.forEach { (span, brush) ->
@@ -522,6 +542,8 @@ private fun DrawScope.drawFocused(
 // The body font's own metrics, in em, as the line's height has more than the letters.
 private const val FONT_ASCENT = 0.984f
 private const val FONT_DESCENT = 0.316f
+
+private const val ARROW_EMS = 0.8f
 
 // The word joiner and the arrow's place.
 private const val ARROW_LENGTH = 2

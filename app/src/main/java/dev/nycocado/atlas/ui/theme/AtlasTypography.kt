@@ -1,10 +1,13 @@
 package dev.nycocado.atlas.ui.theme
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import dev.nycocado.atlas.R
@@ -68,3 +71,18 @@ object AtlasTypography {
     val labelLg = TextStyle(fontFamily = Sans, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
     val labelSm = TextStyle(fontFamily = Sans, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold)
 }
+
+// For a sentence, a button's label or a hint of the interface. Large text leaves few words to a line, and the last line would
+// often be one word alone: its lines are about as long as each other instead. At 100% they stay as designed.
+@Composable
+internal fun TextStyle.evenInLargeText() =
+    if (LocalDensity.current.fontScale > 1f) copy(lineBreak = LineBreak.Heading) else this
+
+// For one whose last word is alone all the same: its last two stay on one line. Of two words, each can have its own.
+@Composable
+internal fun String.endsTogetherInLargeText() =
+    if (LocalDensity.current.fontScale > 1f && count { it == ' ' } > 1) {
+        "${substringBeforeLast(' ')}\u00A0${substringAfterLast(' ')}"
+    } else {
+        this
+    }
