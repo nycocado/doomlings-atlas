@@ -18,6 +18,11 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.drawscope.Stroke as StrokeStyle
 
+private val Gap = 3.dp
+
+// How far past its control the ring reaches.
+internal val FocusRingReach = Gap + Stroke.strong
+
 // The app's default indication (see AtlasTheme): a ring only while focused by keyboard or switch access.
 // Touch shows nothing, since every control has its own feedback.
 class FocusRing(
@@ -57,7 +62,7 @@ private class FocusRingNode(
         if (!focused) return
         val stroke = Stroke.strong.toPx()
         // 3dp gap around the element, then the 3dp ring (docs/design.md).
-        val inset = 3.dp.toPx() + stroke / 2
+        val inset = Gap.toPx() + stroke / 2
         translate(-inset, -inset) {
             val ring = Size(size.width + inset * 2, size.height + inset * 2)
             drawOutline(shape.createOutline(ring, layoutDirection, this), color, style = StrokeStyle(stroke))

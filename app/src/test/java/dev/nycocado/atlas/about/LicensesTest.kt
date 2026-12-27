@@ -52,6 +52,29 @@ class LicensesTest {
     }
 
     @Test
+    fun libraryWithItsOwnLicenseFileShowsIt() {
+        val license = License("MIT License", null, spdxId = "MIT", licenseContent = "(c) <year>", hash = "m")
+        val libraries =
+            listOf(library("com.example:lib", "Lib", license), library("com.example:other", "Other", license))
+
+        val shown =
+            licenses("Atlas", "GPL text", emptyMap(), libraries, mapOf("com.example_lib.txt" to "(c) 2021 Someone"))
+
+        assertEquals(listOf("(c) 2021 Someone", "(c) <year>"), shown.libraries.map { it.text })
+        assertEquals(listOf("MIT", "MIT"), shown.libraries.map { it.license })
+    }
+
+    @Test
+    fun paragraphsAreWhatBlankLinesSetApart() {
+        val text = "Title\n\n  1. Indented,\nof two lines.\n \nLast.\n"
+
+        assertEquals(
+            listOf("Title", "  1. Indented,\nof two lines.", "Last."),
+            LicenseEntry("id", "Name", "MIT", text).paragraphs,
+        )
+    }
+
+    @Test
     fun librariesAreSortedByNameIgnoringCase() {
         val license = License("MIT License", null, spdxId = "MIT", hash = "m")
 

@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
@@ -36,7 +38,7 @@ import dev.nycocado.atlas.ui.theme.AtlasTheme
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-// The header alone, over content of a known height: a grid, and a page that scrolls whole.
+// The header alone, over content of a known height: a grid, a list, and a page that scrolls whole.
 @HiltAndroidTest
 class HeaderCollapseTest : AtlasBehaviorTest() {
     // The room under the open header, and the content's height as a part of it.
@@ -51,6 +53,9 @@ class HeaderCollapseTest : AtlasBehaviorTest() {
 
     @Test
     fun overAPageThatFitsTheHeaderStaysOpen() = staysOpenOverContentThatFits { Page() }
+
+    @Test
+    fun overAListThatFitsTheHeaderStaysOpen() = staysOpenOverContentThatFits { List() }
 
     private fun staysOpenOverContentThatFits(screen: @Composable () -> Unit) {
         show(screen)
@@ -67,6 +72,9 @@ class HeaderCollapseTest : AtlasBehaviorTest() {
 
     @Test
     fun overAPageThatOnlyFitsWithTheHeaderClosedItStaysClosed() = staysClosedWhereItMadeRoom { Page() }
+
+    @Test
+    fun overAListThatOnlyFitsWithTheHeaderClosedItStaysClosed() = staysClosedWhereItMadeRoom { List() }
 
     private fun staysClosedWhereItMadeRoom(screen: @Composable () -> Unit) {
         show(screen)
@@ -85,6 +93,9 @@ class HeaderCollapseTest : AtlasBehaviorTest() {
     @Test
     fun overALongPageTheHeaderClosesAndOpensWithTheScroll() = followsTheScroll { Page() }
 
+    @Test
+    fun overALongListTheHeaderClosesAndOpensWithTheScroll() = followsTheScroll { List() }
+
     private fun followsTheScroll(screen: @Composable () -> Unit) {
         show(screen)
         content = room * 3
@@ -101,6 +112,9 @@ class HeaderCollapseTest : AtlasBehaviorTest() {
 
     @Test
     fun theHeaderOpensOnceALongPageFits() = opensOnceTheContentFits { Page() }
+
+    @Test
+    fun theHeaderOpensOnceALongListFits() = opensOnceTheContentFits { List() }
 
     private fun opensOnceTheContentFits(screen: @Composable () -> Unit) {
         show(screen)
@@ -198,6 +212,22 @@ class HeaderCollapseTest : AtlasBehaviorTest() {
             BoxWithConstraints(Modifier.weight(1f)) {
                 if (room == 0.dp) room = maxHeight
                 LazyVerticalGrid(GridCells.Fixed(1), Modifier.fillMaxSize(), grid) {
+                    item { Box(Modifier.height(content - EndHeight)) }
+                    item { End() }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun List() {
+        val list = rememberLazyListState()
+        val collapse = rememberHeaderCollapse(list, loaded = true)
+        Column(Modifier.fillMaxSize().nestedScroll(collapse)) {
+            TitleHeader("Title", collapse = collapse)
+            BoxWithConstraints(Modifier.weight(1f)) {
+                if (room == 0.dp) room = maxHeight
+                LazyColumn(Modifier.fillMaxSize(), list) {
                     item { Box(Modifier.height(content - EndHeight)) }
                     item { End() }
                 }

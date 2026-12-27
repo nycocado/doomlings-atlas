@@ -32,8 +32,8 @@ class ListDetailLayout(
 
     val centersOnRail get() = !besideCard
 
-    // Beside the list, the list's header owns the status bar's icons.
-    val cardSetsStatusBarIcons get() = !sideBySide
+    // Beside the list, the list's header owns the status bar: its icons and what is behind them.
+    val cardOwnsStatusBar get() = !sideBySide
 
     // A single column until a card opens: with two partitions the list would take half the window and leave the other
     // half to the detail placeholder.
