@@ -14,25 +14,19 @@ class DownloadedApkTest {
     private val abcSha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 
     @Test
-    fun aFileMatchingTheDigestIsAcceptedAndKept() {
+    fun aFileMatchesItsDigestInEitherCase() {
         val apk = folder.newFile("doomlings-atlas-v1.2.0.apk").apply { writeText("abc") }
 
-        assertTrue(keepIfIntact(apk, abcSha256))
-        assertTrue(apk.exists())
+        assertTrue(apk.hasDigest(abcSha256))
+        assertTrue(apk.hasDigest(abcSha256.uppercase()))
     }
 
     @Test
-    fun theDigestMatchesInUppercaseToo() {
-        val apk = folder.newFile("doomlings-atlas-v1.2.0.apk").apply { writeText("abc") }
-
-        assertTrue(keepIfIntact(apk, abcSha256.uppercase()))
-    }
-
-    @Test
-    fun aFileDifferingFromTheDigestIsRejectedAndDeleted() {
+    fun aFileThatDiffersOrIsGoneDoesNotMatch() {
         val apk = folder.newFile("doomlings-atlas-v1.2.0.apk").apply { writeText("abd") }
 
-        assertFalse(keepIfIntact(apk, abcSha256))
-        assertFalse(apk.exists())
+        assertFalse(apk.hasDigest(abcSha256))
+        apk.delete()
+        assertFalse(apk.hasDigest(abcSha256))
     }
 }

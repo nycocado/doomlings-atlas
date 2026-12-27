@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -39,6 +40,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -51,6 +53,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nycocado.atlas.R
@@ -77,6 +80,7 @@ import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.update.AppUpdate
 import dev.nycocado.atlas.update.SampleUpdate
+import dev.nycocado.atlas.update.UpdateState
 import dev.nycocado.atlas.update.UpdateSticker
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
@@ -93,6 +97,7 @@ fun CompendiumScreen(
     onAboutClick: () -> Unit,
     layout: ListDetailLayout,
     update: AppUpdate?,
+    updateState: UpdateState,
     onInstallUpdate: () -> Unit,
     onDismissUpdate: () -> Unit,
     onScoreClick: (() -> Unit)?,
@@ -111,6 +116,7 @@ fun CompendiumScreen(
         onAboutClick,
         layout,
         update = update,
+        updateState = updateState,
         onInstallUpdate = onInstallUpdate,
         onDismissUpdate = onDismissUpdate,
         kinds = kinds,
@@ -132,6 +138,7 @@ fun CompendiumContent(
     layout: ListDetailLayout = ListDetailLayout.Single,
     collapsedAtStart: Float = 0f,
     update: AppUpdate? = null,
+    updateState: UpdateState = UpdateState.Idle,
     onInstallUpdate: () -> Unit = {},
     onDismissUpdate: () -> Unit = {},
     kinds: List<CardKind> = CardKind.entries,
@@ -179,6 +186,23 @@ fun CompendiumContent(
             scope.launch { collapse.expand() }
         }
     }
+    // The list's place can be down the banner. Once the banner is gone, or not back yet in a list that is, the same place would
+    // be down the filters: the list goes to its start instead. Further down, the banner moves nothing.
+    var hadBanner by remember { mutableStateOf(true) }
+    SideEffect {
+        if (results == null) return@SideEffect
+        if (hadBanner && update == null && grid.firstVisibleItemIndex == 0) grid.requestScrollToItem(0)
+        hadBanner = update != null
+    }
+    // Cards slide to their places only when what is listed changes. When only the layout does, as with the banner, they would
+    // slide over the filters, which move at once.
+    val cells = results?.cells
+    var drawn by remember { mutableStateOf(cells) }
+    LaunchedEffect(cells) {
+        withFrameNanos { drawn = cells }
+    }
+    // By content: a search that finds the same cards makes a new list.
+    val listingChanged = cells != drawn
     // Tapping the current destination goes back to the top of the list.
     val onCardsClick: () -> Unit = {
         scope.launch { grid.animateScrollToItem(0) }
@@ -203,18 +227,6 @@ fun CompendiumContent(
                 rail,
                 centered = rail && layout.centersOnRail,
                 Modifier.weight(1f).then(bottom),
-                // Above the grid rather than in it: the grid keeps its first visible item in place, so a banner
-                // arriving after the list showed would land out of sight.
-                banner = {
-                    if (update != null) {
-                        UpdateSticker(
-                            update,
-                            onInstallUpdate,
-                            Modifier.padding(start = Space.s5, end = Space.s5, top = Space.s4),
-                            onDismiss = onDismissUpdate,
-                        )
-                    }
-                },
                 list = {
                     // Until the cards load there are only the filters to draw, and a grid with just them would lose the
                     // place it comes back to.
@@ -228,12 +240,33 @@ fun CompendiumContent(
                             PaddingValues(
                                 start = GridSidePadding,
                                 end = GridSidePadding,
-                                top = Space.s4,
+                                // The update's item always takes the gap below it.
+                                top = Space.s4 - CellGapDown,
                                 bottom = Space.s5 - CardMargin,
                             ),
                         horizontalArrangement = Arrangement.spacedBy(CellGapAcross),
                         verticalArrangement = Arrangement.spacedBy(CellGapDown),
                     ) {
+                        // Always there, empty with no update: the grid keeps its first visible item in place, so a banner of
+                        // its own arriving after the list showed would land out of sight.
+                        item("update", span = { GridItemSpan(maxLineSpan) }) {
+                            if (update != null) {
+                                UpdateSticker(
+                                    update,
+                                    updateState,
+                                    onInstallUpdate,
+                                    Modifier
+                                        .padding(
+                                            start = CardMargin,
+                                            end = CardMargin,
+                                            top = CellGapDown,
+                                            bottom = Space.s4 - CellGapDown,
+                                        ).wrapContentWidth()
+                                        .widthIn(max = MaxWidth.content),
+                                    onDismiss = onDismissUpdate,
+                                )
+                            }
+                        }
                         fullWidth("filters") { Filters(filter, kinds, sets, onFilterChange) }
                         if (results?.cells?.isEmpty() == true) {
                             fullWidth("empty") {
@@ -253,7 +286,8 @@ fun CompendiumContent(
                             }
                         }
                         items(results?.cells.orEmpty(), key = { it.gridKey }) { cell ->
-                            val modifier = Modifier.animateItem(Motion.spec(), Motion.spec(), Motion.spec())
+                            val placement = if (listingChanged) Motion.spec<IntOffset>() else null
+                            val modifier = Modifier.animateItem(Motion.spec(), placement, Motion.spec())
                             when (cell) {
                                 is GridCell.Single -> {
                                     CompendiumCard(
@@ -305,7 +339,7 @@ fun CompendiumContent(
     }
 }
 
-// The list, with the banner above it, and the dock as a rail beside it or a bar below it.
+// The list, and the dock as a rail beside it or a bar below it.
 @Composable
 private fun ListAndDock(
     rail: Boolean,
@@ -313,16 +347,12 @@ private fun ListAndDock(
     // the search. Beside a card the list needs that room.
     centered: Boolean,
     modifier: Modifier,
-    banner: @Composable () -> Unit,
     list: @Composable () -> Unit,
     dock: @Composable () -> Unit,
 ) {
     val capped: @Composable (Modifier) -> Unit = {
         Box(it, Alignment.TopCenter) {
-            Column(Modifier.widthIn(max = MaxWidth.wide).fillMaxSize()) {
-                banner()
-                Box(Modifier.weight(1f), propagateMinConstraints = true) { list() }
-            }
+            Box(Modifier.widthIn(max = MaxWidth.wide).fillMaxSize(), propagateMinConstraints = true) { list() }
         }
     }
     if (rail) {

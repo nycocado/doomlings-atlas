@@ -51,6 +51,7 @@ import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.StatusBarIcons
 import dev.nycocado.atlas.update.InstallUpdate
+import dev.nycocado.atlas.update.UpdateAnnouncement
 import dev.nycocado.atlas.update.UpdateViewModel
 import kotlinx.serialization.Serializable
 
@@ -131,11 +132,12 @@ fun AtlasApp(flags: FeatureFlags) {
     val updates: UpdateViewModel = hiltViewModel()
     val update by updates.update.collectAsStateWithLifecycle()
     val banner by updates.banner.collectAsStateWithLifecycle()
+    val updateState by updates.state.collectAsStateWithLifecycle()
     InstallUpdate(
-        updates.download.collectAsStateWithLifecycle().value,
+        updateState,
         update?.releaseUrl,
-        updates::awaitPermission,
-        updates::resetDownload,
+        updates::taken,
+        updates::backFromSetting,
     )
     if (!noticeSeen) {
         NoticeDialog {
@@ -203,6 +205,7 @@ fun AtlasApp(flags: FeatureFlags) {
                                 onAboutClick = { backStack.open(AboutKey) },
                                 layout = layout,
                                 update = banner,
+                                updateState = updateState,
                                 onInstallUpdate = updates::install,
                                 onDismissUpdate = updates::dismiss,
                                 onScoreClick = if (flags.score) ({ backStack.open(ScoreKey) }) else null,
@@ -252,10 +255,12 @@ fun AtlasApp(flags: FeatureFlags) {
                         }
                         entry<AboutKey> {
                             StatusBarIcons(dark = false)
-                            AboutScreen(update, updates::install) { backStack.leave(AboutKey) }
+                            AboutScreen(update, updateState, updates::install) { backStack.leave(AboutKey) }
                         }
                     },
             )
         }
     }
+    // Last, so no screen covers it.
+    UpdateAnnouncement(updateState)
 }

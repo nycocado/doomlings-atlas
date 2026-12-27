@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Before Android 12, for the cloud backup and the direct transfer alike. From 12 on: data_extraction_rules.xml.
-     external Download/ is where UpdateDownload saves the APK, which alone passes the 25 MB Android backs up for an app.
+     external Download/ is where ApkDownloads saves the APK, which alone passes the 25 MB Android backs up for an app.
      game.json is GameStore's file, with the names of the people at the table; .new and .bak are AtomicFile's copies. -->
 <full-backup-content>
     <exclude domain="external" path="Download" />
