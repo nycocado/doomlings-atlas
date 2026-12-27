@@ -55,6 +55,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-notes
+          path: ${{ runner.temp }}/release-notes # out of the checkout the signed APK is built from
       - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -93,7 +94,7 @@ jobs:
         run: |
           cp "$BUNDLE" "$APK.sigstore.json"
           gh release create "$GITHUB_REF_NAME" "$APK" "$APK.sigstore.json" \
-            --draft --verify-tag --title "${GITHUB_REF_NAME#v}" --notes-file release-notes.md
+            --draft --verify-tag --title "${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/release-notes/release-notes.md"
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
