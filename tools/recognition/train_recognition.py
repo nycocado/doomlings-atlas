@@ -20,6 +20,9 @@ import train_corners as tc
 import trained_corners
 import zero_shot as zs
 
+# The command that runs the trainings.
+SCRIPT = "trained_recognition.py"
+
 
 class Crops(Dataset):
     """The straightened main card of each photo, another way in each epoch. A crop depends only on the seed, the epoch
@@ -69,7 +72,7 @@ def only_last_blocks_learn(model, blocks):
 
 
 def read_weights(path):
-    return trained_corners.read_saved(path, "train_recognition.py")
+    return trained_corners.read_saved(path, SCRIPT)
 
 
 def load(path, make):
@@ -143,7 +146,7 @@ def train(make, fit, held_out, cards, art, hashes, boxes, settings, out, device,
     out.mkdir(parents=True, exist_ok=True)
     fit, held_out, seen = what_teaches(fit, held_out, cards, hashes, settings["left out"])
     labels = {p["image"]: tc.digest([p["id"], p["corners"]]) for p in fit + held_out}
-    state = tc.start(out, settings, seen, labels, resume=True)
+    state = tc.start(out, settings, seen, labels, resume=True, script=SCRIPT)
     if state and finished(state["history"], settings):
         print(f"{out} is finished: best epoch {best(state['history'])}")
         return state["history"]

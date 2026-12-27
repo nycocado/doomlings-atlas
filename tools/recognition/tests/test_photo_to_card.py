@@ -246,7 +246,7 @@ class SavedSignals(Folder):
 
     def test_are_refused_for_other_photos_or_corners(self):
         for other in (self.made_from(hashes={**self.hashes, "a_2.jpg": "z"}), self.made_from(found=[None, None])):
-            with self.refused(str(self.path), "make it again"):
+            with self.refused(str(self.path), "delete it, and the next run makes it again"):
                 p2c.load_signals(self.path, other)
 
     def test_are_refused_after_a_fix_of_the_card_data_or_a_card_image(self):

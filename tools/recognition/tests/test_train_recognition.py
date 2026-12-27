@@ -1,6 +1,7 @@
 import contextlib
 import io
 import json
+import shutil
 import sys
 import tempfile
 import types
@@ -214,7 +215,22 @@ class Training(unittest.TestCase):
             with self.subTest(content[:20]), self.assertRaises(SystemExit) as stopped:
                 tr.load(path, tiny)
             self.assertIn(str(path), str(stopped.exception))
-            self.assertIn("train it again", str(stopped.exception))
+            self.assertIn("delete or move it and run trained_recognition.py again", str(stopped.exception))
+
+    def test_a_damaged_file_starts_over_as_the_message_says(self):
+        whole = self.losses(self.train("a"))
+        folder = self.root / "a"
+        for name in ("best.pt", "last.pt"):
+            with self.subTest(name):
+                (folder / name).write_bytes(b"text")
+                with self.assertRaises(SystemExit) as stopped:
+                    self.train("a")
+                    tr.load(folder / "best.pt", tiny)
+                self.assertIn(f"{folder}/{name}", str(stopped.exception))
+                self.assertIn(f"If {folder} is the folder of a training, delete or move it", str(stopped.exception))
+                shutil.rmtree(folder)
+                self.assertEqual(self.losses(self.train("a")), whole)
+                tr.load(folder / "best.pt", tiny)
 
     def test_a_group_left_out_teaches_nothing(self):
         self.train("a", epochs=1, left_out="group 2")

@@ -102,7 +102,10 @@ def load_signals(path, source):
     with np.load(path) as saved:
         signals = dict(saved)
     if signals.pop("made_from", None) != source:
-        sys.exit(f"{path} came from other photos, corners, card data or card images: make it again")
+        sys.exit(
+            f"{path} came from other photos, corners, card data, card images or weights: "
+            "delete it, and the next run makes it again"
+        )
     return signals
 
 
@@ -315,7 +318,10 @@ def main():
     queries, skipped = ps.load_queries(a.data, tp.MIN_VISIBLE)
     if "trained" in a.detectors:
         if not a.weights.exists():
-            ap.error(f"{a.weights} is missing: train_corners.py makes it, or leave trained out of --detectors")
+            ap.error(
+                f"{a.weights} is missing: train_corners.py makes it, after deleting the folder of the training if that "
+                "is finished, or leave trained out of --detectors"
+            )
         # Before any detector runs. With --reuse, nothing else would look at the weights.
         refuse_seen(a.weights, a.data, queries)
     queries = some_pairs(queries, a.every)

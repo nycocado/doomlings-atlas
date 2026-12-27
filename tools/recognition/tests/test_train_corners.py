@@ -1,6 +1,7 @@
 import contextlib
 import io
 import json
+import shutil
 import sys
 import tempfile
 import unittest
@@ -133,6 +134,24 @@ class Training(unittest.TestCase):
         with self.assertRaises(SystemExit) as stopped:
             self.train("a", resume=True)
         self.assertIn("labelled corners", str(stopped.exception))
+
+    def test_a_damaged_file_starts_over_as_the_message_says(self):
+        whole = [h["loss"] for h in self.train("a")]
+        folder = self.root / "a"
+        best = (folder / "best.pt").read_bytes()
+        for name in ("best.pt", "last.pt"):
+            # A best.pt in the place of last.pt has nothing to go on with.
+            for content in (b"text", *([best] if name == "last.pt" else [])):
+                with self.subTest(name, content=content[:4]):
+                    (folder / name).write_bytes(content)
+                    with self.assertRaises(SystemExit) as stopped:
+                        self.train("a", resume=True)
+                        tc.load(folder / "best.pt", "cpu")
+                    self.assertIn(f"{folder}/{name}", str(stopped.exception))
+                    self.assertIn(f"If {folder} is the folder of a training, delete or move it", str(stopped.exception))
+                    shutil.rmtree(folder)
+                    self.assertEqual([h["loss"] for h in self.train("a", resume=True)], whole)
+                    tc.load(folder / "best.pt", "cpu")
 
     def test_weights_of_another_network_are_refused(self):
         def forget(key):

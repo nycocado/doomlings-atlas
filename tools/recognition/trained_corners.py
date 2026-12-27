@@ -5,9 +5,10 @@ per corner. It looks twice: at the whole photo, then at a close-up of the card i
 it and photo_to_card.py measures it.
 """
 
-import pickle
+import io
 import sys
 from functools import partial
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -25,6 +26,8 @@ STAGES = (1, 2, 3, 4, 2, 3)
 EPS = 1e-5
 # Saved with the settings of a training: a network with another eps takes the same values and computes something else.
 NETWORK = {"starting weights": "@".join(WEIGHTS), "batch norm eps": EPS}
+# The command that makes the weights files.
+SCRIPT = "train_corners.py"
 # The side of the square view the network gets, in pixels, and how many of them one cell of its maps covers.
 SIZE, STRIDE = 512, 4
 # How far the target of a corner spreads, in cells, and how many cells around the highest one its place is read from.
@@ -212,23 +215,46 @@ def detector(net, size, device):
     return detect
 
 
-def read_saved(path, script):
-    """The content of a weights file of a training script. Stops if the file is damaged or was made by something else."""
+def refuse_saved(path, why, script):
+    """Stops the script and says how to train again: while the folder is there, a training goes on from it or refuses."""
+    folder = Path(path).parent
+    sys.exit(
+        f"{path} {why}. If {folder} is the folder of a training, delete or move it and run {script} again: "
+        "that training starts over"
+    )
+
+
+def read_saved(path, script, more=()):
+    """The content of a file that a training saved, with these keys more than the weights have. Stops the script if it
+    can't be read, is damaged or was made by something else. script: the command that trains."""
     try:
-        saved = torch.load(path, map_location="cpu", weights_only=True)
-    except (EOFError, OSError, RuntimeError, pickle.UnpicklingError):
-        sys.exit(f"{path} is missing, damaged or isn't a weights file: train it again")
-    if not isinstance(saved, dict) or not {"net", "settings", "photos"} <= saved.keys():
-        sys.exit(f"{path} isn't a weights file of {script}: train it again")
+        content = Path(path).read_bytes()
+    except FileNotFoundError:
+        refuse_saved(path, "is missing", script)
+    except OSError as e:
+        sys.exit(f"{path} can't be read: {e}")
+    try:
+        saved = torch.load(io.BytesIO(content), map_location="cpu", weights_only=True)
+    except Exception as e:  # A damaged file can raise almost anything, from KeyError to UnpicklingError.
+        refuse_saved(
+            path, f"is damaged or isn't a weights file ({type(e).__name__}: {str(e).split(chr(10))[0]})", script
+        )
+    parts = ("net", "settings", "photos")
+    if (
+        not isinstance(saved, dict)
+        or not {*parts, *more} <= saved.keys()
+        or not all(isinstance(saved[k], dict) for k in parts)
+    ):
+        refuse_saved(path, "isn't a file of this training", script)
     return saved
 
 
 def read_weights(path):
     """The content of a weights file of train_corners.py. Stops the script if the file is damaged, was made by
     something else or is of a network that computes something else."""
-    saved = read_saved(path, "train_corners.py")
+    saved = read_saved(path, SCRIPT)
     if other := [k for k in NETWORK if saved["settings"].get(k) != NETWORK[k]]:
-        sys.exit(f"{path} doesn't have the {' and '.join(other)} of this network: train it again")
+        refuse_saved(path, f"doesn't have the {' and '.join(other)} of this network", SCRIPT)
     return saved
 
 
