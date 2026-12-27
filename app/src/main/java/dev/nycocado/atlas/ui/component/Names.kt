@@ -76,7 +76,7 @@ internal fun AnnotatedString.within(sentence: String): AnnotatedString {
 }
 
 // A name with its words whole. Only one wider than the line breaks, with a hyphen. A word with a hyphen of its own breaks
-// there alone, and shrinks until its parts fit.
+// there, and in its parts only where they are wider than the line too.
 @Composable
 internal fun NameText(
     name: AnnotatedString,
@@ -89,14 +89,20 @@ internal fun NameText(
         BasicText(name, style = style)
         return@BoxWithConstraints
     }
+    val density = LocalDensity.current
+    val fits =
+        if (widest(broken.flatMap { it.afterHyphens() }, style) <= room) {
+            style
+        } else {
+            style
+                .shrunk(room / with(density) { style.fontSize.toPx() * SYLLABLE_EMS }, density)
+                .copy(hyphens = Hyphens.Auto)
+        }
     if (broken.any { '-' in it }) {
-        val fits = style.fitting(broken.flatMap { it.afterHyphens() }, room)
         // What breaks the line is only for the eyes: TalkBack gets the name itself.
         BasicText(name.breakingAfterHyphens(), Modifier.semantics { text = name }, fits)
     } else {
-        val density = LocalDensity.current
-        val fits = style.shrunk(room / with(density) { style.fontSize.toPx() * SYLLABLE_EMS }, density)
-        BasicText(name, style = fits.copy(hyphens = Hyphens.Auto))
+        BasicText(name, style = fits)
     }
 }
 

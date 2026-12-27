@@ -193,34 +193,41 @@ internal fun CompendiumUpdatePreview() = CompendiumSample(ListDetailLayout.Singl
 
 @PreviewLightDark
 @Composable
-internal fun CompendiumLongNamePreview() = CompendiumSample(ListDetailLayout.Single, longName = true)
+internal fun CompendiumLongNamePreview() =
+    CompendiumSample(ListDetailLayout.Single, listOf(LongNameTrait) + OneOfEachColor)
+
+// Printed names (assets/doomlings) of one, two and four colors.
+@PreviewLightDark
+@Composable
+internal fun CompendiumManyNamesPreview() =
+    CompendiumSample(
+        ListDetailLayout.Single,
+        listOf(
+            sampleTrait("Hyper-Intelligence", CardColor.Red),
+            sampleTrait("Hyper-Myelination", CardColor.Purple),
+            sampleTrait("Mecha-Jaw", CardColor.Purple, CardColor.Red),
+            sampleTrait("Countershading", CardColor.Purple, CardColor.Red),
+            sampleTrait("Amatoxins", *CardColor.entries.toTypedArray()),
+            sampleTrait("Electroreception", CardColor.Blue),
+        ),
+    )
+
+private val OneOfEachColor =
+    listOf(CardColor.Blue, CardColor.Green, CardColor.Purple, CardColor.Red).map { sampleTrait("${it.name} trait", it) }
+
+private fun sampleTrait(
+    name: String,
+    vararg colors: CardColor,
+) = Trait(name, "classic", "", name, null, emptyList(), null, 1, colors.toList(), false, emptyList(), emptyList())
 
 @Composable
 private fun CompendiumSample(
     layout: ListDetailLayout,
-    longName: Boolean = false,
+    cards: List<Trait> = OneOfEachColor,
     collapsedAtStart: Float = 0f,
     update: AppUpdate? = null,
 ) = AtlasTheme {
     BlankCardImages {
-        val cards =
-            listOf(CardColor.Blue, CardColor.Green, CardColor.Purple, CardColor.Red)
-                .map {
-                    Trait(
-                        "$it",
-                        "classic",
-                        "",
-                        "${it.name} trait",
-                        null,
-                        emptyList(),
-                        null,
-                        1,
-                        listOf(it),
-                        false,
-                        emptyList(),
-                        emptyList(),
-                    )
-                }.let { if (longName) listOf(LongNameTrait) + it else it }
         val filter = CompendiumFilter(colors = setOf(CardColor.Green))
         CompendiumContent(
             filter,

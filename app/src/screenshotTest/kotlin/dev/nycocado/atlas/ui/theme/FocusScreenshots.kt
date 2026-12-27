@@ -18,6 +18,8 @@ import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.viewinterop.AndroidView
@@ -27,6 +29,7 @@ import dev.nycocado.atlas.about.NoticePreview
 import dev.nycocado.atlas.carddetail.CitedCardDetailPreview
 import dev.nycocado.atlas.carddetail.LanguageSelectorPreview
 import dev.nycocado.atlas.carddetail.TreasureStoryExpandedDetailPreview
+import dev.nycocado.atlas.compendium.CardBrowserPreview
 import dev.nycocado.atlas.compendium.ColorDiscPreview
 import dev.nycocado.atlas.compendium.FiltersPreview
 import dev.nycocado.atlas.compendium.FiltersTwoColorsPreview
@@ -82,7 +85,10 @@ private class TabbedView(
             ComposeView(context).apply {
                 setParentCompositionContext(recomposer)
                 setContent {
-                    CompositionLocalProvider(LocalInspectionMode provides true) {
+                    CompositionLocalProvider(
+                        LocalInspectionMode provides true,
+                        LocalWindowInfo provides Focused(LocalWindowInfo.current),
+                    ) {
                         val manager = LocalFocusManager.current
                         SideEffect { focus = manager }
                         Box { content() }
@@ -124,6 +130,13 @@ private class TabbedView(
         )
         super.onLayout(true, left, top, right, bottom)
     }
+}
+
+// No preview's window has the focus, and only a control of the one that does shows its ring.
+private class Focused(
+    window: WindowInfo,
+) : WindowInfo by window {
+    override val isWindowFocused = true
 }
 
 @PreviewTest
@@ -308,3 +321,13 @@ fun NeighborColorsFocusedScreenshot() = Tabbed(2) { FiltersTwoColorsPreview() }
 @Preview(name = "Dark", device = "spec:width=360dp,height=200dp,dpi=480", locale = "pt", uiMode = UI_MODE_NIGHT_YES)
 @Composable
 fun LongestColorNameFocusedScreenshot() = Tabbed(4) { FiltersPreview() }
+
+// Two to a row, on a phone and as wide as they get. The two lean toward each other, more the taller they are, and the name of
+// one is right beside the ring of the other.
+@PreviewTest
+@Preview(name = "Light", device = "spec:width=411dp,height=640dp,dpi=320")
+@Preview(name = "Dark", device = "spec:width=411dp,height=640dp,dpi=320", uiMode = UI_MODE_NIGHT_YES)
+@Preview(name = "FontScale200", device = "spec:width=411dp,height=640dp,dpi=320", fontScale = 2f)
+@Preview(name = "Widest", device = "spec:width=475dp,height=640dp,dpi=320")
+@Composable
+fun CatastropheFocusedScreenshot() = Tabbed(1) { CardBrowserPreview() }

@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.times
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
+import dev.nycocado.atlas.compendium.GridTopRoom
 import dev.nycocado.atlas.scoring.GameContent
 import dev.nycocado.atlas.scoring.GameStep
 import dev.nycocado.atlas.scoring.GameStore
@@ -395,7 +396,7 @@ class MatchStepTest : ScoreBehaviorTest() {
                 val end = text(R.string.ordinal_2).chipEnd()
                 assertTrue("$end over the name at $name", end <= name)
                 // Nor over the name of the card above.
-                assertTrue(text(R.string.ordinal_2).getBoundsInRoot().top - 4.dp >= CARD_TOP - 20.dp)
+                assertTrue(text(R.string.ordinal_2).getBoundsInRoot().top - 4.dp >= CARD_TOP - GridTopRoom)
             }
         }
     }

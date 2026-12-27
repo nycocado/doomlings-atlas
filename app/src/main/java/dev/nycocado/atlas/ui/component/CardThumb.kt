@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.AnnotatedString
@@ -84,7 +86,6 @@ fun CardThumb(
     onClickLabel: String? = null,
     behind: @Composable BoxScope.(sink: Dp) -> Unit = {},
 ) {
-    val theme = AtlasTheme.colors
     val interactions = remember { MutableInteractionSource() }
     val sink = pressSink(interactions, Shadow.sticker)
     Column(
@@ -105,16 +106,58 @@ fun CardThumb(
                         .clip(Radius.cardSm),
             )
         }
-        Row(
-            Modifier.padding(top = Space.s3),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            colors.forEach { TraitGlyph(it, theme.trait(it).ink, 16.dp) }
-            NameText(name, AtlasTypography.titleMd.copy(color = theme.onSurface))
+        ThumbLabel(name, colors, Modifier.padding(top = Space.s3))
+    }
+}
+
+// The glyphs beside the name, or above it in large text: for every card where the thumbnail is narrow, so that a list has
+// them all alike, and elsewhere only for a card of so many colors that its name doesn't fit beside them.
+@Composable
+internal fun ThumbLabel(
+    name: AnnotatedString,
+    colors: List<CardColor?>,
+    modifier: Modifier = Modifier,
+) {
+    val theme = AtlasTheme.colors
+    val style = AtlasTypography.titleMd
+    val gap = Arrangement.spacedBy(GlyphGap)
+    val glyphs = @Composable { colors.forEach { TraitGlyph(it, theme.trait(it).ink, GlyphSize) } }
+    val label = @Composable { NameText(name, style.copy(color = theme.onSurface)) }
+    val beside = @Composable {
+        Row(horizontalArrangement = gap, verticalAlignment = Alignment.CenterVertically) {
+            glyphs()
+            label()
+        }
+    }
+    val density = LocalDensity.current
+    if (density.fontScale <= 1f) {
+        Box(modifier) { beside() }
+        return
+    }
+    BoxWithConstraints(modifier) {
+        val besideOne = maxWidth - GlyphSize - GlyphGap
+        val narrow = besideOne < with(density) { style.fontSize.toDp() } * NAME_EMS
+        if (narrow || colors.size > 2) {
+            FlowRow(
+                horizontalArrangement = gap,
+                itemVerticalAlignment = Alignment.CenterVertically,
+                maxItemsInEachRow = if (narrow) 1 else Int.MAX_VALUE,
+            ) {
+                Row(horizontalArrangement = gap) { glyphs() }
+                label()
+            }
+        } else {
+            beside()
         }
     }
 }
+
+private val GlyphSize = 16.dp
+private val GlyphGap = 6.dp
+
+// The room a name needs beside a glyph, in the size of its text: that of "Myelination", the widest part of the names with a
+// hyphen of their own.
+private const val NAME_EMS = 5.35f
 
 // The images live in the generated assets, so previews show a blank card, and a player token without its creature.
 @OptIn(ExperimentalCoilApi::class)

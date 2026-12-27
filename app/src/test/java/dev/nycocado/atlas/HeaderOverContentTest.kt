@@ -5,13 +5,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeWithVelocity
@@ -33,6 +37,8 @@ import dev.nycocado.atlas.scoring.NoActions
 import dev.nycocado.atlas.scoring.SamplePlayers
 import dev.nycocado.atlas.scoring.ScoreHomeContent
 import dev.nycocado.atlas.ui.theme.AtlasTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -60,6 +66,33 @@ class HeaderOverContentTest : AtlasBehaviorTest() {
         text(R.string.no_results_filters).assertIsDisplayed()
         heading(R.string.app_name).assertIsDisplayed()
     }
+
+    // As TalkBack or Switch Access clicks: a finger stops the list first, and the header moves on to its end.
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-xhdpi")
+    fun aCardOpenedWhileTheHeaderClosesLeavesItWholeOnAPhone() {
+        val scenario = launchPastNotice()
+        val open = searchTop()
+        compose.mainClock.autoAdvance = false
+        compose.onNode(scrollingList).performTouchInput {
+            swipeWithVelocity(center, center - Offset(0f, 90f), endVelocity = 300f, durationMillis = 120)
+        }
+        assertTrue("the header is still open", searchTop() < open)
+
+        card("Adorable").performSemanticsAction(SemanticsActions.OnClick)
+        repeat(60) { compose.mainClock.advanceTimeByFrame() }
+        compose.mainClock.autoAdvance = true
+        detailOf("Adorable").assertIsDisplayed()
+        pressBack(scenario)
+
+        assertEquals(open, searchTop())
+    }
+
+    private fun searchTop() =
+        compose
+            .onNode(hasSetTextAction())
+            .fetchSemanticsNode()
+            .positionInRoot.y
 
     @Test
     fun thePickersHeaderOpensOnceItsListFits() {

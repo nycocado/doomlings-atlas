@@ -60,6 +60,7 @@ import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.PlayerCard
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
+import dev.nycocado.atlas.ui.theme.evenInLargeText
 import dev.nycocado.atlas.ui.theme.sticker
 import kotlinx.coroutines.launch
 
@@ -168,11 +169,12 @@ internal fun PlayerForm(
                     .clickable(null, FocusRing.AroundText, role = Role.Button, onClick = onRemove)
                     .padding(vertical = Space.s3),
                 style =
-                    AtlasTypography.labelLg.copy(
-                        color = theme.error,
-                        textAlign = TextAlign.Center,
-                        textDecoration = TextDecoration.Underline,
-                    ),
+                    AtlasTypography.labelLg
+                        .copy(
+                            color = theme.error,
+                            textAlign = TextAlign.Center,
+                            textDecoration = TextDecoration.Underline,
+                        ).evenInLargeText(),
             )
         }
     }

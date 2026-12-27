@@ -32,10 +32,10 @@ import dev.nycocado.atlas.card.CardKind
 import dev.nycocado.atlas.card.Catastrophe
 import dev.nycocado.atlas.compendium.CardBrowser
 import dev.nycocado.atlas.compendium.CardBrowsing
-import dev.nycocado.atlas.compendium.CardMargin
 import dev.nycocado.atlas.compendium.CardMark
 import dev.nycocado.atlas.compendium.CompendiumEntry
 import dev.nycocado.atlas.compendium.CompendiumFilter
+import dev.nycocado.atlas.compendium.GridTopRoom
 import dev.nycocado.atlas.compendium.SearchField
 import dev.nycocado.atlas.compendium.SearchResults
 import dev.nycocado.atlas.compendium.browsing
@@ -185,7 +185,7 @@ internal fun SlotChip(
         .layout { measurable, constraints ->
             val chip = measurable.measure(constraints)
             val reach = minOf(ChipReach.toPx(), constraints.maxWidth * PRINT_START).toInt()
-            val up = (chip.height - reach).coerceAtMost(ChipRoom.roundToPx())
+            val up = (chip.height - reach).coerceAtMost(GridTopRoom.roundToPx())
             layout(chip.width, chip.height) { chip.place(0, -up) }
         }.padding(start = Space.s1),
 ) {
@@ -217,9 +217,6 @@ private val ChipReach = 13.dp
 
 // Where the printed "CATASTROPHE" starts on a tilted card, as a share of the card's width.
 private const val PRINT_START = 0.075f
-
-// The room over a card: its margin and the grid's.
-private val ChipRoom = CardMargin + Space.s3
 
 private val ChipStart = 9.dp
 private val ChipEnd = 11.dp

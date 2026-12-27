@@ -57,6 +57,8 @@ import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.Stroke
+import dev.nycocado.atlas.ui.theme.endsTogetherInLargeText
+import dev.nycocado.atlas.ui.theme.evenInLargeText
 import dev.nycocado.atlas.ui.theme.pressSink
 import dev.nycocado.atlas.ui.theme.sinkingSticker
 import dev.nycocado.atlas.ui.theme.sticker
@@ -132,7 +134,7 @@ internal fun ForwardButton(
             BasicText(
                 label,
                 Modifier.weight(1f, fill = false),
-                style = AtlasTypography.titleLg.copy(color = ink, textAlign = TextAlign.Center),
+                style = AtlasTypography.titleLg.copy(color = ink, textAlign = TextAlign.Center).evenInLargeText(),
             )
             Image(
                 painterResource(icon),
@@ -169,7 +171,10 @@ internal fun QuietButton(
             BasicText(
                 label,
                 Modifier.padding(horizontal = Space.s4, vertical = Space.s3),
-                style = AtlasTypography.labelLg.copy(color = theme.onSurface, textAlign = TextAlign.Center),
+                style =
+                    AtlasTypography.labelLg
+                        .copy(color = theme.onSurface, textAlign = TextAlign.Center)
+                        .evenInLargeText(),
             )
         }
     }
@@ -192,7 +197,8 @@ internal fun SectionTitle(
         itemVerticalAlignment = Alignment.Bottom,
     ) {
         BasicText(
-            title,
+            // Its lines aren't evened, as Android would break a word for it.
+            title.endsTogetherInLargeText(),
             Modifier.semantics { heading() },
             style =
                 (if (small) AtlasTypography.titleMd else AtlasTypography.titleLg)
@@ -203,7 +209,7 @@ internal fun SectionTitle(
                 BasicText(
                     hint,
                     Modifier.width(IntrinsicSize.Max),
-                    style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant),
+                    style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant).evenInLargeText(),
                 )
             }
         }
@@ -231,7 +237,7 @@ internal fun InfoLine(
             colorFilter = ColorFilter.tint(theme.onSurfaceVariant),
         )
         Box(Modifier.alignBy(FirstBaseline)) {
-            if (balanced) BalancedText(text, style) else BasicText(text, style = style)
+            if (balanced) BalancedText(text, style) else BasicText(text, style = style.evenInLargeText())
         }
     }
 }

@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -163,6 +164,58 @@ class LeavingScreenTest : ScoreBehaviorTest() {
         button(R.string.back).performClick()
         text(R.string.game_title).assertIsDisplayed()
         nameField.assertDoesNotExist()
+    }
+
+    // Both before the sheet of the first is drawn, as quick fingers on a slow phone.
+    private fun atOnce(vararg taps: SemanticsNodeInteraction) {
+        compose.waitForIdle()
+        val clicks = taps.map { it.fetchSemanticsNode().config[SemanticsActions.OnClick].action!! }
+        compose.runOnUiThread { clicks.forEach { it() } }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun ofAPlayerAndASlotTappedQuicklyOnlyThePlayerOpens() {
+        openScore()
+        startGame()
+
+        atOnce(button(R.string.add_player), slot(1))
+        nameField.assertExists()
+        button(R.string.add).assertExists()
+        text(R.string.search_catastrophe).assertDoesNotExist()
+        button(R.string.cancel).performClick()
+
+        quickly({ button(R.string.add_player).press() }, { slot(1).press() })
+        button(R.string.add).assertExists()
+        text(R.string.search_catastrophe).assertDoesNotExist()
+    }
+
+    @Test
+    fun aStepTappedRightAfterAPlayerStaysUnderTheSheet() {
+        openScore()
+        startGame()
+        addPlayer("Ana", R.string.gene_pool_blue)
+        addPlayer("Bruno", R.string.gene_pool_orange)
+
+        listOf(R.string.build_piles, R.string.step_piles).forEach { step ->
+            atOnce(token("Ana"), button(step))
+
+            nameField.assertTextContains("Ana")
+            button(R.string.cancel).performClick()
+            text(R.string.who_played).assertExists()
+        }
+    }
+
+    @Test
+    fun ofTwoPlayersTappedQuicklyTheFirstOpens() {
+        openScore()
+        startGame()
+        addPlayer("Ana", R.string.gene_pool_blue)
+        addPlayer("Bruno", R.string.gene_pool_orange)
+
+        atOnce(token("Ana"), token("Bruno"))
+
+        nameField.assertTextContains("Ana")
     }
 
     @Test

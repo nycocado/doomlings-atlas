@@ -46,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,7 +54,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -95,10 +98,12 @@ import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.Stroke
+import dev.nycocado.atlas.ui.theme.evenInLargeText
 import dev.nycocado.atlas.ui.theme.focusInView
 import dev.nycocado.atlas.ui.theme.pressSink
 import dev.nycocado.atlas.ui.theme.sinkingSticker
 import kotlinx.serialization.Serializable
+import kotlin.math.roundToInt
 
 // Catastrophes go by their name and text in the card language, as in the compendium.
 internal fun Catastrophe.named(cards: CardsInLanguage) =
@@ -188,6 +193,7 @@ fun GameContent(
     message: @Composable (covered: Boolean, short: Boolean, modifier: Modifier) -> Unit = { _, _, _ -> },
     // Of the Match step.
     scroll: ScrollState = rememberScrollState(),
+    collapsedAtStart: Float = 0f,
 ) {
     // null with the sheet closed.
     var editing by rememberSerializable { mutableStateOf<Editing?>(null) }
@@ -195,9 +201,18 @@ fun GameContent(
     val player = match?.players?.find { open == Editing.Existing(it.player.id) }?.player
     // A player who is no longer in the game has no sheet.
     val sheetShows = open == Editing.New || player != null
-    val collapse = rememberHeaderCollapse(scroll.takeIf { step == GameStep.Match }, loaded = match != null && !loading)
+    // A tap right after the one that opens a sheet still finds the page as it was, and opens nothing over it.
+    val opensMore = { inUse() && editing == open && !sheetShows }
+    val collapse =
+        rememberHeaderCollapse(
+            scroll.takeIf { step == GameStep.Match },
+            loaded = match != null && !loading,
+            collapsedAtStart,
+        )
     val buttonRoom = remember { mutableIntStateOf(0) }
     var messageRoom by remember { mutableIntStateOf(0) }
+    // The height of who played's title, with what is above it.
+    val titleRoom = remember { mutableIntStateOf(0) }
     // Another step opens with the header whole. The same one, back from the picker or a rotation, stays as it was.
     var opened by rememberSaveable { mutableStateOf(step) }
     LaunchedEffect(step) {
@@ -210,7 +225,7 @@ fun GameContent(
         collapse,
         eyebrow = eyebrow,
         onBack = onBack,
-        stays = { if (match != null && !loading) StepsRow(step, onStep) },
+        stays = { if (match != null && !loading) StepsRow(step) { if (opensMore()) onStep(it) } },
     ) {
         if (match != null && !loading) {
             Box {
@@ -230,18 +245,19 @@ fun GameContent(
                         GameStep.Match -> {
                             Match(
                                 match,
-                                { if (stays()) actions.pickCatastrophe(it) },
+                                { if (stays() && opensMore()) actions.pickCatastrophe(it) },
                                 editing,
                                 scroll,
                                 collapse,
                                 below,
                                 short,
                                 buttonRoom,
+                                titleRoom,
                                 // Over the button, lifted from it too.
                                 { if (messageRoom > 0 && !short) messageRoom + Space.s2.roundToPx() else messageRoom },
-                                { if (stays() && inUse()) editing = it },
+                                { if (stays() && opensMore()) editing = it },
                             ) {
-                                if (stays()) onStep(GameStep.Piles)
+                                if (stays() && opensMore()) onStep(GameStep.Piles)
                             }
                         }
 
@@ -251,6 +267,18 @@ fun GameContent(
                     }
                 }
                 val overButton = step == GameStep.Match && !short
+                // Large text on a small phone leaves the message no room but over the title: the header gives it its own,
+                // and has it back when the message leaves, also with the phone turned.
+                LaunchedEffect(overButton) {
+                    snapshotFlow { messageRoom > 0 }.collect { shows ->
+                        val left = scroll.viewportSize - buttonRoom.intValue - messageRoom
+                        if (!shows) {
+                            collapse.takesRoomBack()
+                        } else if (overButton && left < titleRoom.intValue) {
+                            collapse.givesRoom()
+                        }
+                    }
+                }
                 Box(
                     Modifier
                         .align(Alignment.BottomCenter)
@@ -332,6 +360,7 @@ private fun Match(
     short: Boolean,
     // The height of the button over the list's end, written here: 0 in a short window, where it is the end of the list.
     buttonRoom: MutableIntState,
+    titleRoom: MutableIntState,
     // The height of the message over the button, 0 while none shows.
     messageRoom: Density.() -> Int,
     onEditing: (Editing) -> Unit,
@@ -342,7 +371,8 @@ private fun Match(
         ForwardButton(
             stringResource(R.string.build_piles),
             onBuildPiles,
-            Modifier.widthIn(max = MaxWidth.content),
+            // As wide as the list, inside its margins.
+            Modifier.widthIn(max = MaxWidth.content - Space.s5 * 2),
         )
     }
     // Handwritten, as a Box measures its list before the button on top of it: the button goes first, so the list has its
@@ -355,6 +385,7 @@ private fun Match(
                 editing,
                 scroll,
                 collapse,
+                titleRoom,
                 { if (short) maxOf(below.roundToPx(), messageRoom()) else buttonRoom.intValue + messageRoom() },
                 onEditing,
                 end = { if (short) Box(Modifier.padding(top = Space.s5)) { button() } },
@@ -391,6 +422,7 @@ private fun MatchList(
     editing: Editing?,
     scroll: ScrollState,
     collapse: HeaderCollapse,
+    titleRoom: MutableIntState,
     // Kept clear at the end.
     room: Density.() -> Int,
     onEditing: (Editing) -> Unit,
@@ -411,7 +443,9 @@ private fun MatchList(
         ) {
             SectionTitle(
                 stringResource(R.string.who_played),
-                Modifier.padding(top = Space.s1, bottom = Space.s3),
+                Modifier
+                    .onPlaced { titleRoom.intValue = it.boundsInParent().bottom.roundToInt() }
+                    .padding(top = Space.s1, bottom = Space.s3),
                 hint = stringResource(R.string.clockwise),
             )
             PlayerTable(
@@ -429,7 +463,7 @@ private fun MatchList(
                 BasicText(
                     stringResource(R.string.at_least_two_players),
                     Modifier.padding(bottom = Space.s3),
-                    style = AtlasTypography.bodySm.copy(color = AtlasTheme.colors.onSurfaceVariant),
+                    style = AtlasTypography.bodySm.copy(color = AtlasTheme.colors.onSurfaceVariant).evenInLargeText(),
                 )
             }
             SectionTitle(
@@ -547,9 +581,11 @@ private fun SlotFace(catastrophe: NamedCatastrophe?) {
                     catastrophe.effect?.let(::withMinusSigns)
                 }
             if (text != null) {
+                val style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant)
                 BasicText(
                     text,
-                    style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant),
+                    // An effect is cut, and shows more with its lines full.
+                    style = if (catastrophe == null) style.evenInLargeText() else style,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -616,7 +652,15 @@ internal fun GameMatchLargeTextPreview() = GameMatchPreview()
 
 @PreviewLightDark
 @Composable
-internal fun GameNotSavedPreview() =
+internal fun GameNotSavedPreview() = GameNotSavedSample()
+
+// Where the message would cover who played, and has the header's room.
+@Preview(name = "Portuguese", device = "spec:width=360dp,height=640dp,dpi=240", fontScale = 2f, locale = "pt")
+@Composable
+internal fun GameNotSavedClosedHeaderPreview() = GameNotSavedSample(collapsedAtStart = 1f)
+
+@Composable
+private fun GameNotSavedSample(collapsedAtStart: Float = 0f) =
     AtlasTheme {
         BlankCardImages {
             GameContent(
@@ -629,6 +673,7 @@ internal fun GameNotSavedPreview() =
                 message = { _, short, modifier ->
                     MessageSticker(stringResource(R.string.game_not_saved), {}, short, modifier)
                 },
+                collapsedAtStart = collapsedAtStart,
             )
         }
     }
