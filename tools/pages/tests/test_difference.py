@@ -1,0 +1,110 @@
+import unittest
+
+from pictures import BLUE, RED, fill, picture, rows, screen
+
+from difference import Difference, Kind, differences
+from raster import Box
+
+
+def of_kind(found, kind):
+    return [it for it in found if it.kind is kind]
+
+
+class Differences(unittest.TestCase):
+    def test_equal_images_have_no_difference(self):
+        self.assertEqual(differences(screen(), screen()), [])
+
+    def test_a_recolored_icon_is_one_change_at_its_place(self):
+        icon = Box(100, 500, 40, 40)
+
+        self.assertEqual(differences(screen((icon, RED)), screen((icon, BLUE))), [Difference(Kind.CHANGED, icon, icon)])
+
+    def test_changes_far_apart_are_listed_one_by_one(self):
+        places = [Box(20, 500, 40, 40), Box(300, 500, 40, 40)]
+
+        found = differences(screen(), screen(*((it, RED) for it in places)))
+
+        self.assertEqual(found, [Difference(Kind.CHANGED, it, it) for it in places])
+
+    def test_a_single_pixel_is_listed(self):
+        dot = Box(7, 9, 1, 1)
+
+        self.assertEqual(differences(screen(), screen((dot, RED))), [Difference(Kind.CHANGED, dot, dot)])
+
+    def test_a_block_that_grows_is_one_change_and_all_it_pushes_down_is_one_move(self):
+        before = rows(screen((Box(20, 40, 360, 60), BLUE)), 140, 5)
+        after = rows(screen((Box(20, 40, 360, 90), BLUE)), 170, 5)
+
+        grown, moved = differences(before, after)
+
+        self.assertIs(grown.kind, Kind.CHANGED)
+        # Only the 30 new rows of the block differ.
+        self.assertEqual(grown.after, Box(20, 100, 360, 30))
+        self.assertEqual(moved, Difference(Kind.MOVED, Box(20, 140, 360, 440), Box(20, 170, 360, 440), (30,)))
+
+    def test_a_change_inside_what_moved_keeps_its_place_in_both_images(self):
+        before = rows(screen((Box(20, 40, 360, 60), BLUE)), 140, 5)
+        after = fill(rows(screen((Box(20, 40, 360, 90), BLUE)), 170, 5), Box(300, 380, 40, 40), RED)
+
+        inside = of_kind(differences(before, after), Kind.CHANGED)[1]
+
+        self.assertEqual(inside.after, Box(300, 380, 40, 40))
+        self.assertEqual(inside.before, Box(300, 350, 40, 40))
+
+    def test_what_stays_over_moved_content_is_no_change(self):
+        def scrolled(start, header):
+            shown = rows(screen(), start, 8)
+            # Round at both ends, as the dock is, so no two of its rows are alike.
+            for line in range(60):
+                fill(shown, Box(110 - line, 700 + line, 180 + line, 1), BLUE)
+            return fill(shown, header, RED)
+
+        found = differences(scrolled(40, Box(20, 4, 60, 10)), scrolled(60, Box(20, 4, 60, 30)))
+
+        self.assertEqual([it.kind for it in found], [Kind.CHANGED, Kind.MOVED], found)
+        self.assertEqual(found[1].by, (20,))
+
+    def test_a_pane_that_moves_beside_one_that_stays_is_a_move(self):
+        def panes(right, header):
+            shown = fill(rows(picture(800, 800), 40, 7), Box(420, right - 20, 360, 10), BLUE)
+            for line in range(200):
+                fill(shown, Box(420 + line, right + line, 100, 1), RED)
+            return fill(shown, header, RED)
+
+        found = differences(panes(60, Box(420, 4, 360, 10)), panes(100, Box(420, 4, 360, 50)))
+
+        (move,) = of_kind(found, Kind.MOVED)
+        self.assertEqual(move.by, (40,))
+        self.assertEqual(min(it.after.x for it in found), 420)
+
+    def test_a_block_that_comes_in_is_one_change_whatever_is_in_it(self):
+        before = rows(screen(), 40, 4)
+        after = fill(fill(rows(screen(), 40, 1), Box(20, 140, 60, 40), RED), Box(300, 200, 60, 40), RED)
+        after.pixels[290:] = rows(screen(), 40, 4).pixels[130:640]
+
+        found = of_kind(differences(before, after), Kind.CHANGED)
+
+        self.assertEqual([it.after for it in found], [Box(20, 140, 340, 100)])
+
+    def test_a_taller_image_is_compared_too(self):
+        block = (Box(20, 20, 360, 60), BLUE)
+
+        (found,) = differences(picture(400, 100, block), picture(400, 200, block, (Box(20, 120, 360, 60), RED)))
+
+        self.assertEqual(found.after, Box(20, 120, 360, 60))
+
+    def test_only_more_empty_space_is_listed(self):
+        block = (Box(20, 20, 360, 60), BLUE)
+
+        self.assertEqual(len(differences(picture(400, 100, block), picture(400, 130, block))), 1)
+
+    def test_an_image_of_another_width_is_compared_too(self):
+        block = (Box(20, 20, 60, 60), BLUE)
+
+        (found,) = differences(picture(200, 100, block), picture(210, 100, block))
+
+        self.assertEqual(found.place, Box(200, 0, 10, 100))
+
+
+if __name__ == "__main__":
+    unittest.main()

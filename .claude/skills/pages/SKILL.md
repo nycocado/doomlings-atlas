@@ -9,7 +9,7 @@ A **page** is what the maintainer opens to judge something: what changed, what t
 
 Your time goes into looking and into the words.
 
-Run `tools/pages/pages` without arguments for the commands. Everything happens in `~/.cache/atlas-pages/<page>/`, outside every worktree. A `<page>` is the number of the ticket or PR and its kind, such as `321-mockup`, `321-report` or `350-before-after`: each has its own folder and its own address, and making one never touches another.
+Run `tools/pages/pages` without arguments for the commands. If something it needs is missing, it says in one line how to install it: run that line. Everything happens in `~/.cache/atlas-pages/<page>/`, outside every worktree. A `<page>` is the number of the ticket or PR and its kind, such as `321-mockup`, `321-report` or `350-before-after`: each has its own folder and its own address, and making one never touches another.
 
 | In the folder       | What it is                                                                     |
 | ------------------- | ------------------------------------------------------------------------------ |
