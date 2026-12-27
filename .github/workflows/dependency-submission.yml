@@ -41,3 +41,10 @@ jobs:
         with:
           dependency-graph: download-and-submit # outside workflow_run, the artifact of this same run
           cache-disabled: true # no Gradle runs here
+      # With no graph to download, the action passes without submitting one.
+      - name: Check there was a graph to submit
+        run: |
+          if [ ! -f dependency-graph-reports/dependency_submission-submit.json ]; then
+            echo "::error::The graph job's artifact was not found, so nothing was submitted. It is kept for one day: rerun all the jobs"
+            exit 1
+          fi
