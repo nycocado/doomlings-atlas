@@ -211,11 +211,16 @@ def detector(net, size, device):
     return detect
 
 
+def check_network(path, saved):
+    """Stops the script if a weights file is of a network that computes something else."""
+    if other := [k for k in NETWORK if saved["settings"].get(k) != NETWORK[k]]:
+        sys.exit(f"{path} doesn't have the {' and '.join(other)} of this network: train it again")
+
+
 def load(path, device):
     """The detector of a weights file of train_corners.py, and the file's content."""
     saved = torch.load(path, map_location=device, weights_only=True)
-    if other := [k for k in NETWORK if saved["settings"].get(k) != NETWORK[k]]:
-        sys.exit(f"{path} doesn't have the {' and '.join(other)} of this network: train it again")
+    check_network(path, saved)
     net = CornerNet().to(device).eval()
     net.load_state_dict(saved["net"])
     return detector(net, saved["settings"]["size"], device), saved

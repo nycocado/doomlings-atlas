@@ -316,6 +316,8 @@ def main():
     if "trained" in a.detectors:
         if not a.weights.exists():
             ap.error(f"{a.weights} is missing: train_corners.py makes it, or leave trained out of --detectors")
+        # Before any detector runs. With --reuse, nothing else would look at the network of the weights.
+        tc.check_network(a.weights, torch.load(a.weights, map_location="cpu", weights_only=True))
         refuse_seen(a.weights, a.data, queries)
     queries = some_pairs(queries, a.every)
     print(f"{len(cards)} card images, {len(queries)} queries, skipped {dict(skipped)}, on {device}")
