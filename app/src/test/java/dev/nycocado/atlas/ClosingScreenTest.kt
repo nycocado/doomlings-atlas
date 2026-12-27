@@ -14,6 +14,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performFirstLinkClick
+import androidx.compose.ui.unit.width
 import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
@@ -22,6 +23,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.annotation.Config
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 // A closed screen finishes its move over the one below, which takes the taps from the first moment. Card names come from
 // assets/doomlings/classic/cards.json.
@@ -301,6 +303,34 @@ class ClosingScreenTest : ScoreBehaviorTest() {
     @Test
     @Config(qualifiers = "w1280dp-h800dp-xhdpi")
     fun aCardClosedBesideTheListByTheSystemsBackFadesOutToo() = closeBesideTheList { letGo() }
+
+    private fun assertGoesThroughNoOtherColumns() {
+        launchPastNotice()
+
+        fun width() = (card("Altruistic").getBoundsInRoot().width.value * 100).roundToInt()
+        val alone = width()
+        card("Altruistic").performClick()
+        compose.waitForIdle()
+        val beside = width()
+        compose.mainClock.autoAdvance = false
+        button(R.string.back).performClick()
+
+        val widths =
+            List(12) {
+                compose.mainClock.advanceTimeByFrame()
+                width()
+            }
+
+        assertEquals("$widths", listOf(beside, alone), widths.distinct())
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun theListGoesThroughNoOtherColumnsAsTheCardBesideItCloses() = assertGoesThroughNoOtherColumns()
+
+    @Test
+    @Config(qualifiers = "w852dp-h883dp-xhdpi")
+    fun norDoesTheOneOfAFoldableWhichGetsARail() = assertGoesThroughNoOtherColumns()
 
     @Test
     @Config(qualifiers = "w1280dp-h800dp-xhdpi")

@@ -220,7 +220,8 @@ fun AtlasApp(flags: FeatureFlags) {
                                     ListDetailSceneStrategy.paneAnimation(boundsAnimationSpec = snap()),
                         ) {
                             StatusBarIcons(dark = false)
-                            Box(Modifier.focusRequester(cardPane.list)) {
+                            // As a card beside it opens or closes, the library still measures the list once at the width it had.
+                            Box(Modifier.skipToLookaheadSize { true }.focusRequester(cardPane.list)) {
                                 CompendiumScreen(
                                     viewModel,
                                     onCardClick = cardPane::open,
