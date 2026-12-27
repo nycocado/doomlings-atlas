@@ -3,7 +3,6 @@ package dev.nycocado.atlas.scoring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -517,7 +516,7 @@ internal fun ConfirmQuestion(
             Modifier
                 .weight(1f, fill = false)
                 .scrollsWithTheKeyboard(scroll, FocusRing.around(CardSmRadius))
-                .scrollFade(scroll, Orientation.Vertical)
+                .scrollFade(scroll)
                 .verticalScroll(scroll),
             style = AtlasTypography.bodyLg.copy(color = theme.onSurface),
         )

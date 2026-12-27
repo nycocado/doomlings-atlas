@@ -18,9 +18,7 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.hasAnyChild
 import androidx.compose.ui.test.hasAnyDescendant
-import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
@@ -43,7 +41,6 @@ import androidx.compose.ui.unit.toSize
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.testing.HiltAndroidTest
-import dev.nycocado.atlas.ui.component.FadeDepth
 import dev.nycocado.atlas.ui.theme.FocusRingReach
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -244,10 +241,15 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
     fun movingAcrossTheKindsStopsClearOfTheFade() {
         launchPastNotice()
         text(R.string.kind_traits).requestFocus()
-        val row = compose.onNode(hasScrollToIndexAction() and hasAnyChild(isSelectable()))
-        val fade = with(compose.density) { FadeDepth.toPx() }
+        val row =
+            compose.onNode(
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange) and
+                    hasAnyDescendant(isSelectable()),
+            )
+        // The list's side margin.
+        val fade = with(compose.density) { 20.dp.toPx() }
 
-        // The ones between the first and the last of Classic's 4, on the way there and back.
+        // Classic's 4, on the way there and back.
         listOf(
             Key.DirectionRight,
             Key.DirectionRight,
@@ -256,8 +258,7 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
             Key.DirectionLeft,
         ).forEach {
             press(it)
-            if (focused() == string(R.string.kind_gene_pools)) return@forEach
-            val inside = row.fetchSemanticsNode().boundsInRoot.deflate(fade - 1)
+            val inside = row.fetchSemanticsNode().boundsInRoot.deflate(fade)
             val kind = focusedNode().run { Rect(positionInRoot, size.toSize()) }
             assertTrue(
                 "${focused()} at $kind is in the fade of $inside",

@@ -2,18 +2,26 @@ package dev.nycocado.atlas
 
 import android.os.Looper
 import androidx.activity.compose.setContent
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import androidx.lifecycle.SavedStateHandle
 import androidx.savedstate.serialization.encodeToSavedState
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -27,6 +35,7 @@ import dev.nycocado.atlas.compendium.Filters
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -84,7 +93,7 @@ class CardKindsTest : AtlasBehaviorTest() {
     @Test
     fun theSelectedKindStaysInViewWhenTheRowNarrows() {
         var width by mutableIntStateOf(1200)
-        showFilters(CompendiumFilter(kind = CardKind.Merchant), { width }) { CardKind.entries }
+        showFilters({ CompendiumFilter(kind = CardKind.Merchant) }, { width }) { CardKind.entries }
         text(R.string.kind_merchants).assertIsDisplayed()
 
         width = 240
@@ -92,20 +101,88 @@ class CardKindsTest : AtlasBehaviorTest() {
         text(R.string.kind_merchants).assertIsDisplayed()
     }
 
+    // On a list 390dp wide, whose margins are 20.
+    @Test
+    fun theChosenKindStopsWithTheEndOfTheOneBeforeItInView() {
+        var kind by mutableStateOf(CardKind.Trait)
+        showFilters({ CompendiumFilter(kind = kind) }, { 350 }) { CardKind.entries }
+        assertEquals(24.dp, left(R.string.kind_traits))
+
+        kind = CardKind.Catastrophe
+        assertEquals(72.dp, left(R.string.kind_catastrophes))
+        assertTrue("${bounds(R.string.kind_ages)}", bounds(R.string.kind_ages).right > 20.dp)
+
+        // The last one stops where the row does.
+        kind = CardKind.Merchant
+        assertEquals((390 - 24).dp.value, bounds(R.string.kind_merchants).right.value, 0.5f)
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun theKindsHaveOneTrackAsWideAsTheyNeed() {
+        var kinds by mutableStateOf(listOf(CardKind.Trait))
+        showFilters({ CompendiumFilter() }, { 1000 }) { kinds }
+        // As while the cards load.
+        assertEquals(640.dp, track.width)
+        assertEquals("not centered", 520.dp, (track.left + track.right) / 2)
+
+        kinds = CardKind.entries
+        assertTrue("$track", track.width > 800.dp)
+        assertEquals("not centered", 520f, ((track.left + track.right) / 2).value, 0.5f)
+        // 4dp of the track at each end.
+        assertEquals(track.left + 4.dp, left(R.string.kind_traits))
+        assertEquals((track.right - 4.dp).value, bounds(R.string.kind_merchants).right.value, 0.5f)
+    }
+
+    @Test
+    fun fewKindsKeepTheTrackBetweenTheMargins() {
+        showFilters({ CompendiumFilter() }, { 350 }) { listOf(CardKind.Trait, CardKind.Age) }
+
+        assertEquals(20.dp, track.left)
+        assertEquals(370.dp, track.right)
+    }
+
+    // As TalkBack reads them.
+    @Test
+    fun theKindsAreAGroupWithOneSelected() {
+        showFilters({ CompendiumFilter(kind = CardKind.Age) }, { 350 }) { CardKind.entries }
+
+        val kinds = compose.onNode(group).fetchSemanticsNode().children
+        assertEquals(8, kinds.size)
+        assertEquals(List(8) { it == 1 }, kinds.map { it.config[SemanticsProperties.Selected] })
+    }
+
+    private fun bounds(
+        @StringRes id: Int,
+    ) = compose.onNode(hasText(string(id)) and isSelectable()).getUnclippedBoundsInRoot()
+
+    private fun left(
+        @StringRes id: Int,
+    ) = bounds(id).left
+
+    private val group = SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)
+
+    private val track get() =
+        compose.onNode(group).getUnclippedBoundsInRoot()
+
     private fun showFilters(
         filter: CompendiumFilter,
         width: Int,
         kinds: () -> List<CardKind>,
-    ) = showFilters(filter, { width }, kinds)
+    ) = showFilters({ filter }, { width }, kinds)
 
     private fun showFilters(
-        filter: CompendiumFilter,
+        filter: () -> CompendiumFilter,
         width: () -> Int,
         kinds: () -> List<CardKind>,
     ) {
         launchPastNotice().onActivity {
             it.setContent {
-                AtlasTheme { Box(Modifier.width(width().dp)) { Filters(filter, kinds(), emptyList(), {}) {} } }
+                AtlasTheme {
+                    Box(
+                        Modifier.padding(horizontal = 20.dp).width(width().dp),
+                    ) { Filters(filter(), kinds(), emptyList(), {}) {} }
+                }
             }
         }
         compose.waitForIdle()
