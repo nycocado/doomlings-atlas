@@ -35,4 +35,4 @@ When the shape of that interface is itself in question (how deep the module is, 
 
 - **Red before green.** Write the failing test first, then only enough code to pass it. Don't anticipate future tests or add speculative features.
 - **One slice at a time.** One seam, one test, one minimal implementation per cycle.
-- **Refactoring is not part of the loop.** It comes once the tests are green, and before the PR is reviewed: whatever is committed after a review is reviewed again ([docs/agents/review.md](../../../docs/agents/review.md)).
+- **Refactoring is not part of the loop.** It comes once the tests are green, and before the PR is reviewed: what is committed after a review may need another look ([docs/agents/review.md](../../../docs/agents/review.md)).
