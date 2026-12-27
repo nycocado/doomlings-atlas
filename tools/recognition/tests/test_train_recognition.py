@@ -203,6 +203,19 @@ class Training(unittest.TestCase):
         model = tr.load(self.root / "a" / "best.pt", tiny)
         self.assertTrue(torch.equal(model.layernorm.weight, self.saved("a", "best.pt")["net"]["layernorm.weight"]))
 
+    def test_a_damaged_or_foreign_weights_file_is_named(self):
+        self.train("a", epochs=1)
+        path = self.root / "a" / "best.pt"
+        whole = path.read_bytes()
+        cut = [whole[:kept] for kept in (len(whole) // 2, 100, 0)]
+        torch.save({"only": "values"}, path)
+        for content in (*cut, b"no weights at all", path.read_bytes()):
+            path.write_bytes(content)
+            with self.subTest(content[:20]), self.assertRaises(SystemExit) as stopped:
+                tr.load(path, tiny)
+            self.assertIn(str(path), str(stopped.exception))
+            self.assertIn("train it again", str(stopped.exception))
+
     def test_a_group_left_out_teaches_nothing(self):
         self.train("a", epochs=1, left_out="group 2")
         photos = self.saved("a", "best.pt")["photos"]

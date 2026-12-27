@@ -212,15 +212,21 @@ def detector(net, size, device):
     return detect
 
 
+def read_saved(path, script):
+    """The content of a weights file of a training script. Stops if the file is damaged or was made by something else."""
+    try:
+        saved = torch.load(path, map_location="cpu", weights_only=True)
+    except (EOFError, OSError, RuntimeError, pickle.UnpicklingError):
+        sys.exit(f"{path} is missing, damaged or isn't a weights file: train it again")
+    if not isinstance(saved, dict) or not {"net", "settings", "photos"} <= saved.keys():
+        sys.exit(f"{path} isn't a weights file of {script}: train it again")
+    return saved
+
+
 def read_weights(path):
     """The content of a weights file of train_corners.py. Stops the script if the file is damaged, was made by
     something else or is of a network that computes something else."""
-    try:
-        saved = torch.load(path, map_location="cpu", weights_only=True)
-    except (EOFError, RuntimeError, pickle.UnpicklingError):
-        sys.exit(f"{path} is damaged or isn't a weights file: train it again")
-    if not isinstance(saved, dict) or not {"net", "settings", "photos"} <= saved.keys():
-        sys.exit(f"{path} isn't a weights file of train_corners.py: train it again")
+    saved = read_saved(path, "train_corners.py")
     if other := [k for k in NETWORK if saved["settings"].get(k) != NETWORK[k]]:
         sys.exit(f"{path} doesn't have the {' and '.join(other)} of this network: train it again")
     return saved

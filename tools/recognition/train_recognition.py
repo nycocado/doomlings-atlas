@@ -17,6 +17,7 @@ import name_reading as nr
 import photo_set as ps
 import recognition_photos as rp
 import train_corners as tc
+import trained_corners
 import zero_shot as zs
 
 
@@ -67,9 +68,13 @@ def only_last_blocks_learn(model, blocks):
     return {k: p for k, p in model.named_parameters() if p.requires_grad}
 
 
+def read_weights(path):
+    return trained_corners.read_saved(path, "train_recognition.py")
+
+
 def load(path, make):
     """The trained model of a weights file, which has only what learned: make gives the untrained one."""
-    saved = torch.load(path, map_location="cpu", weights_only=True)
+    saved = read_weights(path)
     model = make()
     put(only_last_blocks_learn(model, saved["settings"]["blocks"]), saved["net"])
     return model.requires_grad_(False)

@@ -328,7 +328,7 @@ def main():
     for setup in a.images:
         for left_out in (None, *rp.GROUPS):
             path = training_folder(a.out, setup, left_out) / "best.pt"
-            saved = torch.load(path, map_location="cpu", weights_only=True)
+            saved = tr.read_weights(path)
             rp.refuse_what_it_saw(path, saved, which_training(setup, left_out), cards, measured)
             models[setup][left_out] = path
             sims[setup][left_out] = image_similarities(setup, left_out)
