@@ -3,9 +3,9 @@
     <!-- Not shown: the language of this file, which says what language the texts Android found are in (MainActivity). -->
     <string name="interface_language">en</string>
     <string name="app_name" translatable="false">Doomlings Atlas</string>
-    <string name="unofficial_notice">Unofficial, not affiliated with or endorsed by Doomlings LLC</string>
+    <string name="unofficial_notice">Unofficial, not affiliated with or endorsed by Doomlings\u00A0LLC</string>
     <string name="unofficial_label">Unofficial</string>
-    <string name="unofficial_explanation">Doomlings Atlas is a free, open source companion app made by a fan. Card images, card text and the Doomlings name are © Doomlings LLC, used with permission.</string>
+    <string name="unofficial_explanation">Doomlings Atlas is a free, open source companion app made by a fan. Card images, card text and the Doomlings name are © Doomlings\u00A0LLC, used with permission.</string>
     <string name="got_it">Got it</string>
 
     <string name="about">About</string>
