@@ -29,6 +29,7 @@ The words this project uses for its concepts, in code, docs, issues and chat. Ga
 ## Scoring
 
 - **Finished game**: the final state of a game the app scores, `FinishedGame` in `shared`: 2 to 6 players and the 3 catastrophes in order, after the table resolved every World's End that moves cards.
+- **Saved game** (game in progress): the one game being entered in the app, `SavedGame` in `shared`: its players, the catastrophes picked so far and the step it was left on, kept in a file until another game replaces it. Unlike a finished game, it can be incomplete. A player in it has an id, never used again in the same game.
 - **Player**: one player of a finished game, `Player`: a name, a trait pile, a hand, a Gene Pool size (1 to 8) and a manual adjustment.
 - **Scoring rule**: a card's `scoring` entry in the card data, a call to a named Kotlin function (`fn`) with its parameters ([ADR 0005](docs/adr/0005-scoring-rules-in-card-data.md)), `ScoringRule` in code (`WorldsEndRule` on a catastrophe). A card without one scores its face value. Each rule declares its **needs** (`PlayerInput`): what it reads from a player beyond the trait piles, such as the hand or the Gene Pool size.
 - **Counted**: what a scoring rule counted, its number and what of (2 Kidneys, the Gene Pool size), kept as data so the app writes it in the interface language.

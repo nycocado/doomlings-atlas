@@ -179,6 +179,7 @@ class CardLanguageTest : AtlasBehaviorTest() {
         card("Adorable").performClick()
         portuguese.performClick()
         first.close()
+        process.restart()
 
         launch()
         card("Altruistic").performClick()

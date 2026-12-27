@@ -62,6 +62,7 @@ class CardLanguageDefaultPortugueseTest : AtlasBehaviorTest() {
         card("Adorable").performClick()
         compose.onNode(isSelectable() and hasText("English")).performClick()
         first.close()
+        process.restart()
 
         launch()
         card("Altruistic").performClick()

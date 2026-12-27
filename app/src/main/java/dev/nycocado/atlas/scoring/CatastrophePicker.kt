@@ -37,8 +37,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.CardKind
-import dev.nycocado.atlas.card.CardLanguage
-import dev.nycocado.atlas.card.CardTranslations
 import dev.nycocado.atlas.card.Catastrophe
 import dev.nycocado.atlas.compendium.CardMargin
 import dev.nycocado.atlas.compendium.CellGapAcross
@@ -64,23 +62,21 @@ import dev.nycocado.atlas.ui.theme.Stroke
 fun CatastrophePickerScreen(
     viewModel: GameViewModel,
     slot: Int,
-    translations: CardTranslations,
-    language: CardLanguage,
     onBack: () -> Unit,
 ) {
     val game by viewModel.game.collectAsStateWithLifecycle()
-    val library by viewModel.library.collectAsStateWithLifecycle()
+    val cards by viewModel.cards.collectAsStateWithLifecycle()
     val search = rememberTextFieldState()
     // Searched as the compendium searches: printed name or card language, accents aside, typos forgiven.
     val shown =
-        library.cards
+        cards.library.cards
             .orEmpty()
             .filterCompendium(
                 CompendiumFilter(CardKind.Catastrophe, search.text.toString(), sets = scoredSets),
-                translations,
-                language,
+                cards.translations,
+                cards.language,
             ).filterIsInstance<Catastrophe>()
-            .map { it.named(translations, language) }
+            .map { it.named(cards) }
     // The screen leaves after a pick; a second tap while it fades out must not replace the first.
     var picked by remember { mutableStateOf(false) }
     CatastrophePicker(
