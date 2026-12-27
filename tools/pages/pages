@@ -1,5 +1,0 @@
-#!/bin/sh
-# Runs the commands with the Python that has their packages: tools/pages/pages <command>, listed without arguments.
-python="${XDG_CACHE_HOME:-$HOME/.cache}/atlas-pages-tool/venv/bin/python"
-[ -x "$python" ] || python=python3
-exec "$python" "$(dirname "$0")/cli.py" "$@"

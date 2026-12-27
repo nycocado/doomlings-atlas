@@ -1,21 +1,17 @@
-"""The commands behind the pages agents make for the maintainer. `tools/pages/pages` runs this file."""
+"""The commands behind the pages agents make for the maintainer. pages.py runs this file."""
 
 import argparse
-import os
-import shlex
 import sys
 from pathlib import Path
 
 from problem import Problem
+from system import INTERRUPTED, pages_folder, too_old
 
 ROOT = Path(__file__).resolve().parents[2]
 
 # Before the imports, which an older Python can't read.
-if sys.version_info[:2] < (3, 12):  # noqa: UP036
-    sys.exit(
-        f"tools/pages needs Python 3.12 or newer, and this one is {'.'.join(map(str, sys.version_info[:2]))}: "
-        f"{sys.executable}. Make its venv again with a newer one, as tools/pages/README.md says."
-    )
+if too_old():
+    sys.exit(too_old())
 
 try:
     from crops import Piece, sheet
@@ -26,15 +22,13 @@ try:
 except ModuleNotFoundError as error:
     if error.name not in ("numpy", "PIL"):
         raise
-    venv = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache", "atlas-pages-tool/venv")
-    # An install that failed halfway leaves a venv that only --clear repairs.
-    sys.exit(
-        f"tools/pages needs Pillow and NumPy: python3 -m venv --clear {shlex.quote(str(venv))} && "
-        f"{shlex.quote(str(venv / 'bin/pip'))} install -r {shlex.quote(str(ROOT / 'tools/pages/requirements.txt'))}"
-    )
+    sys.exit("tools/pages needs Pillow and NumPy: run tools/pages/pages.py setup, with Python 3.12 or newer")
+except KeyboardInterrupt:
+    sys.exit(INTERRUPTED)
 
-USAGE = """tools/pages/pages <command>
+USAGE = """python tools/pages/pages.py <command>        python3 where there is no python
 
+  setup                                installs what the other commands need, once per machine and after an update
   new <kind> <ticket> [--lang en]      starts a page of a kind, mockup or report, called <ticket>-<kind>
   compare <PR> [--lang en]             compares the saved images of a PR, open or merged, and starts its page,
                                        <PR>-before-after, or goes on with it
@@ -88,8 +82,7 @@ def main(arguments):
     if not arguments:
         raise Problem(USAGE)
     given = parser().parse_args(arguments)
-    caches = os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache"
-    given.pages = Path(os.environ.get("ATLAS_PAGES") or Path(caches, "atlas-pages"))
+    given.pages = pages_folder()
     given.run(given, Repo(ROOT))
 
 
@@ -153,8 +146,14 @@ def published_command(given, repo):
     published(page_folder(given.pages, given.page))
 
 
-if __name__ == "__main__":
+def run(arguments):
     try:
-        main(sys.argv[1:])
+        main(arguments)
     except Problem as problem:
         sys.exit(str(problem))
+    except KeyboardInterrupt:
+        sys.exit(INTERRUPTED)
+
+
+if __name__ == "__main__":
+    run(sys.argv[1:])
