@@ -1,4 +1,4 @@
-// Draws window.PAGE (data.js, made by `tools/pages/pages build`): the header, the opening and then page.blocks, in order.
+// Draws window.PAGE (data.js, made by `tools/pages/pages.py build`): the header, the opening and then page.blocks, in order.
 // Each block type is a function of `blocks` below, and any page may use any of them. The words here are the template's
 // own; everything else is data.
 {

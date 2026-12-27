@@ -18,6 +18,17 @@ How to build the app and how the code is kept consistent. Most of it runs in CI,
 - **Permissions:** the app works offline ([ADR 0002](adr/0002-offline-without-backend.md)) except for the update check ([ADR 0012](adr/0012-update-check-from-github-releases.md)), which alone needs `INTERNET` and `REQUEST_INSTALL_PACKAGES`. CI fails if the final manifest has a permission missing from `app/permissions-allowlist.txt`. Adding one needs a reason in the PR.
 - **Minimum Android version:** API 26 (Android 8).
 
+## Python Tools
+
+What every tool in `tools/` follows, so it works on Linux, macOS and Windows:
+
+- **Command:** a Python file, the same on the three systems, and no shell script: `python <file>` on Windows, `python3 <file>` elsewhere. It may look for its own venv. Its README shows `python -m venv` first, and `uv` as another way.
+- **Folder it writes to:** one variable, `ATLAS_<TOOL>`, and one default for the three systems, decided in one place in the code.
+- **Text:** written with UTF-8 and `\n` given explicitly, `/` in the paths it saves, and UTF-8 for its output and for a `subprocess` that reads text.
+- **Processes:** started with a list of arguments, never through a shell.
+- **What only one system has** is an optional tip. A script that can't run on a system says so when it starts.
+- **CI** runs its tests on the three systems.
+
 ## Branches and Merging
 
 - `main` is the only long-lived branch and always builds and passes CI. Work happens on short-lived branches merged by PR ([GitHub flow](https://docs.github.com/en/get-started/using-github/github-flow)); merged branches are deleted.
@@ -42,6 +53,7 @@ The only flag now is `score`, for the dock's Score tab; [#274](https://github.co
 - On PRs, `pr-text.yml` checks that the title follows the [commit format](../CONTRIBUTING.md#commits), since it becomes the squash commit message, and that neither the PR body nor its commits carry AI attribution ([CONTRIBUTING.md](../CONTRIBUTING.md#opening-a-pull-request)). It runs again when the title or the body is edited, without building anything.
 - On PRs, a dependency review fails on a dependency with a known vulnerability and lists the ones the PR adds. The PR's Gradle graph is built on the PR without write permission (`dependency-graph.yml`); a second workflow started by `workflow_run` (`dependency-review.yml`) checks that it is of that PR's head commit (`.github/scripts/check-graph.sh`), submits it, reviews it and reports on the PR as the "Dependency review" commit status, so the review also works on PRs from forks and from Dependabot. It asks only once the graph is indexed, and fails if the graph doesn't build, isn't the PR's or isn't indexed within 5 minutes: a compare asked earlier stays stuck on "No snapshots were found" and lets the review pass without the PR's dependencies ([actions/dependency-review-action#1176](https://github.com/actions/dependency-review-action/issues/1176)). The graph is kept for one day: to repeat the review later, rerun "Dependency graph", which starts it again.
 - PRs that change `tools/synth/` (or `synth.yml` itself), and a manual run (`workflow_dispatch`), run `synth.yml`: on Linux, Windows and macOS it installs Blender 5.3, checked against blender.org's SHA-256 list, and renders one scene B synthetic photo on the CPU, then checks the photo and its label exist and runs the label check (`tools/synth/scripts/check_labels.py`). A lint job runs the tests of the scripts and checks them with ruff, pinned in `tools/synth/requirements-lint.txt` (how to run both locally: [tools/synth/README.md](../tools/synth/README.md#lint-and-tests)). App PRs skip it, so it isn't a required check.
+- PRs that change `tools/pages/`, or the template, the tokens and the fonts it reads, and a manual run, run `pages.yml`: on Windows and macOS it installs the tool with its own `setup`, starts, builds and marks as published a page, and runs the tests. On Linux the `check` job runs them, so this one isn't a required check.
 - PRs that change `tools/recognition/` (or `recognition.yml` itself), and a manual run, run `recognition.yml`: a lint job runs the scripts' tests, on cards they draw themselves, and checks the scripts with ruff, pinned in `tools/recognition/requirements-lint.txt` (how to run both locally: [tools/recognition/README.md](../tools/recognition/README.md#lint-and-tests)). The measurements and the training need the synthetic photos and model weights, so CI doesn't run them. App PRs skip it, so it isn't a required check.
 - Actions are pinned by commit SHA, and every PR and push to `main` checks the workflows with [zizmor](https://docs.zizmor.sh) at its default level: its findings go to code scanning and any finding fails the job. Locally: the command in [testing.md](testing.md#running-tests). Dependabot opens weekly grouped updates for Gradle and Actions, for versions at least 7 days old.
 - CodeQL (default setup), secret scanning and push protection are on. Vulnerabilities are reported privately ([SECURITY.md](../SECURITY.md)). Actions runs on PRs from outside contributors wait for the maintainer's approval.

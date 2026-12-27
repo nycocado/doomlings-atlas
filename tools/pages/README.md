@@ -1,25 +1,33 @@
 # The Commands of the Pages
 
-They make the pages agents show the maintainer: they compare the saved images of a PR, start the data of a page and build it with the template. How to use them is in the [`pages`](../../.claude/skills/pages/SKILL.md) skill, and `tools/pages/pages` without arguments lists them. It runs from any folder and any worktree.
+They make the pages agents show the maintainer: they compare the saved images of a PR, start the data of a page and build it with the template. How to use them is in the [`pages`](../../.claude/skills/pages/SKILL.md) skill, and `pages.py` without arguments lists them. It runs from any folder and any worktree, on Linux, macOS and Windows.
 
 ## Setup
 
-Python 3.12 or newer with Pillow, which reads and writes the images, and NumPy, which compares them, in a venv in `~/.cache` that every worktree shares:
+With Python 3.12 or newer, once per machine (`python` instead of `python3` on Windows):
 
 ```sh
-python3 -m venv --clear ~/.cache/atlas-pages-tool/venv
-~/.cache/atlas-pages-tool/venv/bin/pip install -r tools/pages/requirements.txt
+python3 tools/pages/pages.py setup
 ```
 
-`pages` uses that venv, or `python3` when there is none. It never installs anything: without the packages, it says how to.
+It makes a venv with `python -m venv` in `~/.cache/atlas-pages-tool`, which every worktree shares, and installs there the versions pinned in `requirements.txt`: Pillow, which reads and writes the images, and NumPy, which compares them. Run it again after one of them changes, or to repair an install that failed halfway. They are changed by hand, and so is the one in `requirements-lint.txt`: Dependabot doesn't watch them.
 
-Both commands also repair an install that failed halfway, and the second one alone is to run again after a version in `requirements.txt` changes. Those versions, and the one in `requirements-lint.txt`, are changed by hand: Dependabot doesn't watch them.
+With [uv](https://docs.astral.sh/uv/), which brings a Python when there is none:
+
+```sh
+uv run --no-project --python 3.13 tools/pages/pages.py setup
+```
+
+The other commands use that venv, or the Python that runs them when there is none. They never install anything: without the packages, they say to run `setup`.
+
+The pages are in `~/.cache/atlas-pages`, outside every worktree, as they outlive it. `ATLAS_PAGES` puts them in another folder.
 
 ## Layout
 
 | Path                                          | What it is                                                                                |
 | --------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `pages`, `cli.py`                             | The command, and what each one does with its arguments                                    |
+| `pages.py`, `system.py`                       | The command and `setup`, and what depends on the system: folders, venv and output          |
+| `cli.py`                                      | What each command does with its arguments                                                 |
 | `repo.py`                                     | The saved images and the files of any commit, through `git` and `gh`                      |
 | `raster.py`, `difference.py`, `comparison.py` | An image as numbers, the differences between two, and which of them are one change        |
 | `update.py`, `folder.py`, `report.py`         | What `new` and `compare` leave in the folder of a page, and what `compare` prints         |
@@ -33,10 +41,11 @@ The ids of the changes, such as `Compendium-63ef`, are made from the pixels and 
 
 ## Lint and Tests
 
-CI runs the tests and checks the scripts with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. From `tools/pages`, with the venv active (`. ~/.cache/atlas-pages-tool/venv/bin/activate`):
+CI runs the tests and checks the scripts with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. `pages.yml` runs the tests on Windows and macOS too. From `tools/pages`, with the venv active (`. ~/.cache/atlas-pages-tool/venv/bin/activate`, or `~\.cache\atlas-pages-tool\venv\Scripts\Activate.ps1` on Windows):
 
 ```sh
 pip install -r requirements-lint.txt
 python -m unittest discover -s tests
-ruff check . && ruff format --check .   # ruff format . applies the format
+ruff check .
+ruff format --check .   # ruff format . applies the format
 ```
