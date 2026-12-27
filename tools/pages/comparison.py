@@ -353,9 +353,11 @@ def _groups(looked):
     order = {it: at for at, it in enumerate(seen)}
 
     def join(one, other):
+        if group_of[one] is group_of[other]:
+            return
         # An image has a change only once.
         first, second = sorted((group_of[one], group_of[other]), key=lambda it: min(map(order.get, it)))
-        if first is second or {it.shot for it in first} & {it.shot for it in second}:
+        if {it.shot for it in first} & {it.shot for it in second}:
             return
         first += second
         for it in second:
