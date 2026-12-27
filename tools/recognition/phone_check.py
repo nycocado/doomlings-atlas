@@ -16,6 +16,7 @@ import signal
 import statistics
 import subprocess
 import sys
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -60,6 +61,11 @@ PROGRAM = "run_model"
 FOLDER = "/data/local/tmp/atlas-recognition-check-"
 STOPS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 COMPUTER = "LiteRT, cpu"
+# How many images each run of the program takes. The first phone measured dropped its USB connection twice, about 10 s
+# into one long run.
+PART = 50
+# How many seconds a phone that went away has to come back, before its folder is left there.
+WAIT = 30
 # What the GPU computes in, as litert/c/litert_common.h numbers it. LiteRT's own default is 16 bits, which gave other
 # cards on the first phone measured.
 PRECISION = {16: 1, 32: 2}
@@ -147,14 +153,16 @@ class Phone:
         # A second Ctrl-C would leave the folder there.
         before = {s: signal.signal(s, signal.SIG_IGN) for s in STOPS}
         try:
-            # The program outlives an adb that was stopped. Its number may already be another program's: it is ours only
-            # if it works in our folder.
-            self.adb(
-                "shell",
-                f"p=$(cat {self.folder}/pid 2>/dev/null); "
-                f'if [ -n "$p" ] && [ "$(readlink /proc/$p/cwd)" = {self.folder} ]; then kill -9 $p; fi; '
-                f"rm -rf {self.folder}",
-            )
+            until = time.monotonic() + WAIT
+            while True:
+                try:
+                    self.clean()
+                    break
+                except RuntimeError:
+                    if time.monotonic() >= until:
+                        raise
+                    print(f"Can't delete the phone's folder yet, trying for {WAIT} s", file=sys.stderr)
+                    time.sleep(5)
         except (RuntimeError, OSError) as e:
             print(
                 f"{e}\nThe folder may still be on the phone. To delete it:\n"
@@ -164,6 +172,16 @@ class Phone:
         finally:
             for s, handler in before.items():
                 signal.signal(s, handler)
+
+    def clean(self):
+        # The program outlives an adb that was stopped. Its number may already be another program's: it is ours only if
+        # it works in our folder.
+        self.adb(
+            "shell",
+            f"p=$(cat {self.folder}/pid 2>/dev/null); "
+            f'if [ -n "$p" ] && [ "$(readlink /proc/$p/cwd)" = {self.folder} ]; then kill -9 $p; fi; '
+            f"rm -rf {self.folder}",
+        )
 
     def about(self):
         names = {"phone": "ro.product.model", "chip": "ro.soc.model", "Android": "ro.build.version.release"}
@@ -189,7 +207,11 @@ class Phone:
                 f"exec ./{PROGRAM} {model} {place} {threads} images.bin answers.bin {' '.join(options)} 2>errors.txt",
             )
         except RuntimeError as e:
-            raise RuntimeError(f"{e}{self.adb('shell', 'cat', f'{self.folder}/errors.txt')}") from e
+            try:
+                log = self.adb("shell", "cat", f"{self.folder}/errors.txt")
+            except RuntimeError as gone:
+                log = f"No log: {gone}"
+            raise RuntimeError(f"{e}{log}") from e
         log = self.adb("shell", "cat", f"{self.folder}/errors.txt")
         self.adb("pull", f"{self.folder}/answers.bin", answers)
         return said, log, np.fromfile(answers, np.float32)
@@ -223,22 +245,26 @@ class Here:
         return done.stdout, done.stderr, np.fromfile(answers, np.float32)
 
 
-def read_said(said):
-    """What the program says of a run: the times, the operations and what ran them, and the memory in MB."""
+def read_said(parts):
+    """What the program says of a run, in one text for each part: the times, the operations and what ran them, and the
+    memory in MB. Each part loads the model again. The loads and first images are given by their median."""
+    said = "\n".join(parts)
 
-    def values(name):
-        return [float(x) for x in re.findall(rf"^{name} ([\d.]+)", said, re.M)]
+    def values(name, text=said):
+        return [float(x) for x in re.findall(rf"^{name} ([\d.]+)", text, re.M)]
 
-    runs = values("run_ms")
+    runs = [values("run_ms", part) for part in parts]
+    first, rest = [r[0] for r in runs], [x for r in runs for x in r[1:]]
     total = int(values("operations")[0])
     ran_on = {name: int(n) for n, name in re.findall(r"^ran_on (\d+) (.+)$", said, re.M)}
     r = {
-        "load, ms": values("load_ms")[0],
-        "first image, ms": runs[0],
-        "each image, ms": round(statistics.median(runs[1:] or runs), 1),
+        "images": len(first) + len(rest),
+        "load, ms": round(statistics.median(values("load_ms")), 1),
+        "first image, ms": round(statistics.median(first), 1),
+        "each image, ms": round(statistics.median(rest or first), 1),
         "operations": total,
         "ran on": ran_on,
-        "highest resident memory (VmHWM), MB": round(values("peak_kb")[0] / 1024),
+        "highest resident memory (VmHWM), MB": round(max(values("peak_kb")) / 1024),
         "memory at the end (PSS), MB": "dumpsys gave no total",
     }
     if pss := re.search(r"^meminfo\s+TOTAL PSS:\s+(\d+)", said, re.M) or re.search(
@@ -279,13 +305,23 @@ def try_place(phone, place, a, photos, queries, cards, computer, size, r, save):
 
     def run(model, images, into):
         before = phone.state()
-        said, log, answers = phone.run(model, place, a.threads, images, a.out, options)
-        # Whole, as the phone may not be at hand again. The log says how LiteRT reached the GPU.
-        name = f"{place}-{model}-{len(into) + 1}.txt"
-        (a.out / f"said-{name}").write_text(said)
-        (a.out / f"log-{name}").write_text(log)
-        into.append(read_said(said) | {"before": before, "after": phone.state()})
-        answers = answers.reshape(len(images), -1)
+        parts, answers, look = [], [], len(into) + 1
+        try:
+            for i in range(0, len(images), PART):
+                said, log, got = phone.run(model, place, a.threads, images[i : i + PART], a.out, options)
+                parts.append(said)
+                answers.append(got)
+                # Whole, as the phone may not be at hand again. The log says how LiteRT reached the GPU.
+                name = f"{place}-{model}-{look}-{len(parts)}"
+                (a.out / f"said-{name}.txt").write_text(said)
+                (a.out / f"log-{name}.txt").write_text(log)
+                got.tofile(a.out / f"answers-{name}.bin")
+        finally:
+            # What the parts before a failure gave stays in the report.
+            if parts:
+                into.append(read_said(parts) | {"before": before})
+        into[-1]["after"] = phone.state()
+        answers = np.concatenate(answers).reshape(len(images), -1)
         if bad := int((~np.isfinite(answers)).any(1).sum()):
             raise RuntimeError(f"{bad} of {len(images)} answers aren't numbers")
         return answers

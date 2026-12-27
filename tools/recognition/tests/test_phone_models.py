@@ -142,7 +142,7 @@ class Program(unittest.TestCase):
     )
 
     def test_what_the_program_says_is_read(self):
-        r = pc.read_said(self.SAID)
+        r = pc.read_said([self.SAID])
         self.assertEqual((r["load, ms"], r["first image, ms"], r["each image, ms"]), (812.5, 40, 11))
         self.assertEqual((r["operations"], r["ran on"]), (205, {"GPU CL": 205, "CPU": 0}))
         self.assertEqual((r["highest resident memory (VmHWM), MB"], r["memory at the end (PSS), MB"]), (200, 300))
@@ -200,7 +200,7 @@ class ThePhone(unittest.TestCase):
         self.root = Path(folder.name)
         (self.root / "platform-tools").mkdir()
         self.adb()
-        for name, value in (("SDK", self.root), ("FOLDER", f"{self.root}/phone-")):
+        for name, value in (("SDK", self.root), ("FOLDER", f"{self.root}/phone-"), ("WAIT", 0)):
             patch = mock.patch.object(pc, name, value)
             patch.start()
             self.addCleanup(patch.stop)
@@ -239,6 +239,20 @@ class ThePhone(unittest.TestCase):
             with self.subTest(fails), contextlib.redirect_stderr(said), contextlib.suppress(RuntimeError), phone:
                 pass
             self.assertIn(f"adb -s 123 shell rm -r {phone.folder}", said.getvalue())
+
+    def test_a_phone_that_comes_back_gets_its_folder_deleted(self):
+        phone = self.phone()
+        back = mock.patch.object(pc.time, "sleep", side_effect=lambda _: self.adb())
+        with mock.patch.object(pc, "WAIT", 30), back, contextlib.redirect_stderr(io.StringIO()), phone:
+            self.adb(fails="rm")
+        self.assertEqual(self.left(), [])
+
+    def test_a_phone_that_went_away_does_not_hide_the_first_reason(self):
+        self.adb(fails="cat?/*errors.txt")
+        with self.phone("echo run_ms 7; exit 3") as phone, self.assertRaises(RuntimeError) as failed:
+            phone.run("m", "gpu", 4, np.zeros(1, np.uint8), self.root)
+        for part in ("failed with 3", "run_ms 7", "no phone"):
+            self.assertIn(part, str(failed.exception))
 
     def test_the_whole_reason_of_a_failure_is_kept(self):
         program = "for i in $(seq 2000); do echo line $i >&2; done; exit 3"
@@ -286,7 +300,7 @@ class OnAPlace(unittest.TestCase):
 
     CARD = [[20.0, 20.0], [83.0, 20.0], [83.0, 108.0], [20.0, 108.0]]
 
-    def try_place(self, answers, place="gpu", bits=32):
+    def try_place(self, answers, place="gpu", bits=32, drops_at=None):
         """answers: what each model answers per image, or None if it fails."""
 
         self.asked = []
@@ -297,9 +311,11 @@ class OnAPlace(unittest.TestCase):
 
             def run(_, model, place, threads, images, work, options):
                 self.asked.append(options)
+                if len(self.asked) == drops_at:
+                    raise RuntimeError("the phone went away")
                 if answers[model] is None:
                     raise RuntimeError(f"{model} is refused")
-                said = "load_ms 1\noperations 1\nrun_ms 9\nrun_ms 5\npeak_kb 1024\n"
+                said = "load_ms 1\noperations 1\npeak_kb 1024\n" + "run_ms 5\n" * len(images)
                 return said, "the log", np.concatenate([np.ravel(answers[model])] * len(images)).astype(np.float32)
 
         computer = {"corners": [self.CARD], "cards": np.eye(2, dtype=np.float32)}
@@ -332,6 +348,27 @@ class OnAPlace(unittest.TestCase):
         self.assertEqual(len(logs), 3)
         self.assertIn("no total", r["cards.tflite"]["runs"][0]["memory at the end (PSS), MB"])
         self.assertEqual(r["cards.tflite"]["runs"][0]["before"], {"screen": "Awake"})
+
+    def test_in_parts_it_is_the_same(self):
+        answers = {"corners.tflite": self.maps(), "cards.tflite": [0, 2]}
+        whole, _ = self.try_place(answers)
+        with mock.patch.object(pc, "PART", 1):
+            parts, logs = self.try_place(answers)
+            self.assertEqual(len(logs), 4)
+            cut, logs = self.try_place(answers, drops_at=4)
+        self.assertEqual(parts["cards.tflite"]["right"], whole["cards.tflite"]["right"])
+        self.assertEqual(parts["cards.tflite"]["runs"][0]["images"], 2)
+        # Both ways up are two images, and the second one was lost.
+        self.assertIn("went away", cut["cards.tflite"]["failed"])
+        self.assertEqual(cut["cards.tflite"]["runs"][0]["images"], 1)
+        self.assertNotIn("each photo, ms", cut)
+        self.assertEqual(len(logs), 3)
+
+    def test_the_times_of_parts_leave_out_the_first_image_of_each(self):
+        said = "load_ms {}\noperations 1\nrun_ms 90\nrun_ms {}\npeak_kb {}\n"
+        r = pc.read_said([said.format(10, 5, 1024), said.format(20, 7, 4096)])
+        self.assertEqual((r["load, ms"], r["first image, ms"], r["each image, ms"]), (15, 90, 6))
+        self.assertEqual((r["images"], r["highest resident memory (VmHWM), MB"]), (4, 4))
 
     def test_what_each_place_computes_in(self):
         for place, bits, computes, options in (
