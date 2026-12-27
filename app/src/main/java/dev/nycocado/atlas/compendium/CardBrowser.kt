@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -46,6 +45,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.IntOffset
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.Card
 import dev.nycocado.atlas.card.CardKind
+import dev.nycocado.atlas.card.CardName
 import dev.nycocado.atlas.card.Catastrophe
 import dev.nycocado.atlas.card.face
 import dev.nycocado.atlas.ui.component.BlankCardImages
@@ -64,6 +65,7 @@ import dev.nycocado.atlas.ui.component.colorName
 import dev.nycocado.atlas.ui.component.pointsText
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.component.shownName
+import dev.nycocado.atlas.ui.component.tagged
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
@@ -223,7 +225,7 @@ private fun CardGrid(
     below: Dp,
 ) = LazyVerticalGrid(
     state = grid,
-    columns = GridCells.Adaptive(CellMinWidth),
+    columns = CardColumns,
     // The grid's own clip leaves out the items fading out after a filter.
     modifier = Modifier.widthIn(max = MaxWidth.wide).fillMaxSize().clipScrollableContainer(Orientation.Vertical),
     contentPadding =
@@ -333,7 +335,12 @@ private fun NothingFound(
             message
         },
         Modifier.fillMaxWidth(),
-        style = AtlasTypography.bodyMd.copy(color = AtlasTheme.colors.onSurfaceVariant, textAlign = TextAlign.Center),
+        style =
+            AtlasTypography.bodyMd.copy(
+                color = AtlasTheme.colors.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                lineBreak = LineBreak.Heading,
+            ),
     )
     note?.invoke()
 }
@@ -360,7 +367,7 @@ private val CompendiumFilter.noResults: Int
 @Composable
 private fun BrowserCard(
     card: Card,
-    shownName: String?,
+    shownName: CardName?,
     mark: CardMark?,
     tilt: Float,
     onClick: () -> Unit,
@@ -371,7 +378,7 @@ private fun BrowserCard(
     val name = shownName ?: card.shownName()
     val described =
         buildList {
-            add(name)
+            add(name.text)
             face.colors.forEach { add(stringResource(colorName(it))) }
             face.faceValue?.let { add(LocalResources.current.pointsText(it)) }
         }.joinToString(", ").let { described ->
@@ -381,7 +388,7 @@ private fun BrowserCard(
     Box(modifier.padding(CardMargin)) {
         CardThumb(
             card.image,
-            name,
+            name.tagged(),
             face.colors,
             mark?.described?.invoke(described) ?: described,
             tilt,

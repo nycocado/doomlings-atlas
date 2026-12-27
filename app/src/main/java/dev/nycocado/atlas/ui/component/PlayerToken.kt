@@ -20,19 +20,24 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -43,18 +48,21 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import coil3.ColorImage
-import coil3.annotation.ExperimentalCoilApi
-import coil3.compose.AsyncImagePreviewHandler
-import coil3.compose.LocalAsyncImagePreviewHandler
+import androidx.compose.ui.unit.isUnspecified
+import androidx.compose.ui.unit.sp
 import coil3.compose.rememberAsyncImagePainter
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
@@ -114,12 +122,14 @@ fun PlayerDisc(
                     drawCircle(theme.outline, radius + ring * 2)
                     drawCircle(theme.surface, radius + ring)
                 } else {
-                    drawCircle(theme.outline, radius, center + Offset(shadow, shadow))
+                    drawShadow(theme.outline, radius, shadow, dimmed)
                 }
                 if (colors == null) {
                     drawCircle(theme.surfaceSticker, radius)
+                } else if (dimmed) {
+                    drawFadedDisc(colors, radius - stroke / 2, radius - stroke)
                 } else {
-                    drawDisc(colors, radius - stroke / 2, dimmed)
+                    drawDisc(colors, radius - stroke / 2)
                 }
                 drawCircle(theme.outline, radius - stroke / 2, style = StrokeStyle(stroke))
             },
@@ -135,6 +145,8 @@ fun PlayerDisc(
                         .offset(x = size * -0.02f, y = size * 0.02f)
                         .align(Alignment.TopStart)
                         .drawBehind {
+                            // The shade would show through a faded creature.
+                            if (dimmed) return@drawBehind
                             translate(top = 2.dp.toPx()) {
                                 with(painter) {
                                     draw(this@drawBehind.size, colorFilter = ColorFilter.tint(CreatureShade))
@@ -150,9 +162,7 @@ fun PlayerDisc(
 private const val CREATURE = 1.04f
 
 // Ink at 35%, the creature's shadow on its disc in both themes.
-private val CreatureShade =
-    androidx.compose.ui.graphics
-        .Color(0x5923173B)
+private val CreatureShade = Color(0x5923173B)
 
 private val Grayed = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.4f) })
 
@@ -161,27 +171,72 @@ private val Grayed = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturati
 private fun DrawScope.drawDisc(
     colors: PlayerColors,
     inner: Float,
-    dimmed: Boolean,
 ) {
     val box = Size(inner * 2, inner * 2)
     val topLeft = center - Offset(inner, inner)
+    colors.forEachBlock { color, start, sweep ->
+        drawArc(color, start, sweep, useCenter = true, topLeft = topLeft, size = box)
+    }
+    drawCircle(colors.center, inner * CENTER)
+}
+
+// The same disc with nothing under anything else, as all of it shows through: the blocks only as the ring, up to the
+// outline's inner edge.
+private fun DrawScope.drawFadedDisc(
+    colors: PlayerColors,
+    inner: Float,
+    edge: Float,
+) {
+    val from = inner * CENTER
+    val middle = (from + edge) / 2
+    colors.forEachBlock { color, start, sweep ->
+        drawArc(
+            color.grayed(),
+            start,
+            sweep,
+            useCenter = false,
+            topLeft = center - Offset(middle, middle),
+            size = Size(middle * 2, middle * 2),
+            style = StrokeStyle(edge - from),
+        )
+    }
+    drawCircle(colors.center.grayed(), from)
+}
+
+private inline fun PlayerColors.forEachBlock(draw: (color: Color, start: Float, sweep: Float) -> Unit) {
     var start = -135f
-    colors.frame.zip(colors.shares).forEach { (color, share) ->
-        drawArc(color.grayedIf(dimmed), start, share * 360f, useCenter = true, topLeft = topLeft, size = box)
+    frame.zip(shares).forEach { (color, share) ->
+        draw(color, start, share * 360f)
         start += share * 360f
     }
-    drawCircle(colors.center.grayedIf(dimmed), inner * CENTER)
+}
+
+private fun DrawScope.drawShadow(
+    color: Color,
+    radius: Float,
+    offset: Float,
+    dimmed: Boolean,
+) {
+    val at = center + Offset(offset, offset)
+    if (dimmed) {
+        val disc = Path().apply { addOval(Rect(center, radius)) }
+        clipPath(disc, ClipOp.Difference) { drawCircle(color, radius, at) }
+    } else {
+        drawCircle(color, radius, at)
+    }
 }
 
 private const val CENTER = 0.86f
 
-private fun androidx.compose.ui.graphics.Color.grayedIf(dimmed: Boolean) =
-    if (!dimmed) {
-        this
-    } else {
-        val gray = red * 0.299f + green * 0.587f + blue * 0.114f
-        copy(red = red + (gray - red) * 0.6f, green = green + (gray - green) * 0.6f, blue = blue + (gray - blue) * 0.6f)
-    }
+private fun Color.grayed(): Color {
+    val gray = red * 0.299f + green * 0.587f + blue * 0.114f
+    return copy(
+        red = red + (gray - red) * 0.6f,
+        green = green + (gray - green) * 0.6f,
+        blue =
+            blue + (gray - blue) * 0.6f,
+    )
+}
 
 @Composable
 fun PlayerToken(
@@ -196,6 +251,8 @@ fun PlayerToken(
     onClick: (() -> Unit)? = null,
     // What a tap does, for TalkBack.
     onClickLabel: String? = null,
+    // The size of its name, when it shares one with others.
+    nameSize: TextUnit = TextUnit.Unspecified,
 ) {
     val theme = AtlasTheme.colors
     val interactions = remember { MutableInteractionSource() }
@@ -224,57 +281,156 @@ fun PlayerToken(
         verticalArrangement = Arrangement.spacedBy(Space.s2),
     ) {
         PlayerDisc(genePoolId, genePoolImage, size, ringed = editing)
-        TokenName(name, theme.onSurface)
+        TokenName(name, theme.onSurface, size = nameSize)
     }
 }
 
 @Composable
 internal fun TokenName(
     name: String,
-    color: androidx.compose.ui.graphics.Color,
+    color: Color,
     modifier: Modifier = Modifier,
+    // The size it shares with other names, from sharedNameSize; its own when unspecified.
+    size: TextUnit = TextUnit.Unspecified,
 ) = BoxWithConstraints(modifier.fillMaxWidth()) {
-    // The name always shows: on one line, shrinking within the type scale, and only when even labelSm can't hold it,
-    // on two lines with a hyphen, never a bare split. There large text shrinks until the name fits whole, down to
-    // labelSm's size at 100%.
+    val setting = nameSetting(name, constraints.maxWidth)
+    val alone = size.isUnspecified
+    // Afresh for another size: a text whose words don't change keeps the size it was first drawn at.
+    key(size) {
+        BasicText(
+            setting.text,
+            Modifier.fillMaxWidth(),
+            // Names that share a size share their lines' height too.
+            style =
+                setting.style.copy(
+                    color = color,
+                    lineHeight = if (alone) setting.style.lineHeight else SmallShrinking.lineHeight,
+                ),
+            maxLines = setting.lines,
+            overflow = TextOverflow.Ellipsis,
+            autoSize =
+                TextAutoSize.StepBased(
+                    minFontSize = setting.least,
+                    maxFontSize = if (alone || size > setting.most) setting.most else size,
+                ),
+        )
+    }
+}
+
+// How a name goes in its room, and between which sizes.
+private class NameSetting(
+    val text: AnnotatedString,
+    val style: TextStyle,
+    val lines: Int,
+    val least: TextUnit,
+    val most: TextUnit,
+    // What stays whole on two lines.
+    val pieces: List<String>,
+)
+
+// The name always shows: on one line, shrinking within the type scale. Large text goes on down to labelSm's size at 100%,
+// for a single word to stay on its line, and for the rest to fit whole in two lines, where a word breaks with a hyphen,
+// never bare. A name with a hyphen of its own breaks only there, if its parts fit.
+@Composable
+private fun nameSetting(
+    name: String,
+    room: Int,
+): NameSetting {
     val small = AtlasTypography.labelSm
-    val oneLine =
-        rememberTextMeasurer().measure(name, small, maxLines = 1, softWrap = false).size.width <= constraints.maxWidth
-    val sizes =
-        if (oneLine) {
-            NameSize
-        } else {
-            val atNormal =
-                with(LocalDensity.current) {
-                    small.fontSize.value.dp
-                        .toSp()
-                }
-            TextAutoSize.StepBased(
-                minFontSize = if (atNormal < small.fontSize) atNormal else small.fontSize,
-                maxFontSize = small.fontSize,
-            )
-        }
-    BasicText(
-        name,
-        Modifier.fillMaxWidth(),
-        style =
-            (if (oneLine) AtlasTypography.labelLg else SmallShrinking)
-                .copy(color = color, textAlign = TextAlign.Center, hyphens = Hyphens.Auto),
-        maxLines = if (oneLine) 1 else 2,
-        overflow = TextOverflow.Ellipsis,
-        autoSize = sizes,
+    val least = leastNameSize
+    val oneWord = ' ' !in name && '-' !in name
+    val oneLine = widest(listOf(name), if (oneWord) small.copy(fontSize = least) else small) <= room + 1
+    val pieces = name.split(' ').flatMap { it.afterHyphens() }
+    val fits = small.fitting(pieces, room)
+    val atHyphens = !oneLine && '-' in name && fits.fontSize.value >= least.value
+    return NameSetting(
+        if (atHyphens) AnnotatedString(name).breakingAfterHyphens() else AnnotatedString(name),
+        (if (oneLine) AtlasTypography.labelLg else SmallShrinking).copy(
+            textAlign = TextAlign.Center,
+            hyphens = if (atHyphens) Hyphens.None else Hyphens.Auto,
+        ),
+        if (oneLine) 1 else 2,
+        least,
+        when {
+            oneLine -> AtlasTypography.labelLg.fontSize
+            atHyphens -> fits.fontSize
+            else -> small.fontSize
+        },
+        pieces,
     )
+}
+
+private val leastNameSize: TextUnit
+    @Composable get() {
+        val small = AtlasTypography.labelSm.fontSize
+        val atNormal = with(LocalDensity.current) { small.value.dp.toSp() }
+        return if (atNormal < small) atNormal else small
+    }
+
+private fun TextMeasurer.fits(
+    name: NameSetting,
+    size: TextUnit,
+    room: Int,
+) = !measure(
+    name.text,
+    name.style.copy(fontSize = size),
+    maxLines = name.lines,
+    constraints = Constraints(maxWidth = room),
+).hasVisualOverflow
+
+// If no word needs a hyphen to fit.
+private fun TextMeasurer.keepsWords(
+    name: NameSetting,
+    size: TextUnit,
+    room: Int,
+) = widest(name.pieces, name.style.copy(fontSize = size)) <= room + 1
+
+// The first of the rooms, in pixels, where each name, at its least size, fits as well as in the last, the widest. One cut
+// even there has no say.
+@Composable
+internal fun roomForNames(
+    names: List<String>,
+    rooms: List<Int>,
+): Int {
+    val settings = rooms.map { room -> names.map { nameSetting(it, room) } }
+    val measurer = rememberTextMeasurer()
+    return remember(names, rooms, measurer) {
+        val fit =
+            rooms.zip(settings) { room, inRoom ->
+                inRoom.map {
+                    val fits = measurer.fits(it, it.least, room)
+                    fits to (fits && measurer.keepsWords(it, it.least, room))
+                }
+            }
+        rooms[fit.indexOf(fit.last())]
+    }
+}
+
+// The largest size at which every name fits its room, for names side by side to look alike, with whole the words that are
+// at the least size. One cut even there has no say, and with no other name each has its own size.
+@Composable
+internal fun sharedNameSize(
+    names: List<String>,
+    room: Int,
+): TextUnit {
+    val settings = names.map { nameSetting(it, room) }
+    val measurer = rememberTextMeasurer()
+    return remember(names, room, measurer) {
+        val fitting = settings.filter { measurer.fits(it, it.least, room) }
+        val whole = fitting.filter { measurer.keepsWords(it, it.least, room) }
+        if (fitting.isEmpty()) {
+            TextUnit.Unspecified
+        } else {
+            largestFitting(fitting.minOf { it.most.value }.sp, fitting.first().least) { size ->
+                fitting.all { measurer.fits(it, size, room) } && whole.all { measurer.keepsWords(it, size, room) }
+            }
+        }
+    }
 }
 
 // labelSm, with lines that shrink along with the text.
 private val SmallShrinking =
     AtlasTypography.labelSm.run { copy(lineHeight = (lineHeight.value / fontSize.value).em) }
-
-private val NameSize =
-    TextAutoSize.StepBased(
-        minFontSize = AtlasTypography.labelSm.fontSize,
-        maxFontSize = AtlasTypography.labelLg.fontSize,
-    )
 
 // The dashed disc that adds a player.
 @Composable
@@ -317,14 +473,10 @@ fun AddPlayerToken(
         BasicText(
             label,
             Modifier.fillMaxWidth(),
-            // Large text breaks the word with a hyphen, never bare.
-            style =
-                AtlasTypography.labelLg.copy(
-                    color = theme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    hyphens = Hyphens.Auto,
-                ),
-            maxLines = 2,
+            style = AtlasTypography.labelLg.copy(color = theme.onSurfaceVariant, textAlign = TextAlign.Center),
+            maxLines = 1,
+            autoSize =
+                TextAutoSize.StepBased(minFontSize = minLabelSize, maxFontSize = AtlasTypography.labelLg.fontSize),
         )
     }
 }
@@ -385,42 +537,35 @@ private fun OwnerChip(
     )
 }
 
-// The creatures live in the generated assets: previews show the disc without one.
-@OptIn(ExperimentalCoilApi::class)
-@Composable
-internal fun NoCreatures(content: @Composable () -> Unit) =
-    CompositionLocalProvider(
-        LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { ColorImage(0) },
-        content = content,
-    )
-
 @PreviewLightDark
 @Composable
 internal fun PlayerTokenPreview() =
     AtlasTheme {
-        FlowRow(
-            Modifier.background(AtlasTheme.colors.surface).padding(Space.s4),
-            horizontalArrangement = Arrangement.spacedBy(Space.s2),
-            verticalArrangement = Arrangement.spacedBy(Space.s4),
-        ) {
-            PlayerToken("Ana", "classic/gene-pools/blue", "classic/gene-pools/blue.webp", "Ana", onClick = {})
-            PlayerToken(
-                "Bruno",
-                "classic/gene-pools/black",
-                "classic/gene-pools/black.webp",
-                "Bruno",
-                editing = true,
-                onClick = {},
-            )
-            PlayerToken(
-                "Fernanda",
-                "classic/gene-pools/rainbow",
-                "classic/gene-pools/rainbow.webp",
-                "Fernanda",
-                onClick = {},
-            )
-            PlayerToken("Davi", "retired/gene-pools/gone", null, "Davi", onClick = {})
-            AddPlayerToken("Add player", "Add player", {})
+        BlankCardImages {
+            FlowRow(
+                Modifier.background(AtlasTheme.colors.surface).padding(Space.s4),
+                horizontalArrangement = Arrangement.spacedBy(Space.s2),
+                verticalArrangement = Arrangement.spacedBy(Space.s4),
+            ) {
+                PlayerToken("Ana", "classic/gene-pools/blue", "classic/gene-pools/blue.webp", "Ana", onClick = {})
+                PlayerToken(
+                    "Bruno",
+                    "classic/gene-pools/black",
+                    "classic/gene-pools/black.webp",
+                    "Bruno",
+                    editing = true,
+                    onClick = {},
+                )
+                PlayerToken(
+                    "Fernanda",
+                    "classic/gene-pools/rainbow",
+                    "classic/gene-pools/rainbow.webp",
+                    "Fernanda",
+                    onClick = {},
+                )
+                PlayerToken("Davi", "retired/gene-pools/gone", null, "Davi", onClick = {})
+                AddPlayerToken("Add player", "Add player", {})
+            }
         }
     }
 
@@ -428,13 +573,15 @@ internal fun PlayerTokenPreview() =
 @Composable
 internal fun PlayerDiscsPreview() =
     AtlasTheme {
-        FlowRow(
-            Modifier.background(AtlasTheme.colors.surface).padding(Space.s4),
-            horizontalArrangement = Arrangement.spacedBy(Space.s4),
-            verticalArrangement = Arrangement.spacedBy(Space.s4),
-        ) {
-            PlayerCard.entries.forEach {
-                PlayerDisc("classic/gene-pools/${it.key}", "classic/gene-pools/${it.key}.webp", TokenSize.match)
+        BlankCardImages {
+            FlowRow(
+                Modifier.background(AtlasTheme.colors.surface).padding(Space.s4),
+                horizontalArrangement = Arrangement.spacedBy(Space.s4),
+                verticalArrangement = Arrangement.spacedBy(Space.s4),
+            ) {
+                PlayerCard.entries.forEach {
+                    PlayerDisc("classic/gene-pools/${it.key}", "classic/gene-pools/${it.key}.webp", TokenSize.match)
+                }
             }
         }
     }
@@ -443,21 +590,23 @@ internal fun PlayerDiscsPreview() =
 @Composable
 internal fun GenePoolChoicesPreview() =
     AtlasTheme {
-        FlowRow(
-            Modifier.background(AtlasTheme.colors.surface).padding(Space.s4),
-            horizontalArrangement = Arrangement.spacedBy(Space.s2),
-            verticalArrangement = Arrangement.spacedBy(Space.s4),
-        ) {
-            PlayerCard.entries.forEachIndexed { i, card ->
-                GenePoolChoice(
-                    "classic/gene-pools/${card.key}",
-                    "classic/gene-pools/${card.key}.webp",
-                    card.key,
-                    card.key,
-                    i == 5,
-                    {},
-                    owner = if (i == 0) "Ana" else null,
-                )
+        BlankCardImages {
+            FlowRow(
+                Modifier.background(AtlasTheme.colors.surface).padding(Space.s4),
+                horizontalArrangement = Arrangement.spacedBy(Space.s2),
+                verticalArrangement = Arrangement.spacedBy(Space.s4),
+            ) {
+                PlayerCard.entries.forEachIndexed { i, card ->
+                    GenePoolChoice(
+                        "classic/gene-pools/${card.key}",
+                        "classic/gene-pools/${card.key}.webp",
+                        card.key,
+                        card.key,
+                        i == 5,
+                        {},
+                        owner = if (i == 0) "Ana" else null,
+                    )
+                }
             }
         }
     }

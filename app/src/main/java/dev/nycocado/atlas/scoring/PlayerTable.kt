@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.ui.component.AddPlayerToken
+import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.PlayerToken
 import dev.nycocado.atlas.ui.component.TokenSize
 import dev.nycocado.atlas.ui.theme.AtlasTheme
@@ -52,9 +53,13 @@ import dev.nycocado.atlas.ui.theme.PlayerCard
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.Stroke
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 import androidx.compose.ui.graphics.drawscope.Stroke as StrokeStyle
 
 // How far a seat is around the table, in turns clockwise from the bottom, and how much of its token shows.
@@ -115,6 +120,10 @@ private val TableGap = 14.dp
 // The farthest the seats spread to the sides, and the least room they keep to the screen's edge.
 private val MaxSpread = 120.dp
 private val EdgeRoom = TokenSize.match / 2
+
+// A token with its name, and how tall it gets at 100%, with the name on two lines.
+private val TokenWidth = TokenSize.match + Space.s4
+private val TallToken = 114.dp
 
 // The players around the table seen from above, as they sit: the first at the bottom, by whoever holds the phone, and
 // each next one to the left of the one before, clockwise. The free seat, which adds a player, always comes last.
@@ -195,10 +204,8 @@ private fun Seats(
                 seat
             }
         }
-    // How high the highest seat is, from -1, at the bottom, to 1.
-    val highest by animateFloatAsState(sitters.indices.maxOf { -cos(turn(it.toFloat() / count)) }, Motion.spec())
-    // With every seat taken, two tokens share each side, one above the other.
-    val full by animateFloatAsState(if (count == MAX_PLAYERS) 1f else 0f, Motion.spec())
+    // Between two counts while the seats move: the table goes straight from its shape for one to its shape for the other.
+    val shape by animateFloatAsState(count.toFloat(), Motion.spec())
     Layout(
         {
             Table(seats.take(count)) { words() }
@@ -251,23 +258,72 @@ private fun Seats(
         // An ellipse: as far to the sides as the screen lets it, and up and down as the tallest token needs,
         // so that names on two lines of large text stay clear of the token below and of the table.
         val across = minOf(MaxSpread.toPx(), centerX - EdgeRoom.toPx())
-        val beside = table.height / 2f + TableGap.toPx() + token / 2f
-        val down = beside + full * (token + TableGap.toPx() - beside).coerceAtLeast(0f)
-        val centerY = maxOf(table.height / 2f, down * highest + token / 2f)
+        val clear = table.width / 2f + Space.s1.toPx()
+
+        fun shapeFor(count: Int): TableShape {
+            val beside = table.height / 2f + TableGap.toPx() + token / 2f
+            // With every seat taken, two tokens share each side, one above the other.
+            val down = if (count == MAX_PLAYERS) maxOf(beside, token + TableGap.toPx()) else beside
+            val angles = (0 until count).map { turn(it.toFloat() / count) }
+            // Large text only. At 100% the table keeps its shape, though on the upper seats of a narrow phone a name as
+            // wide as its token can end a little over the table's edge.
+            val lift =
+                if (token <= TallToken.toPx()) {
+                    0f
+                } else {
+                    angles.maxOf { liftAt(it, across, TokenWidth.toPx() / 2, token, clear, down) }
+                }
+            val up = down + lift
+            return TableShape(maxOf(table.height / 2f, up * angles.maxOf { -cos(it) } + token / 2f), up, down)
+        }
+        val before = shapeFor(floor(shape).toInt())
+        val after = shapeFor(ceil(shape).toInt())
+        val share = shape - floor(shape)
+        val centerY = lerp(before.centerY, after.centerY, share)
+        val up = lerp(before.up, after.up, share)
+        val down = lerp(before.down, after.down, share)
         layout(constraints.maxWidth, (centerY + down + token / 2f).roundToInt()) {
             // Never mirrored: clockwise is clockwise in every language.
             table.place((centerX - table.width / 2f).roundToInt(), (centerY - table.height / 2f).roundToInt())
             tokens.forEachIndexed { i, it ->
                 val angle = turn(seats[i].turn.value)
+                val away = if (cos(angle) < 0) up else down
                 it.place(
                     (centerX - across * sin(angle) - it.width / 2f).roundToInt(),
                     // A seat on its way around can be higher than the height animating beside it: never over the title.
-                    (centerY + down * cos(angle) - token / 2f).roundToInt().coerceAtLeast(0),
+                    (centerY + away * cos(angle) - token / 2f).roundToInt().coerceAtLeast(0),
                 )
             }
         }
     }
 }
+
+// Where the table's middle is, and how far from it a seat goes at the top and at the bottom.
+private class TableShape(
+    val centerY: Float,
+    val up: Float,
+    val down: Float,
+)
+
+// How much farther up than down the seats above the table go, for the name of one that rests at an angle from the bottom to
+// end over the table's edge, clear of it.
+internal fun liftAt(
+    angle: Float,
+    across: Float,
+    halfName: Float,
+    token: Int,
+    clear: Float,
+    down: Float,
+): Float {
+    val above = -cos(angle)
+    if (above < BESIDE) return 0f
+    val beyond = (across * abs(sin(angle)) - halfName).coerceIn(0f, clear)
+    val height = token / 2f + sqrt(clear * clear - beyond * beyond)
+    return (height / above - down).coerceAtLeast(0f)
+}
+
+// A seat this little above the table's middle is beside it: a quarter of the way around isn't exactly 0 in a Float.
+private const val BESIDE = 0.01f
 
 private fun turn(turns: Float) = turns * 2 * PI.toFloat()
 
@@ -313,9 +369,11 @@ private fun DrawScope.arrowhead(
 @Composable
 internal fun PlayerTablePreview() =
     AtlasTheme {
-        Column(Modifier.background(AtlasTheme.colors.surface).padding(Space.s4)) {
-            listOf(0, 6).forEach {
-                PlayerTable(SixPlayers.take(it), editing = 1, {}, {}, Modifier.padding(bottom = Space.s5))
+        BlankCardImages {
+            Column(Modifier.background(AtlasTheme.colors.surface).padding(Space.s4)) {
+                listOf(0, 6).forEach {
+                    PlayerTable(SixPlayers.take(it), editing = 1, {}, {}, Modifier.padding(bottom = Space.s5))
+                }
             }
         }
     }
@@ -325,10 +383,24 @@ internal fun PlayerTablePreview() =
 @Composable
 internal fun PlayerTableLongNamesPreview() =
     AtlasTheme {
-        val long = SixPlayers.mapIndexed { i, it -> it.copy(player = it.player.copy(name = LongNames[i % 2])) }
-        Column(Modifier.background(AtlasTheme.colors.surface).padding(horizontal = Space.s5, vertical = Space.s4)) {
-            listOf(6, 4, 2).forEach {
-                PlayerTable(long.take(it), editing = null, {}, {}, Modifier.padding(bottom = Space.s5))
+        BlankCardImages {
+            val long = SixPlayers.mapIndexed { i, it -> it.copy(player = it.player.copy(name = LongNames[i % 2])) }
+            Column(Modifier.background(AtlasTheme.colors.surface).padding(horizontal = Space.s5, vertical = Space.s4)) {
+                listOf(6, 4, 2).forEach {
+                    PlayerTable(long.take(it), editing = null, {}, {}, Modifier.padding(bottom = Space.s5))
+                }
+            }
+        }
+    }
+
+// The free seat and the first player's neighbor right beside the table.
+@PreviewLightDark
+@Composable
+internal fun PlayerTableThreePlayersPreview() =
+    AtlasTheme {
+        BlankCardImages {
+            Box(Modifier.background(AtlasTheme.colors.surface).padding(horizontal = Space.s5, vertical = Space.s4)) {
+                PlayerTable(SixPlayers.take(3), editing = null, {}, {})
             }
         }
     }

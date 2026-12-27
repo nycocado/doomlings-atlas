@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -23,7 +24,7 @@ import dev.nycocado.atlas.ui.theme.Space
 @Composable
 fun CardStack(
     image: String,
-    name: String,
+    name: AnnotatedString,
     colors: List<CardColor?>,
     description: String,
     tilt: Float,
@@ -61,8 +62,8 @@ internal fun CardStackPreview() =
                 Modifier.background(AtlasTheme.colors.surface).padding(Space.s5),
                 horizontalArrangement = Arrangement.spacedBy(Space.s5),
             ) {
-                CardStack("", "Kidney ×6", listOf(CardColor.Red), "", -2f, {}, "", Modifier.width(150.dp))
-                CardStack("", "Swarm ×5", listOf(CardColor.Green), "", 2f, {}, "", Modifier.width(150.dp))
+                CardStack("", printed("Kidney ×6"), listOf(CardColor.Red), "", -2f, {}, "", Modifier.width(150.dp))
+                CardStack("", printed("Swarm ×5"), listOf(CardColor.Green), "", 2f, {}, "", Modifier.width(150.dp))
             }
         }
     }

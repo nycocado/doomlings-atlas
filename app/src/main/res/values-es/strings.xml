@@ -1,8 +1,8 @@
 <resources>
     <string name="interface_language">es</string>
-    <string name="unofficial_notice">No oficial, sin afiliación con Doomlings LLC ni respaldo de su parte</string>
+    <string name="unofficial_notice">No oficial, sin afiliación con Doomlings\u00A0LLC ni respaldo de su parte</string>
     <string name="unofficial_label">No oficial</string>
-    <string name="unofficial_explanation">Doomlings Atlas es una app complementaria gratuita y de código abierto, hecha por un fan. Las imágenes y los textos de las cartas y el nombre Doomlings son © Doomlings LLC, usados con permiso.</string>
+    <string name="unofficial_explanation">Doomlings Atlas es una app complementaria gratuita y de código abierto, hecha por un fan. Las imágenes y los textos de las cartas y el nombre Doomlings son © Doomlings\u00A0LLC, usados con permiso.</string>
     <string name="got_it">Entendido</string>
 
     <string name="about">Acerca de</string>
@@ -155,8 +155,8 @@
     <string name="gene_pool_orange">Gene Pool naranja</string>
     <string name="score_title">Puntuación</string>
     <string name="game_title">Nuevo conteo</string>
-    <string name="game_today">Partida de hoy · %1$s</string>
-    <string name="game_on_day">Partida del %1$s · %2$s</string>
+    <string name="game_today">Partida de hoy\u00A0· %1$s</string>
+    <string name="game_on_day">Partida del %1$s\u00A0· %2$s</string>
     <string name="started_today">hoy, %1$s</string>
     <string name="started_on_day">%1$s, %2$s</string>
     <string name="score_empty_title">¿Terminó la partida?\nVamos a contar los puntos.</string>
@@ -167,7 +167,7 @@
     <string name="end_game">Terminarla y empezar otra</string>
     <string name="replace_game_question">¿Terminar esta partida y empezar otra? La que está en curso se perderá.</string>
     <string name="replace_game">Terminar partida</string>
-    <string name="game_progress">Paso %1$d de %2$d · %3$s</string>
+    <string name="game_progress">Paso %1$d de %2$d\u00A0· %3$s</string>
     <string name="no_players_yet">Todavía no hay jugadores</string>
     <string name="game_not_saved">La partida no se está guardando. Revisa si queda espacio libre.</string>
     <string name="close_message">cerrar</string>

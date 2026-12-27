@@ -1,8 +1,10 @@
 package dev.nycocado.atlas.compendium
 
 import dev.nycocado.atlas.card.CardLanguage
+import dev.nycocado.atlas.card.CardName
 import dev.nycocado.atlas.card.CardsInLanguage
 import dev.nycocado.atlas.card.NamedCard
+import dev.nycocado.atlas.card.printedName
 
 // What a filter leaves of the cards, to look through.
 class BrowsedCards internal constructor(
@@ -10,7 +12,7 @@ class BrowsedCards internal constructor(
     private val entries: List<CompendiumEntry>,
     // The search found nothing, and would without the colors and sets chosen.
     val foundWithoutFilters: Boolean,
-    private val shownName: (NamedCard) -> String,
+    private val shownName: (NamedCard) -> CardName,
 ) {
     // The grid with the card groups of these names open. Opening another doesn't search again.
     fun cells(openGroups: Set<String>): List<GridCell> = entries.toGridCells(openGroups, shownName)
@@ -34,6 +36,6 @@ fun CardsInLanguage.browse(
         foundWithoutFilters =
             found.isEmpty() && filter.query.isNotBlank() && filter != unfiltered &&
                 !filterCompendium(unfiltered, namesIn, beforeEachCard).isNullOrEmpty(),
-        shownName = if (namedInCardLanguage) ({ face(it).name ?: it.name }) else NamedCard::name,
+        shownName = if (namedInCardLanguage) ::name else NamedCard::printedName,
     )
 }

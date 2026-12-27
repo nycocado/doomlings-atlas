@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
@@ -24,10 +23,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import dev.nycocado.atlas.R
+import dev.nycocado.atlas.ui.component.DialogRoom
 import dev.nycocado.atlas.ui.component.UnofficialSticker
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
-import dev.nycocado.atlas.ui.theme.MaxWidth
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.sticker
@@ -59,25 +58,26 @@ fun NoticeDialog(onAccept: () -> Unit) {
 }
 
 @Composable
-private fun NoticeContent(onAccept: () -> Unit) {
-    val theme = AtlasTheme.colors
-    Column(
-        Modifier.widthIn(max = MaxWidth.compact).padding(Space.s6),
-        verticalArrangement = Arrangement.spacedBy(Space.s5),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        // Measured after the button, so it takes the room left, and its text scrolls when it needs more.
-        UnofficialSticker(Modifier.weight(1f, fill = false), rememberScrollState())
-        BasicText(
-            stringResource(R.string.got_it),
-            Modifier
-                .sticker(CircleShape, theme.sunsetYellow, theme.outline, shadow = Shadow.sticker)
-                .clickable(role = Role.Button, onClick = onAccept)
-                .padding(horizontal = Space.s6, vertical = 14.dp),
-            style = AtlasTypography.labelLg.copy(color = theme.onSunset),
-        )
+private fun NoticeContent(onAccept: () -> Unit) =
+    DialogRoom { modifier, gap ->
+        val theme = AtlasTheme.colors
+        Column(
+            modifier,
+            verticalArrangement = Arrangement.spacedBy(gap),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // Measured after the button, so it takes the room left, and its text scrolls when it needs more.
+            UnofficialSticker(Modifier.weight(1f, fill = false), rememberScrollState())
+            BasicText(
+                stringResource(R.string.got_it),
+                Modifier
+                    .sticker(CircleShape, theme.sunsetYellow, theme.outline, shadow = Shadow.sticker)
+                    .clickable(role = Role.Button, onClick = onAccept)
+                    .padding(horizontal = Space.s6, vertical = 14.dp),
+                style = AtlasTypography.labelLg.copy(color = theme.onSunset),
+            )
+        }
     }
-}
 
 @PreviewLightDark
 @Composable
