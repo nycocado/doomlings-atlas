@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -41,6 +42,7 @@ fun UpdateSticker(
 ) {
     val theme = AtlasTheme.colors
     val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
     Row(
         modifier
             .fillMaxWidth()
@@ -76,7 +78,7 @@ fun UpdateSticker(
                 BasicText(
                     stringResource(R.string.release_notes),
                     Modifier
-                        .clickable { uriHandler.openUri(update.releaseUrl) }
+                        .clickable { uriHandler.openReleasePage(context, update.releaseUrl) }
                         .heightIn(min = Sizes.touchTarget)
                         .wrapContentHeight()
                         .padding(end = Space.s2),

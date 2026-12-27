@@ -1,5 +1,6 @@
 package dev.nycocado.atlas.update
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
@@ -9,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import dev.nycocado.atlas.R
@@ -19,30 +21,53 @@ import java.io.File
 @Composable
 fun InstallUpdate(
     download: DownloadState,
+    releaseUrl: String?,
     onAwaitPermission: (File) -> Unit,
     onReset: () -> Unit,
 ) {
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+    val openReleasePage = {
+        if (releaseUrl != null) uriHandler.openReleasePage(context, releaseUrl)
+    }
     val installIfAllowed = { apk: File ->
         context.packageManager.canRequestPackageInstalls().also { if (it) openInstaller(context, apk) }
     }
     // The setting returns no result: whether the player granted it is read again on return.
     val permission =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            (download as? DownloadState.AwaitingPermission)?.let { installIfAllowed(it.apk) }
+            try {
+                (download as? DownloadState.AwaitingPermission)?.let { installIfAllowed(it.apk) }
+            } catch (_: ActivityNotFoundException) {
+                openReleasePage()
+            }
             onReset()
         }
     LaunchedEffect(download) {
         when (download) {
             is DownloadState.Ready -> {
-                if (installIfAllowed(download.apk)) {
+                // The phone may have no installer, or no screen for the setting.
+                try {
+                    if (installIfAllowed(download.apk)) {
+                        onReset()
+                    } else {
+                        onAwaitPermission(download.apk)
+                        permission.launch(
+                            Intent(
+                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                "package:${context.packageName}".toUri(),
+                            ),
+                        )
+                    }
+                } catch (_: ActivityNotFoundException) {
+                    openReleasePage()
                     onReset()
-                } else {
-                    onAwaitPermission(download.apk)
-                    permission.launch(
-                        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri()),
-                    )
                 }
+            }
+
+            DownloadState.CantStart -> {
+                openReleasePage()
+                onReset()
             }
 
             // A Toast rather than a snackbar (ADR 0006): this rare message can come on any screen, and the app has no
