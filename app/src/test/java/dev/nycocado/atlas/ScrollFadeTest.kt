@@ -74,7 +74,7 @@ class ScrollFadeTest : ScoreBehaviorTest() {
         launch()
 
         assertFadeGrows(
-            compose.onNode(scrollingList and hasAnyDescendant(hasText(string(R.string.unofficial_explanation)))),
+            compose.onNode(scrollingList and hasAnyDescendant(hasText(string(R.string.unofficial_notice)))),
         )
     }
 
