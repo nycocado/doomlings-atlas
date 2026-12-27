@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from problem import Problem
-from system import INTERRUPTED, pages_folder, too_old
+from system import INTERRUPTED, pages_folder, say_in_utf8, too_old
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -147,10 +147,15 @@ def published_command(given, repo):
 
 
 def run(arguments):
+    say_in_utf8()
     try:
         main(arguments)
     except Problem as problem:
         sys.exit(str(problem))
+    except PermissionError as error:
+        sys.exit(
+            f"{error.filename} can't be written or read: close it if it is open in another program, and run this again"
+        )
     except KeyboardInterrupt:
         sys.exit(INTERRUPTED)
 

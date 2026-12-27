@@ -24,7 +24,10 @@ class Commits:
 
 
 def page_folder(pages, page):
-    if not re.fullmatch("[A-Za-z0-9][A-Za-z0-9._-]*", page):
+    # Windows drops a point at the end, and keeps some names for devices, whatever comes after their first point.
+    if not re.fullmatch(
+        r"(?!(?i:con|prn|aux|nul|com\d|lpt\d)(?:\.|$))[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?", page
+    ):
         raise Problem(f'"{page}" can\'t be the name of a page')
     return pages / page
 

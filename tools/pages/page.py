@@ -10,7 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from html import escape
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 from comparison_blocks import Texts, comparison_blocks, comparison_index, unaccounted
 from crops import crop_around
@@ -165,7 +165,9 @@ def _has_index(blocks):
 
 def _check_paths(name, content):
     home = str(Path.home())
-    if len(home) > 1 and home.encode() in content:
+    # As it is, as a text of JSON has it and as an address, which are only different on Windows.
+    ways = (home, compact(home)[1:-1], Path.home().as_posix())
+    if len(home) > 1 and any(it.lower().encode() in content.lower() for it in ways):
         raise Problem(f"a path of this machine is in {name}: {home}")
 
 
@@ -192,8 +194,10 @@ def _last_published(folder):
 
 
 def _files_in(folder):
-    """The paths of the files in [folder], at any depth, in order."""
-    found = (Path(at, name) for at, _, names in os.walk(folder, followlinks=True) for name in names)
+    """The paths of the files in [folder], at any depth, in order, but those a system leaves by itself."""
+    left = (".DS_Store", "Thumbs.db", "desktop.ini")
+    names_in = os.walk(folder, followlinks=True)
+    found = (Path(at, name) for at, _, names in names_in for name in names if name not in left)
     return sorted(it.relative_to(folder).as_posix() for it in found if it.is_file())
 
 
@@ -204,26 +208,26 @@ def _hashes(folder):
 
 
 class _Site:
-    """The files of the page: the folder ends with only what this build made."""
+    """The files of the page, written together at the end: the folder is left with only what this build made."""
 
     def __init__(self, origin, to):
         self.origin = origin
         self.to = to
-        self.made = set()
+        self.made = {}
         self.images = {}
 
     def write(self, name, content):
-        self.made.add(name)
-        file = self.to / name
-        file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_bytes(content)
+        self.made[name] = content
 
     def image(self, path):
         """Copies an image given by its path from the folder of the page's data, and says what it is called on the
         page."""
         if not path.strip():
             raise Problem("an image has no file yet: write its path, from page.json, in src")
-        if path.startswith("/") or ".." in path.split("/"):
+        if "\\" in path and not PureWindowsPath(path).drive:
+            raise Problem(f"{path}: write its folders with /")
+        # C:a.png is of another folder too, though only on Windows.
+        if path.startswith("/") or ".." in path.split("/") or PureWindowsPath(path).drive:
             raise Problem(f"{path}: an image goes beside page.json")
         file = self.origin / path
         if not file.is_file():
@@ -231,7 +235,8 @@ class _Site:
         # Without the folder of the comparison's images, which only a file with the same name beside it could clash with.
         own = posixpath.normpath(path)
         name = f"img/{own.removeprefix('images/')}"
-        other = self.images.setdefault(name, own)
+        # Windows and macOS take two names that only differ in case as one.
+        other = self.images.setdefault(name.lower(), own)
         if other != own:
             raise Problem(f"{other} and {own} have the same name: change one")
         content = file.read_bytes()
@@ -239,9 +244,14 @@ class _Site:
         return name, Raster.read(content, path)
 
     def finish(self):
+        # Before writing: where case makes no difference, a file keeps the old case of its name and would go after it.
         for path in _files_in(self.to):
             if path not in self.made:
                 (self.to / path).unlink()
+        for path, content in self.made.items():
+            file = self.to / path
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(content)
 
 
 def _write_template(site, root, **values):

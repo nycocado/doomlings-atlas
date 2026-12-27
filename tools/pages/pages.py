@@ -9,12 +9,13 @@ import subprocess
 import sys
 from pathlib import Path
 
-from system import INTERRUPTED, too_old, venv_folder, venv_python
+from system import INTERRUPTED, say_in_utf8, too_old, venv_folder, venv_python
 
 HERE = Path(__file__).resolve().parent
 
 
 def main(arguments):
+    say_in_utf8()
     if arguments[:1] == ["setup"]:
         set_up(arguments[1:])
         return

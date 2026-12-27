@@ -21,7 +21,24 @@ def venv_python():
     """The Python of the venv, or None without one that works."""
     venv = venv_folder()
     python = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-    return python if python.is_file() else None
+    return python if python.is_file() and _has_its_base(venv) else None
+
+
+def _has_its_base(venv):
+    """Whether the Python the venv was made with is still there. Elsewhere bin/python is a link to it, but on Windows it
+    is a program of its own, which is there without it and fails."""
+    try:
+        lines = (venv / "pyvenv.cfg").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return False
+    settings = dict(map(str.strip, it.split("=", 1)) for it in lines if "=" in it)
+    return Path(settings.get("home", "")).is_dir()
+
+
+def say_in_utf8():
+    """Windows writes to a pipe, which is how an agent reads it, in the encoding of its language."""
+    for it in (sys.stdout, sys.stderr):
+        it.reconfigure(encoding="utf-8")
 
 
 def too_old():

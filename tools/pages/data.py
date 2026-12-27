@@ -12,8 +12,8 @@ def read_data(file):
     if not file.is_file():
         raise Problem(f"no {file.name} in {file.parent}: run new or compare first")
     try:
-        # A line break written as it is inside a text is part of it.
-        data = json.loads(file.read_text(encoding="utf-8"), strict=False)
+        # Some editors on Windows start the file with a mark (utf-8-sig). A line break written as it is inside a text is part of it.
+        data = json.loads(file.read_text(encoding="utf-8-sig"), strict=False)
     except UnicodeDecodeError as error:
         raise Problem(f"{file.name} is not UTF-8, from its byte {error.start} on: save it as UTF-8") from None
     except json.JSONDecodeError as error:

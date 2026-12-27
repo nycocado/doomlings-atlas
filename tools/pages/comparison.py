@@ -237,16 +237,16 @@ class _Looked:
 
 def _with_own_files(looked):
     """Numbers the variants that only the hash in the name of their files tells apart, or one would replace the
-    other."""
+    other, as two names that differ only in case do on Windows and macOS."""
     taken = set()
     found = []
     for it in looked:
         shot = it.shot
         for number in itertools.count(2):
-            if taken.isdisjoint(shot.files):
+            if taken.isdisjoint(map(str.lower, shot.files)):
                 break
             shot = replace(it.shot, variant=f"{it.shot.variant} ({number})".strip())
-        taken.update(shot.files)
+        taken.update(map(str.lower, shot.files))
         found.append(replace(it, shot=shot))
     return found
 
@@ -442,6 +442,6 @@ def _id(screen, seen, taken):
         number = number * 31 + ord(character)
     for more in itertools.count():
         id = f"{screen}-{(number * 31 + more) % 2**32 >> 16:04x}"
-        if id not in taken:
-            taken.add(id)
+        if id.lower() not in taken:
+            taken.add(id.lower())
             return id
