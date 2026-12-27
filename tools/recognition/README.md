@@ -2,7 +2,7 @@
 
 Step 1 of the card scanner plan (#300, #302): how well do off-the-shelf image models identify a card once it is straightened? It measures identification alone, without a corner detector, on the synthetic photos of [tools/synth](../synth/README.md).
 
-The later steps have sections of their own below. Only the two tests of step 3, the [Trained Corner Detector](#trained-corner-detector) and [Trained Recognition](#trained-recognition), train anything.
+The later steps have sections of their own below. Only the two tests of trained models, the [Trained Corner Detector](#trained-corner-detector) and [Trained Recognition](#trained-recognition), train anything.
 
 ## The Assets
 
@@ -207,7 +207,7 @@ Options: `--data`, `--out` (default `tools/recognition/out/photo-to-card`), `--d
 
 ## Trained Recognition
 
-The second test of step 3 (#339): both image models trained on our cards, against the untrained ones, also on sets they never saw. `trained_recognition.py` trains, measures and reports in one command.
+The second test of trained models (#339): both image models trained on our cards, against the untrained ones, also on sets they never saw. `trained_recognition.py` trains, measures and reports in one command.
 
 **Method** (`train_recognition.py`):
 
@@ -251,13 +251,14 @@ The answer always gives the three differences with their intervals: the gain, th
 ```sh
 export TORCH_HOME=~/.cache/atlas-recognition/torch HF_HOME=~/.cache/atlas-recognition/hf
 export EASYOCR_MODULE_PATH=~/.cache/atlas-recognition/easyocr
-systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
+systemd-run --user --scope -p MemoryMax=8G \
   ~/.cache/atlas-recognition/venv/bin/python tools/recognition/trained_recognition.py --extra <folder>
 ```
 
 First it opens every photo and card image, and stops with the names of the damaged ones. Then it reads the signals that don't depend on the image model, measures the untrained models, trains the 8 models and measures them. Everything goes to `--out` (default `~/.cache/atlas-recognition/training/cards`, never in the repo): `report.md`, `report.json`, the signals and similarities, and a folder per training with `best.pt`, `last.pt` and `log.jsonl`.
 
-- **After an interruption:** the same command. It skips what is finished, and a training cut off goes on from its last whole epoch and ends as it would have. It refuses other settings, photos, labelled corners or cards.
+- **Memory:** the limits of this command are the ones of the run in the results, which reached 5.8 GB and 1.4 GB of swap. The 6 GB without swap of the other scripts may not be enough.
+- **After an interruption:** the same command. It skips what is finished, and a training cut off goes on from its last whole epoch and ends as it would have. It refuses other settings, photos, labelled corners or cards. If the file of a training is damaged, it names it and says which folder to delete to start that training over.
 - **To train again from the same seed:** the same command, photos and `--seed` (default 339), with another `--out`. On the CPU the network comes out the same. On the GPU the script makes PyTorch stop at any operation it knows doesn't repeat.
 - **Time:** 103 minutes in all on an RTX 4060 Laptop, 82 of them for the 8 trainings.
 - **For a quick try:** `--photos 64 --epochs 2 --every 40`, with another `--out`.
@@ -275,7 +276,7 @@ ruff check . && ruff format --check .   # ruff format . applies the format
 
 ## Results
 
-These are identification numbers on synthetic photos, with perfect labelled corners except in [Corner Error and Corner Detection](#corner-error-and-corner-detection-1) and [From Photo to Card](#from-photo-to-card-1), not a claim about how well the scanner works: that is measured on real photos only ([ADR 0014](../../docs/adr/0014-synthetic-training-data-from-blender.md)). What they mean for the pipeline is for the recognition ADR of step 2 (#300) to conclude.
+These are identification numbers on synthetic photos, with perfect labelled corners except in [Corner Error and Corner Detection](#corner-error-and-corner-detection-1) and [From Photo to Card](#from-photo-to-card-1), not a claim about how well the scanner works: that is measured on real photos only ([ADR 0014](../../docs/adr/0014-synthetic-training-data-from-blender.md)). What they mean for the pipeline is for the recognition ADR (#300) to conclude.
 
 1,754 queries (1,008 A, 746 B), on the photos rendered for #342. The older numbers, on photos with the defects of #341, are in this file's history.
 
@@ -805,7 +806,7 @@ Large model:
 
 **The weights of the combined score.** Chosen again for the untrained models, they change no accuracy above. The trained ones keep the present weights, except the small model that saw every set: it gives the name no weight.
 
-**The trainings:** 1,725 photos taught and 192 decided when to stop, all of them from the 1,917 extra ones. The trainings without a group had 1,010 to 1,123 photos. Everything ran on 2026-12-27 on an RTX 4060 Laptop in 103 minutes, without an interruption, and peaked at 5.8 GB of memory, page cache included. The best epoch, of those that ran:
+**The trainings:** 1,725 photos taught and 192 decided when to stop, all of them from the 1,917 extra ones. The trainings without a group had 1,010 to 1,123 photos. Everything ran on 2026-12-27 on an RTX 4060 Laptop in 103 minutes, without an interruption. With a short trial before it, it peaked at 5.8 GB of memory, page cache included, and 1.4 GB of swap. The best epoch, of those that ran:
 
 | | every set | without group 1 | without group 2 | without group 3 |
 | --- | --- | --- | --- | --- |
@@ -843,4 +844,4 @@ Three one-off comparisons for the ADR, from the similarities and signals the run
 
 The small model that saw every set already gave the name no weight, so for it the last column can only be zero. Only the large model without the set gains more than chance explains from the other signals together. The name, the one signal that needs a text reader, adds at most 0.2 points, which may be chance in every row.
 
-**What does the small model without the set still get wrong,** with all signals? 9 photos, and 6 of them are cards that exist in nearly the same drawing: Swarm taken for another Swarm (3), and Spring (2) and Honor (1) of Nightflower Island and Mokoko Village taken for the other set's version. The other 3 are Ethereal taken for Collective, Migratory for Mitosis, and Tiny Shells for an Age. 5 are in scene A and 4 in scene B, none with flash.
+**What does the small model without the set still get wrong,** with all signals? 9 photos, and 6 of them are cards that exist in nearly the same drawing: a Swarm of Classic taken for another one (3), the Age Spring Nightflower Island of the Nightflower Island set taken for the Age Nightflower Island of Mokoko Village (2), which print different names, and Honor of Mokoko Village taken for Honor of the Nightflower Island set (1). The other 3 are Ethereal taken for Collective, Migratory for Mitosis, and Tiny Shells for Fall Nightflower Island. 5 are in scene A and 4 in scene B, none with flash.
