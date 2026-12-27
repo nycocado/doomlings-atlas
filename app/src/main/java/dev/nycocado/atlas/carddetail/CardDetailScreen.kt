@@ -87,7 +87,6 @@ import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.util.lerp
 import coil3.compose.AsyncImage
-import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.Age
 import dev.nycocado.atlas.card.CARD_RATIO
 import dev.nycocado.atlas.card.Card
@@ -110,9 +109,9 @@ import dev.nycocado.atlas.card.cardImage
 import dev.nycocado.atlas.card.face
 import dev.nycocado.atlas.cardpane.CardStatusBarIcons
 import dev.nycocado.atlas.cardpane.ListDetailLayout
+import dev.nycocado.atlas.ui.component.BackButton
 import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.NameText
-import dev.nycocado.atlas.ui.component.RoundButton
 import dev.nycocado.atlas.ui.component.UnofficialFooter
 import dev.nycocado.atlas.ui.component.androidBars
 import dev.nycocado.atlas.ui.component.pointsText
@@ -465,7 +464,7 @@ private fun Panel(
                     }
                 }.focusGroup(),
         ) {
-            RoundButton(R.drawable.ic_back, R.string.back, onBack)
+            BackButton(onBack)
         }
     }
 }
