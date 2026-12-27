@@ -6,12 +6,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -189,9 +187,9 @@ class PhoneBrowsingTest : AtlasBehaviorTest() {
     fun aTraitWithAFixedValueShowsItsPoints() {
         launchPastNotice()
 
-        card("Adorable").assertContentDescriptionEquals(
-            "Adorable, ${string(R.string.color_purple)}, ${context.resources.pointsText(4)}",
-        )
+        compose
+            .onNode(described("Adorable, ${string(R.string.color_purple)}, ${context.resources.pointsText(4)}"))
+            .assertIsDisplayed()
     }
 
     @Test
@@ -199,7 +197,7 @@ class PhoneBrowsingTest : AtlasBehaviorTest() {
         launchPastNotice()
         scrollListTo(cardNamed("Fortunate"))
 
-        card("Fortunate").assertContentDescriptionEquals("Fortunate, ${string(R.string.color_green)}")
+        compose.onNode(described("Fortunate, ${string(R.string.color_green)}")).assertIsDisplayed()
     }
 
     @Test
@@ -228,7 +226,7 @@ class PhoneBrowsingTest : AtlasBehaviorTest() {
         text(R.string.kind_catastrophes).performClick()
 
         // A catastrophe has no color or points: its description is just the name.
-        compose.onNode(hasContentDescription("AI Takeover")).performClick()
+        compose.onNode(described("AI Takeover")).performClick()
 
         detailOf("AI Takeover").assertIsDisplayed()
         assertAccessible()

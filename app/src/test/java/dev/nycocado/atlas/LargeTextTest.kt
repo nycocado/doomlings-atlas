@@ -82,7 +82,7 @@ class LargeTextTest : AtlasBehaviorTest() {
 
         val (first, second) =
             compose
-                .onAllNodes(hasClickAction() and hasContentDescription(",", substring = true))
+                .onAllNodes(hasClickAction() and described(",", substring = true))
                 .fetchSemanticsNodes()
                 .map { it.boundsInRoot }
         assertTrue("$second is not beside $first", second.left > first.center.x && second.top < first.center.y)

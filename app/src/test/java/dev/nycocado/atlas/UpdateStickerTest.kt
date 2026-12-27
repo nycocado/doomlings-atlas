@@ -5,17 +5,13 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.dp
@@ -306,6 +302,18 @@ class UpdateStickerTest : UpdateBehaviorTest() {
         compose.waitUntil(5_000) { spoken() == "The download failed. Try again." }
     }
 
+    @Test
+    fun aScreenThatOpensWhileTheUpdateSpeaksIsSaidBesideIt() {
+        launchWithBanner()
+        tapInstall()
+        progress(DownloadManager.STATUS_RUNNING, 10_000_000)
+        awaitText("Downloading… 10 of 47 MB")
+
+        button(R.string.about).performClick()
+
+        assertEquals(listOf(string(R.string.about), "Downloading…"), announcements())
+    }
+
     // The scoring screens say so at their bottom, in a live region of its own.
     @Test
     fun theGameThatIsNotSavedAndTheUpdateAreSaidApart() {
@@ -480,19 +488,10 @@ class UpdateStickerTest : UpdateBehaviorTest() {
     }
 
     // The app keeps a number and its unit on one line, and the dot on the line before, with spaces that don't break.
-    private fun said(text: String): SemanticsNodeInteraction = compose.onNodeWithText(text.withFirmSpaces())
+    private fun said(text: String): SemanticsNodeInteraction = shown(text.withFirmSpaces())
 
-    // What the live region over every screen says. It has no text: other live regions do.
-    private fun spoken(): String =
-        compose
-            .onNode(
-                SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite) and
-                    SemanticsMatcher.keyNotDefined(SemanticsProperties.Text),
-            ).fetchSemanticsNode()
-            .config
-            .getOrNull(SemanticsProperties.ContentDescription)
-            .orEmpty()
-            .joinToString()
+    // What TalkBack reads out about the update, after what it says as a screen opens.
+    private fun spoken(): String = announcements().last()
 
     override fun awaitText(text: String) = super.awaitText(text.withFirmSpaces())
 

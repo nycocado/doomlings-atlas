@@ -22,6 +22,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -59,6 +60,9 @@ internal fun rememberHeaderCollapse(
             withFrameNanos {}
             if (collapse.closedOverContentThatFits) collapse.expand()
         }
+    }
+    LaunchedEffect(collapse) {
+        snapshotFlow { collapse.hidesFocus }.filter { it }.collect { collapse.expand() }
     }
     return collapse
 }
@@ -171,6 +175,14 @@ internal class HeaderCollapse(
 
     // The header's title row. When it shares its box with something that stays, height gives its part of the box.
     fun Modifier.collapsingTitle(height: (Int) -> Int = { it }) = collapsing(height) { titleGives = it }
+
+    // Whether what a keyboard has just moved to is in the part that collapses.
+    internal var hidesFocus by mutableStateOf(false)
+        private set
+
+    // For the controls in the part that collapses, which take a keyboard's focus while out of sight too: the header opens for
+    // them.
+    fun Modifier.opensForFocus() = onFocusChanged { hidesFocus = it.hasFocus }
 
     fun Modifier.collapsingBand() = collapsing({ it }) { bandGives = it }
 

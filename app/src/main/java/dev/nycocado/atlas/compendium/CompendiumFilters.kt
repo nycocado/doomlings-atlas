@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,10 +35,12 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,11 +75,14 @@ import dev.nycocado.atlas.ui.component.minLabelSize
 import dev.nycocado.atlas.ui.component.scrollFade
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.FocusRing
+import dev.nycocado.atlas.ui.theme.FocusRingReach
 import dev.nycocado.atlas.ui.theme.MaxWidth
 import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.Stroke
+import dev.nycocado.atlas.ui.theme.focusInView
 import dev.nycocado.atlas.ui.theme.sticker
 import dev.nycocado.atlas.ui.theme.trait
 
@@ -181,9 +187,14 @@ private fun ColorDisc(
 ) {
     val theme = AtlasTheme.colors
     val name = stringResource(colorName(color))
+    // With no gap, as the next color starts right beside. Around a chosen one it clears the outline that has, even where it then
+    // touches a chosen neighbor's: its own would be cut in three places. MdRadius would cut the ends of the longest name,
+    // "Vermelho" on a narrow phone.
+    val pastTheOutline = rememberUpdatedState(if (selected) 2.dp else 0.dp)
+    val focusRing = FocusRing(16.dp, sides = 3.dp, top = 5.dp, bottom = 8.dp, more = pastTheOutline)
     Column(
         modifier
-            .selectable(selected, role = Role.Checkbox, onClick = onClick),
+            .selectable(selected, null, focusRing, role = Role.Checkbox, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -263,46 +274,61 @@ private fun KindSegments(
                 if (picked) row.animateScrollToItem(it, -start) else row.scrollToItem(it, -start)
             }
         }
-        LazyRow(
-            Modifier
-                .fillMaxWidth()
-                // A segment scrolled halfway out is cut along the track's rounded end.
-                .clip(CircleShape)
-                .scrollFade(row, Orientation.Horizontal)
-                .selectableGroup(),
-            state = row,
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-        ) {
-            items(kinds, key = { it }) { kind ->
-                val active = kind == selected
-                val textColor by animateColorAsState(
-                    if (active) theme.onPrimary else theme.onSurface,
-                    Motion.spec(),
-                    label = "segment text",
-                )
-                val fill by animateColorAsState(
-                    if (active) theme.primary else Color.Transparent,
-                    Motion.spec(),
-                    label = "segment fill",
-                )
-                Box(
-                    Modifier
-                        // Taller than the selected segment's 40dp, up to the minimum touch target.
-                        .heightIn(min = Sizes.touchTarget)
-                        // Drawn, so it follows the segment's height with large text.
-                        .drawBehind {
-                            val inset = Space.s1.toPx()
-                            val height = size.height - inset * 2
-                            drawRoundRect(fill, Offset(0f, inset), Size(size.width, height), CornerRadius(height / 2))
-                        }.selectable(active, role = Role.RadioButton) { onSelect(kind) }
-                        .padding(horizontal = Space.s4),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BasicText(
-                        stringResource(kind.label),
-                        style = AtlasTypography.labelLg.copy(color = textColor),
-                        maxLines = 1,
+        // The one that takes the focus stops clear of the fade.
+        val clear = FadeDepth - FocusRingReach
+        CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(clear, clear)) {
+            LazyRow(
+                Modifier
+                    .fillMaxWidth()
+                    // A segment scrolled halfway out is cut along the track's rounded end.
+                    .clip(CircleShape)
+                    .scrollFade(row, Orientation.Horizontal)
+                    .selectableGroup(),
+                state = row,
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            ) {
+                items(kinds, key = { it }) { kind ->
+                    val active = kind == selected
+                    val textColor by animateColorAsState(
+                        if (active) theme.onPrimary else theme.onSurface,
+                        Motion.spec(),
+                        label = "segment text",
                     )
+                    val fill by animateColorAsState(
+                        if (active) theme.primary else Color.Transparent,
+                        Motion.spec(),
+                        label = "segment fill",
+                    )
+                    Box(
+                        Modifier
+                            // Taller than the selected segment's 40dp, up to the minimum touch target.
+                            .heightIn(min = Sizes.touchTarget)
+                            // Drawn, so it follows the segment's height with large text.
+                            .drawBehind {
+                                val inset = Space.s1.toPx()
+                                val height = size.height - inset * 2
+                                drawRoundRect(
+                                    fill,
+                                    Offset(0f, inset),
+                                    Size(size.width, height),
+                                    CornerRadius(height / 2),
+                                )
+                            }.selectable(
+                                active,
+                                null,
+                                // On the edge of what is drawn.
+                                FocusRing(Dp.Infinity, sides = 0.dp, top = -Space.s1),
+                                role = Role.RadioButton,
+                            ) { onSelect(kind) }
+                            .padding(horizontal = Space.s4),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText(
+                            stringResource(kind.label),
+                            style = AtlasTypography.labelLg.copy(color = textColor),
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
@@ -327,6 +353,11 @@ internal fun FiltersPreview() = FiltersSample(CompendiumFilter())
 @PreviewLightDark
 @Composable
 internal fun FiltersGreenPreview() = FiltersSample(CompendiumFilter(colors = setOf(CardColor.Green)))
+
+@PreviewLightDark
+@Composable
+internal fun FiltersTwoColorsPreview() =
+    FiltersSample(CompendiumFilter(colors = setOf(CardColor.Blue, CardColor.Green)))
 
 @PreviewLightDark
 @Composable

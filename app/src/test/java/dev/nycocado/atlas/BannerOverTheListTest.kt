@@ -7,11 +7,9 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.performClick
@@ -325,10 +323,10 @@ class BannerOverTheListTest : UpdateBehaviorTest() {
     // Where each card in sight is, by its description: the name, then the colors and the points.
     private fun cardPlaces(): Map<String, Rect> =
         compose
-            .onAllNodes(hasClickAction() and hasContentDescription(", ", substring = true))
+            .onAllNodes(hasClickAction() and described(", ", substring = true))
             .fetchSemanticsNodes()
             // Compose keeps some that left the screen.
             .filterNot { it.boundsInRoot.isEmpty }
-            .associate { it.config[SemanticsProperties.ContentDescription].first() to it.boundsInRoot }
+            .associate { it.description to it.boundsInRoot }
             .also { assertTrue("No card in sight", it.isNotEmpty()) }
 }

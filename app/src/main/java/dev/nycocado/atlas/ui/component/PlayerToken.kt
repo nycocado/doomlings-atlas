@@ -263,7 +263,7 @@ fun PlayerToken(
                 if (onClick != null) {
                     Modifier.clickable(
                         interactions,
-                        FocusRing(theme.focusRing, CircleShape),
+                        FocusRing.AroundToken,
                         onClickLabel = onClickLabel,
                         onClick = onClick,
                     )
@@ -447,7 +447,7 @@ fun AddPlayerToken(
     Column(
         modifier
             .width(size + Space.s4)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(null, FocusRing.AroundToken, onClick = onClick) else Modifier)
             .clearAndSetSemantics {
                 contentDescription = description
                 role = Role.Button
@@ -499,7 +499,7 @@ fun GenePoolChoice(
     Box(
         modifier
             .width(TokenSize.match + Space.s4)
-            .then(if (owner == null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (owner == null) Modifier.clickable(null, FocusRing.AroundToken, onClick = onClick) else Modifier)
             .clearAndSetSemantics {
                 contentDescription = description
                 selected = chosen

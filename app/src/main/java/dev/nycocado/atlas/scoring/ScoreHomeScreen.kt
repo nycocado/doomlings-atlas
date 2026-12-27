@@ -2,6 +2,7 @@ package dev.nycocado.atlas.scoring
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,9 +48,10 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Constraints
@@ -72,14 +75,19 @@ import dev.nycocado.atlas.ui.component.TokenSize
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.component.roomForNames
 import dev.nycocado.atlas.ui.component.scrollFade
+import dev.nycocado.atlas.ui.component.scrollsWithTheKeyboard
 import dev.nycocado.atlas.ui.component.sharedNameSize
+import dev.nycocado.atlas.ui.component.tagged
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.CardSmRadius
+import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.MaxWidth
 import dev.nycocado.atlas.ui.theme.PlayerCard
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Space
+import dev.nycocado.atlas.ui.theme.focusInView
 import dev.nycocado.atlas.ui.theme.hardShadow
 import dev.nycocado.atlas.ui.theme.sticker
 import kotlin.math.roundToInt
@@ -181,28 +189,32 @@ fun ScoreHomeContent(
         Box {
             // No page while loading: an empty one would cut the place its scroll comes back to.
             if (!loading) {
-                Column(
-                    Modifier
-                        .fillMaxSize()
-                        .verticalScroll(scroll)
-                        // The invitation keeps its button down by the dock, and scrolls only when it doesn't fit.
-                        .then(
-                            with(collapse) {
-                                Modifier.page(if (summary == null) Alignment.Bottom else Alignment.Top)
-                            },
-                        ).wrapContentWidth()
-                        .widthIn(max = MaxWidth.compact)
-                        .fillMaxWidth()
-                        // The bottom gap and the dock's own make the compendium's.
-                        .padding(start = Space.s5, end = Space.s5, top = Space.s4, bottom = Space.s3),
-                ) {
-                    if (summary == null) {
-                        Invitation(scoredSetNames, onNewGame)
-                    } else {
-                        Summary(summary, onContinue) { if (inUse()) confirming = true }
+                // What takes the focus stops above the message.
+                val covered = with(LocalDensity.current) { messageRoom.toDp() }
+                CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(covered)) {
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .verticalScroll(scroll)
+                            // The invitation keeps its button down by the dock, and scrolls only when it doesn't fit.
+                            .then(
+                                with(collapse) {
+                                    Modifier.page(if (summary == null) Alignment.Bottom else Alignment.Top)
+                                },
+                            ).wrapContentWidth()
+                            .widthIn(max = MaxWidth.compact)
+                            .fillMaxWidth()
+                            // The bottom gap and the dock's own make the compendium's.
+                            .padding(start = Space.s5, end = Space.s5, top = Space.s4, bottom = Space.s3),
+                    ) {
+                        if (summary == null) {
+                            Invitation(scoredSetNames, onNewGame)
+                        } else {
+                            Summary(summary, onContinue) { if (inUse()) confirming = true }
+                        }
+                        // The page's end scrolls clear of the message while it shows.
+                        Spacer(Modifier.layout { _, _ -> layout(0, messageRoom) {} })
                     }
-                    // The page's end scrolls clear of the message while it shows.
-                    Spacer(Modifier.layout { _, _ -> layout(0, messageRoom) {} })
                 }
             }
             Box(Modifier.align(Alignment.BottomCenter).onSizeChanged { messageRoom = it.height }) {
@@ -396,11 +408,14 @@ private fun Minis(catastrophes: List<NamedCatastrophe?>) {
         catastrophes.forEachIndexed { slot, catastrophe ->
             val ends = slot == CATASTROPHES - 1
             val spoken =
-                spokenCatastrophe(slot, catastrophe?.name?.text ?: stringResource(R.string.catastrophe_missing))
+                spokenCatastrophe(
+                    slot,
+                    catastrophe?.name?.tagged() ?: AnnotatedString(stringResource(R.string.catastrophe_missing)),
+                )
             val mini =
                 Modifier
                     .rotate(MiniTilts[slot % MiniTilts.size])
-                    .semantics { contentDescription = spoken }
+                    .semantics { text = spoken }
             if (catastrophe == null) {
                 EmptyCardPlace(
                     MiniWidth,
@@ -501,6 +516,7 @@ internal fun ConfirmQuestion(
             stringResource(R.string.replace_game_question),
             Modifier
                 .weight(1f, fill = false)
+                .scrollsWithTheKeyboard(scroll, FocusRing.around(CardSmRadius))
                 .scrollFade(scroll, Orientation.Vertical)
                 .verticalScroll(scroll),
             style = AtlasTypography.bodyLg.copy(color = theme.onSurface),

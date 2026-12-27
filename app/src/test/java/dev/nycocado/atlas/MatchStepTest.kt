@@ -29,11 +29,9 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -110,7 +108,7 @@ class MatchStepTest : ScoreBehaviorTest() {
         button: String,
         acted: () -> Int,
     ) {
-        val node = compose.onNode(hasText(button) or hasContentDescription(button))
+        val node = compose.onNode(hasText(button) or described(button))
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
         // As two presses of Enter: a finger can't reach the button while the sheet moves.
@@ -317,13 +315,13 @@ class MatchStepTest : ScoreBehaviorTest() {
 
         val taken = context.getString(R.string.catastrophe_taken, "Grey Goo", string(R.string.ordinal_2))
         compose
-            .onNodeWithContentDescription(taken)
+            .onNode(described(taken))
             .performScrollTo()
             .assertIsEnabled()
             .performClick()
 
-        slot(1).assertContentDescriptionContains("Grey Goo")
-        slot(2).assertContentDescriptionContains("Ice Age")
+        slot(1).assertDescriptionContains("Grey Goo")
+        slot(2).assertDescriptionContains("Ice Age")
     }
 
     private val SemanticsNodeInteraction.tapLabel get() = fetchSemanticsNode().config[SemanticsActions.OnClick].label
@@ -339,7 +337,7 @@ class MatchStepTest : ScoreBehaviorTest() {
         fun openAtTheTakenCard(slot: Int): SemanticsNodeInteraction {
             openPicker(slot)
             compose.onNode(hasSetTextAction()).performTextInput("Grey Goo")
-            return compose.onNodeWithContentDescription(taken).assertIsDisplayed()
+            return compose.onNode(described(taken)).assertIsDisplayed()
         }
 
         val swapped = openAtTheTakenCard(1)
@@ -354,7 +352,7 @@ class MatchStepTest : ScoreBehaviorTest() {
         openPicker(3)
         compose.onNode(hasSetTextAction()).performTextInput("Grey Goo")
         val inTheFirst = context.getString(R.string.catastrophe_taken, "Grey Goo", string(R.string.ordinal_1))
-        assertEquals(string(R.string.move_catastrophe), compose.onNodeWithContentDescription(inTheFirst).tapLabel)
+        assertEquals(string(R.string.move_catastrophe), compose.onNode(described(inTheFirst)).tapLabel)
     }
 
     private fun chipAt(
@@ -456,9 +454,9 @@ class MatchStepTest : ScoreBehaviorTest() {
 
         fun nth(n: Int) = context.getString(R.string.catastrophe_slot, n)
         token("Ana").assertDescribedAs("Ana", string(R.string.gene_pool_blue))
-        slot(1).assertDescribedAs(nth(1), "Ice Age")
-        slot(2).assertDescribedAs(nth(2), missing)
-        slot(3).assertDescribedAs(nth(3), string(R.string.worlds_end), missing)
+        slot(1).assertTextEquals(listOf(nth(1), "Ice Age").joinToString(", "))
+        slot(2).assertTextEquals(listOf(nth(2), missing).joinToString(", "))
+        slot(3).assertTextEquals(listOf(nth(3), string(R.string.worlds_end), missing).joinToString(", "))
     }
 
     @Test

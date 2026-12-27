@@ -34,13 +34,17 @@ import dev.nycocado.atlas.card.NamedCard
 import dev.nycocado.atlas.card.printedName
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.PlayerCard
 import dev.nycocado.atlas.ui.theme.Space
 
 // Text tagged with its language: TalkBack reads it and Android hyphenates it in that language, not the interface's.
 internal fun tagged(
     text: String,
     language: CardLanguage,
-) = AnnotatedString(text, SpanStyle(localeList = LocaleList(language.code)))
+) = AnnotatedString(text, language.style)
+
+// For a part of a text.
+internal val CardLanguage.style get() = SpanStyle(localeList = LocaleList(code))
 
 internal fun CardName.tagged() = tagged(text, language)
 
@@ -51,6 +55,25 @@ fun Card.shownName(): CardName =
         is NamedCard -> printedName
         is GenePool -> CardName(stringResource(R.string.type_gene_pool), CardLanguage.English)
     }
+
+// What TalkBack calls a card. The Gene Pools of the list differ only by their art, so each has the name a player picks it by.
+@Composable
+internal fun Card.spokenName(): AnnotatedString =
+    when (this) {
+        is NamedCard -> printedName.tagged()
+        is GenePool -> PlayerCard.of(id)?.let { AnnotatedString(stringResource(it.label)) } ?: shownName().tagged()
+    }
+
+// A sentence that says a name, with the name as it is here, in its own language.
+internal fun AnnotatedString.within(sentence: String): AnnotatedString {
+    val at = sentence.indexOf(text)
+    if (at < 0) return AnnotatedString(sentence)
+    return buildAnnotatedString {
+        append(sentence, 0, at)
+        append(this@within)
+        append(sentence, at + text.length, sentence.length)
+    }
+}
 
 // A name with its words whole. Only one wider than the line breaks, with a hyphen. A word with a hyphen of its own breaks
 // there alone, and shrinks until its parts fit.

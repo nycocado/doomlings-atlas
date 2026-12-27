@@ -24,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.FocusRing
+import dev.nycocado.atlas.ui.theme.MdRadius
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Sizes
@@ -39,8 +41,13 @@ fun UnofficialFooter(
     BasicText(
         stringResource(R.string.unofficial_notice),
         modifier
-            .clickable(onClickLabel = stringResource(R.string.about), onClick = onClick)
-            .heightIn(min = Sizes.touchTarget)
+            .clickable(
+                null,
+                // As wide as the page, where its sentence takes two lines.
+                FocusRing.inside(MdRadius),
+                onClickLabel = stringResource(R.string.about),
+                onClick = onClick,
+            ).heightIn(min = Sizes.touchTarget)
             .wrapContentHeight()
             .padding(horizontal = Space.s4, vertical = Space.s2),
         style =
@@ -65,6 +72,7 @@ fun UnofficialSticker(
     Column(
         modifier
             .fillMaxWidth()
+            .then(scroll?.let { Modifier.scrollsWithTheKeyboard(it, FocusRing.around(MdRadius)) } ?: Modifier)
             .sticker(Radius.md, theme.surfaceSticker, theme.outline, shadow = Shadow.stickerLg)
             .then(scrolling)
             .padding(18.dp),
