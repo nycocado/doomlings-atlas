@@ -56,7 +56,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Constraints
@@ -369,7 +368,6 @@ private fun EffectText(
     val fits = { words: String, style: TextStyle ->
         measurer.widest(listOf(words), style) + with(density) { (style.fontSize * ARROW_EMS).toPx() } <= room
     }
-    var cutsAWord = false
     val theme = AtlasTheme.colors
     val tokens = parts.filterIsInstance<TextPart.Icon>().map { it.token }.distinct()
     val titles = tokens.associateWith { it.title(language) }
@@ -396,7 +394,6 @@ private fun EffectText(
                             val name = words.substring(range)
                             val onOneLine = name.replace(' ', '\u00A0')
                             append(if (fits(onOneLine, part.style)) onOneLine else name)
-                            cutsAWord = cutsAWord || name.split(' ').any { !fits(it, part.style) }
                             // A word joiner keeps the arrow beside the name: an invisible format character, with
                             // nothing for TalkBack to say. It must be text of its own, as a line can still break
                             // before an inline content whose alternate text is the joiner.
@@ -473,11 +470,7 @@ private fun EffectText(
                     }.forEach { drawFocused(it, layout, theme.surfaceSticker) }
             }
         },
-        style =
-            AtlasTypography.bodyLg.copy(
-                color = theme.onSurface,
-                hyphens = if (cutsAWord) Hyphens.Auto else Hyphens.Unspecified,
-            ),
+        style = AtlasTypography.bodyLg.copy(color = theme.onSurface),
         onTextLayout = { layout ->
             laidOut = layout
             gradients.forEach { (span, brush) ->

@@ -11,7 +11,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
 
-// At Android's largest text a sentence of the interface ends in a word alone only where the one before doesn't fit beside it.
+// In large text a sentence of the interface ends in a word alone only where the one before doesn't fit beside it.
 // A button's label isn't here, as TalkBack gets it from the button: the images of ScoreHomeSummaryWhole and GameMatchWhole show it.
 @HiltAndroidTest
 class LastWordsTest : ScoreBehaviorTest() {
@@ -19,13 +19,13 @@ class LastWordsTest : ScoreBehaviorTest() {
 
     private fun everywhere(walk: ActivityScenario<MainActivity>.(look: () -> Unit) -> Unit) {
         listOf("en", "pt", "es").forEach { language ->
-            listOf(320, 360, 411).forEach { width ->
+            listOf(320 to 2f, 360 to 2f, 411 to 2f, 320 to 1.3f).forEach { (width, font) ->
                 // As tall as the longest page.
                 RuntimeEnvironment.setQualifiers("+$language-w${width}dp-h2400dp-xhdpi")
-                RuntimeEnvironment.setFontScale(2f)
+                RuntimeEnvironment.setFontScale(font)
                 gameFile.delete()
                 val scenario = launchPastNotice()
-                scenario.walk { alone += textsEndingInAWordAlone().map { "$language $width: $it" } }
+                scenario.walk { alone += textsEndingInAWordAlone().map { "$language $width at $font: $it" } }
                 scenario.close()
                 process.restart()
             }

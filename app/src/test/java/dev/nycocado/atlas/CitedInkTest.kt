@@ -16,7 +16,6 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -110,13 +109,14 @@ class CitedInkTest : AtlasBehaviorTest() {
         }
     }
 
-    // On a phone 320dp wide with the largest text, where Denial cites The Four Horsemen and few names of two words fit on a line.
+    // On a phone 320dp wide with the largest text, where Denial cites The Four Horsemen.
     @Test
     fun aCitedNameLongerThanTheLineBreaksBetweenItsWords() {
         val names =
             library.cards!!
                 .filterIsInstance<NamedCard>()
-                .map { it.name }
+                .flatMap { card -> card.effects.flatMap { library.citations(card, it.text) } }
+                .map { it.card.name }
                 .distinct()
         var name by mutableStateOf("The Four Horsemen")
         launchPastNotice().onActivity {
@@ -152,9 +152,7 @@ class CitedInkTest : AtlasBehaviorTest() {
                 val text = layout.layoutInput.text
                 (1 until layout.lineCount).any { line ->
                     val start = layout.getLineStart(line)
-                    // Android draws a hyphen where its own hyphenation breaks a word.
-                    text[start - 1].isLetter() && text[start].isLetter() &&
-                        layout.layoutInput.style.hyphens != Hyphens.Auto
+                    text[start - 1].isLetter() && text[start].isLetter()
                 }
             }
         assertEquals(emptyList<String>(), cut)

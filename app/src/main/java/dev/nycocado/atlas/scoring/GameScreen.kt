@@ -589,7 +589,8 @@ private fun SlotFace(catastrophe: NamedCatastrophe?) {
                 val style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant)
                 BasicText(
                     text,
-                    style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant).evenInLargeText(),
+                    // An effect is cut, and shows more with its lines full.
+                    style = if (catastrophe == null) style.evenInLargeText() else style,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )

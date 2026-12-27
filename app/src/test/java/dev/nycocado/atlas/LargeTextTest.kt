@@ -4,7 +4,9 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -91,19 +93,24 @@ class LargeTextTest : AtlasBehaviorTest() {
     @Test
     fun aNameThatBreaksAtItsHyphenIsReadAsItIs() {
         val name = "Hyper-Intelligence"
+        var width by mutableStateOf(200.dp)
         launchPastNotice().onActivity {
             it.setContent {
                 AtlasTheme {
-                    NameText(tagged(name, CardLanguage.English), AtlasTypography.headline, Modifier.width(200.dp))
+                    NameText(tagged(name, CardLanguage.English), AtlasTypography.headline, Modifier.width(width))
                 }
             }
         }
 
-        val layouts = mutableListOf<TextLayoutResult>()
-        val read = compose.onNodeWithText(name)
-        read.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-        assertEquals(2, layouts.single().lineCount)
-        assertEquals(LocaleList("en"), read.language())
+        // Of the narrower one, "Intelligence" is wider than the line, and breaks too.
+        mapOf(200.dp to 2, 120.dp to 3).forEach { (room, lines) ->
+            width = room
+            val layouts = mutableListOf<TextLayoutResult>()
+            val read = compose.onNodeWithText(name)
+            read.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertEquals("at $room", lines, layouts.single().lineCount)
+            assertEquals(LocaleList("en"), read.language())
+        }
     }
 
     @Test
