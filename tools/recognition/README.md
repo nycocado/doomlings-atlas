@@ -2,11 +2,7 @@
 
 Step 1 of the card scanner plan (#300, #302): how well do off-the-shelf image models identify a card once it is straightened? It measures identification alone, without a corner detector, on the synthetic photos of [tools/synth](../synth/README.md).
 
-The later steps have sections of their own below. Only the [Trained Corner Detector](#trained-corner-detector) is trained.
-
-### Trained Recognition
-
-Not measured yet: the models of #339 aren't trained.
+The later steps have sections of their own below. Only the two tests of step 3, the [Trained Corner Detector](#trained-corner-detector) and [Trained Recognition](#trained-recognition), train anything.
 
 ## The Assets
 
@@ -263,6 +259,7 @@ First it opens every photo and card image, and stops with the names of the damag
 
 - **After an interruption:** the same command. It skips what is finished, and a training cut off goes on from its last whole epoch and ends as it would have. It refuses other settings, photos, labelled corners or cards.
 - **To train again from the same seed:** the same command, photos and `--seed` (default 339), with another `--out`. On the CPU the network comes out the same. On the GPU the script makes PyTorch stop at any operation it knows doesn't repeat.
+- **Time:** 103 minutes in all on an RTX 4060 Laptop, 82 of them for the 8 trainings.
 - **For a quick try:** `--photos 64 --epochs 2 --every 40`, with another `--out`.
 
 ## Lint and Tests
@@ -749,4 +746,101 @@ Limits:
 
 ### Trained Recognition
 
-Not measured yet: the models of #339 aren't trained.
+The check half, 877 photos that no training saw, with labelled corners. The small model is DINOv2 small (step 1's setup) and the large one DINOv2 base (the best setup of #305).
+
+**Yes, for both models: training beats the untrained model, and on sets it never saw the trained model stays level.** Top-1 with all signals:
+
+| | untrained | trained with the photo's set | trained without it |
+| --- | --- | --- | --- |
+| Small model | 94.6% (47 wrong) | 99.4% (5 wrong) | 99.0% (9 wrong) |
+| Large model | 96.4% (32 wrong) | 99.2% (7 wrong) | 98.9% (10 wrong) |
+
+So a new set would get 4.3 points more than today with the small model and 2.5 with the large one, without training again. The limits below say how far this goes.
+
+In the tables, each cell is top-1 / top-5. The differences are in top-1, in points, with their 95% interval. The last column is the comparison [on as many photos](#trained-recognition), without Kidney and Swarm: 855 photos.
+
+**All signals.** Small model:
+
+| | n | untrained | trained with the set | without it | with the set minus untrained | with the set minus without it | without it minus untrained | on as many photos, minus without it |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| overall | 877 | 94.6% / 98.1% | 99.4% / 100.0% | 99.0% / 99.8% | +4.8 [+3.3, +6.4] | +0.5 [-0.2, +1.1] | +4.3 [+3.0, +5.8] | +0.2 [-0.2, +0.7] |
+| scene A | 504 | 94.8% / 97.6% | 99.2% / 100.0% | 99.0% / 99.8% | +4.4 [+2.4, +6.3] | +0.2 [-0.6, +1.0] | +4.2 [+2.4, +6.2] | +0.2 [0.0, +0.6] |
+| scene B | 373 | 94.4% / 98.7% | 99.7% / 100.0% | 98.9% / 99.7% | +5.4 [+3.2, +7.8] | +0.8 [-0.3, +1.9] | +4.6 [+2.4, +6.7] | +0.3 [-0.6, +1.1] |
+| group 1 | 282 | 92.6% / 96.8% | 99.3% / 100.0% | 98.6% / 99.6% | +6.7 [+3.5, +9.9] | +0.7 [-0.7, +2.1] | +6.0 [+3.2, +9.2] | +0.4 [0.0, +1.1] |
+| group 2 | 330 | 95.5% / 99.4% | 99.4% / 100.0% | 99.1% / 100.0% | +3.9 [+1.8, +6.4] | +0.3 [-0.9, +1.5] | +3.6 [+1.8, +5.8] | 0.0 [-0.9, +0.9] |
+| group 3 | 265 | 95.8% / 97.7% | 99.6% / 100.0% | 99.2% / 99.6% | +3.8 [+1.5, +6.0] | +0.4 [0.0, +1.1] | +3.4 [+1.5, +5.7] | +0.4 [0.0, +1.1] |
+
+Large model:
+
+| | n | untrained | trained with the set | without it | with the set minus untrained | with the set minus without it | without it minus untrained | on as many photos, minus without it |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| overall | 877 | 96.4% / 99.1% | 99.2% / 99.9% | 98.9% / 99.9% | +2.9 [+1.7, +4.0] | +0.3 [-0.1, +0.8] | +2.5 [+1.4, +3.6] | -0.1 [-0.6, +0.2] |
+| scene A | 504 | 96.6% / 98.8% | 99.4% / 99.8% | 99.0% / 99.8% | +2.8 [+1.4, +4.4] | +0.4 [-0.4, +1.2] | +2.4 [+1.0, +4.0] | -0.2 [-1.0, +0.4] |
+| scene B | 373 | 96.0% / 99.5% | 98.9% / 100.0% | 98.7% / 100.0% | +2.9 [+1.1, +4.8] | +0.3 [0.0, +0.8] | +2.7 [+1.1, +4.6] | 0.0 [0.0, 0.0] |
+| group 1 | 282 | 95.0% / 98.6% | 99.3% / 100.0% | 98.2% / 100.0% | +4.3 [+2.1, +6.7] | +1.1 [0.0, +2.5] | +3.2 [+1.1, +5.7] | +0.4 [0.0, +1.1] |
+| group 2 | 330 | 97.3% / 99.7% | 98.8% / 100.0% | 98.8% / 100.0% | +1.5 [-0.3, +3.3] | 0.0 [-0.9, +0.9] | +1.5 [-0.3, +3.3] | -0.6 [-1.5, 0.0] |
+| group 3 | 265 | 96.6% / 98.9% | 99.6% / 99.6% | 99.6% / 99.6% | +3.0 [+1.1, +5.3] | 0.0 [0.0, 0.0] | +3.0 [+1.1, +5.3] | 0.0 [0.0, 0.0] |
+
+**Image alone.** Small model:
+
+| | n | untrained | trained with the set | without it | with the set minus untrained | with the set minus without it | without it minus untrained | on as many photos, minus without it |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| overall | 877 | 65.3% / 80.3% | 99.3% / 99.8% | 98.6% / 99.7% | +34.0 [+30.9, +37.2] | +0.7 [-0.1, +1.5] | +33.3 [+30.2, +36.5] | +0.4 [-0.2, +0.9] |
+| scene A | 504 | 60.3% / 76.2% | 99.2% / 99.8% | 98.8% / 99.6% | +38.9 [+34.5, +43.3] | +0.4 [-0.4, +1.2] | +38.5 [+34.3, +42.9] | 0.0 [0.0, 0.0] |
+| scene B | 373 | 72.1% / 85.8% | 99.5% / 99.7% | 98.4% / 99.7% | +27.3 [+22.8, +31.9] | +1.1 [-0.3, +2.7] | +26.3 [+21.7, +30.8] | +0.8 [-0.6, +2.2] |
+| group 1 | 282 | 56.7% / 73.4% | 98.9% / 99.6% | 97.9% / 99.3% | +42.2 [+36.2, +47.9] | +1.1 [-0.7, +2.8] | +41.1 [+35.1, +47.2] | +0.4 [-0.7, +1.5] |
+| group 2 | 330 | 67.9% / 81.8% | 99.4% / 100.0% | 99.1% / 100.0% | +31.5 [+26.4, +36.7] | +0.3 [-0.6, +1.2] | +31.2 [+26.1, +36.4] | 0.0 [-0.9, +0.9] |
+| group 3 | 265 | 71.3% / 85.7% | 99.6% / 99.6% | 98.9% / 99.6% | +28.3 [+23.0, +33.6] | +0.8 [0.0, +1.9] | +27.5 [+22.3, +32.8] | +0.8 [0.0, +1.9] |
+
+Large model:
+
+| | n | untrained | trained with the set | without it | with the set minus untrained | with the set minus without it | without it minus untrained | on as many photos, minus without it |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| overall | 877 | 84.8% / 92.9% | 98.9% / 99.8% | 98.1% / 99.8% | +14.0 [+11.6, +16.4] | +0.8 [0.0, +1.6] | +13.2 [+10.9, +15.6] | +0.6 [0.0, +1.2] |
+| scene A | 504 | 82.5% / 92.1% | 98.8% / 99.8% | 98.6% / 99.8% | +16.3 [+13.1, +19.6] | +0.2 [-0.8, +1.2] | +16.1 [+12.9, +19.4] | +0.2 [-0.4, +0.8] |
+| scene B | 373 | 87.9% / 94.1% | 98.9% / 99.7% | 97.3% / 99.7% | +11.0 [+7.8, +14.2] | +1.6 [+0.5, +2.9] | +9.4 [+6.4, +12.6] | +1.1 [+0.3, +2.2] |
+| group 1 | 282 | 80.5% / 90.4% | 98.6% / 99.6% | 96.8% / 100.0% | +18.1 [+13.5, +22.7] | +1.8 [0.0, +3.5] | +16.3 [+12.1, +20.9] | +1.5 [+0.4, +3.0] |
+| group 2 | 330 | 88.5% / 96.1% | 98.5% / 100.0% | 98.2% / 100.0% | +10.0 [+6.7, +13.6] | +0.3 [-0.9, +1.5] | +9.7 [+6.4, +13.3] | 0.0 [-0.9, +0.9] |
+| group 3 | 265 | 84.9% / 91.7% | 99.6% / 99.6% | 99.2% / 99.2% | +14.7 [+10.6, +19.2] | +0.4 [0.0, +1.1] | +14.3 [+10.2, +18.5] | +0.4 [0.0, +1.1] |
+
+**The weights of the combined score.** Chosen again for the untrained models, they change no accuracy above. The trained ones keep the present weights, except the small model that saw every set: it gives the name no weight.
+
+**The trainings:** 1,725 photos taught and 192 decided when to stop, all of them from the 1,917 extra ones. The trainings without a group had 1,010 to 1,123 photos. Everything ran on 2026-12-27 on an RTX 4060 Laptop in 103 minutes, without an interruption, and peaked at 5.8 GB of memory, page cache included. The best epoch, of those that ran:
+
+| | every set | without group 1 | without group 2 | without group 3 |
+| --- | --- | --- | --- | --- |
+| Small model | 23 of 29 | 19 of 25 | 26 of 30 | 29 of 30 |
+| Large model | 30 of 30 | 13 of 19 | 28 of 30 | 19 of 25 |
+
+Limits:
+
+- **The photos and the card images come from the same files.** The card in a synthetic photo is the very image it is compared with, and the photos that teach come from the same scenes and simulated camera as the ones that measure. The model may have learned to undo our camera. The sets left out don't show that, because their photos come from the same camera. A printed card differs from its file in ways nothing here measures ([ADR 0014](../../docs/adr/0014-synthetic-training-data-from-blender.md)).
+- **What counts as level is still for the maintainer to settle.** The yes uses a margin of 2 points. The interval of the fall ends at 1.1 points with the small model and 0.8 with the large one, so any margin from 1.2 points up gives the same yes for both. With 1 point, only the large one would get it.
+- **By group, the photos tell less.** In group 1, with all signals, the interval of the fall ends at 2.1 points with the small model and 2.5 with the large one. In group 2 the gain of the large model may be chance.
+- **With the image alone, the large model does fall in scene B:** 1.6 points [0.5, 2.9], and still 1.1 [0.3, 2.2] on as many photos. On as many photos it also falls in group 1, by 1.5 points [0.4, 3.0]. These are 4 to 6 photos each, among many splits. No other split has an interval of the fall all above zero, and none has with all signals.
+- **Near the ceiling, small differences mean little.** The trained models get 5 to 10 of the 877 photos wrong. Two trainings had their best epoch at 29 or 30 of 30, so more epochs might still help.
+- **One seed per training.** The intervals cover the draw of the photos, not how much another training would change.
+
+#### Checks Outside the Script
+
+Three one-off comparisons for the ADR, from the similarities and signals the run saved, on the same photos and with the same kind of interval. The script doesn't include them.
+
+**Small or large?** No clear difference between the trained models. Top-1, in points, small minus large:
+
+| | trained with the set | trained without it |
+| --- | --- | --- |
+| all signals | +0.2 [-0.3, +0.8] | +0.1 [-0.6, +0.8] |
+| image alone | +0.5 [0.0, +1.0] | +0.6 [-0.3, +1.5] |
+
+**Are the name, the points and the color still worth reading?** They add little to a trained model. "Without the name" is image, points and color, with the weights of the last two chosen again on the tuning half, by the script's rule: they stay at 0.2 and 0.1. Top-1:
+
+| | image alone | without the name | all signals | all signals minus image alone, points | all signals minus without the name, points |
+| --- | --- | --- | --- | --- | --- |
+| Small, with the set | 99.3% | 99.4% | 99.4% | +0.1 [0.0, +0.3] | 0.0 [0.0, 0.0] |
+| Small, without it | 98.6% | 98.9% | 99.0% | +0.3 [-0.1, +0.8] | +0.1 [-0.2, +0.5] |
+| Large, with the set | 98.9% | 99.0% | 99.2% | +0.3 [-0.1, +0.8] | +0.2 [-0.2, +0.7] |
+| Large, without it | 98.1% | 98.6% | 98.9% | +0.8 [+0.2, +1.4] | +0.2 [-0.2, +0.7] |
+
+The small model that saw every set already gave the name no weight, so for it the last column can only be zero. Only the large model without the set gains more than chance explains from the other signals together. The name, the one signal that needs a text reader, adds at most 0.2 points, which may be chance in every row.
+
+**What does the small model without the set still get wrong,** with all signals? 9 photos, and 6 of them are cards that exist in nearly the same drawing: Swarm taken for another Swarm (3), and Spring (2) and Honor (1) of Nightflower Island and Mokoko Village taken for the other set's version. The other 3 are Ethereal taken for Collective, Migratory for Mitosis, and Tiny Shells for an Age. 5 are in scene A and 4 in scene B, none with flash.
