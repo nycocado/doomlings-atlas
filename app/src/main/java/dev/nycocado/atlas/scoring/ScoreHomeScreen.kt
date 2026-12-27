@@ -230,7 +230,11 @@ fun ScoreHomeContent(
                 }
             }
             Box(Modifier.align(Alignment.BottomCenter).onSizeChanged { messageRoom = it.height }) {
-                message(confirming, short, if (rail) Modifier.padding(bottom = Space.s4) else Modifier)
+                message(
+                    confirming,
+                    short,
+                    Modifier.padding(bottom = if (rail) Space.s4 else 0.dp).acrossThePage(short),
+                )
             }
         }
     }

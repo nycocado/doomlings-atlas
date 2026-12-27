@@ -114,47 +114,57 @@ internal fun GameNotSaved(
 internal fun MessageSticker(
     text: String,
     onClose: () -> Unit,
-    // In a window that leaves little height, where it covers less of the screen by being wider.
+    // In a window that leaves little height, where it covers less of the screen.
     short: Boolean,
+    // It fills the width this leaves it: acrossThePage or inItsColumn.
     modifier: Modifier = Modifier,
 ) {
     val theme = AtlasTheme.colors
     val interactions = remember { MutableInteractionSource() }
-    Box(modifier.fillMaxWidth().padding(horizontal = Space.s5), Alignment.Center) {
-        Row(
-            Modifier
-                .widthIn(max = if (short) MaxWidth.content else MaxWidth.compact)
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .sticker(Radius.md, theme.primary, theme.outline, shadow = Shadow.sticker)
-                .clickable(
-                    interactions,
-                    FocusRing.around(MdRadius),
-                    onClickLabel = stringResource(R.string.close_message),
-                    onClick = onClose,
-                )
-                // TalkBack reads it as it comes in.
-                .semantics { liveRegion = LiveRegionMode.Polite }
-                .padding(horizontal = 18.dp, vertical = if (short) Space.s2 else 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.s3),
-        ) {
-            Image(
-                painterResource(R.drawable.ic_info_circle),
-                null,
-                Modifier.size(Sizes.icon),
-                colorFilter = ColorFilter.tint(theme.onPrimary),
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .sticker(Radius.md, theme.primary, theme.outline, shadow = Shadow.sticker)
+            .clickable(
+                interactions,
+                FocusRing.around(MdRadius),
+                onClickLabel = stringResource(R.string.close_message),
+                onClick = onClose,
             )
-            BasicText(text, style = AtlasTypography.labelLg.copy(color = theme.onPrimary).evenInLargeText())
-        }
+            // TalkBack reads it as it comes in.
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .padding(horizontal = 18.dp, vertical = if (short) Space.s2 else 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.s3),
+    ) {
+        Image(
+            painterResource(R.drawable.ic_info_circle),
+            null,
+            Modifier.size(Sizes.icon),
+            colorFilter = ColorFilter.tint(theme.onPrimary),
+        )
+        BasicText(text, style = AtlasTypography.labelLg.copy(color = theme.onPrimary).evenInLargeText())
     }
 }
+
+// The message in the middle of the page: wider in a short window, to cover less of its height.
+internal fun Modifier.acrossThePage(short: Boolean) =
+    padding(horizontal = Space.s5).widthIn(max = if (short) MaxWidth.content else MaxWidth.compact)
+
+// The message as wide as the column it is over, with room for its shadow, which its fade would cut off.
+internal fun Modifier.inItsColumn() = padding(end = Shadow.sticker)
 
 @PreviewLightDark
 @Composable
 internal fun MessageStickerPreview() =
     AtlasTheme {
         Box(Modifier.background(AtlasTheme.colors.surface).padding(vertical = Space.s4)) {
-            MessageSticker(stringResource(R.string.game_not_saved), {}, short = false)
+            MessageSticker(
+                stringResource(R.string.game_not_saved),
+                {},
+                short = false,
+                Modifier.acrossThePage(short = false),
+            )
         }
     }

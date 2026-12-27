@@ -126,7 +126,7 @@ class RecreationTest : AtlasBehaviorTest() {
     }
 
     @Test
-    @Config(qualifiers = "w891dp-h411dp-land-xxhdpi")
+    @Config(qualifiers = "w800dp-h360dp-land-xxhdpi")
     fun processDeathKeepsTheScoreTabsHeaderClosed() {
         val scenario = launchPastNotice()
         button(R.string.dock_score).performClick()

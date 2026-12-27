@@ -6,7 +6,9 @@ import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -139,19 +141,28 @@ internal fun focusInView(
     val density = LocalDensity.current
     return remember(density, below, above) {
         with(density) {
-            IntoViewWith((above + FocusRingReach).roundToPx(), (below + FocusRingReach).roundToPx())
+            val after = (below + FocusRingReach).roundToPx()
+            IntoViewWith((above + FocusRingReach).roundToPx()) { after }
         }
     }
+}
+
+// Where what covers the end, in pixels, depends on what takes the focus: read as the page scrolls to it.
+@Composable
+internal fun focusInView(below: () -> Int): BringIntoViewSpec {
+    val ring = with(LocalDensity.current) { FocusRingReach.roundToPx() }
+    val covered by rememberUpdatedState(below)
+    return remember(ring) { IntoViewWith(ring) { covered() + ring } }
 }
 
 // With this much more in sight on each side, in pixels.
 private class IntoViewWith(
     private val before: Int,
-    private val after: Int,
+    private val after: () -> Int,
 ) : BringIntoViewSpec {
     override fun calculateScrollDistance(
         offset: Float,
         size: Float,
         containerSize: Float,
-    ) = super.calculateScrollDistance(offset - before, size + before + after, containerSize)
+    ) = super.calculateScrollDistance(offset - before, size + before + after(), containerSize)
 }

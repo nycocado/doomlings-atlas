@@ -249,7 +249,10 @@ class WideScoreHeaderTest : ScoreBehaviorTest() {
         assertEquals(name.left, score.left)
         assertNear(name.middle, score.middle)
         // Nothing but the title: the logo beside it is only for the eyes.
-        assertEquals(1, compose.onAllNodes(isHeading() and !hasText(string(R.string.score_empty_title))).fetchSemanticsNodes().size)
+        assertEquals(
+            1,
+            compose.onAllNodes(isHeading() and !hasText(string(R.string.score_empty_title))).fetchSemanticsNodes().size,
+        )
         compose.onNode(described(string(R.string.app_name))).assertDoesNotExist()
         startOver()
     }

@@ -20,10 +20,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -40,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +53,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -63,6 +67,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -257,11 +264,15 @@ fun GameContent(
                                 scroll,
                                 collapse,
                                 below,
+                                wide,
                                 short,
                                 buttonRoom,
                                 titleRoom,
                                 // Over the button, lifted from it too.
-                                { if (messageRoom > 0 && !short) messageRoom + Space.s2.roundToPx() else messageRoom },
+                                {
+                                    val lift = if (messageRoom > 0 && !short && !wide) Space.s2.roundToPx() else 0
+                                    messageRoom + lift
+                                },
                                 { if (stays() && opensMore()) editing = it },
                             ) {
                                 if (stays() && opensMore()) onStep(GameStep.Piles)
@@ -273,15 +284,18 @@ fun GameContent(
                         }
                     }
                 }
-                val overButton = step == GameStep.Match && !short
+                // Its columns leave the button clear of it, at the foot of the first.
+                val inColumn = step == GameStep.Match && wide
+                val overButton = step == GameStep.Match && !short && !wide
+                val overPlayers = step == GameStep.Match && !short
                 // Large text on a small phone leaves the message no room but over the title: the header gives it its own,
                 // and has it back when the message leaves, also with the phone turned.
-                LaunchedEffect(overButton) {
+                LaunchedEffect(overPlayers, overButton) {
                     snapshotFlow { messageRoom > 0 }.collect { shows ->
-                        val left = scroll.viewportSize - buttonRoom.intValue - messageRoom
+                        val left = scroll.viewportSize - messageRoom - if (overButton) buttonRoom.intValue else 0
                         if (!shows) {
                             collapse.takesRoomBack()
-                        } else if (overButton && left < titleRoom.intValue) {
+                        } else if (overPlayers && left < titleRoom.intValue) {
                             collapse.givesRoom()
                         }
                     }
@@ -293,16 +307,15 @@ fun GameContent(
                         .offset {
                             val lift = if (overButton) buttonRoom.intValue + Space.s2.roundToPx() else 0
                             IntOffset(0, -lift)
-                        }.onSizeChanged { messageRoom = it.height },
+                        }.then(if (inColumn) Modifier.overFirstColumn(MatchColumns) else Modifier)
+                        .onSizeChanged { messageRoom = it.height },
                 ) {
                     message(
                         sheetShows,
                         short,
-                        if (overButton) {
-                            Modifier
-                        } else {
-                            Modifier.padding(bottom = below + Space.s4)
-                        },
+                        Modifier
+                            .padding(bottom = if (overButton) 0.dp else below + Space.s4)
+                            .then(if (inColumn) Modifier.inItsColumn() else Modifier.acrossThePage(short)),
                     )
                 }
             }
@@ -355,6 +368,12 @@ private fun ComingSoon(step: GameStep) =
         )
     }
 
+// Half of the page each.
+private val MatchColumns = ColumnWidths { room -> room / 2 to room / 2 }
+
+// Around the button over the list's end, for the list to fade out behind its shadow too.
+private val ButtonSides = Space.s2
+
 @Composable
 private fun Match(
     match: MatchState,
@@ -364,6 +383,7 @@ private fun Match(
     collapse: HeaderCollapse,
     // As the frame's.
     below: Dp,
+    wide: Boolean,
     short: Boolean,
     // The height of the button over the list's end, written here: 0 in a short window, where it is the end of the list.
     buttonRoom: MutableIntState,
@@ -382,42 +402,143 @@ private fun Match(
             Modifier.widthIn(max = MaxWidth.content - Space.s5 * 2),
         )
     }
+    val sides = if (wide) ButtonSides else Space.s5
+    // Where the second of two columns ends on the page, with the button's place.
+    val columnEnd = remember { mutableIntStateOf(0) }
     // Handwritten, as a Box measures its list before the button on top of it: the button goes first, so the list has its
     // room from the first frame. Without it the list would seem to fit, and its place would be cut short.
     Layout(
         {
-            MatchList(
-                match,
-                onPickCatastrophe,
-                editing,
-                scroll,
-                collapse,
-                titleRoom,
-                { if (short) maxOf(below.roundToPx(), messageRoom()) else buttonRoom.intValue + messageRoom() },
-                onEditing,
-                end = { if (short) Box(Modifier.padding(top = Space.s5)) { button() } },
-            )
+            if (wide) {
+                WideMatch(
+                    match,
+                    onPickCatastrophe,
+                    editing,
+                    scroll,
+                    collapse,
+                    { (below + Space.s4).roundToPx() },
+                    buttonRoom,
+                    titleRoom,
+                    columnEnd,
+                    messageRoom,
+                    onEditing,
+                    end = button.takeIf { short },
+                )
+            } else {
+                MatchList(
+                    match,
+                    onPickCatastrophe,
+                    editing,
+                    scroll,
+                    collapse,
+                    titleRoom,
+                    { if (short) maxOf(below.roundToPx(), messageRoom()) else buttonRoom.intValue + messageRoom() },
+                    onEditing,
+                    end = { if (short) Box(Modifier.padding(top = Space.s5)) { button() } },
+                )
+            }
             // Sticky at the bottom, the list fading out behind it.
             Box(
                 if (short) {
                     Modifier
                 } else {
-                    Modifier
-                        .fillMaxWidth()
+                    // After both columns, though it is beside the first.
+                    (
+                        if (wide) {
+                            Modifier.semantics {
+                                traversalIndex = 1f
+                                isTraversalGroup = true
+                            }
+                        } else {
+                            Modifier
+                        }
+                    ).fillMaxWidth()
                         .background(Brush.verticalGradient(0f to Color.Transparent, 0.3f to theme.surface))
-                        .padding(start = Space.s5, end = Space.s5, top = Space.s3, bottom = below + Space.s4)
+                        .padding(start = sides, end = sides, top = Space.s3, bottom = below + Space.s4)
                 },
                 Alignment.Center,
             ) { if (!short) button() }
         },
         Modifier.fillMaxSize(),
     ) { (list, atTheBottom), constraints ->
-        val over = atTheBottom.measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val column = if (wide) with(MatchColumns) { on(constraints.maxWidth) } else null
+        val width = if (column != null) column.secondWidth + sides.roundToPx() * 2 else constraints.maxWidth
+        val over = atTheBottom.measure(constraints.copy(minWidth = 0, maxWidth = width, minHeight = 0))
         buttonRoom.intValue = over.height
         val under = list.measure(constraints)
         layout(under.width, under.height) {
             under.place(0, 0)
-            over.place(0, under.height - over.height)
+            val foot = under.height - over.height
+            if (column == null) {
+                over.place(0, foot)
+            } else {
+                // Its place at the end of the column, as far down as the foot of the page.
+                val end = columnEnd.intValue + (below + Space.s4).roundToPx() - scroll.value
+                over.placeRelative(column.second - sides.roundToPx(), minOf(end - over.height, foot))
+            }
+        }
+    }
+}
+
+@Composable
+private fun WideMatch(
+    match: MatchState,
+    onPickCatastrophe: (slot: Int) -> Unit,
+    editing: Editing?,
+    scroll: ScrollState,
+    collapse: HeaderCollapse,
+    // Kept clear below the columns.
+    bottom: Density.() -> Int,
+    buttonRoom: MutableIntState,
+    titleRoom: MutableIntState,
+    columnEnd: MutableIntState,
+    messageRoom: Density.() -> Int,
+    onEditing: (Editing) -> Unit,
+    // The button, where the second column ends with it; null where the column leaves it its place.
+    end: (@Composable () -> Unit)?,
+) {
+    val density = LocalDensity.current
+    var inSecond by remember { mutableStateOf(false) }
+    val growth = remember { mutableFloatStateOf(0f) }
+    // What takes the focus stops above the button in one column, and above the message in the other.
+    val covered = {
+        with(density) { maxOf(bottom() - Space.s4.roundToPx(), if (inSecond) buttonRoom.intValue else messageRoom()) }
+    }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(covered)) {
+        Box(
+            Modifier.fillMaxSize().verticalScroll(scroll).then(with(collapse) { Modifier.page() }),
+            propagateMinConstraints = true,
+        ) {
+            TwoColumns(
+                MatchColumns,
+                ColumnsAlign.AsRoomAllows,
+                bottom,
+                belowFirst = { (messageRoom() - bottom()).coerceAtLeast(0) },
+                title = { WhoPlayedTitle() },
+                onRoom = { growth.floatValue = tableGrowth(it - Space.s3.roundToPx()) },
+                onPlaced = { title, second ->
+                    titleRoom.intValue = title
+                    columnEnd.intValue = second
+                },
+                second = {
+                    Column(Modifier.onFocusChanged { inSecond = it.hasFocus }) {
+                        CatastrophesTitle(Modifier.padding(top = Space.s1, bottom = Space.s3))
+                        Catastrophes(match, onPickCatastrophe)
+                        Spacer(Modifier.height(Space.s5))
+                        if (end != null) {
+                            end()
+                        } else {
+                            // The button's own height, without what is around it.
+                            Spacer(
+                                Modifier.layout { _, _ ->
+                                    val around = Space.s3.roundToPx() + bottom()
+                                    layout(0, (buttonRoom.intValue - around).coerceAtLeast(0)) {}
+                                },
+                            )
+                        }
+                    }
+                },
+            ) { WhoPlayed(match, editing, onEditing, atLeastBottom = Space.s6) { growth.floatValue } }
         }
     }
 }
@@ -448,52 +569,79 @@ private fun MatchList(
                 .fillMaxWidth()
                 .padding(horizontal = Space.s5, vertical = Space.s4),
         ) {
-            SectionTitle(
-                stringResource(R.string.who_played),
-                Modifier
-                    .onPlaced { titleRoom.intValue = it.boundsInParent().bottom.roundToInt() }
-                    .padding(top = Space.s1, bottom = Space.s3),
-                hint = stringResource(R.string.clockwise),
-            )
-            PlayerTable(
-                match.players,
-                (editing as? Editing.Existing)?.id,
-                onPlayer = { onEditing(Editing.Existing(it)) },
-                onAdd = { onEditing(Editing.New) },
-                Modifier.padding(top = Space.s1, bottom = Space.s3),
-            )
-            AnimatedVisibility(
-                match.players.size < MIN_PLAYERS,
-                enter = expandVertically(Motion.spec()) + fadeIn(Motion.spec()),
-                exit = shrinkVertically(Motion.spec()) + fadeOut(Motion.spec()),
-            ) {
-                BasicText(
-                    stringResource(R.string.at_least_two_players),
-                    Modifier.padding(bottom = Space.s3),
-                    style = AtlasTypography.bodySm.copy(color = AtlasTheme.colors.onSurfaceVariant).evenInLargeText(),
-                )
-            }
-            SectionTitle(
-                stringResource(R.string.catastrophes_in_order),
-                Modifier.padding(top = Space.s2, bottom = Space.s3),
-                hint = stringResource(R.string.third_ends),
-            )
-            match.catastrophes.forEachIndexed { slot, catastrophe ->
-                CatastropheSlot(slot, catastrophe, Modifier.padding(bottom = Space.s4)) { onPickCatastrophe(slot) }
-            }
-            if (match.scoredSetNames.isNotEmpty()) {
-                InfoLine(
-                    LocalResources.current.getQuantityString(
-                        R.plurals.scored_sets_notice,
-                        match.scoredSetNames.size,
-                        match.scoredSetNames.joinToString(),
-                    ),
-                    Modifier.padding(top = Space.s1),
-                )
-            }
+            WhoPlayedTitle(Modifier.onPlaced { titleRoom.intValue = it.boundsInParent().bottom.roundToInt() })
+            WhoPlayed(match, editing, onEditing)
+            CatastrophesTitle(Modifier.padding(top = Space.s2, bottom = Space.s3))
+            Catastrophes(match, onPickCatastrophe)
             end()
             Spacer(Modifier.layout { _, _ -> layout(0, room()) {} })
         }
+    }
+}
+
+@Composable
+private fun WhoPlayedTitle(modifier: Modifier = Modifier) =
+    SectionTitle(
+        stringResource(R.string.who_played),
+        modifier.padding(top = Space.s1, bottom = Space.s3),
+        hint = stringResource(R.string.clockwise),
+    )
+
+@Composable
+private fun ColumnScope.WhoPlayed(
+    match: MatchState,
+    editing: Editing?,
+    onEditing: (Editing) -> Unit,
+    // Under the line that asks for more players.
+    atLeastBottom: Dp = Space.s3,
+    tableGrowth: () -> Float = { 0f },
+) {
+    PlayerTable(
+        match.players,
+        (editing as? Editing.Existing)?.id,
+        onPlayer = { onEditing(Editing.Existing(it)) },
+        onAdd = { onEditing(Editing.New) },
+        Modifier.padding(top = Space.s1, bottom = Space.s3),
+        tableGrowth,
+    )
+    AnimatedVisibility(
+        match.players.size < MIN_PLAYERS,
+        enter = expandVertically(Motion.spec()) + fadeIn(Motion.spec()),
+        exit = shrinkVertically(Motion.spec()) + fadeOut(Motion.spec()),
+    ) {
+        BasicText(
+            stringResource(R.string.at_least_two_players),
+            Modifier.padding(bottom = atLeastBottom),
+            style = AtlasTypography.bodySm.copy(color = AtlasTheme.colors.onSurfaceVariant).evenInLargeText(),
+        )
+    }
+}
+
+@Composable
+private fun CatastrophesTitle(modifier: Modifier) =
+    SectionTitle(
+        stringResource(R.string.catastrophes_in_order),
+        modifier,
+        hint = stringResource(R.string.third_ends),
+    )
+
+@Composable
+private fun Catastrophes(
+    match: MatchState,
+    onPick: (slot: Int) -> Unit,
+) {
+    match.catastrophes.forEachIndexed { slot, catastrophe ->
+        CatastropheSlot(slot, catastrophe, Modifier.padding(bottom = Space.s4)) { onPick(slot) }
+    }
+    if (match.scoredSetNames.isNotEmpty()) {
+        InfoLine(
+            LocalResources.current.getQuantityString(
+                R.plurals.scored_sets_notice,
+                match.scoredSetNames.size,
+                match.scoredSetNames.joinToString(),
+            ),
+            Modifier.padding(top = Space.s1),
+        )
     }
 }
 
