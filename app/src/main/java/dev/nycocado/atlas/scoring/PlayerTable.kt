@@ -52,6 +52,7 @@ import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.PlayerCard
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.Stroke
+import dev.nycocado.atlas.ui.theme.evenInLargeText
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -155,7 +156,7 @@ private fun Words(
 ) = BasicText(
     text,
     modifier,
-    style = WordsStyle.copy(color = AtlasTheme.colors.onSurface, textAlign = TextAlign.Center),
+    style = WordsStyle.copy(color = AtlasTheme.colors.onSurface, textAlign = TextAlign.Center).evenInLargeText(),
 )
 
 // Large text doesn't: the words go above the table then.

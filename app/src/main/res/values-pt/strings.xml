@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="interface_language">pt</string>
     <string name="unofficial_notice">Não oficial, não afiliado à Doomlings\u00A0LLC nem endossado por ela</string>
     <string name="unofficial_label">Não oficial</string>
@@ -54,6 +54,8 @@
     <string name="sets_filter">Coleções</string>
     <string name="sets_filter_chosen">Coleções: %1$d</string>
     <string name="close_sets">Fechar coleções</string>
+    <!-- In place of Compose's own, "Fechar planilha", which closes a spreadsheet: what TalkBack calls the shade behind a sheet. -->
+    <string name="close_sheet" tools:ignore="ExtraTranslation,UnusedResources" tools:override="true">Fechar</string>
 
     <plurals name="card_group_collapsed">
         <item quantity="one">%1$s, %2$d variante, recolhido</item>

@@ -58,6 +58,7 @@ import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
+import dev.nycocado.atlas.ui.theme.evenInLargeText
 import dev.nycocado.atlas.ui.theme.sticker
 import kotlinx.coroutines.delay
 import java.text.NumberFormat
@@ -119,7 +120,7 @@ private fun Heading(
         {
             BasicText(
                 stringResource(R.string.update_available, update.version),
-                style = AtlasTypography.titleMd.copy(color = theme.onSurface),
+                style = AtlasTypography.titleMd.copy(color = theme.onSurface).evenInLargeText(),
             )
             BasicText(
                 stringResource(R.string.release_notes),
@@ -138,7 +139,7 @@ private fun Heading(
                 BasicText(
                     error,
                     Modifier.padding(bottom = Space.s2),
-                    style = AtlasTypography.bodySm.copy(color = theme.error),
+                    style = AtlasTypography.bodySm.copy(color = theme.error).evenInLargeText(),
                 )
             }
         },
@@ -247,7 +248,7 @@ private fun ButtonLabel(
 ) = BasicText(
     text,
     modifier.fillMaxWidth().padding(horizontal = Space.s5, vertical = 14.dp),
-    style = AtlasTypography.labelLg.copy(color = color, textAlign = TextAlign.Center),
+    style = AtlasTypography.labelLg.copy(color = color, textAlign = TextAlign.Center).evenInLargeText(),
 )
 
 private val UpdateState.Downloading.fraction

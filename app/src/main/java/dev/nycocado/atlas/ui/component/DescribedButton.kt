@@ -12,7 +12,6 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
-import dev.nycocado.atlas.ui.theme.CardSmRadius
 import dev.nycocado.atlas.ui.theme.FocusRing
 
 // A card or a round button as one button: the focus ring around the control (a card by default), and a description that replaces what is inside.
@@ -22,7 +21,7 @@ fun Modifier.describedButton(
     description: CharSequence,
     interactions: MutableInteractionSource,
     onClickLabel: String? = null,
-    ring: FocusRing = FocusRing.around(CardSmRadius),
+    ring: FocusRing = FocusRing.AroundCard,
     enabled: Boolean = true,
     onClick: () -> Unit,
 ): Modifier =

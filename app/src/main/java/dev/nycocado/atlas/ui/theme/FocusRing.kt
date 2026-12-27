@@ -13,10 +13,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -46,6 +49,7 @@ data class FocusRing(
     // lambda, for a ring made again to equal the one before: one that doesn't is drawn by a new node, which wouldn't know that
     // the control already has the focus.
     private val more: State<Dp>? = null,
+    private val right: Dp = sides,
 ) : IndicationNodeFactory {
     override fun create(interactionSource: InteractionSource): DelegatableNode = FocusRingNode(interactionSource, this)
 
@@ -55,7 +59,7 @@ data class FocusRing(
         val sides = sides + more
         val top = top + more
         val topLeft = Offset(-sides.toPx(), -top.toPx())
-        val ring = Size(size.width + sides.toPx() * 2, size.height + (top + bottom).toPx())
+        val ring = Size(size.width + (sides + right + more).toPx(), size.height + (top + bottom).toPx())
         val radius = minOf(corner.toPx(), ring.minDimension / 2)
         listOf(Ink, Cream).forEachIndexed { i, color ->
             // A stroke is drawn on both sides of its path.
@@ -80,6 +84,16 @@ data class FocusRing(
             border: Dp = 0.dp,
         ) = FocusRing(corner - border, -border)
 
+        // Closer at the sides: of two cards that lean toward each other, the name of one is right beside the other. With no gap
+        // at the right, where a card has its shadow; at the left its own name starts.
+        val AroundCard =
+            FocusRing(
+                CardSmRadius + AroundReach,
+                sides = AroundReach - 2.dp,
+                top = AroundReach,
+                right = AroundReach - Gap,
+            )
+
         // For a text alone in the height of a touch target, which has the room above and below it. A pill around one line; around
         // more, rounder corners would cut the first letters.
         val AroundText = FocusRing(20.dp, sides = 10.dp, top = (-4).dp)
@@ -93,7 +107,8 @@ private class FocusRingNode(
     private val interactionSource: InteractionSource,
     private val ring: FocusRing,
 ) : Modifier.Node(),
-    DrawModifierNode {
+    DrawModifierNode,
+    CompositionLocalConsumerModifierNode {
     private var focused = false
 
     override fun onAttach() {
@@ -110,7 +125,8 @@ private class FocusRingNode(
 
     override fun ContentDrawScope.draw() {
         drawContent()
-        if (focused) with(ring) { drawRing() }
+        // A control keeps its focus under a sheet or a dialog, whose window then has the keyboard.
+        if (focused && currentValueOf(LocalWindowInfo).isWindowFocused) with(ring) { drawRing() }
     }
 }
 

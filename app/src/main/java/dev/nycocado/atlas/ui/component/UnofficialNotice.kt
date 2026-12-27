@@ -30,6 +30,8 @@ import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
+import dev.nycocado.atlas.ui.theme.endsTogetherInLargeText
+import dev.nycocado.atlas.ui.theme.evenInLargeText
 import dev.nycocado.atlas.ui.theme.sticker
 
 @Composable
@@ -90,8 +92,8 @@ fun UnofficialSticker(
             style = AtlasTypography.bodyLg.copy(color = theme.onSurface, lineBreak = LineBreak.Heading),
         )
         BasicText(
-            stringResource(R.string.unofficial_explanation),
-            style = AtlasTypography.bodyMd.copy(color = theme.onSurfaceVariant),
+            stringResource(R.string.unofficial_explanation).endsTogetherInLargeText(),
+            style = AtlasTypography.bodyMd.copy(color = theme.onSurfaceVariant).evenInLargeText(),
         )
     }
 }

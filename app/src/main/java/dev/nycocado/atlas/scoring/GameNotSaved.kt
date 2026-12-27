@@ -51,6 +51,7 @@ import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
+import dev.nycocado.atlas.ui.theme.evenInLargeText
 import dev.nycocado.atlas.ui.theme.sticker
 import kotlinx.coroutines.delay
 
@@ -144,7 +145,7 @@ internal fun MessageSticker(
                 Modifier.size(Sizes.icon),
                 colorFilter = ColorFilter.tint(theme.onPrimary),
             )
-            BasicText(text, style = AtlasTypography.labelLg.copy(color = theme.onPrimary))
+            BasicText(text, style = AtlasTypography.labelLg.copy(color = theme.onPrimary).evenInLargeText())
         }
     }
 }

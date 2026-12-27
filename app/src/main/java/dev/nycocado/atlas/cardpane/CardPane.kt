@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -65,6 +66,9 @@ class CardPane internal constructor(
     // Whether the list's search is in use, which only matters while the list is beside the card.
     internal var searchHasFocus = false
 
+    // Around the list, which the left arrow goes to from the card.
+    internal val list = FocusRequester()
+
     val isOpen: Boolean get() = backStack.keys.any { it is CardKey }
 
     fun open(id: String) {
@@ -99,6 +103,7 @@ class CardPane internal constructor(
                             onAboutClick = { backStack.open(key, AboutKey) },
                             // On top of this one, which back returns to.
                             onCardClick = { backStack.open(key, CardKey(it, key.depth + 1, Random.nextInt())) },
+                            atLeft = list.takeIf { layout.sideBySide },
                         )
                     }
                 }
@@ -139,6 +144,7 @@ private fun Modifier.closesTheKeyboard(searchHasFocus: () -> Boolean): Modifier 
 fun CardStatusBarIcons(
     layout: ListDetailLayout,
     darkIcons: Boolean,
+    stays: Boolean,
 ) {
-    if (layout.cardOwnsStatusBar) StatusBarIcons(darkIcons)
+    if (layout.cardOwnsStatusBar) StatusBarIcons(darkIcons, stays)
 }

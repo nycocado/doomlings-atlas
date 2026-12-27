@@ -11,6 +11,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
@@ -29,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -204,23 +206,25 @@ fun AtlasApp(flags: FeatureFlags) {
                                     ListDetailSceneStrategy.paneAnimation(boundsAnimationSpec = snap()),
                         ) {
                             StatusBarIcons(dark = false)
-                            CompendiumScreen(
-                                viewModel,
-                                onCardClick = cardPane::open,
-                                onAboutClick = { backStack.open(CompendiumKey, AboutKey) },
-                                layout = layout,
-                                update = banner,
-                                updateState = updateState,
-                                onInstallUpdate = updates::install,
-                                onDismissUpdate = updates::dismiss,
-                                onShowCards = { backStack.show(DockTab.Cards) },
-                                onScoreClick = if (flags.score) ({ backStack.show(DockTab.Score) }) else null,
-                                inUse = { backStack.inUse(CompendiumKey) },
-                                showSets = showSets,
-                                onShowSetsChange = { showSets = it },
-                                onSearchFocusChange = { cardPane.searchHasFocus = it },
-                                dockHighlight = dockHighlight.value,
-                            )
+                            Box(Modifier.focusRequester(cardPane.list)) {
+                                CompendiumScreen(
+                                    viewModel,
+                                    onCardClick = cardPane::open,
+                                    onAboutClick = { backStack.open(CompendiumKey, AboutKey) },
+                                    layout = layout,
+                                    update = banner,
+                                    updateState = updateState,
+                                    onInstallUpdate = updates::install,
+                                    onDismissUpdate = updates::dismiss,
+                                    onShowCards = { backStack.show(DockTab.Cards) },
+                                    onScoreClick = if (flags.score) ({ backStack.show(DockTab.Score) }) else null,
+                                    inUse = { backStack.inUse(CompendiumKey) },
+                                    showSets = showSets,
+                                    onShowSetsChange = { showSets = it },
+                                    onSearchFocusChange = { cardPane.searchHasFocus = it },
+                                    dockHighlight = dockHighlight.value,
+                                )
+                            }
                         }
                         // One content key for every card at a depth, so picking another card beside the list only changes what
                         // the pane shows instead of replacing the pane (which also flickered the status bar icons). A cited
