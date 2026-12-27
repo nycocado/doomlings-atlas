@@ -17,23 +17,25 @@ A PR that only changes text gets `ticket-review` alone. Text is documentation, i
 
 ## After the First Reviews
 
-Note the last commit reviewed: what comes after it is a new range. What each range gets, by the first line that fits:
+Note the last commit reviewed: what comes after it is a new range. A merge is never inside a range: use the ranges on each side of it. What each one gets, by the first line that fits:
 
-| What was committed                                              | The look it gets                                                              |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Fixes that only change text                                     | `ticket-review`, with the PR number and the range                             |
-| Fixes, after three or more serious or medium findings           | A second look for bugs                                                        |
-| Fixes that touch saved data or a release                        | A second look for bugs                                                        |
-| Other fixes                                                     | The session reads them itself                                                 |
-| A merge from the branch below, without a conflict               | None                                                                          |
-| The same, with a conflict                                       | A look for bugs on what the resolution changed, and nothing else of the merge |
-| A small edit the maintainer dictates, which changes no behavior | None: it waits for CI alone                                                   |
-| Anything else the maintainer asks for after the review ended    | A look of its own, as a new range                                             |
+| What was committed                                                                                                                                             | The look it gets                                                              |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| A small edit the maintainer dictates, which changes no behavior                                                                                                | None: it waits for CI alone                                                   |
+| A merge from the PR's base, for which `git show --remerge-diff --format= <merge>` prints nothing                                                               | None                                                                          |
+| Any other merge from it: a conflict, or something changed by hand                                                                                              | `bug-review` with the merge commit, which reads only what that command prints |
+| A fix for a CI failure, after the reviews ended                                                                                                                | The session reads it                                                          |
+| Only text                                                                                                                                                      | `ticket-review`, with the PR number and the range                             |
+| Fixes of the first reviews and the screen check, when those reviews found three or more serious or medium problems, or the fixes touch saved data or a release | A second look for bugs                                                        |
+| Other fixes of the first reviews and the screen check                                                                                                          | The session reads them                                                        |
+| Fixes of a second or later look that found something serious                                                                                                   | One more look for bugs                                                        |
+| Other fixes of a second or later look                                                                                                                          | The session reads them                                                        |
+| Anything else the maintainer asks for after the reviews ended                                                                                                  | A look for bugs                                                               |
 
 - **A look for bugs** is `bug-review` with the range `<last reviewed>..<head>`.
 - **Serious:** a crash, lost or wrong data, a wrong score, a player who can't go on, or an acceptance criterion no longer met.
 - **Medium:** something else a player meets that is wrong, such as a control that doesn't answer, a state lost, or text cut off. In tools and workflows, a wrong result or a check that lets something through.
-- **It runs once.** Something small is fixed and the review ends. Something serious is fixed, that fix gets one more look, and the PR says so.
+- **The three** are counted in the two reviews: what the screen check finds doesn't count.
 
 ## The Screen Check
 
@@ -45,8 +47,8 @@ A PR that changes what a screen shows or how it looks also has its screens compa
 The check itself:
 
 - **Who does it:** the [`screen-check`](../../.claude/agents/screen-check.md) agent, on Opus.
-- **What it covers:** what the screens look like, in both themes and at 200% font scale. Bugs, and whether the ticket is done, belong to the two reviews.
-- **What only the emulator shows:** the session adds a short list of what the screenshot tests and Robolectric can't show of this PR: motion, keyboard focus, real back gestures, another Android version, TalkBack or a real update. A PR that has such a thing gets the check for that list, even without a change in how a screen looks.
+- **What it compares:** what the screens look like, in both themes and at 200% font scale. Bugs, and whether the ticket is done, belong to the two reviews.
+- **What only the emulator shows:** the session adds a short list, which may be about behavior too, of what the screenshot tests and Robolectric can't show of this PR: motion, wide windows, keyboard focus, real back gestures, another Android version, TalkBack or a real update. A PR that has such a thing gets the check for that list, even without a change in how a screen looks.
 - **When:** right after the findings of the two reviews are fixed, without waiting for other PRs, and before the second look. That look then covers the fixes of both at once.
 - **What happens to a difference:** it is fixed, or listed in the PR's "Review" section with its reason. The captures of this check stay out of the PR: its "Screens" section links the saved images of the screenshot tests. The same agent captures again only the screens that changed since its check, including by a fix that came later.
 - **The before and after:** the same agent then makes the page the maintainer opens to see what the PR changed, with the [`pages`](../../.claude/skills/pages/SKILL.md) skill: each change once, before and after, with the names of the other screens that have it, and every new screen. It accounts for every saved image the PR touched. What looks wrong there is handled as a difference is. A PR that changes saved images without needing this check gets the page too, from `screen-check` on Sonnet, as it only puts images side by side. Its link goes in the chat, not in the PR: only the maintainer can open it.

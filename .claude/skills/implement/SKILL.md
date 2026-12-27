@@ -47,6 +47,8 @@ Start one [`implementer`][implementer] per ticket. How it works and what it repo
 
 This step is done when the draft PR is on GitHub with the commit it reported and the checks passed.
 
+A step its report leaves for another agent is yours to start: send what that agent finds back to the implementer.
+
 If the subagent gets stuck, help it with what you know. Fable, at medium effort, is only for what Opus tried and couldn't solve: tell the maintainer first, then give it the same branch and what was tried.
 
 ## 3. Review
@@ -61,7 +63,7 @@ Then give these fixes the look review.md asks for, from new agents or by reading
 
 ## 4. Finish
 
-1. Fill in the PR's Review section, complete Decisions with yours, and point the links in Screens to the last commit.
+1. Fill in the PR's Review section, complete Decisions with yours, add to How It Was Tested what `screen-check` saw on the emulator, and point the links in Screens to the last commit.
 2. Wait for CI with `gh pr checks <PR> --watch`. The waiting is yours, for CI and any other long run, with one command in the background: an implementer waits only for its own Gradle command. A failure goes back to the implementer, and its fix through step 3.
 3. Mark the PR ready with `gh pr ready <PR>`, and add the label `ready-to-merge` ([its rule](../../../docs/agents/issue-tracker.md#project-conventions)).
 4. If the PR has a before and after, have the agent that made it bring it to the last commit (`compare` again, and look at what is new).
