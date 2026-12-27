@@ -79,9 +79,9 @@ def warn_as_libjpeg(content):
 
 
 def decode(content):
-    """A JPEG as BGR, or None if it can't be decoded, and what the decoder said about it. OpenCV and Pillow open a
-    damaged JPEG as if it were whole: only libjpeg's warnings tell, and it writes them to the process's own stderr,
-    which contextlib.redirect_stderr doesn't catch."""
+    """A JPEG as BGR, or None if it can't be decoded, and what the decoder said about it. OpenCV doesn't open one cut
+    short, and says nothing. One damaged in the middle, OpenCV and Pillow open as if it were whole: only libjpeg's
+    warnings tell, and it writes them to the process's own stderr, which contextlib.redirect_stderr doesn't catch."""
     with DECODING, tempfile.TemporaryFile() as said:
         stderr = os.dup(2)
         os.dup2(said.fileno(), 2)
