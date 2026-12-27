@@ -278,7 +278,7 @@ private fun CardGrid(
                 start = GridSidePadding,
                 end = GridSidePadding,
                 // The banner's item always takes the gap below it.
-                top = (if (filters != null) Space.s4 else Space.s5 - CardMargin) - CellGapDown,
+                top = (if (filters != null) Space.s4 else GridTopRoom - CardMargin) - CellGapDown,
                 bottom = below + Space.s5 - CardMargin,
             ),
         horizontalArrangement = Arrangement.spacedBy(CellGapAcross),
@@ -303,7 +303,7 @@ private fun CardGrid(
         if (results != null && results.cells.isEmpty()) {
             fullWidth("empty") {
                 // The same room above it with and without the filters' own margin.
-                NothingFound(results, if (filters != null) Space.s6 else Space.s5, nothingFoundNote)
+                NothingFound(results, if (filters != null) Space.s6 else GridTopRoom, nothingFoundNote)
             }
         }
         items(results?.cells.orEmpty(), key = { it.gridKey }) { cell ->

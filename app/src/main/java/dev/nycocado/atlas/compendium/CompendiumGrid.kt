@@ -29,6 +29,9 @@ internal object CardColumns : GridCells {
 internal val CellGapAcross = 18.dp - CardMargin * 2
 internal val CellGapDown = 22.dp - CardMargin * 2
 
+// From what is above the grid to its first cards.
+internal val GridTopRoom = Space.s5
+
 // Deterministic by position, never random per render (docs/design.md).
 private val Tilts = listOf(-2.5f, 2f, 1.5f, -2f)
 
