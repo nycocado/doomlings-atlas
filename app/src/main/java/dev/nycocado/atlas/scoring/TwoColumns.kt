@@ -85,7 +85,7 @@ internal fun TwoColumns(
             traversalIndex = 2f
         },
     ) { second() }
-}) { (titleSlot, firstSlot, secondSlot), constraints ->
+}, Modifier.semantics { isTraversalGroup = true }) { (titleSlot, firstSlot, secondSlot), constraints ->
     val places = with(widths) { on(constraints.maxWidth) }
     val top = Space.s4.roundToPx()
     val below = bottom()

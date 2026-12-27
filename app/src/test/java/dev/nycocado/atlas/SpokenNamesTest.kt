@@ -21,7 +21,7 @@ import org.junit.Test
 import org.robolectric.annotation.Config
 
 // Where Compose leaves, for tests, the node it told Android to go to after this one.
-private const val TRAVERSAL_BEFORE = "android.view.accessibility.extra.EXTRA_DATA_TEST_TRAVERSALBEFORE_VAL"
+internal const val TRAVERSAL_BEFORE = "android.view.accessibility.extra.EXTRA_DATA_TEST_TRAVERSALBEFORE_VAL"
 
 // What the app gives TalkBack to say, and in which language. Card names come from assets/doomlings/classic: cards.json and pt.json.
 @HiltAndroidTest

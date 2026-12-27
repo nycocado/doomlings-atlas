@@ -1,71 +1,18 @@
 package dev.nycocado.atlas
 
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import dagger.hilt.android.testing.HiltAndroidTest
-import dev.nycocado.atlas.scoring.GameStore
-import dev.nycocado.atlas.scoring.SavedGame
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.robolectric.RuntimeEnvironment
-
-private const val SIDEWAYS = "w891dp-h411dp-land-xhdpi"
-private const val SMALLEST = "w840dp-h700dp-xhdpi"
-private const val SHORT_TABLET = "w960dp-h600dp-xhdpi"
-private const val TABLET = "w1280dp-h800dp-xhdpi"
-
-private val Names = listOf("Christopher", "Bartolomeu", "Maximiliano", "Fernanda", "Sebastião", "Ana")
-private val Pools = listOf("blue", "orange", "green", "black", "pink", "rainbow")
-private val Picked = listOf("ice-age", "grey-goo", "the-four-horsemen").map { "classic/catastrophes/$it" }
 
 // The first screen of the Score tab in two columns. The measures are those of the approved mockup of #435.
 @HiltAndroidTest
-class WideScoreHomeTest : ScoreBehaviorTest() {
-    private fun place(node: SemanticsNodeInteraction) = node.getUnclippedBoundsInRoot()
-
-    private fun assertNear(
-        expected: Dp,
-        actual: Dp,
-        within: Dp = 1.dp,
-    ) = assertEquals(expected.value, actual.value, within.value)
-
-    // players is null for no game.
-    private fun openHome(
-        qualifiers: String,
-        players: Int? = 6,
-        bar: NavigationBarSide = NavigationBarSide.Below,
-        fontScale: Float = 1f,
-    ) {
-        RuntimeEnvironment.setQualifiers(qualifiers)
-        RuntimeEnvironment.setFontScale(fontScale)
-        showBars(bar)
-        if (players != null) {
-            val game =
-                Names.take(players).zip(Pools).fold(SavedGame()) { game, (name, pool) ->
-                    game.withPlayer(name, "classic/gene-pools/$pool")
-                }
-            GameStore(gameFile).save(Picked.foldIndexed(game) { i, it, id -> it.pickCatastrophe(i, id) })
-        }
-        openScore()
-        compose.waitForIdle()
-    }
-
-    private fun startOver() {
-        closeScreens()
-        process.restart()
-        gameFile.delete()
-        removeBars()
-    }
-
+class WideScoreHomeTest : WideScoreTest() {
     // Large text ties its last two words together.
     private val title
         get() =
@@ -81,17 +28,12 @@ class WideScoreHomeTest : ScoreBehaviorTest() {
     private val sets
         get() = shown(context.resources.getQuantityString(R.plurals.scored_sets_for_now, 1, TEST_BASE_SET))
 
-    private val page get() = compose.onNode(scrollingList).fetchSemanticsNode()
-    private val pageTop get() = with(compose.density) { page.boundsInRoot.top.toDp() }
-    private val pageEnd get() = with(compose.density) { page.boundsInRoot.bottom.toDp() }
-    private val scrollRange get() = page.config[SemanticsProperties.VerticalScrollAxisRange]
-
-    private fun players(n: Int) = Names.take(n).map { token(it) }
+    private fun players(n: Int) = names.take(n).map { token(it) }
 
     @Test
     fun theGameIsBesideWhatToDoWithIt() =
-        listOf(SMALLEST, SHORT_TABLET, TABLET, SIDEWAYS).forEach { qualifiers ->
-            openHome(qualifiers)
+        listOf(smallest, shortTablet, tablet, sideways).forEach { qualifiers ->
+            openTheTab(qualifiers)
 
             val game = players(6) + (1..3).map(::slot)
             val actions = listOf(title, continueGame, endGame)
@@ -102,10 +44,10 @@ class WideScoreHomeTest : ScoreBehaviorTest() {
 
     @Test
     fun theInvitationIsOneGroupBesideTheCreatures() =
-        listOf(SMALLEST to 396.dp, SHORT_TABLET to 468.dp, TABLET to 480.dp).forEach { (qualifiers, width) ->
-            openHome(qualifiers, players = null)
+        listOf(smallest to 396.dp, shortTablet to 468.dp, tablet to 480.dp).forEach { (qualifiers, width) ->
+            openTheTab(qualifiers, players = null)
 
-            assertNear(width, place(newGame).run { right - left })
+            assertNear(width, place(newGame).width)
             assertNear(place(question).left, place(newGame).left)
             // Below the text at once, not down by the dock.
             assertNear(place(sets).bottom + 16.dp, place(newGame).top, within = 2.dp)
@@ -116,23 +58,23 @@ class WideScoreHomeTest : ScoreBehaviorTest() {
 
     @Test
     fun under840dpTheActionsAreBelowTheGame() {
-        openHome("w839dp-h1000dp-xhdpi")
+        openTheTab("w839dp-h1000dp-xhdpi")
 
         assertTrue(players(6).maxOf { place(it).bottom } < place(continueGame).top)
-        assertNear(440.dp, place(continueGame).run { right - left })
+        assertNear(440.dp, place(continueGame).width)
     }
 
     // The 3D drawing of the mockup: cards of 152dp, as many players side by side as have 72dp each.
     @Test
     fun theCardsAreLargeAndThePlayersShareTheRow() {
-        openHome(TABLET)
+        openTheTab(tablet)
 
         val card = slot(1).fetchSemanticsNode().size.width / compose.density.density
         assertEquals(152f, card, 1f)
         assertEquals(1, players(6).map { place(it).top }.distinct().size)
         startOver()
         // The buttons come first under the title in a short window.
-        openHome(SIDEWAYS)
+        openTheTab(sideways)
         assertTrue(place(continueGame).bottom < place(endGame).top)
         assertEquals(80f, slot(1).fetchSemanticsNode().size.width / compose.density.density, 1f)
         continueGame.assertIsDisplayed()
@@ -142,7 +84,7 @@ class WideScoreHomeTest : ScoreBehaviorTest() {
     fun onOpeningAPhoneOnItsSideHasTheWayBackIntoTheGameWhole() =
         listOf("en", "pt", "es").forEach { language ->
             listOf(NavigationBarSide.Left, NavigationBarSide.Right).forEach { side ->
-                openHome("$language-$SIDEWAYS", bar = side)
+                openTheTab("$language-$sideways", bar = side)
 
                 val button = place(continueGame)
                 assertTrue("$language $side $button", button.top >= pageTop && button.bottom + 5.dp <= pageEnd)
@@ -153,9 +95,9 @@ class WideScoreHomeTest : ScoreBehaviorTest() {
     @Test
     fun everythingIsReachedInTheThreeLanguagesAtLargeText() =
         listOf("en", "pt", "es").forEach { language ->
-            listOf(SMALLEST, SHORT_TABLET, TABLET, SIDEWAYS).forEach { size ->
+            listOf(smallest, shortTablet, tablet, sideways).forEach { size ->
                 listOf(null, 0, 6).forEach { players ->
-                    openHome("$language-$size", players, fontScale = 2f)
+                    openTheTab("$language-$size", players, fontScale = 2f)
                     everythingIsReached("$language $size $players", players)
                     startOver()
                 }
@@ -175,7 +117,7 @@ class WideScoreHomeTest : ScoreBehaviorTest() {
             }.toMutableList()
         repeat(80) {
             left.removeAll { place(it).run { top >= pageTop - 0.5.dp && bottom <= pageEnd + 0.5.dp } }
-            compose.onNode(scrollingList).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 20f) }
+            scrollBy(20f)
         }
         assertTrue(
             "$case: ${left.map {
@@ -189,4 +131,29 @@ class WideScoreHomeTest : ScoreBehaviorTest() {
         )
         assertClearOfBars()
     }
+
+    // A game that can't be saved, left with the message still there.
+    @Test
+    fun theMessageIsAtTheFootOfTheGamesColumnAndMovesNothing() =
+        listOf(smallest, shortTablet, tablet, sideways).forEach { size ->
+            val bar = if (size == sideways) NavigationBarSide.Right else NavigationBarSide.Below
+            openTheTab("pt-$size", bar = bar)
+            val before = listOf(title, continueGame, endGame, token(names[0])).map(::place)
+            continueGame.performClick()
+            blockedSave.mkdirs()
+            button(R.string.step_piles).performClick()
+            button(R.string.step_match).performClick()
+            button(R.string.back).performClick()
+            compose.waitForIdle()
+
+            val message = text(R.string.game_not_saved).assertIsDisplayed()
+            val shown = place(message)
+            assertNear(pageEnd - 16.dp, shown.bottom)
+            assertNear(place(continueGame).left - 40.dp, shown.right)
+            assertEquals(size, before, listOf(title, continueGame, endGame, token(names[0])).map(::place))
+            scrollToTheEnd()
+            assertTrue(size, names.maxOf { place(token(it)).bottom } <= place(message).top)
+            assertClearOfBars()
+            startOver()
+        }
 }

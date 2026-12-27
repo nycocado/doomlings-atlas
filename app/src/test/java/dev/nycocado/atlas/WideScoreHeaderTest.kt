@@ -11,7 +11,6 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
@@ -22,29 +21,21 @@ import org.junit.Test
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-private const val SIDEWAYS = "w891dp-h411dp-land-xhdpi"
-
 // The headers of the Score tab and of a game. The measures are those of the approved mockup of #435.
 @HiltAndroidTest
-class WideScoreHeaderTest : ScoreBehaviorTest() {
+class WideScoreHeaderTest : WideScoreTest() {
     private fun heading(id: Int) = compose.onNode(isHeading() and hasText(string(id)))
 
     private val title get() = heading(R.string.game_title)
     private val steps = listOf(R.string.step_match, R.string.step_piles, R.string.step_result)
 
-    private fun place(node: SemanticsNodeInteraction) = node.getBoundsInRoot()
+    private fun bounds(node: SemanticsNodeInteraction) = node.getBoundsInRoot()
 
     private val DpRect.middle get() = (top + bottom) / 2
 
-    private fun assertNear(
-        expected: Dp,
-        actual: Dp,
-        within: Dp = 1.dp,
-    ) = assertEquals(expected.value, actual.value, within.value)
-
     private lateinit var scenario: ActivityScenario<MainActivity>
 
-    private fun openGame(qualifiers: String) {
+    private fun openNewGame(qualifiers: String) {
         RuntimeEnvironment.setQualifiers(qualifiers)
         scenario = openScore()
         button(R.string.new_game).performScrollTo()
@@ -52,25 +43,14 @@ class WideScoreHeaderTest : ScoreBehaviorTest() {
         compose.waitForIdle()
     }
 
-    private fun scrollToTheEnd() {
-        compose.onNode(scrollingList).performTouchInput {
-            down(center)
-            repeat(20) { moveBy(Offset(0f, -20.dp.toPx())) }
-            up()
-        }
-        compose.waitForIdle()
-    }
-
-    private fun pageTop() = place(compose.onNode(scrollingList)).top
-
     // The steps
 
     private fun stepsAreOnTheTitlesLine(qualifiers: String) {
-        openGame(qualifiers)
+        openNewGame(qualifiers)
 
-        val back = place(button(R.string.back).assertIsDisplayed())
-        assertTrue(place(title).right < place(button(R.string.step_match)).left)
-        steps.forEach { assertNear(back.middle, place(button(it).assertIsDisplayed()).middle) }
+        val back = bounds(button(R.string.back).assertIsDisplayed())
+        assertTrue(bounds(title).right < bounds(button(R.string.step_match)).left)
+        steps.forEach { assertNear(back.middle, bounds(button(it).assertIsDisplayed()).middle) }
     }
 
     @Test
@@ -85,31 +65,25 @@ class WideScoreHeaderTest : ScoreBehaviorTest() {
     @Test
     fun onAPhoneOnItsSideTheStepsAreOnTheTitlesLineInTheThreeLanguages() =
         listOf("en", "pt", "es").forEach {
-            stepsAreOnTheTitlesLine("$it-$SIDEWAYS")
+            stepsAreOnTheTitlesLine("$it-$sideways")
             startOver()
         }
 
-    private fun startOver() {
-        closeScreens()
-        process.restart()
-        gameFile.delete()
-    }
-
     @Test
     fun under840dpTheStepsAreBelowTheTitle() {
-        openGame("w839dp-h700dp-xhdpi")
+        openNewGame("w839dp-h700dp-xhdpi")
 
-        assertTrue(place(button(R.string.step_match)).top >= place(title).bottom)
+        assertTrue(bounds(button(R.string.step_match)).top >= bounds(title).bottom)
     }
 
     @Test
     fun withRoomTheStepsAreInTheMiddleOfTheScreenOnEveryStep() {
-        openGame("w1280dp-h800dp-xhdpi")
+        openNewGame("w1280dp-h800dp-xhdpi")
 
         steps.forEach { step ->
             button(step).performClick()
             compose.waitForIdle()
-            val middle = (place(button(steps.first())).left + place(button(steps.last())).right) / 2
+            val middle = (bounds(button(steps.first())).left + bounds(button(steps.last())).right) / 2
             assertNear(640.dp, middle)
         }
     }
@@ -117,54 +91,54 @@ class WideScoreHeaderTest : ScoreBehaviorTest() {
     // In Portuguese the middle leaves less than 48dp to the title under about 1050dp.
     @Test
     fun withoutRoomInTheMiddleTheStepsGoToTheEndOfTheLineOnEveryStep() {
-        openGame("pt-w1040dp-h800dp-xhdpi")
+        openNewGame("pt-w1040dp-h800dp-xhdpi")
 
         steps.forEach { step ->
             button(step).performClick()
             compose.waitForIdle()
-            assertNear(1020.dp, place(button(steps.last())).right)
+            assertNear(1020.dp, bounds(button(steps.last())).right)
         }
     }
 
     @Test
     fun largeTextShortensTheLinesBetweenTheStepsAndThenPutsThemBelowTheTitle() {
         RuntimeEnvironment.setFontScale(2f)
-        openGame("pt-w960dp-h800dp-xhdpi")
-        assertTrue(place(button(steps.first())).left - place(title).right >= 16.dp)
-        assertNear(940.dp, place(button(steps.last())).right)
+        openNewGame("pt-w960dp-h800dp-xhdpi")
+        assertTrue(bounds(button(steps.first())).left - bounds(title).right >= 16.dp)
+        assertNear(940.dp, bounds(button(steps.last())).right)
         startOver()
 
-        openGame("pt-w840dp-h800dp-xhdpi")
-        assertTrue(place(button(steps.first())).top >= place(title).bottom)
+        openNewGame("pt-w840dp-h800dp-xhdpi")
+        assertTrue(bounds(button(steps.first())).top >= bounds(title).bottom)
     }
 
     // As the page scrolls
 
     @Test
     fun onlyTheBandLeavesAsThePageOfAGameScrolls() {
-        openGame(SIDEWAYS)
+        openNewGame(sideways)
         val header = listOf(button(R.string.back), title) + steps.map(::button)
         val before = header.map(::place)
-        val page = pageTop()
+        val page = pageTop
 
-        scrollToTheEnd()
+        dragToTheEnd()
 
         assertEquals(before, header.map(::place))
-        assertNear(page - 14.dp, pageTop())
+        assertNear(page - 14.dp, pageTop)
     }
 
     @Test
     fun onlyTheBandLeavesAsTheScoreTabScrolls() {
         RuntimeEnvironment.setFontScale(2f)
-        RuntimeEnvironment.setQualifiers(SIDEWAYS)
+        RuntimeEnvironment.setQualifiers(sideways)
         openScore()
-        val before = place(heading(R.string.score_title))
-        val page = pageTop()
+        val before = bounds(heading(R.string.score_title))
+        val page = pageTop
 
-        scrollToTheEnd()
+        dragToTheEnd()
 
-        assertEquals(before, place(heading(R.string.score_title)))
-        assertNear(page - 14.dp, pageTop())
+        assertEquals(before, bounds(heading(R.string.score_title)))
+        assertNear(page - 14.dp, pageTop)
     }
 
     // Where it would be with nothing cutting it off.
@@ -173,7 +147,7 @@ class WideScoreHeaderTest : ScoreBehaviorTest() {
     // The page would seem stuck if the finger went farther than what leaves is tall.
     @Test
     fun thePageFollowsTheFingerFromTheStart() {
-        openGame(SIDEWAYS)
+        openNewGame(sideways)
         val before = whoPlayedTop()
 
         compose.onNode(scrollingList).performTouchInput {
@@ -193,9 +167,9 @@ class WideScoreHeaderTest : ScoreBehaviorTest() {
     @Test
     fun withTheStepsBelowTheTitleOnlyTheyStayAsThePageScrolls() {
         RuntimeEnvironment.setFontScale(2f)
-        openGame("pt-w840dp-h700dp-xhdpi")
+        openNewGame("pt-w840dp-h700dp-xhdpi")
 
-        scrollToTheEnd()
+        dragToTheEnd()
 
         title.assertIsNotDisplayed()
         button(R.string.back).assertIsNotDisplayed()
@@ -204,22 +178,22 @@ class WideScoreHeaderTest : ScoreBehaviorTest() {
 
     @Test
     fun theHeaderComesBackWholeOnAStepThatDoesNotScroll() {
-        openGame(SIDEWAYS)
-        val page = pageTop()
-        scrollToTheEnd()
+        openNewGame(sideways)
+        val page = pageTop
+        dragToTheEnd()
 
         button(R.string.step_piles).performClick()
         compose.waitForIdle()
         button(R.string.step_match).performClick()
         compose.waitForIdle()
 
-        assertNear(page, pageTop())
+        assertNear(page, pageTop)
     }
 
     @Test
     fun aHeaderClosedOnAPhoneOnItsSideFollowsItsPageUpright() {
-        openGame(SIDEWAYS)
-        scrollToTheEnd()
+        openNewGame(sideways)
+        dragToTheEnd()
         title.assertIsDisplayed()
 
         RuntimeEnvironment.setQualifiers("w411dp-h500dp-port-xhdpi")
@@ -227,7 +201,7 @@ class WideScoreHeaderTest : ScoreBehaviorTest() {
         compose.waitForIdle()
         title.assertIsNotDisplayed()
 
-        RuntimeEnvironment.setQualifiers(SIDEWAYS)
+        RuntimeEnvironment.setQualifiers(sideways)
         scenario.recreate()
         compose.waitForIdle()
         title.assertIsDisplayed()
@@ -240,11 +214,11 @@ class WideScoreHeaderTest : ScoreBehaviorTest() {
     private fun theTitleIsWhereTheCompendiumsIs(qualifiers: String) {
         RuntimeEnvironment.setQualifiers(qualifiers)
         launchPastNotice()
-        val name = place(heading(R.string.app_name).assertIsDisplayed())
+        val name = bounds(heading(R.string.app_name).assertIsDisplayed())
         button(R.string.dock_score).performClick()
         compose.waitForIdle()
 
-        val score = place(heading(R.string.score_title).assertIsDisplayed())
+        val score = bounds(heading(R.string.score_title).assertIsDisplayed())
         assertNear(72.dp, score.left)
         assertEquals(name.left, score.left)
         assertNear(name.middle, score.middle)
@@ -260,7 +234,7 @@ class WideScoreHeaderTest : ScoreBehaviorTest() {
     // On a narrower phone the app's name takes two lines, and the logo goes down with it.
     @Test
     fun theLogoAndTheTitleAreWhereTheCompendiumHasThem() =
-        listOf("w411dp-h891dp-xhdpi", "w700dp-h900dp-xhdpi", SIDEWAYS, "w1280dp-h800dp-xhdpi")
+        listOf("w411dp-h891dp-xhdpi", "w700dp-h900dp-xhdpi", sideways, "w1280dp-h800dp-xhdpi")
             .forEach(::theTitleIsWhereTheCompendiumsIs)
 
     @Test
@@ -268,7 +242,7 @@ class WideScoreHeaderTest : ScoreBehaviorTest() {
     fun under840dpTheScoreTabsHeaderClosesWhole() {
         openScore()
 
-        scrollToTheEnd()
+        dragToTheEnd()
 
         heading(R.string.score_title).assertIsNotDisplayed()
     }

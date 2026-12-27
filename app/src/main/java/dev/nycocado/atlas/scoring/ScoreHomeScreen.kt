@@ -611,7 +611,7 @@ private fun Minis(
             Box(
                 Modifier
                     .rotate(MiniTilts[slot % MiniTilts.size])
-                    .semantics { text = spoken },
+                    .clearAndSetSemantics { text = spoken },
             ) {
                 if (catastrophe == null) {
                     EmptyCardPlace(
@@ -635,10 +635,7 @@ private fun Minis(
                     )
                 }
                 if (ends && label != null) {
-                    WorldsEndBadge(
-                        label,
-                        Modifier.align(Alignment.TopEnd).offset(8.dp, (-12).dp).clearAndSetSemantics {},
-                    )
+                    WorldsEndBadge(label, Modifier.align(Alignment.TopEnd).offset(8.dp, (-12).dp))
                 }
             }
         }
