@@ -187,14 +187,11 @@ private fun ColorDisc(
 ) {
     val theme = AtlasTheme.colors
     val name = stringResource(colorName(color))
-    val chosen by rememberUpdatedState(selected)
-    val focusRing =
-        remember {
-            // With no gap, as the next color starts right beside. Around a chosen one it clears the outline that has,
-            // even where it then touches a chosen neighbor's: its own would be cut in three places. MdRadius would cut the
-            // ends of the longest name, "Vermelho" on a narrow phone.
-            FocusRing(16.dp, sides = 3.dp, top = 5.dp, bottom = 8.dp) { if (chosen) 2.dp else 0.dp }
-        }
+    // With no gap, as the next color starts right beside. Around a chosen one it clears the outline that has, even where it then
+    // touches a chosen neighbor's: its own would be cut in three places. MdRadius would cut the ends of the longest name,
+    // "Vermelho" on a narrow phone.
+    val pastTheOutline = rememberUpdatedState(if (selected) 2.dp else 0.dp)
+    val focusRing = FocusRing(16.dp, sides = 3.dp, top = 5.dp, bottom = 8.dp, more = pastTheOutline)
     Column(
         modifier
             .selectable(selected, null, focusRing, role = Role.Checkbox, onClick = onClick),

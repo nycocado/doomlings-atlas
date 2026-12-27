@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -41,16 +42,18 @@ data class FocusRing(
     private val sides: Dp,
     private val top: Dp = sides,
     private val bottom: Dp = top,
-    // Farther past the sides and the top, where what is inside grows while the control has the focus: another ring in its place
-    // wouldn't know that it does.
-    private val more: () -> Dp = { 0.dp },
+    // Farther past the sides and the top, where what is inside grows while the control has the focus. A State and not a
+    // lambda, for a ring made again to equal the one before: one that doesn't is drawn by a new node, which wouldn't know that
+    // the control already has the focus.
+    private val more: State<Dp>? = null,
 ) : IndicationNodeFactory {
     override fun create(interactionSource: InteractionSource): DelegatableNode = FocusRingNode(interactionSource, this)
 
     internal fun ContentDrawScope.drawRing() {
         val line = Stroke.strong.toPx()
-        val sides = sides + more()
-        val top = top + more()
+        val more = more?.value ?: 0.dp
+        val sides = sides + more
+        val top = top + more
         val topLeft = Offset(-sides.toPx(), -top.toPx())
         val ring = Size(size.width + sides.toPx() * 2, size.height + (top + bottom).toPx())
         val radius = minOf(corner.toPx(), ring.minDimension / 2)

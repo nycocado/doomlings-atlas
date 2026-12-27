@@ -3,16 +3,20 @@ package dev.nycocado.atlas
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedDispatcher
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyChild
 import androidx.compose.ui.test.hasAnyDescendant
@@ -286,6 +290,57 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
 
         detailOf("Adorable").assertIsDisplayed()
         card("Adorable").assertIsFocused()
+    }
+
+    // By what is drawn: a control can have the focus and no ring. Its outer line passes between 6 and 9dp from the control's side,
+    // where nothing else is as dark.
+    private fun assertRing(control: SemanticsNodeInteraction) {
+        val node = control.assertIsFocused().fetchSemanticsNode()
+        val dp = node.layoutInfo.density.density
+        val center = node.boundsInRoot.center
+        val side = center.x - node.size.width / 2
+        val screen = compose.onRoot().captureToImage().toPixelMap()
+        val beside = (-10..-5).map { screen[(side + it * dp).toInt(), center.y.toInt()] }
+        assertTrue("no ring, only $beside", RingInk in beside)
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun theCardShowsItsRingAsItOpensBesideTheListAndAsItCloses() {
+        val scenario = launchPastNotice()
+        card("Boredom").requestFocus()
+        assertRing(card("Boredom"))
+
+        press(Key.Enter)
+        detailOf("Boredom").assertIsDisplayed()
+        assertRing(card("Boredom"))
+
+        pressBack(scenario)
+        assertRing(card("Boredom"))
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun aCardGroupShowsItsRingAsItOpensAndAsItCloses() {
+        launchPastNotice()
+        search.performTextInput("Kidney")
+        compose.onNode(collapsedStack("Kidney", 6)).requestFocus()
+
+        press(Key.Enter)
+        assertRing(compose.onNode(openGroup("Kidney", 6)))
+
+        press(Key.Enter)
+        assertRing(compose.onNode(collapsedStack("Kidney", 6)))
+    }
+
+    @Test
+    fun aCardClosedOnAPhoneShowsItsRing() {
+        val scenario = launchPastNotice()
+        openWithTheKeyboard("Adorable")
+
+        pressBack(scenario)
+
+        assertRing(card("Adorable"))
     }
 
     // Whole, with its ring, in what the list shows of itself.
@@ -698,6 +753,8 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
         compose.waitForIdle()
     }
 }
+
+private val RingInk = Color(0xFF23173B)
 
 private const val UNFOLDED = "w1280dp-h800dp-xhdpi"
 
