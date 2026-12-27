@@ -884,4 +884,8 @@ The weights of the combined score are the ones chosen in [Trained Recognition](#
 
 At 0.5%, the first card has to be at least 0.0806 ahead of the second with the small model that saw every set.
 
+**Reading the other signals only in doubt,** when the card wouldn't open directly at the 0.5% point: 17 of the 877 photos with the small model that saw every set, and 26 on sets it never saw. The wrong ones stay at 10 on sets it saw. On sets it never saw they go from 17 to 13, against 11 when the signals are always read.
+
+**Time:** on an RTX 4060 Laptop, over 50 photos, the detector and the small model take 31 ms per photo together, and EasyOCR 330 ms more, since it reads the 8 name areas both ways up. This says nothing about the time on a phone.
+
 Limits: those of [From Photo to Card](#from-photo-to-card-1) and [Trained Recognition](#trained-recognition-1) hold here too. The photos have only the mild blur, noise and compression of `phone_cam.py`, so nothing here says how the models do on a clearly bad photo.
