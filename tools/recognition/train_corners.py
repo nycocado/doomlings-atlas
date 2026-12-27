@@ -149,6 +149,10 @@ def save(path, content):
     os.replace(f"{path}.part", path)
 
 
+def digest(label):
+    return hashlib.sha256(json.dumps(label).encode()).hexdigest()
+
+
 def start(out, settings, photos, labels, resume):
     """The state saved in the output folder, or None for a new training. Refuses to mix two trainings."""
     last = f"{out}/last.pt"
@@ -175,7 +179,7 @@ def train(fit, held_out, settings, out, device, workers, resume=False, pretraine
     settings = {**settings, **tc.NETWORK}
     sides = {"training": fit, "held out": held_out}
     photos = {side: {p["image"]: p["sha256"] for p in side_photos} for side, side_photos in sides.items()}
-    labels = {p["image"]: hashlib.sha256(json.dumps(p["cards"]).encode()).hexdigest() for p in fit + held_out}
+    labels = {p["image"]: digest(p["cards"]) for p in fit + held_out}
     state = start(out, settings, photos, labels, resume)
     seed, size, batch = settings["seed"], settings["size"], settings["batch"]
     torch.manual_seed(seed)

@@ -187,7 +187,7 @@ class Training(unittest.TestCase):
             self.fit[0] = {**photo, key: value}
             with self.subTest(key), self.assertRaises(SystemExit) as stopped:
                 self.train("a")
-            self.assertIn("photos", str(stopped.exception))
+            self.assertIn("labelled corners", str(stopped.exception))
         self.fit[0] = photo
         self.train("a")
 

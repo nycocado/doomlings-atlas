@@ -122,9 +122,7 @@ def what_teaches(fit, held_out, cards, hashes, left_out):
     sides = {"training": rp.without(fit, banned), "held out": rp.without(held_out, banned)}
     if empty := [side for side, photos in sides.items() if not photos]:
         sys.exit(f"without {left_out} no {empty[0]} photo is left")
-    # The corners and the card come from the labels, which can change while the photo stays the same.
-    kept = ("sha256", "cards", "id", "corners")
-    seen = {s: {p["image"]: {k: p[k] for k in kept} for p in photos} for s, photos in sides.items()}
+    seen = {s: {p["image"]: {k: p[k] for k in ("sha256", "cards")} for p in photos} for s, photos in sides.items()}
     seen["card images"] = {i: hashes[i] for i in cards if i not in banned}
     # The same check the measurement makes, before hours of training.
     rp.refuse_left_out(seen, left_out, cards, "this training")
@@ -139,7 +137,8 @@ def train(make, fit, held_out, cards, art, hashes, boxes, settings, out, device,
     ends the run after that epoch, as an interruption would."""
     out.mkdir(parents=True, exist_ok=True)
     fit, held_out, seen = what_teaches(fit, held_out, cards, hashes, settings["left out"])
-    state = tc.start(out, settings, seen, resume=True)
+    labels = {p["image"]: tc.digest([p["id"], p["corners"]]) for p in fit + held_out}
+    state = tc.start(out, settings, seen, labels, resume=True)
     if state and finished(state["history"], settings):
         print(f"{out} is finished: best epoch {best(state['history'])}")
         return state["history"]
@@ -224,6 +223,7 @@ def train(make, fit, held_out, cards, art, hashes, boxes, settings, out, device,
             "epoch": epoch,
             "settings": settings,
             "photos": seen,
+            "labels": labels,
         }
         if best(history) == epoch:
             tc.save(f"{out}/best.pt", weights)
