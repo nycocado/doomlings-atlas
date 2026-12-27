@@ -131,6 +131,28 @@ class Folder(unittest.TestCase):
             self.assertIn(word, str(stopped.exception))
 
 
+class Labels(Folder):
+    def test_saved_detections_are_judged_by_the_labels_of_today(self):
+        for d in ("final", "labels"):
+            (self.root / d).mkdir()
+        cv2.imwrite(str(self.root / "final" / "a_1000.jpg"), np.zeros((8, 8, 3), np.uint8))
+        card = np.array([[0.0, 0], [100, 0], [100, 140], [0, 140]])
+
+        def queries(corners):
+            shown = {"id": "x", "face_up": True, "visible_fraction": 1.0, "corners": corners.tolist()}
+            label = {"image": "a_1000.jpg", "scene": "A", "flash": False, "cards": [shown]}
+            (self.root / "labels" / "a_1000.json").write_text(json.dumps(label))
+            return ps.load_queries(self.root, tp.MIN_VISIBLE)[0]
+
+        path = self.root / "detections-sam2.json"
+        ps.save_results(path, ps.photo_hashes(self.root, queries(card)), [card.tolist()])
+        for corners, found in ((card, 1.0), (card + [500, 0], 0.0)):
+            today = queries(corners)
+            saved, _ = ps.load_results(path, self.root, today)
+            rows = dict(p2c.accuracy(today, saved, {}, {"overall": np.ones(1, bool)}))
+            self.assertEqual(rows["overall"]["found"], found)
+
+
 class SeenPhotos(Folder):
     """The check that the trained detector is not measured on photos it saw."""
 
