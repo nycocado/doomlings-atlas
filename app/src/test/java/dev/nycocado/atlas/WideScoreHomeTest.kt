@@ -132,6 +132,23 @@ class WideScoreHomeTest : WideScoreTest() {
         assertClearOfBars()
     }
 
+    // The dock the two tabs share is then at the bottom of the compendium, and the Score tab has all of the window.
+    @Test
+    fun aboveADockThatIsNotARailThereAreTwoColumnsToo() {
+        val scenario = openTheTab("w1000dp-h700dp-xhdpi", players = null)
+        pressBack(scenario)
+        card("Adorable").performClick()
+        button(R.string.dock_score).performClick()
+        compose.waitForIdle()
+
+        assertTrue(place(button(R.string.dock_score)).top > place(newGame).bottom)
+        // Beside the creatures, in the middle of the room above the dock.
+        assertNear(480.dp, place(newGame).width)
+        assertTrue(place(newGame).left > 300.dp)
+        assertEquals(0f, scrollRange.maxValue())
+        assertClearOfBars()
+    }
+
     // A game that can't be saved, left with the message still there.
     @Test
     fun theMessageIsAtTheFootOfTheGamesColumnAndMovesNothing() =
