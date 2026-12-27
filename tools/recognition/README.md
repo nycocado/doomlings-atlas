@@ -60,6 +60,10 @@ python tools/recognition/zero_shot.py
 - **Downloaded weights** go where each library keeps them, in the home folder: `.cache/huggingface`, `.cache/torch` and `.EasyOCR`. `HF_HOME`, `TORCH_HOME` and `EASYOCR_MODULE_PATH` name other folders.
 - **On Linux, a memory limit** is optional. The recorded runs had one of 6 GB, or what their section says: `systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 python tools/recognition/zero_shot.py`.
 
+Options: `--data` (default `tools/synth/out`), `--out`, `--models`, `--min-visible`, `--batch`, and `--sheet` for a contact sheet of failures (straightened photo, prediction, true card). It writes the report, and the sheets.
+
+What every script shares about the photos is in `photo_set.py`. Saved readings and detections keep the SHA-256 of each photo they came from. The times in the reports leave out loading the model or reader, which they counted before #342: don't compare them with older ones. The image summaries of one model come from the same pass, so its time counts in each of them.
+
 ### What Runs Where
 
 PyTorch uses an NVIDIA GPU or the processor, never the GPU of a Mac, of AMD or of Intel.
@@ -75,10 +79,6 @@ PyTorch uses an NVIDIA GPU or the processor, never the GPU of a Mac, of AMD or o
 - **A Mac with an Intel processor** runs nothing here: the pinned PyTorch has no build for it.
 - **Linux or Windows on an ARM processor** wasn't tried. The conversion has no build for either.
 - **Windows and macOS** start each process that loads photos anew in every epoch, which takes some seconds and more memory. `--workers` says how many there are.
-
-Options: `--data` (default `tools/synth/out`), `--out`, `--models`, `--min-visible`, `--batch`, and `--sheet` for a contact sheet of failures (straightened photo, prediction, true card). It writes the report, and the sheets.
-
-What every script shares about the photos is in `photo_set.py`. Saved readings and detections keep the SHA-256 of each photo they came from. The times in the reports leave out loading the model or reader, which they counted before #342: don't compare them with older ones. The image summaries of one model come from the same pass, so its time counts in each of them.
 
 ## Variations
 
