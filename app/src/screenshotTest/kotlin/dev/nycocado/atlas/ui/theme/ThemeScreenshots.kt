@@ -90,6 +90,7 @@ import dev.nycocado.atlas.scoring.ConfirmQuestionPreview
 import dev.nycocado.atlas.scoring.DiscNumberPreview
 import dev.nycocado.atlas.scoring.GameMatchPreview
 import dev.nycocado.atlas.scoring.GameMatchScrolledPreview
+import dev.nycocado.atlas.scoring.GameNotSavedClosedHeaderPreview
 import dev.nycocado.atlas.scoring.GameNotSavedPreview
 import dev.nycocado.atlas.scoring.GamePilesPreview
 import dev.nycocado.atlas.scoring.PlayerFormEditPreview
@@ -251,9 +252,15 @@ fun GameMatchFontScale200Screenshot() = GameMatchPreview()
 
 @PreviewTest
 @PreviewLightDark
-@SmallWindowPreviews
+@Preview(name = "Sideways", device = "spec:width=800dp,height=360dp,dpi=240")
 @Composable
 fun GameNotSavedScreenshot() = GameNotSavedPreview()
+
+@PreviewTest
+@Preview(name = "Portuguese", device = "spec:width=360dp,height=640dp,dpi=240", fontScale = 2f, locale = "pt")
+@Preview(name = "320dp", device = "spec:width=320dp,height=640dp,dpi=240", fontScale = 2f, locale = "es")
+@Composable
+fun GameNotSavedClosedHeaderScreenshot() = GameNotSavedClosedHeaderPreview()
 
 @PreviewTest
 @PreviewLightDark

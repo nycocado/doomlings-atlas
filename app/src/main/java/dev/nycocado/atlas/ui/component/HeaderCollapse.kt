@@ -160,6 +160,11 @@ internal class HeaderCollapse(
         if (collapsed > 0f) moveTo(0f)
     }
 
+    // For something that needs the room more than the title does. A control of the header with the focus keeps it open.
+    suspend fun close() {
+        if (!rail && !hidesFocus) moveTo(distance)
+    }
+
     // In a job of its own, so that stopping it doesn't cancel the caller.
     private suspend fun moveTo(end: Float) =
         coroutineScope {

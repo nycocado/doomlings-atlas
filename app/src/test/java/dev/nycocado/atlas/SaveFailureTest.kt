@@ -24,6 +24,7 @@ import dev.nycocado.atlas.ui.theme.Shadow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
@@ -276,6 +277,45 @@ class SaveFailureTest : ScoreBehaviorTest() {
         text(R.string.cancel).performClick()
 
         message.assertIsDisplayed()
+    }
+
+    // With the largest text on a small phone, where it takes all the room under the open header.
+    @Test
+    fun theHeaderGivesItsRoomToAMessageThatWouldCoverWhoPlayed() {
+        listOf("en", "pt", "es").forEach { language ->
+            listOf(320, 360).forEach { width ->
+                RuntimeEnvironment.setQualifiers("+$language-w${width}dp-h640dp-xhdpi")
+                RuntimeEnvironment.setFontScale(2f)
+                val scenario = openScore()
+                button(R.string.new_game).performScrollTo()
+                blockedSave.mkdirs()
+                startGame()
+                val title = text(R.string.who_played)
+
+                val end = title.assertIsDisplayed().getBoundsInRoot().bottom
+                val top = message.assertIsDisplayed().getBoundsInRoot().top
+                assertTrue("$language $width: the title ends at $end, under the message at $top", end < top)
+
+                waitForTheMessageToLeave()
+                title.assertIsDisplayed()
+                button(R.string.back).assertIsDisplayed()
+                scenario.close()
+                process.restart()
+                gameFile.delete()
+                blockedSave.delete()
+            }
+        }
+    }
+
+    @Test
+    fun theHeaderStaysOpenOverAMessageThatCoversNothingOfWhoPlayed() {
+        openScore()
+        blockedSave.mkdirs()
+
+        startGame()
+
+        message.assertIsDisplayed()
+        button(R.string.back).assertIsDisplayed()
     }
 
     @Test
