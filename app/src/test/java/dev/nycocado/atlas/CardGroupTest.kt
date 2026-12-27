@@ -74,12 +74,12 @@ class CardGroupTest : AtlasBehaviorTest() {
     }
 
     @Test
-    fun openGroupsSurviveActivityRecreation() {
+    fun openGroupsSurviveProcessDeath() {
         val scenario = launchPastNotice()
         scrollListTo(kidneyStack)
         compose.onNode(kidneyStack).performClick()
 
-        scenario.recreate()
+        killAndRestore(scenario)
 
         scrollListTo(openGroup("Kidney", 6))
         assertAllVariants("Kidney", 6)

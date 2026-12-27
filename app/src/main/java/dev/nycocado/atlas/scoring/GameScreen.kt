@@ -527,7 +527,14 @@ private val SampleMatch =
 internal fun GameMatchPreview() =
     AtlasTheme {
         BlankCardImages {
-            GameContent(GameStep.Match, {}, {}, "Today's game · 2:32 PM", SampleMatch, NoActions)
+            GameContent(
+                GameStep.Match,
+                {},
+                {},
+                stringResource(R.string.game_today, sampleTime()),
+                SampleMatch,
+                NoActions,
+            )
         }
     }
 
@@ -538,4 +545,6 @@ internal fun GameMatchLargeTextPreview() = GameMatchPreview()
 @PreviewLightDark
 @Composable
 internal fun GamePilesPreview() =
-    AtlasTheme { GameContent(GameStep.Piles, {}, {}, "Today's game · 2:32 PM", SampleMatch, NoActions) }
+    AtlasTheme {
+        GameContent(GameStep.Piles, {}, {}, stringResource(R.string.game_today, sampleTime()), SampleMatch, NoActions)
+    }

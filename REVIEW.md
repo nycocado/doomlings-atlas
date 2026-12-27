@@ -6,15 +6,15 @@ What `/code-review` checks in this app on top of its defaults. When and how the 
 
 For each screen, state or rule the diff touches, act as a player and follow the code through every line below that applies, including code outside the diff that it affects.
 
-- **State lifetime:** rotation, the app killed and restored, leaving and coming back, the thing a state refers to being replaced or removed.
+- **State lifetime:** rotation, a change of display size, the app killed and restored with card data that arrives late, leaving and coming back, the thing a state refers to being replaced or removed.
 - **Navigation:** back by button and by gesture, a cancelled gesture, in the middle of a transition, the same screen opened twice.
-- **Fast input:** two taps before the screen reacts, a tap during an animation.
+- **Fast input:** two taps before the screen reacts, a tap during an animation, a control activated twice from a physical keyboard.
 - **Loading and empty:** the first frame without data, an empty list, an id that no longer resolves.
 - **Files:** missing, damaged, from an older version, failing to read or write, the app killed halfway through a write.
 - **Languages:** the card language apart from the interface's, printed and translated names, accents.
 - **Search and lists:** what a player would type against what is found, and the order shown.
 - **Focus and keyboard:** focus taken without asking, content behind the keyboard.
-- **Layout:** 200% font scale, narrow and wide windows, content slightly taller than the screen, scrolling to the very end.
+- **Layout:** 200% font scale, narrow and wide windows, content slightly taller than the screen, scrolling to the very end, three-button navigation at the side, the status bar over scrolled content and over sheets.
 - **Accessibility:** what TalkBack announces and reaches, a focus ring that shows.
 - **Game rules:** limits, ties, repeated cards, zero and negative values, against [docs/rules](docs/rules/README.md).
 

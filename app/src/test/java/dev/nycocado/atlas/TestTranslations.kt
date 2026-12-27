@@ -12,6 +12,7 @@ import dev.nycocado.atlas.card.CardRepository
 import dev.nycocado.atlas.card.CardRepositoryModule
 import dev.nycocado.atlas.card.CardText
 import dev.nycocado.atlas.card.CardTranslations
+import kotlinx.coroutines.Deferred
 import org.json.JSONArray
 import javax.inject.Singleton
 
@@ -60,6 +61,10 @@ private fun classicWithAdorableInTheExpansion(cards: String): String {
 // activity sees the change; the test that fills it empties it.
 val cardsLeftOutOfTheData = mutableSetOf<String>()
 
+// While set, the card data and its translations wait for it, as when they load slowly. Set by killAndRestore().
+@Volatile
+var cardDataHeld: Deferred<Unit>? = null
+
 @Module
 @TestInstallIn(components = [SingletonComponent::class], replaces = [CardRepositoryModule::class])
 object TestCardRepositoryModule {
@@ -71,12 +76,16 @@ object TestCardRepositoryModule {
         object : CardRepository(context) {
             // Classic only, so the UI tests' card names and group sizes don't move when a set is added, and the set
             // filter runs on made-up sets: Adorable alone in "Test Expansion", every other card in "Test Base".
-            override suspend fun library() =
-                CardLibrary.decode(classicWithAdorableInTheExpansion(packaged("cards.json")), testSets)
+            override suspend fun library(): CardLibrary {
+                cardDataHeld?.await()
+                return CardLibrary.decode(classicWithAdorableInTheExpansion(packaged("cards.json")), testSets)
+            }
 
-            override suspend fun translations() =
-                CardTranslations(
+            override suspend fun translations(): CardTranslations {
+                cardDataHeld?.await()
+                return CardTranslations(
                     mapOf(CardLanguage.Portuguese to testPortuguese, CardLanguage.Spanish to testSpanish),
                 )
+            }
         }
 }

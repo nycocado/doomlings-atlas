@@ -323,13 +323,13 @@ class ScoreTest : AtlasBehaviorTest() {
     }
 
     @Test
-    fun theGameSurvivesRecreation() {
+    fun theGameSurvivesProcessDeath() {
         val scenario = openScore()
         startGame()
         addPlayer("Ana", R.string.gene_pool_blue)
         pickCatastrophe(1, "Ice Age")
 
-        scenario.recreate()
+        killAndRestore(scenario)
 
         token("Ana").assertIsDisplayed()
         slot(1).assertContentDescriptionContains("Ice Age")
@@ -470,14 +470,14 @@ class ScoreTest : AtlasBehaviorTest() {
     }
 
     @Test
-    fun thePickerSurvivesRecreation() {
+    fun thePickerSurvivesProcessDeath() {
         val scenario = openScore()
         startGame()
         slot(2).performClick()
         compose.onNode(hasSetTextAction()).performTextInput("Grey")
         compose.waitForIdle()
 
-        scenario.recreate()
+        killAndRestore(scenario)
 
         text(R.string.search_catastrophe).assertDoesNotExist()
         compose.onNode(hasSetTextAction()).assertTextEquals("Grey")
@@ -485,7 +485,7 @@ class ScoreTest : AtlasBehaviorTest() {
     }
 
     @Test
-    fun theOpenSheetSurvivesRecreation() {
+    fun theOpenSheetSurvivesProcessDeath() {
         val scenario = openScore()
         startGame()
         addPlayer("Ana", R.string.gene_pool_blue)
@@ -495,7 +495,7 @@ class ScoreTest : AtlasBehaviorTest() {
         button(R.string.gene_pool_green).performClick()
         compose.waitForIdle()
 
-        scenario.recreate()
+        killAndRestore(scenario)
 
         text(R.string.edit_player).assertIsDisplayed()
         nameField.assertTextEquals("Anabel")
@@ -504,25 +504,25 @@ class ScoreTest : AtlasBehaviorTest() {
     }
 
     @Test
-    fun theConfirmationSurvivesRecreation() {
+    fun theConfirmationSurvivesProcessDeath() {
         val scenario = openScore()
         startGame()
         addPlayer("Ana", R.string.gene_pool_blue)
         button(R.string.back).performClick()
         button(R.string.end_game).performClick()
 
-        scenario.recreate()
+        killAndRestore(scenario)
 
         text(R.string.replace_game_question).assertIsDisplayed()
     }
 
     @Test
-    fun theStepSurvivesRecreation() {
+    fun theStepSurvivesProcessDeath() {
         val scenario = openScore()
         startGame()
         button(R.string.step_result).performClick()
 
-        scenario.recreate()
+        killAndRestore(scenario)
 
         button(R.string.step_result).assertIsSelected()
     }

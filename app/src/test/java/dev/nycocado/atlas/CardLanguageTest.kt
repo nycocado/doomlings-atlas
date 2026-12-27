@@ -162,12 +162,12 @@ class CardLanguageTest : AtlasBehaviorTest() {
     }
 
     @Test
-    fun theChoiceSurvivesRecreatingTheActivity() {
+    fun theChoiceSurvivesProcessDeath() {
         val scenario = launchPastNotice()
         card("Adorable").performClick()
         portuguese.performClick()
 
-        scenario.recreate()
+        killAndRestore(scenario)
 
         portuguese.assertIsSelected()
         detailOf("Adorável").assertIsDisplayed()
