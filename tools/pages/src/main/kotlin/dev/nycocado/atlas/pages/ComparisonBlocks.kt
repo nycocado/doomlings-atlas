@@ -64,6 +64,9 @@ class Texts(
         }
 
     fun unused() = texts.keys - used
+
+    /** The names of the texts with words in them, and not only the empty ones `compare` leaves. */
+    fun written() = texts.filterValues(::hasWords).keys
 }
 
 private fun text(value: String) = JsonPrimitive(value)
@@ -73,7 +76,7 @@ private fun texts(vararg values: String) = JsonArray(values.map(::text))
 private fun block(vararg pairs: Pair<String, JsonElement?>) =
     JsonObject(pairs.mapNotNull { (key, value) -> value?.let { key to it } }.toMap())
 
-/** The blocks a comparison becomes: an index, what changed, what is new, what is gone, and where each image went. */
+/** The blocks a comparison becomes: what changed, what is new, what is gone, and where each image went. */
 fun comparisonBlocks(
     comparison: Comparison,
     texts: Texts,
@@ -104,7 +107,6 @@ fun comparisonBlocks(
         hint: String?,
     ) = block("type" to text("section"), "title" to text(title), "text" to hint?.let(::text))
     return buildList {
-        add(block("type" to text("index"), "title" to text(words.screens)))
         if (items.isNotEmpty()) add(section(words.changed, words.changedHint))
         addAll(items)
         val small = new - whole.keys
@@ -121,6 +123,9 @@ fun comparisonBlocks(
         add(everyImage(shown.keys, comparison, titles, words))
     }
 }
+
+/** The index of a page with a comparison. It lists the whole page, so it goes above what comes before the comparison. */
+fun comparisonIndex(words: Words) = block("type" to text("index"), "title" to text(words.screens))
 
 /** What a screen is for the page: changed too when it only has some more images, or some fewer. */
 private fun kindOf(
@@ -456,6 +461,13 @@ fun unaccounted(
         }
     }
 }
+
+private fun hasWords(json: JsonElement): Boolean =
+    when (json) {
+        is JsonObject -> json.values.any(::hasWords)
+        is JsonArray -> json.any(::hasWords)
+        is JsonPrimitive -> json.isString && json.content.isNotBlank()
+    }
 
 private fun strings(json: JsonElement): List<String> =
     when (json) {

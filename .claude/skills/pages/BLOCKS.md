@@ -36,7 +36,7 @@ Items are numbered 1, 2, 3 through the page, and the points inside them 1a, 1b. 
 
 | `type`       | Fields                                                                                                       | For                                                              |
 | ------------ | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| `index`      | `title`                                                                                                      | The list of everything numbered, with thumbnails if there are images |
+| `index`      | `title`                                                                                                      | The list of everything numbered, with thumbnails if there are images. A page with a `comparison` gets one at its top, unless it has its own |
 | `section`    | `title`, `text`                                                                                              | A heading that groups the items after it                         |
 | `item`       | `title`, `id`, `chip` (`text`, `tone`), `source`, `tone`, `card`, `text`, `facts`, `blocks`, `beside`        | Anything to answer by number: a screen, a finding, a candidate   |
 | `text`       | `title`, `text`, `list`                                                                                      | Plain text                                                       |
@@ -51,9 +51,9 @@ Items are numbered 1, 2, 3 through the page, and the points inside them 1a, 1b. 
 | `bars`       | `bars` (`label`, `value`, `text`, `tone`)                                                                    | A few numbers whose size matters                                 |
 | `comparison` | none; its texts are in `texts`                                                                               | Everything `compare` found                                       |
 
-An `item` with `"card": true` sits on a card, as findings do. `facts` is a list of `["Name", "text"]`. `beside` holds blocks that stand beside the item's text on a wide window (code, a diagram); `blocks` come under it.
+An `item` with `"card": true` sits on a card, as findings do. `facts` is a list of `["Name", "text"]`, or `["Name", ["one", "two"]]` for a list under the name. `beside` holds blocks that stand beside the item's text on a wide window (code, a diagram); `blocks` come under it.
 
-Images are files beside `page.json`, in any subfolder but `images/` and `look/`, which `compare` empties. `drawing/` is published whole ([prototype](../prototype/UI.md#3-capture-it)).
+Images are PNG, JPEG or WebP files, saved upright, beside `page.json`, in any subfolder but `images/` and `look/`, which `compare` empties. `drawing/` is published whole ([prototype](../prototype/UI.md#3-capture-it)).
 
 ## Points
 

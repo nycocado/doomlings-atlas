@@ -54,7 +54,8 @@ private fun rows(
 ): List<List<Piece>> =
     lookedAt(change, comparison).map { place ->
         val shot = comparison.shots[place.shot]
-        val (before, after) = listOf(true, false).map { Raster.read(folder.resolve(shot.file(it)).readBytes()) }
+        val (before, after) =
+            listOf(shot.file(true), shot.file(false)).map { Raster.read(folder.resolve(it).readBytes(), it) }
         val (old, new) = place.difference.before to place.difference.after
         val crops = cropAround(old ?: new!!, before.size) to cropAround(new ?: old!!, after.size)
         if (change.kind == Difference.Kind.MOVED || crops.first == null || crops.second == null) {

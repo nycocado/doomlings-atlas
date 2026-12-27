@@ -93,7 +93,7 @@ private fun look(
 ) {
     val file = folder.resolve(image)
     if (!file.isFile) throw Problem("no image at $file")
-    val raster = Raster.read(file.readBytes())
+    val raster = Raster.read(file.readBytes(), image)
     val box =
         if (place == null) {
             Box(0, 0, raster.width, raster.height)
@@ -127,5 +127,10 @@ private fun build(
     )
     println("To publish: " + built.toPublish.joinToString().ifEmpty { "nothing" })
     if (built.toRemove.isNotEmpty()) println("To remove: " + built.toRemove.joinToString())
+    if (built.leavesComparisonOut) {
+        println(
+            "Not on the page: the comparison of its folder, which {\"type\": \"comparison\"} in its blocks would show",
+        )
+    }
     if (built.missing.isNotEmpty()) throw Problem("Not written yet: ${built.missing.joinToString()}")
 }

@@ -6,6 +6,8 @@ plugins {
 
 dependencies {
     implementation(libs.kotlinx.serialization.json)
+    // Java reads no WebP: with this on the class path, ImageIO does.
+    runtimeOnly(libs.twelvemonkeys.imageio.webp)
     testImplementation(libs.kotlin.test)
 }
 

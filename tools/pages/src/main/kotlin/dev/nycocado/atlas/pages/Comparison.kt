@@ -235,8 +235,8 @@ private fun look(
 ): Looked {
     val path = version.afterPath ?: version.beforePath!!
     val name = names.of(path)
-    val before = version.beforePath?.let { Raster.read(version.before()) }
-    val after = version.afterPath?.let { Raster.read(version.after()) }
+    val before = version.beforePath?.let { Raster.read(version.before(), it) }
+    val after = version.afterPath?.let { Raster.read(version.after(), it) }
     val same = before != null && after != null && before.size == after.size && before.pixels.contentEquals(after.pixels)
     val found = if (before != null && after != null && !same) differences(before, after) else emptyList()
     val status =

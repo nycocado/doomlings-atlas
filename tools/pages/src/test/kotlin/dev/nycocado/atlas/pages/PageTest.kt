@@ -15,6 +15,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private const val DAY = "_Light_b29dc7a7_0.png"
@@ -35,7 +36,7 @@ class PageTest {
         blocks: String,
         more: String = "",
     ) = folder.resolve("page.json").writeText(
-        """{"kind": "report", "title": "A title", "commit": "abc1234", "summary": {"title": "The end"},
+        """{"kind": "report", "title": "A title", "commit": "abc1234", ${if ("\"summary\"" in more) "" else """"summary": {"title": "The end"},"""}
             ${if ("\"source\"" in more) "" else """"source": {},"""} $more "blocks": [$blocks]}""",
     )
 
@@ -226,6 +227,27 @@ class PageTest {
         assertEquals("img/shots/a-light.png", image.text("src"))
         assertEquals("[400,800]", image.at("size").toString())
         assertTrue(folder.resolve("page/img/shots/a-light.png").isFile)
+    }
+
+    @Test
+    fun aWebpImageGoesWhereverAnImageDoes() {
+        for ((name, bytes) in webps) folder.resolve(name).writeBytes(bytes)
+        val point = """{"at": [10, 50, 10, 10], "crop": true, "text": "A."}"""
+        for (name in webps.keys) {
+            page(
+                """{"type": "images", "images": [{"src": "$name"}], "points": [$point]},
+                    {"type": "pair", "images": [{"before": "$name", "after": "$name"}], "points": [$point]},
+                    {"type": "gallery", "images": [{"src": "$name", "images": [{"src": "$name"}]}]}""",
+            )
+
+            val blocks = built().at("blocks")
+
+            assertEquals(List(3) { "[40,80]" }, List(3) { blocks.at(it, "images", 0, "size").toString() })
+            assertEquals("img/$name", blocks.text(1, "images", 0, "before"))
+            assertContains(folder.resolve("page/img/$name").readBytes().decodeToString(), "WEBP")
+            assertEquals(Size(40, 80), Raster.read(webps.getValue(name), name).size)
+        }
+        assertEquals(RED, Raster.read(webps.getValue("lossless.webp"), "").at(15, 55))
     }
 
     @Test
@@ -518,11 +540,145 @@ class PageTest {
     }
 
     @Test
-    fun aComparisonThatThePageDoesntShowIsAProblem() {
+    fun aPageWrittenByHandBuildsBesideAComparison() {
         comparison()
-        page("""{"type": "text", "text": "Nothing."}""")
+        page("""{"type": "gallery", "images": [{"src": "images/Score-light.png"}]}""")
 
-        assertContains(problem(), "comparison")
+        assertEquals("img/Score-light.png", built().text("blocks", 0, "images", 0, "src"))
+    }
+
+    @Test
+    fun aPageWrittenByHandBuildsWithTheEmptyTextsThatCompareLeaves() {
+        val versions =
+            listOf(version("dir/About$DAY", "dir/About$DAY", screen(), screen().fill(Box(9, 9, 40, 40), RED)))
+        page("""{"type": "text", "text": "By hand."}""")
+        comparePage(folder, versions, emptyList(), Commits("1111111", "2222222"), "en")
+        assertContains(folder.resolve("page.json").readText(), "\"texts\"")
+
+        assertTrue(build(folder, source).leavesComparisonOut)
+        assertEquals("By hand.", built().text("blocks", 0, "text"))
+
+        page("""{"type": "comparison"}""")
+        assertFalse(build(folder, source).leavesComparisonOut)
+    }
+
+    @Test
+    fun aWrittenTextOfAComparisonThatThePageDoesntShowIsAProblem() {
+        comparison()
+        val texts = """"texts": {"Score": {"title": ""}, "About": {"title": "The About screen"}},"""
+        page("""{"type": "text", "text": "Nothing."}""", texts)
+
+        assertContains(problem(), "no comparison block on the page for the text of \"About\"")
+
+        page("""{"type": "text", "text": "Nothing."}""", """"texts": {"Score": {"title": null, "full": true}},""")
+        assertTrue(build(folder, source).leavesComparisonOut)
+    }
+
+    @Test
+    fun theIndexOfAComparisonIsAtTheTopOfThePage() {
+        comparison()
+        val before = """{"type": "section", "title": "By hand"}, {"type": "item", "title": "One"}"""
+        page("""$before, {"type": "comparison"}""")
+
+        val blocks = built().at("blocks").jsonArray
+
+        assertEquals(listOf("index", "section", "item", "section", "item"), blocks.take(5).map { it.text("type") })
+        assertEquals(1, blocks.count { it.text("type") == "index" })
+    }
+
+    @Test
+    fun aPageWithAnIndexOfItsOwnKeepsOnlyThatOne() {
+        comparison()
+        val before = """{"type": "text", "text": "First."}, {"type": "index", "title": "Mine"}"""
+        page("""$before, {"type": "comparison"}""")
+
+        val blocks = built().at("blocks").jsonArray
+
+        assertEquals("Mine", blocks.single { it.text("type") == "index" }.text("title"))
+        assertEquals("index", blocks[1].text("type"))
+    }
+
+    @Test
+    fun anIndexInsideAnotherBlockIsThePagesOwnToo() {
+        comparison()
+        val index = """{"type": "index", "title": "Mine"}"""
+        val item = """"type": "item", "title": "One""""
+        val pages =
+            listOf(
+                """{$item, "blocks": [$index]}, {"type": "comparison"}""" to "",
+                """{$item, "blocks": [{$item, "beside": [$index]}]}, {"type": "comparison"}""" to "",
+                """{"type": "comparison"}""" to """"summary": {"title": "The end", "blocks": [$index]},""",
+            )
+        for ((blocks, more) in pages) {
+            page(blocks, more)
+
+            assertEquals(1, Regex(""""type":"index"""").findAll(built().toString()).count(), blocks)
+        }
+    }
+
+    @Test
+    fun aFactIsANameAndATextOrAListOfTexts() {
+        fun facts(facts: String) = page("""{"type": "item", "title": "One", "facts": $facts}""")
+        facts("""[["Where", "Score"], ["Steps", ["One", "Two"]]]""")
+        assertEquals("Two", built().text("blocks", 0, "facts", 1, 1, 1))
+
+        val wrong =
+            listOf(
+                """["Where","Score","Compendium"]""",
+                """["Where"]""",
+                """["Where",[]]""",
+                """["Where",["One",["Two"]]]""",
+                """["Where",{"text":"One"}]""",
+                """[["Where"],"One"]""",
+                """"Where"""",
+            )
+        for (fact in wrong) {
+            facts("""[["Good", "One"], $fact]""")
+
+            assertContains(problem(), "blocks[0].facts[1]: a fact is")
+            assertContains(problem(), fact)
+        }
+        facts(""""Where"""")
+        assertContains(problem(), "blocks[0].facts: a list goes here")
+    }
+
+    @Test
+    fun aDamagedImageIsNamed() {
+        val damaged =
+            mapOf(
+                "cut.png" to screen().png().copyOf(60),
+                "cut.webp" to webps.getValue("lossless.webp").copyOf(30),
+                "cut-lossy.webp" to webps.getValue("lossy.webp").copyOf(40),
+                "text.png" to "not an image".toByteArray(),
+                "half.jpg" to photo().let { it.copyOf(it.size - 40) },
+            )
+        for ((name, bytes) in damaged) {
+            folder.resolve(name).writeBytes(bytes)
+            page("""{"type": "gallery", "images": [{"src": "$name"}]}""")
+
+            assertContains(problem(), name)
+            assertFalse("null" in problem())
+        }
+    }
+
+    @Test
+    fun aPhotoThatIsTurnedOnlyWhenShownIsRefused() {
+        page("""{"type": "gallery", "images": [{"src": "photo.jpg"}]}""")
+        // 0 and 9 mean nothing, and the last one has the Exif of another image after its own end.
+        for (shown in listOf(0, 1, 9).map(::photo) + listOf(photo(), photo() + photo(6))) {
+            folder.resolve("photo.jpg").writeBytes(shown)
+            built()
+        }
+
+        for (turned in 2..8) {
+            folder.resolve("photo.jpg").writeBytes(photo(turned))
+            assertContains(problem(), "photo.jpg")
+            assertContains(problem(), "upright")
+        }
+
+        // Chrome shows a WebP as it is saved, whatever its Exif says.
+        folder.resolve("photo.jpg").writeBytes(webps.getValue("lossless.webp") + exif(orientation = 6))
+        built()
     }
 
     @Test

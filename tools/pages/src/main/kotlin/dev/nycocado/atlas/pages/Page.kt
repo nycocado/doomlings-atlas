@@ -25,13 +25,15 @@ class Source(
 
 /**
  * What a build did. [missing] is what still has no text, [toPublish] and [toRemove] are how the page differs from the one
- * last [published], and [numbers] says which number has each thing that has an id.
+ * last [published], and [numbers] says which number has each thing that has an id. [leavesComparisonOut] when the folder
+ * has a comparison and the page no block for it.
  */
 class Built(
     val missing: List<String>,
     val toPublish: List<String>,
     val toRemove: List<String>,
     val numbers: Map<String, String>,
+    val leavesComparisonOut: Boolean,
 )
 
 const val DATA = "page.json"
@@ -51,24 +53,36 @@ fun build(
     val words = Words.of(data.string("lang") ?: "pt-BR")
     val comparison = folder.resolve(COMPARISON).takeIf(File::isFile)?.let { decodeComparison(it.readText()) }
     val texts = Texts(data["texts"]?.jsonObject ?: JsonObject(emptyMap()))
-    val blocks =
-        data.getValue("blocks").jsonArray.flatMap { block ->
+    val given = data.getValue("blocks").jsonArray
+    val types = given.map { it.jsonObject.string("type") }
+    val isCompared = "comparison" in types
+    // A page may be written by hand beside a comparison, but nothing somebody wrote is left out in silence.
+    if (!isCompared) {
+        texts.written().firstOrNull()?.let {
+            throw Problem(
+                "there is no comparison block on the page for the text of \"$it\": " +
+                    "add {\"type\": \"comparison\"} to its blocks, or remove the text",
+            )
+        }
+    }
+    val drawnBlocks =
+        given.flatMap { block ->
             if (block.jsonObject.string("type") != "comparison") return@flatMap listOf(block)
             comparison ?: throw Problem("there is a comparison block, but no comparison: run compare first")
             comparisonBlocks(comparison, texts, words)
         }
-    if (comparison != null) {
-        if (data.getValue("blocks").jsonArray.none { it.jsonObject.string("type") == "comparison" }) {
-            throw Problem("there is a comparison, but not on the page: add {\"type\": \"comparison\"} to its blocks")
-        }
-        val left = unaccounted(comparison, blocks)
+    if (comparison != null && isCompared) {
+        val left = unaccounted(comparison, drawnBlocks)
         if (left.isNotEmpty()) throw Problem("the page neither shows nor names ${left.joinToString()}")
+        texts.unused().firstOrNull()?.let {
+            throw Problem(
+                "texts: nothing in the comparison is called \"$it\" any more; look at the change again and move its text",
+            )
+        }
     }
-    texts.unused().firstOrNull()?.let {
-        throw Problem(
-            "texts: nothing in the comparison is called \"$it\" any more; look at the change again and move its text",
-        )
-    }
+    val hasOwnIndex = hasIndex(given) || hasIndex((data["summary"] as JsonObject)["blocks"])
+    val needsIndex = isCompared && comparison?.shots?.isNotEmpty() == true && !hasOwnIndex
+    val blocks = if (needsIndex) listOf(comparisonIndex(words)) + drawnBlocks else drawnBlocks
     val commit = data.string("commit") ?: comparison?.head ?: throw Problem("\"commit\" is missing")
     val site = Site(folder, folder.resolve("page"))
     val preparation = Preparation(site, commit, source.read)
@@ -140,8 +154,16 @@ fun build(
         now.filter { (name, hash) -> before[name] != hash }.keys.toList(),
         (before.keys - now.keys).toList(),
         preparation.numbers,
+        comparison != null && !isCompared,
     )
 }
+
+/** Whether [blocks], or the blocks inside them, have an index. */
+private fun hasIndex(blocks: JsonElement?): Boolean =
+    (blocks as? JsonArray).orEmpty().any { block ->
+        block as JsonObject
+        block.string("type") == "index" || hasIndex(block["blocks"]) || hasIndex(block["beside"])
+    }
 
 /** Notes that the page of [folder] was published as it is, which is what the next builds are compared with. */
 fun published(folder: File) {
@@ -204,7 +226,7 @@ private class Site(
             )?.takeIf { it != own }
             ?.let { throw Problem("$it and $own have the same name: change one") }
         write(name, bytes)
-        return name to Raster.read(bytes)
+        return name to Raster.read(bytes, path)
     }
 
     fun finish() {
