@@ -21,6 +21,7 @@ class Model:
     """A function from one RGB image as bytes to the model's answer."""
 
     def __init__(self, path, place, threads=6):
+        self.path, self.place = path, place
         from ai_edge_litert import cpu_options, options
         from ai_edge_litert.compiled_model import CompiledModel
         from ai_edge_litert.hardware_accelerator import HardwareAccelerator
@@ -53,7 +54,10 @@ class Model:
         given, answered = self.shapes
         self.inputs[0].write(np.ascontiguousarray(rgb, np.float32).reshape(given))
         self.model.run_by_index(0, self.inputs, self.outputs)
-        return self.outputs[0].read(int(np.prod(answered)), np.float32).reshape(answered[1:]).copy()
+        answer = self.outputs[0].read(int(np.prod(answered)), np.float32).reshape(answered[1:]).copy()
+        if not np.isfinite(answer).all():
+            sys.exit(f"{self.path} on the {self.place} gives answers that aren't numbers")
+        return answer
 
 
 def pixels(x):

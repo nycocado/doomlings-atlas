@@ -265,7 +265,7 @@ First it opens every photo and card image, and stops with the names of the damag
 
 ## Models for the Phone
 
-The two models [ADR 0017](../../docs/adr/0017-card-recognition-by-image-with-trained-models.md) chose, the trained corner detector and the small trained image model, converted to LiteRT files in 16 bits, and measured against the trained ones on the computer and on a phone (#419). The conversion needs a venv of its own, so the one of the recorded results stays as it was:
+The two models [ADR 0017](../../docs/adr/0017-card-recognition-by-image-with-trained-models.md) chose, the trained corner detector and the small trained image model, converted to LiteRT files in 16 bits, and measured against the trained ones on the computer (#419). The measurement on a phone comes in a second PR, with the script described below. The conversion needs a venv of its own, so the one of the recorded results stays as it was:
 
 ```sh
 uv venv -p 3.11 ~/.cache/atlas-recognition/venv-litert
@@ -276,6 +276,8 @@ systemd-run --user --scope -p MemoryMax=6G \
 systemd-run --user --scope -p MemoryMax=6G \
   ~/.cache/atlas-recognition/venv-litert/bin/python tools/recognition/converted_models.py
 ```
+
+Outside the main checkout, such as in a worktree, `converted_models.py` and `phone_check.py` also need `--data <main checkout>/tools/synth/out`.
 
 **Conversion** (`convert_models.py`, 25 s): writes `corners.tflite`, `cards.tflite` and `models.json` to `--out` (default `~/.cache/atlas-recognition/litert`, never in the repo).
 
@@ -297,19 +299,25 @@ systemd-run --user --scope -p MemoryMax=6G \
 - **Yes or no:** a no if the converted models put the right card first less often than PyTorch by more than chance, with the whole 95% interval below zero.
 - **Margin:** chosen again on the tuning half with the rule of ADR 0017, and measured on the check half.
 - **Refused:** weights that saw a photo of the check half, or any measured photo for the image model, and converted files that `models.json` doesn't tie to those weights.
-- **Options:** `--corners`, `--cards` (the weights), `--models`, `--data`, `--out`, `--on cpu gpu` and `--every`. What a run saved in `--out` is taken by the next, unless the photos, the weights or the card images changed.
+- **Options:** `--corners`, `--cards` (the weights), `--models`, `--data`, `--out`, `--without-gpu` and `--every` (every n-th pair of photos, for a quick try, in a folder of its own inside `--out`). The first run takes about 8 minutes. The next one takes what it saved in `--out`, and measures again what came from other photos, models or card images.
 
-**On a phone** (`phone_check.py`): the same way on some photos of the check half (`--photos`, 100), on the GPU and then on the processor alone. It says how far the corners are from the computer's, which photos have another first card, and the load time, the time per image and the memory of each model.
+**On a phone** (`phone_check.py`): the same way on some photos of the check half (`--photos`, 100), on the GPU and then on the processor alone. It says how far the corners are from the computer's, which photos have another first card, and the time and memory of each model. Nothing ran on a phone yet.
 
 ```sh
-phone_check.py --prepare            # downloads LiteRT for Android and builds the program, no phone needed
-phone_check.py --here               # tries all of it on this computer
-phone_check.py --phone <number>     # on the phone, by its number in adb devices
+run() { systemd-run --user --scope -p MemoryMax=6G ~/.cache/atlas-recognition/venv-litert/bin/python "$@"; }
+run tools/recognition/phone_check.py --prepare          # downloads LiteRT for Android and builds the program
+run tools/recognition/phone_check.py --here             # tries all of it on this computer
+run tools/recognition/phone_check.py --phone <number>   # on the phone, by its number in adb devices
 ```
 
 - **Ask the owner of the phone first.** Every `adb` command names the phone.
-- **Nothing is installed.** A small program (`phone/run_model.cc`), the two libraries of LiteRT, the models and the images go to `/data/local/tmp/atlas-recognition-check`, and the folder is deleted at the end, also after an error. If the cable comes off, delete it with `adb -s <number> shell rm -r /data/local/tmp/atlas-recognition-check`.
-- **The images are cut on the computer,** from the corners the phone found, so its times leave out decoding the photo and straightening the card.
+- **Nothing is installed.** A small program (`phone/run_model.cc`), the two libraries of LiteRT, the models and the images go to a folder of the run's own, `/data/local/tmp/atlas-recognition-check-<random>`.
+- **The folder goes away at the end,** also after an error, Ctrl-C, SIGTERM or SIGHUP, and the program is stopped first. If it can't be deleted, as when the cable comes off, the script prints the command that does it. SIGKILL can't be covered: after one, look for the folder with `adb -s <number> shell ls /data/local/tmp`.
+- **Each model has a result of its own,** saved in `report.json` as soon as it is there, with the whole reason if it fails. If the detector gives nothing on the GPU, the image model is still tried there, with the computer's corners, and the report says so.
+- **Time of a photo:** the median time of the detector's first look, plus the one of its second look, plus twice the one of the image model, for both ways up. Each time counts handing over the image, running and reading the answer. Left out: the first image of each run, which is slower and has a number of its own, loading the models, decoding the photo, cutting the views, straightening the card and comparing it with the 902 card images.
+- **Memory, in two numbers that aren't alike:** the highest resident memory of the process (VmHWM), which leaves out what the GPU's driver holds, and what Android counts for it at the end (PSS), which isn't its highest and has the GPU's memory only if the driver reports it.
+- **How it reached the GPU,** OpenCL or OpenGL, is in LiteRT's log, kept in `--out` with everything the program said.
+- **Its report is never overwritten:** `--phone` and `--here` write to folders of their own, and the script stops if `--out` has the report of a phone.
 - **It needs** the Android NDK (27.1.12297006) and `converted_models.py`'s output.
 - **Limits:** a program run from a shell isn't an app, and Android may give an app other processor cores. The load time is without the cache of compiled GPU programs that an app can keep.
 
@@ -962,7 +970,19 @@ On the check half, 877 photos:
 - **Yes, they go to the app,** as far as the computer can tell: neither run is worse than PyTorch by more than chance.
 - **The margin stays at 0.08.** On the processor, the one chosen again opens the same 859 photos as 0.0806. On the graphics card, one more.
 - **The photo that changed,** `b_1323.jpg`, is a Swarm that becomes another Swarm of the same set, with nearly the same drawing. PyTorch was already unsure of it, 0.005 ahead. It is among the first 5 on both sides.
-- **The corners** differ by 0.02% of the card's width on the median photo on the processor, and 0.07% on the graphics card. In the photos where they differ most, the first card stays the same.
+- **The corners** differ by 0.02% of the card's width on the median photo on the processor, and 0.07% on the graphics card. The table below has every photo where the worst corner moved more than 2%. The first card stays right in all of them, at least 0.226 ahead of the second.
+  | Photo | Ran on | From PyTorch's | PyTorch's from the label | This one's from the label |
+  | --- | --- | --- | --- | --- |
+  | `a_1283` | processor | 0.730 | 0.388 | 0.299 |
+  | `b_1111` | processor | 0.052 | 0.029 | 0.027 |
+  | `b_1725` | graphics card | 0.284 | 0.302 | 0.152 |
+  | `b_1081` | graphics card | 0.235 | 0.120 | 0.118 |
+  | `b_1345` | graphics card | 0.099 | 0.228 | 0.284 |
+  | `b_1621` | graphics card | 0.075 | 0.136 | 0.067 |
+  | `a_1701` | graphics card | 0.053 | 0.080 | 0.029 |
+  | `a_1159` | graphics card | 0.020 | 0.118 | 0.101 |
+
+  Each number is the worst corner, as a share of the card's width. PyTorch's own corner was already more than 2% off in all of them.
 - **On a GPU:** both models ran whole on the one of this computer (RTX 4060 Laptop, through WebGPU), 854 and 205 operations. LiteRT's older check of what a GPU accepts found nothing against either file, but it also passed the version that this engine refused, so it proves little.
 
 These are the same synthetic photos as before, so nothing here says how the models do on real cards.

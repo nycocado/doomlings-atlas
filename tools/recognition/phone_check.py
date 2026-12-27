@@ -1,17 +1,18 @@
 """Runs the converted models on a phone, on its GPU and on its processor alone, and compares them with the computer.
 
 Installs nothing: it copies a small program (phone/run_model.cc), LiteRT's libraries, the two models and the images to
-a temporary folder of the phone, runs it there, and deletes the folder at the end, also after an error. The rest of the
-way, from the photo to the card, happens here. Give the phone's number with --phone, or --here to try the script on
-this computer, or --prepare to stop before any phone is needed.
+a temporary folder of the phone, runs it there, and deletes the folder at the end, also after an error or when it is
+stopped. The rest of the way, from the photo to the card, happens here. Give the phone's number with --phone, or --here
+to try the script on this computer, or --prepare to stop before any phone is needed.
 """
 
 import argparse
-import hashlib
 import json
 import os
 import re
+import secrets
 import shutil
+import signal
 import statistics
 import subprocess
 import sys
@@ -55,19 +56,24 @@ SDK = Path(os.environ.get("ANDROID_HOME", Path.home() / "Android" / "Sdk"))
 NDK = SDK / "ndk" / "27.1.12297006"
 SOURCE = Path(__file__).parent / "phone" / "run_model.cc"
 PROGRAM = "run_model"
-FOLDER = "/data/local/tmp/atlas-recognition-check"
+# Each run adds a name of its own, so it can delete its folder without ever deleting another one.
+FOLDER = "/data/local/tmp/atlas-recognition-check-"
+STOPS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 COMPUTER = "LiteRT, cpu"
 
 
 def download(folder):
+    """LiteRT for Android in the folder. A file that is there counts only if it is the right one."""
     for name, (url, sha) in DOWNLOADS.items():
         path = folder / name
-        if not path.exists():
-            with urllib.request.urlopen(url) as answer:
-                content = answer.read()
-            if hashlib.sha256(content).hexdigest() != sha:
-                sys.exit(f"{url} isn't the file this script was written with")
-            path.write_bytes(content)
+        if path.exists() and cm.sha256(path) == sha:
+            continue
+        part = folder / f"{name}.part"
+        with urllib.request.urlopen(url) as answer:
+            part.write_bytes(answer.read())
+        if cm.sha256(part) != sha:
+            sys.exit(f"{url} isn't the file this script was written with")
+        part.replace(path)
 
 
 def build(folder, here):
@@ -75,12 +81,14 @@ def build(folder, here):
     out = folder / ("here" if here else "phone")
     include = folder / "include"
     config = include / "litert_cc_sdk" / "litert" / "build_common" / "build_config.h"
-    if not config.exists():
-        with zipfile.ZipFile(folder / "sdk.zip") as z:
-            z.extractall(include)
-        # CMake would write it from a template, to leave the GPU or the NPU out. Nothing is left out.
-        config.write_text("")
-    out.mkdir(exist_ok=True)
+    # Made anew each time, so nothing of another version stays.
+    for old in (include, out):
+        shutil.rmtree(old, ignore_errors=True)
+    with zipfile.ZipFile(folder / "sdk.zip") as z:
+        z.extractall(include)
+    # CMake would write it from a template, to leave the GPU or the NPU out. Nothing is left out.
+    config.write_text("")
+    out.mkdir()
     if here:
         import ai_edge_litert
 
@@ -106,45 +114,75 @@ class Phone:
 
     def __init__(self, number, files):
         self.number, self.files = number, files
+        self.folder = FOLDER + secrets.token_hex(4)
 
     def adb(self, *command):
+        # In a session of its own, so Ctrl-C reaches this script and not the adb that is cleaning up.
         done = subprocess.run(
-            [SDK / "platform-tools" / "adb", "-s", self.number, *command], capture_output=True, text=True
+            [SDK / "platform-tools" / "adb", "-s", self.number, *command],
+            capture_output=True,
+            text=True,
+            errors="replace",
+            start_new_session=True,
         )
         if done.returncode:
-            raise RuntimeError(f"adb {command[0]} failed: {done.stdout[-2000:]}{done.stderr[-2000:]}")
+            raise RuntimeError(f"adb {command[0]} failed: {done.stdout}{done.stderr}")
         return done.stdout
 
     def __enter__(self):
-        # Fails if the folder is there, so what is deleted at the end is only what this run made.
-        self.adb("shell", "mkdir", FOLDER)
         try:
+            self.adb("shell", "mkdir", self.folder)
             for f in self.files:
-                self.adb("push", f, f"{FOLDER}/{Path(f).name}")
-            self.adb("shell", "chmod", "755", f"{FOLDER}/{PROGRAM}")
+                self.adb("push", f, f"{self.folder}/{Path(f).name}")
+            self.adb("shell", "chmod", "755", f"{self.folder}/{PROGRAM}")
         except BaseException:
             self.__exit__()
             raise
         return self
 
     def __exit__(self, *_):
-        self.adb("shell", "rm", "-r", FOLDER)
+        # A second Ctrl-C would leave the folder there.
+        before = {s: signal.signal(s, signal.SIG_IGN) for s in STOPS}
+        try:
+            # The program outlives an adb that was stopped. Its number may already be another program's: it is ours only
+            # if it works in our folder.
+            self.adb(
+                "shell",
+                f"p=$(cat {self.folder}/pid 2>/dev/null); "
+                f'if [ -n "$p" ] && [ "$(readlink /proc/$p/cwd)" = {self.folder} ]; then kill -9 $p; fi; '
+                f"rm -rf {self.folder}",
+            )
+        except (RuntimeError, OSError) as e:
+            print(
+                f"{e}\nThe folder may still be on the phone. To delete it:\n"
+                f"adb -s {self.number} shell rm -r {self.folder}",
+                file=sys.stderr,
+            )
+        finally:
+            for s, handler in before.items():
+                signal.signal(s, handler)
 
     def about(self):
         names = {"phone": "ro.product.model", "chip": "ro.soc.model", "Android": "ro.build.version.release"}
         return {k: self.adb("shell", "getprop", v).strip() for k, v in names.items()}
 
     def run(self, model, place, threads, images, work):
+        """What the program says, its log, and its answers."""
         given, answers = work / "images.bin", work / "answers.bin"
         images.tofile(given)
-        self.adb("push", given, f"{FOLDER}/images.bin")
-        said = self.adb(
-            "shell",
-            f"cd {FOLDER} && ./{PROGRAM} {model} {place} {threads} images.bin answers.bin 2>errors.txt"
-            " || { cat errors.txt; exit 1; }",
-        )
-        self.adb("pull", f"{FOLDER}/answers.bin", answers)
-        return said, np.fromfile(answers, np.float32)
+        self.adb("push", given, f"{self.folder}/images.bin")
+        try:
+            said = self.adb(
+                "shell",
+                # The shell becomes the program, so its number is the program's.
+                f"cd {self.folder} && echo $$ > pid && "
+                f"exec ./{PROGRAM} {model} {place} {threads} images.bin answers.bin 2>errors.txt",
+            )
+        except RuntimeError as e:
+            raise RuntimeError(f"{e}{self.adb('shell', 'cat', f'{self.folder}/errors.txt')}") from e
+        log = self.adb("shell", "cat", f"{self.folder}/errors.txt")
+        self.adb("pull", f"{self.folder}/answers.bin", answers)
+        return said, log, np.fromfile(answers, np.float32)
 
 
 class Here:
@@ -168,8 +206,8 @@ class Here:
         command = [self.files[PROGRAM], self.files[model], place, str(threads), given, answers]
         done = subprocess.run(command, capture_output=True, text=True)
         if done.returncode:
-            raise RuntimeError(done.stderr[-2000:])
-        return done.stdout, np.fromfile(answers, np.float32)
+            raise RuntimeError(done.stdout + done.stderr)
+        return done.stdout, done.stderr, np.fromfile(answers, np.float32)
 
 
 def read_said(said):
@@ -187,12 +225,13 @@ def read_said(said):
         "each image, ms": round(statistics.median(runs[1:] or runs), 1),
         "operations": total,
         "ran on": ran_on,
-        "highest memory of the process, MB": round(values("peak_kb")[0] / 1024),
+        "highest resident memory (VmHWM), MB": round(values("peak_kb")[0] / 1024),
+        "memory at the end (PSS), MB": "dumpsys gave no total",
     }
     if pss := re.search(r"^meminfo\s+TOTAL PSS:\s+(\d+)", said, re.M) or re.search(
         r"^meminfo\s+TOTAL\s+(\d+)", said, re.M
     ):
-        r["memory with the GPU's, MB"] = round(int(pss[1]) / 1024)
+        r["memory at the end (PSS), MB"] = round(int(pss[1]) / 1024)
     return r
 
 
@@ -212,26 +251,70 @@ def corners_of(photos, size, run_many):
     return found
 
 
-def try_place(phone, place, threads, photos, queries, cards, card_images, size, work):
-    """The whole way with the models on one place of the phone, and what they took."""
-    took = {"corners.tflite": [], "cards.tflite": []}
+def whole_photo(looks, images):
+    """The time of a photo: each look of the detector and the image model both ways up, by the median of each run."""
+    return round(sum(r["each image, ms"] for r in looks) + 2 * images["each image, ms"], 1)
 
-    def run(model, images):
-        said, answers = phone.run(model, place, threads, images, work)
-        # Whole, as the phone may not be at hand again.
-        (work / f"said-{place}-{model}-{len(took[model]) + 1}.txt").write_text(said)
-        took[model].append(read_said(said))
-        return answers.reshape(len(images), -1)
+
+def try_place(phone, place, a, photos, queries, cards, computer, size, r, save):
+    """The whole way with the models on one place of the phone. Each model has a result of its own in r, saved as soon as
+    it is there. computer: the corners and first cards found there, and the embeddings of the card images."""
+
+    def run(model, images, into):
+        said, log, answers = phone.run(model, place, a.threads, images, a.out)
+        # Whole, as the phone may not be at hand again. The log says how LiteRT reached the GPU.
+        name = f"{place}-{model}-{len(into) + 1}.txt"
+        (a.out / f"said-{name}").write_text(said)
+        (a.out / f"log-{name}").write_text(log)
+        into.append(read_said(said))
+        answers = answers.reshape(len(images), -1)
+        if bad := int((~np.isfinite(answers)).any(1).sum()):
+            raise RuntimeError(f"{bad} of {len(images)} answers aren't numbers")
+        return answers
 
     def maps(views):
         cells = size // tc.STRIDE
-        return run("corners.tflite", views).reshape(len(views), 4, cells, cells)
+        return run("corners.tflite", views, looks).reshape(len(views), 4, cells, cells)
 
-    found = corners_of(photos, size, maps)
-    crops = [zs.to_tensor(zs.straighten(p, c)) for p, f in zip(photos, found) if f is not None for c in pp.upright(f)]
-    e = torch.from_numpy(run("cards.tflite", lr.pixels(torch.stack(crops))))
-    sims = torch.nn.functional.normalize(e, dim=1) @ torch.from_numpy(card_images).T
-    return found, conv.judge(queries, cards, found, sims.numpy()), took
+    looks, embedded = [], []
+    corners = r["corners.tflite"] = {"runs": looks}
+    found = None
+    try:
+        found = corners_of(photos, size, maps)
+        corners |= {
+            "photos with a card found": sum(f is not None for f in found),
+            "on the computer": sum(f is not None for f in computer["corners"]),
+            "apart, share of the card's width": conv.corners_apart(computer["corners"], found),
+        }
+    except RuntimeError as e:
+        corners["failed"] = str(e)
+    save()
+    images = r["cards.tflite"] = {"runs": embedded, "corners from": "the phone"}
+    if found is None or not any(found):
+        found, images["corners from"] = computer["corners"], "the computer, as the phone gave none"
+    try:
+        crops = [
+            zs.to_tensor(zs.straighten(p, c)) for p, f in zip(photos, found) if f is not None for c in pp.upright(f)
+        ]
+        e = torch.from_numpy(run("cards.tflite", lr.pixels(torch.stack(crops)), embedded))
+        sims = torch.nn.functional.normalize(e, dim=1) @ torch.from_numpy(computer["cards"]).T
+        side = conv.judge(queries, cards, found, sims.numpy())
+        images |= {
+            "photos with another first card": [
+                q["image"] for q, x, y in zip(queries, side["first"], computer["first"]) if x != y
+            ],
+            "right": int(side["top1"].sum()),
+            "right on the computer": int(computer["top1"].sum()),
+        }
+    except RuntimeError as e:
+        images["failed"] = str(e)
+    if "failed" not in corners and "failed" not in images:
+        r["each photo, ms"] = whole_photo(looks, embedded[0])
+    save()
+
+
+def stop(number, _):
+    sys.exit(128 + number)
 
 
 def main():
@@ -243,10 +326,14 @@ def main():
     conv.add_weights(ap)
     ap.add_argument("--measured", type=Path, default=Path(cm.OUT, "measured"), help="converted_models.py's output")
     ap.add_argument("--build", type=Path, default=Path(cm.OUT, "phone-build"), help="downloads and the program")
-    ap.add_argument("--out", type=Path, default=Path(cm.OUT, "phone"))
+    ap.add_argument("--out", type=Path, help="a new folder for each measurement (default: phone or here)")
     ap.add_argument("--photos", type=int, default=100, help="how many photos of the check half")
     ap.add_argument("--threads", type=int, default=4, help="processor threads")
     a = ap.parse_args()
+    a.out = a.out or Path(cm.OUT, "here" if a.here else "phone")
+    report = a.out / "report.json"
+    if not a.prepare and report.exists() and "chip" in ps.read_json(report)["where"]:
+        sys.exit(f"{report} is what a phone gave: give another --out")
     a.build.mkdir(parents=True, exist_ok=True)
     download(a.build)
     program = build(a.build, a.here)
@@ -258,46 +345,36 @@ def main():
     queries, _ = ps.load_queries(a.data, tp.MIN_VISIBLE)
     models = lr.sources(a.models, {"corners.tflite": a.corners, "cards.tflite": a.cards})
     conv.refuse_seen(a.corners, a.cards, a.data, queries, cards)
-    computer_found = ps.load_results(conv.corners_file(a.measured, COMPUTER), a.data, queries)[0]
-    source = conv.images_source(
-        ps.photo_hashes(a.data, queries), computer_found, models["cards.tflite"]["sha256"], conv.OWN, cards
-    )
+    found = conv.saved_corners(a.measured, COMPUTER, a.data, queries, models["corners.tflite"]["sha256"])
+    hashes = ps.photo_hashes(a.data, queries)
+    source = conv.images_source(hashes, found, models["cards.tflite"]["sha256"], conv.OWN, cards)
     signals = pp.load_signals(conv.images_file(a.measured, COMPUTER), source)
-    computer = conv.judge(queries, cards, computer_found, signals["images"])
+    judged = conv.judge(queries, cards, found, signals["images"])
     check = np.flatnonzero(~nr.tuning_half(queries))
     some = check[np.linspace(0, len(check) - 1, min(a.photos, len(check))).round().astype(int)]
+    computer = {"corners": [found[i] for i in some], "cards": signals["cards"]}
+    computer |= {k: judged[k][some] for k in ("first", "top1")}
     picked = [queries[i] for i in some]
     photos = list(cd.photos(a.data, picked))
     size = models["corners.tflite"]["settings"]["size"]
     files = [*program.iterdir(), *(a.models / name for name in models)]
-    result = {}
+    # Both would end the script without deleting the phone's folder. nohup ignores SIGHUP, and that stays.
+    for s in (signal.SIGTERM, signal.SIGHUP):
+        if signal.getsignal(s) != signal.SIG_IGN:
+            signal.signal(s, stop)
     with Here(files) if a.here else Phone(a.phone, files) as phone:
-        result |= {"where": phone.about(), "photos": len(some), "threads": a.threads, "places": {}}
+        result = {"where": phone.about(), "photos": len(some), "threads": a.threads, "places": {}}
+
+        def save():
+            part = a.out / "report.json.part"
+            part.write_text(json.dumps(result, indent=1))
+            part.replace(report)
+
         # The GPU first, while the phone is cool.
         for place in reversed(lr.PLACES):
-            try:
-                found, side, took = try_place(
-                    phone, place, a.threads, photos, picked, cards, signals["cards"], size, a.out
-                )
-            except RuntimeError as e:
-                result["places"][place] = {"failed": str(e)}
-                continue
-            on_computer = [computer_found[i] for i in some]
-            result["places"][place] = {
-                "photos with a card found": sum(f is not None for f in found),
-                "on the computer": sum(f is not None for f in on_computer),
-                "corners apart, share of the card's width": conv.corners_apart(on_computer, found),
-                "photos with another first card": [
-                    q["image"] for q, x, y in zip(picked, side["first"], computer["first"][some]) if x != y
-                ],
-                "right": int(side["top1"].sum()),
-                "right on the computer": int(computer["top1"][some].sum()),
-                "models": took,
-            }
-        # Before the phone's folder is deleted, which fails if the phone was unplugged.
-        text = json.dumps(result, indent=1)
-        print(text)
-        (a.out / "report.json").write_text(text)
+            r = result["places"][place] = {}
+            try_place(phone, place, a, photos, picked, cards, computer, size, r, save)
+    print(report.read_text())
 
 
 if __name__ == "__main__":

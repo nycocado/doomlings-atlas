@@ -1,11 +1,16 @@
+import argparse
 import contextlib
 import hashlib
 import io
 import json
+import signal
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 import torch
@@ -139,7 +144,7 @@ class Program(unittest.TestCase):
         r = pc.read_said(self.SAID)
         self.assertEqual((r["load, ms"], r["first image, ms"], r["each image, ms"]), (812.5, 40, 11))
         self.assertEqual((r["operations"], r["ran on"]), (205, {"GPU CL": 205, "CPU": 0}))
-        self.assertEqual((r["highest memory of the process, MB"], r["memory with the GPU's, MB"]), (200, 300))
+        self.assertEqual((r["highest resident memory (VmHWM), MB"], r["memory at the end (PSS), MB"]), (200, 300))
 
     def test_looking_at_many_photos_at_once_finds_what_one_at_a_time_does(self):
         rng = np.random.default_rng(0)
@@ -162,31 +167,217 @@ class Program(unittest.TestCase):
         self.assertIsNone(many[3])
 
 
+FAKE_ADB = """#!/bin/sh
+echo "$*" >> {root}/asked
+shift 2
+case $1 in
+  shell) shift; case "$*" in *{fails}*) echo no phone; exit 1;; esac; exec sh -c "$*";;
+  *) cp "$2" "$3";;
+esac
+"""
+# Enters the phone, starts a program that never ends, and waits to be stopped.
+STOPPED = """
+import signal, sys
+from pathlib import Path
+sys.path.insert(0, {scripts!r})
+import numpy as np, phone_check as pc
+pc.SDK, pc.FOLDER = Path({root!r}), {root!r} + "/phone-"
+signal.signal(signal.SIGTERM, pc.stop)
+signal.signal(signal.SIGHUP, pc.stop)
+with pc.Phone("123", [{root!r} + "/run_model"]) as phone:
+    phone.run("m", "gpu", 4, np.zeros(1, np.uint8), Path({root!r}))
+"""
+
+
 class ThePhone(unittest.TestCase):
-    def phone(self, fails=()):
-        phone, self.asked = pc.Phone("123", ["/x/run_model"]), []
+    """With an adb that runs everything on this computer."""
 
-        def adb(*command):
-            self.asked.append(command)
-            if command[0] in fails or command[1] in fails:
-                raise RuntimeError(command)
-            return ""
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        (self.root / "platform-tools").mkdir()
+        self.adb()
+        for name, value in (("SDK", self.root), ("FOLDER", f"{self.root}/phone-")):
+            patch = mock.patch.object(pc, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
 
-        phone.adb = adb
-        return phone
+    def adb(self, fails="nothing"):
+        adb = self.root / "platform-tools" / "adb"
+        adb.write_text(FAKE_ADB.format(root=self.root, fails=fails))
+        adb.chmod(0o755)
 
-    def test_its_folder_goes_away_after_an_error(self):
+    def phone(self, program="echo load_ms 1"):
+        path = self.root / "run_model"
+        path.write_text(f"#!/bin/sh\n{program}\n")
+        return pc.Phone("123", [path])
+
+    def left(self):
+        return list(self.root.glob("phone-*"))
+
+    def test_its_folder_goes_away_after_an_error_and_every_command_names_the_phone(self):
         with self.assertRaises(ValueError), self.phone():
+            self.assertEqual(len(self.left()), 1)
             raise ValueError
-        self.assertEqual(self.asked[-1], ("shell", "rm", "-r", pc.FOLDER))
-        with self.assertRaises(RuntimeError), self.phone(fails=("push",)):
-            pass
-        self.assertEqual(self.asked[-1], ("shell", "rm", "-r", pc.FOLDER))
+        self.assertEqual(self.left(), [])
+        self.assertTrue(all(c.startswith("-s 123 ") for c in (self.root / "asked").read_text().splitlines()))
 
-    def test_a_folder_that_was_there_is_left_alone(self):
-        with self.assertRaises(RuntimeError), self.phone(fails=("mkdir",)):
+    def test_another_folder_is_left_alone(self):
+        (self.root / "phone-other").mkdir()
+        with self.phone():
             pass
-        self.assertEqual(self.asked, [("shell", "mkdir", pc.FOLDER)])
+        self.assertEqual(self.left(), [self.root / "phone-other"])
+
+    def test_a_folder_that_stays_is_said_with_the_command_that_deletes_it(self):
+        for fails in ("mkdir*|*rm", "rm"):
+            self.adb(fails=fails)
+            said = io.StringIO()
+            phone = self.phone()
+            with self.subTest(fails), contextlib.redirect_stderr(said), contextlib.suppress(RuntimeError), phone:
+                pass
+            self.assertIn(f"adb -s 123 shell rm -r {phone.folder}", said.getvalue())
+
+    def test_the_whole_reason_of_a_failure_is_kept(self):
+        program = "for i in $(seq 2000); do echo line $i >&2; done; exit 3"
+        with self.phone(program) as phone, self.assertRaises(RuntimeError) as failed:
+            phone.run("m", "gpu", 4, np.zeros(1, np.uint8), self.root)
+        self.assertIn("line 1\n", str(failed.exception))
+        self.assertIn("line 2000\n", str(failed.exception))
+
+    def test_a_stopped_script_stops_its_program_and_deletes_the_folder(self):
+        for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            self.phone(f"echo $$ > {self.root}/running; exec sleep 60")
+            (self.root / "running").unlink(missing_ok=True)
+            code = STOPPED.format(scripts=str(Path(pc.__file__).parent), root=str(self.root))
+            script = subprocess.Popen([sys.executable, "-c", code], stderr=subprocess.DEVNULL)
+            running = self.root / "running"
+            for _ in range(600):
+                if running.exists() and running.read_text().strip():
+                    break
+                time.sleep(0.1)
+            script.send_signal(number)
+            self.assertNotEqual(script.wait(30), 0)
+            with self.subTest(number):
+                self.assertEqual(self.left(), [])
+                stat = Path("/proc", running.read_text().strip(), "stat")
+                self.assertTrue(not stat.exists() or stat.read_text().split()[2] == "Z")
+
+
+class OnAPlace(unittest.TestCase):
+    """The way with the models on one place, where one of them may fail."""
+
+    CARD = [[20.0, 20.0], [83.0, 20.0], [83.0, 108.0], [20.0, 108.0]]
+
+    def try_place(self, answers):
+        """answers: what each model answers per image, or None if it fails."""
+
+        class Phone:
+            def run(self, model, place, threads, images, work):
+                if answers[model] is None:
+                    raise RuntimeError(f"{model} is refused")
+                said = "load_ms 1\noperations 1\nrun_ms 9\nrun_ms 5\npeak_kb 1024\n"
+                return said, "the log", np.concatenate([np.ravel(answers[model])] * len(images)).astype(np.float32)
+
+        computer = {"corners": [self.CARD], "cards": np.eye(2, dtype=np.float32)}
+        computer |= {"first": np.array([1]), "top1": np.array([True])}
+        query = {"image": "a_1.jpg", "id": "y", "corners": self.CARD}
+        card_data = {i: {"id": i, "name": i} for i in "xy"}
+        saves, r = [], {}
+        with tempfile.TemporaryDirectory() as folder:
+            a = argparse.Namespace(out=Path(folder), threads=4)
+            photo = np.zeros((128, 128, 3), np.uint8)
+            pc.try_place(
+                Phone(), "gpu", a, [photo], [query], card_data, computer, 128, r, lambda: saves.append(json.dumps(r))
+            )
+            logs = sorted(p.name for p in Path(folder).glob("log-*"))
+        self.assertEqual(len(saves), 2)
+        return r, logs
+
+    def maps(self):
+        s = np.zeros((4, 32, 32), np.float32)
+        for m, (x, y) in zip(s, [(5, 5), (20, 5), (20, 26), (5, 26)]):
+            m[y, x] = 40
+        return s
+
+    def test_both_models_and_the_time_of_a_photo(self):
+        r, logs = self.try_place({"corners.tflite": self.maps(), "cards.tflite": [0, 2]})
+        self.assertEqual(r["cards.tflite"]["right"], 1)
+        self.assertEqual(r["cards.tflite"]["corners from"], "the phone")
+        # Two looks and both ways up, 5 ms each.
+        self.assertEqual(r["each photo, ms"], 20)
+        self.assertEqual(len(logs), 3)
+        self.assertIn("no total", r["cards.tflite"]["runs"][0]["memory at the end (PSS), MB"])
+
+    def test_without_the_detector_the_image_model_takes_the_corners_of_the_computer(self):
+        for corners in (None, self.maps() * np.nan, self.maps()[::-1]):
+            r, _ = self.try_place({"corners.tflite": corners, "cards.tflite": [0, 2]})
+            self.assertIn("the computer", r["cards.tflite"]["corners from"])
+            self.assertEqual(r["cards.tflite"]["photos with another first card"], [])
+        self.assertEqual(r["corners.tflite"]["photos with a card found"], 0)
+
+    def test_without_the_image_model_the_detector_stays_in_the_report(self):
+        for cards, why in ((None, "is refused"), ([np.nan, 1], "2 of 2 answers aren't numbers")):
+            r, _ = self.try_place({"corners.tflite": self.maps(), "cards.tflite": cards})
+            self.assertEqual(r["corners.tflite"]["photos with a card found"], 1)
+            self.assertIn(why, r["cards.tflite"]["failed"])
+            self.assertNotIn("each photo, ms", r)
+
+
+class Downloads(unittest.TestCase):
+    def test_a_file_that_is_there_counts_only_if_it_is_the_right_one(self):
+        with tempfile.TemporaryDirectory() as folder:
+            theirs, path = Path(folder, "theirs"), Path(folder, "sdk.zip")
+            theirs.write_text("right")
+            path.write_text("junk")
+            with mock.patch.object(pc, "DOWNLOADS", {"sdk.zip": (theirs.as_uri(), cm.sha256(theirs))}):
+                pc.download(Path(folder))
+                self.assertEqual(path.read_text(), "right")
+                theirs.write_text("changed")
+                pc.download(Path(folder))
+                path.unlink()
+                self.assertIn("isn't the file", stopped(pc.download, Path(folder)))
+                self.assertFalse(path.exists())
+
+
+class SeenPhotos(unittest.TestCase):
+    """Weights that saw a photo they would be measured on."""
+
+    def refuse(self, corners_saw=None, cards_saw=None):
+        photos = {"a_1.jpg": "one", "a_2.jpg": "two"}
+        queries = [{"image": i, "id": "x"} for i in photos]
+        training = conv.trec.which_training(conv.SETUP, None)
+        cards_seen = {i: {"sha256": h, "cards": ["x"]} for i, h in (cards_saw or {}).items()}
+        with tempfile.TemporaryDirectory() as folder:
+            corners, cards = Path(folder, "corners.pt"), Path(folder, "cards.pt")
+            torch.save({"net": {}, "settings": tc.NETWORK, "photos": {"training": corners_saw or {}}}, corners)
+            seen = {"training": cards_seen, "held out": {}, "card images": {"x": "hash"}}
+            torch.save({"net": {}, "settings": training, "photos": seen}, cards)
+            with (
+                mock.patch.object(conv.ps, "photo_hashes", return_value=photos),
+                # a_2.jpg is the check half.
+                mock.patch.object(conv.tp.nr, "tuning_half", return_value=np.array([True, False])),
+            ):
+                return stopped(conv.refuse_seen, corners, cards, folder, queries, {"x": {"set": "classic", "id": "x"}})
+
+    def test_are_refused(self):
+        self.assertIsNone(self.refuse())
+        self.assertIsNone(self.refuse(corners_saw={"a_1.jpg": "one"}))
+        self.assertIn("a_2.jpg of the training photos", self.refuse(corners_saw={"a_2.jpg": "two"}))
+        # The image model learned from neither half.
+        for seen in ({"a_1.jpg": "one"}, {"a_9.jpg": "two"}):
+            self.assertIn("of the measured photos", self.refuse(cards_saw=seen))
+
+
+class EarlierRuns(unittest.TestCase):
+    def test_what_came_from_something_else_is_measured_again(self):
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()) as said:
+            path = Path(folder, "saved")
+            self.assertIsNone(conv.from_earlier(path, lambda: 1))
+            path.touch()
+            self.assertEqual(conv.from_earlier(path, lambda: 1), 1)
+            self.assertIsNone(conv.from_earlier(path, lambda: sys.exit("other photos")))
+        self.assertIn("other photos", said.getvalue())
 
 
 if __name__ == "__main__":

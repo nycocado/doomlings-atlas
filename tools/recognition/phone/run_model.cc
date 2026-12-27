@@ -72,7 +72,7 @@ size_t Floats(LiteRtTensorBuffer buffer) {
 }
 
 void PrintMemory() {
-  // The highest memory the process held, which leaves out what the GPU's driver holds for it.
+  // The highest resident memory of the process, which leaves out what the GPU's driver holds for it.
   FILE* status = fopen("/proc/self/status", "r");
   Require(status != nullptr, "/proc/self/status");
   char line[256];
@@ -82,7 +82,7 @@ void PrintMemory() {
   }
   fclose(status);
 #ifdef __ANDROID__
-  // What Android counts for the process, the GPU's memory included.
+  // What Android counts for the process now, not its highest. The GPU's memory is in it only if the driver says so.
   FILE* seen = popen(("dumpsys meminfo " + std::to_string(getpid())).c_str(), "r");
   Require(seen != nullptr, "dumpsys");
   while (fgets(line, sizeof line, seen)) printf("meminfo %s", line);

@@ -10,6 +10,7 @@ import argparse
 import functools
 import json
 import os
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -63,12 +64,29 @@ def images_source(hashes, found, made_by, card_images, cards):
     return pp.made_from(hashes, [found, made_by, card_images], cards)
 
 
+def from_earlier(path, load):
+    """What an earlier run saved, or None if there is nothing or it came from something else: then it is made again."""
+    if not path.exists():
+        return None
+    try:
+        return load()
+    except SystemExit as e:
+        print(f"measuring again: {e}", flush=True)
+        return None
+
+
+def saved_corners(out, side, data, queries, made_by):
+    """The corners a side found in an earlier run. Stops the script if they came from other photos or another model."""
+    path = corners_file(out, side)
+    found, extra = ps.load_results(path, data, queries)
+    pp.check_detections(path, extra, made_by)
+    return found
+
+
 def detections(side, load, made_by, a, queries, hashes):
     """The corners a side finds in each photo, now or in an earlier run."""
     path = corners_file(a.out, side)
-    if path.exists():
-        found, extra = ps.load_results(path, a.data, queries)
-        pp.check_detections(path, extra, made_by)
+    if found := from_earlier(path, lambda: saved_corners(a.out, side, a.data, queries, made_by)):
         return found
     detect = load()
     found, seconds = cd.detect_all(detect, a.data, queries)
@@ -172,9 +190,12 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     add_weights(ap)
     ap.add_argument("--out", type=Path, default=Path(cm.OUT, "measured"))
-    ap.add_argument("--on", nargs="+", choices=lr.PLACES, default=list(lr.PLACES), help="where LiteRT runs")
+    ap.add_argument("--without-gpu", action="store_true", help="run LiteRT on the processor alone")
     ap.add_argument("--every", type=int, default=1, help="take only every n-th pair of photos, for a quick try")
     a = ap.parse_args()
+    if a.every > 1:
+        # A quick try doesn't replace what the whole measurement saved.
+        a.out = a.out / f"every-{a.every}"
     a.out.mkdir(parents=True, exist_ok=True)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     cards = zs.load_cards()
@@ -201,7 +222,7 @@ def main():
 
     loads = {TRAINED: (lambda: tc.load(a.corners, device)[0], trained_images, cm.sha256(a.corners), cm.sha256(a.cards))}
     for side, place in CONVERTED.items():
-        if place in a.on:
+        if place == "cpu" or not a.without_gpu:
             loads[side] = (
                 functools.partial(converted_corners, place),
                 functools.partial(converted_images, place),
@@ -212,6 +233,8 @@ def main():
     for side, (load_corners, load_images, corners_by, images_by) in loads.items():
         found[side] = detections(side, load_corners, corners_by, a, queries, hashes)
         some = [i for i, f in enumerate(found[side]) if f is not None]
+        if not some:
+            sys.exit(f"{side} finds no card in any photo")
         # The app gets the embeddings of the card images ready, made on the processor, and only embeds the photo.
         shipped = card_images if CONVERTED.get(side) == "gpu" else None
         read = functools.partial(
@@ -225,7 +248,11 @@ def main():
         )
         given = OWN if shipped is None else SHIPPED
         source = images_source(hashes, found[side], images_by, given, cards)
-        signals = trec.saved_once(images_file(a.out, side), source, read)
+        path = images_file(a.out, side)
+        signals = from_earlier(path, functools.partial(pp.load_signals, path, source))
+        if signals is None:
+            signals = read()
+            pp.save_signals(path, source, signals)
         if CONVERTED.get(side) == "cpu":
             card_images = signals["cards"]
         sides[side] = judge(queries, cards, found[side], signals["images"])
