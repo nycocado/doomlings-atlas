@@ -45,6 +45,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.ui.component.Announcement
@@ -64,6 +65,9 @@ import android.icu.text.NumberFormat as IcuNumberFormat
 
 // From the border to the button that hides the sticker.
 private val DismissEnd = 2.dp
+
+// Inside the button, which reaches the sticker's outline and the install button below: clear of both.
+private val DismissRing = FocusRing(Dp.Infinity, sides = -Space.s1)
 
 // How far the error goes up into the row of the title, whose 48dp leave room under the text.
 private val ErrorRise = 6.dp
@@ -170,7 +174,7 @@ private fun DismissButton(
             .describedButton(
                 stringResource(R.string.update_dismiss),
                 remember { MutableInteractionSource() },
-                ring = FocusRing.inside(),
+                ring = DismissRing,
                 onClick = onDismiss,
             ),
         Alignment.Center,

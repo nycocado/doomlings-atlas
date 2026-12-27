@@ -224,6 +224,12 @@ fun UpdateInstallFocusedScreenshot() = Tabbed(2) { OneUpdate() }
 fun UpdateDismissFocusedScreenshot() = Tabbed(3) { OneUpdate() }
 
 @PreviewTest
+@Preview(name = "Light", fontScale = 2f)
+@Preview(name = "Dark", fontScale = 2f, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun UpdateDismissFontScale200FocusedScreenshot() = Tabbed(3) { OneUpdate() }
+
+@PreviewTest
 @PreviewLightDark
 @Composable
 fun MessageFocusedScreenshot() = Tabbed(1) { MessageStickerPreview() }
