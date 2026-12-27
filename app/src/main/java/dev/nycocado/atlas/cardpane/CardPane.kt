@@ -99,7 +99,7 @@ class CardPane internal constructor(
                             onLanguageChange,
                             layout,
                             library,
-                            onBack = { backStack.backFrom(key) },
+                            onBack = { backStack.leave(key) },
                             onAboutClick = { backStack.open(key, AboutKey) },
                             // On top of this one, which back returns to.
                             onCardClick = { backStack.open(key, CardKey(it, key.depth + 1, Random.nextInt())) },

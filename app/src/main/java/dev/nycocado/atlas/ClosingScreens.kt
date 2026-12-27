@@ -5,7 +5,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -52,8 +51,8 @@ private class ClosingScene(
 ) : Scene<NavKey> by scene {
     override val content: @Composable () -> Unit = {
         Closing(
-            isOpen = keys.last() in backStack.keys,
-            backStack,
+            // A list is still open once the card beside it was closed.
+            isOpen = keys.takeLast(scene.entries.size).any { it in backStack.keys },
             fades = NavDisplay.PredictivePopTransitionKey !in scene.metadata,
             scene.content,
         )
@@ -72,25 +71,24 @@ private class ClosingScene(
 @Composable
 private fun Closing(
     isOpen: Boolean,
-    backStack: BackStack,
     // The library's own gesture only shrinks the screen, which has to fade from where the finger let it go.
     fades: Boolean,
     content: @Composable () -> Unit,
 ) {
     val transition = LocalNavAnimatedContentScope.current.transition
     val leaving = transition.targetState != EnterExitState.Visible
-    val closed = leaving && !isOpen
+    // Closed while it was still opening, it doesn't count as leaving until it is almost gone.
+    val closed = !isOpen
     val held = leaving && isOpen
     val left by transition.animateFloat({ Motion.underFinger() }) { if (it == EnterExitState.Visible) 1f else 0f }
     // Null if it was closed by a button, which has a fade of its own. It stays while a screen that comes back before it was
     // gone fades in again.
-    val letGoAt = remember(held) { if (closed) left else null }
-    if (closed && letGoAt == null) {
-        DisposableEffect(backStack) {
-            backStack.closing++
-            onDispose { backStack.closing-- }
-        }
-    }
+    val gesture = remember { Gesture() }
+    if (gesture.held && closed) gesture.letGoAt = left
+    // By its place, as one that came back is never said to have arrived.
+    if (!leaving && left == 1f) gesture.letGoAt = null
+    gesture.held = held
+    val letGoAt = gesture.letGoAt
     val drawn = rememberGraphicsLayer()
     Box(
         // Merged, as only so what is inside is hidden too.
@@ -112,6 +110,11 @@ private fun Closing(
             },
         propagateMinConstraints = true,
     ) { content() }
+}
+
+private class Gesture {
+    var held = false
+    var letGoAt: Float? = null
 }
 
 private val NoShape = GenericShape { _, _ -> }

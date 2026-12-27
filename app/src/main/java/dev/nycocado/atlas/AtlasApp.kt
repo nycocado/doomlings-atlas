@@ -57,7 +57,9 @@ import dev.nycocado.atlas.compendium.CompendiumViewModel
 import dev.nycocado.atlas.scoring.CatastrophePickerScreen
 import dev.nycocado.atlas.scoring.GameScreen
 import dev.nycocado.atlas.scoring.ScoreHomeScreen
+import dev.nycocado.atlas.ui.component.BackButtonTaps
 import dev.nycocado.atlas.ui.component.DockTab
+import dev.nycocado.atlas.ui.component.LocalBackButtonTaps
 import dev.nycocado.atlas.ui.component.LocalDockTransition
 import dev.nycocado.atlas.ui.component.RailMinWidth
 import dev.nycocado.atlas.ui.component.takesFirstFocus
@@ -189,8 +191,9 @@ fun AtlasApp(flags: FeatureFlags) {
     // The list and the card share one scene beside each other, which NavDisplay sees as having nothing to go back to:
     // without this, back leaves the app instead of closing the card.
     BackHandler(enabled = backStack.cardBesideList, onBack = backStack::back)
-    SharedTransitionLayout(Modifier.takesFirstFocus()) {
-        CompositionLocalProvider(LocalDockTransition provides this) {
+    val backButtonTaps = remember { BackButtonTaps() }
+    SharedTransitionLayout(with(backButtonTaps) { Modifier.dropsTheSecondTap() }.takesFirstFocus()) {
+        CompositionLocalProvider(LocalDockTransition provides this, LocalBackButtonTaps provides backButtonTaps) {
             val app = LocalLifecycleOwner.current
             NavDisplay(
                 backStack = backStack.keys,
@@ -272,7 +275,7 @@ fun AtlasApp(flags: FeatureFlags) {
                             StatusBarIcons(dark = false)
                             GameScreen(
                                 hiltViewModel(),
-                                onBack = { backStack.backFrom(GameKey) },
+                                onBack = { backStack.leave(GameKey) },
                                 onPickCatastrophe = { backStack.open(GameKey, CatastropheKey(it)) },
                                 inUse = { backStack.inUse(GameKey) },
                             )
