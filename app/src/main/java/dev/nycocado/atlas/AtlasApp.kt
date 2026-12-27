@@ -191,7 +191,7 @@ fun AtlasApp(flags: FeatureFlags) {
     // The list and the card share one scene beside each other, which NavDisplay sees as having nothing to go back to:
     // without this, back leaves the app instead of closing the card.
     BackHandler(enabled = backStack.cardBesideList, onBack = backStack::back)
-    val backButtonTaps = remember { BackButtonTaps() }
+    val backButtonTaps = remember(backStack) { BackButtonTaps { backStack.keys.size } }
     SharedTransitionLayout(with(backButtonTaps) { Modifier.dropsTheSecondTap() }.takesFirstFocus()) {
         CompositionLocalProvider(LocalDockTransition provides this, LocalBackButtonTaps provides backButtonTaps) {
             val app = LocalLifecycleOwner.current
@@ -223,7 +223,8 @@ fun AtlasApp(flags: FeatureFlags) {
                                     ListDetailSceneStrategy.paneAnimation(boundsAnimationSpec = snap()),
                         ) {
                             StatusBarIcons(dark = false)
-                            // As a card beside it opens or closes, the library still measures the list once at the width it had.
+                            // As a card beside it opens or closes, the library still measures the list once at the width it had, in
+                            // the columns it gets. Besides showing for a frame, that crashes the grid under a finger that scrolls it.
                             Box(Modifier.skipToLookaheadSize { true }.focusRequester(cardPane.list)) {
                                 CompendiumScreen(
                                     viewModel,
