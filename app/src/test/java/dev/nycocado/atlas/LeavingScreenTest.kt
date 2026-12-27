@@ -191,6 +191,22 @@ class LeavingScreenTest : ScoreBehaviorTest() {
     }
 
     @Test
+    fun aStepTappedRightAfterAPlayerStaysUnderTheSheet() {
+        openScore()
+        startGame()
+        addPlayer("Ana", R.string.gene_pool_blue)
+        addPlayer("Bruno", R.string.gene_pool_orange)
+
+        listOf(R.string.build_piles, R.string.step_piles).forEach { step ->
+            atOnce(token("Ana"), button(step))
+
+            nameField.assertTextContains("Ana")
+            button(R.string.cancel).performClick()
+            text(R.string.who_played).assertExists()
+        }
+    }
+
+    @Test
     fun ofTwoPlayersTappedQuicklyTheFirstOpens() {
         openScore()
         startGame()

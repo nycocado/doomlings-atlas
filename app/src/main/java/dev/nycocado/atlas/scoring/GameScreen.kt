@@ -103,8 +103,6 @@ import dev.nycocado.atlas.ui.theme.evenInLargeText
 import dev.nycocado.atlas.ui.theme.focusInView
 import dev.nycocado.atlas.ui.theme.pressSink
 import dev.nycocado.atlas.ui.theme.sinkingSticker
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 import kotlin.math.roundToInt
 
@@ -228,7 +226,7 @@ fun GameContent(
         collapse,
         eyebrow = eyebrow,
         onBack = onBack,
-        stays = { if (match != null && !loading) StepsRow(step, onStep) },
+        stays = { if (match != null && !loading) StepsRow(step) { if (opensMore()) onStep(it) } },
     ) {
         if (match != null && !loading) {
             Box {
@@ -260,7 +258,7 @@ fun GameContent(
                                 { if (messageRoom > 0 && !short) messageRoom + Space.s2.roundToPx() else messageRoom },
                                 { if (stays() && opensMore()) editing = it },
                             ) {
-                                if (stays()) onStep(GameStep.Piles)
+                                if (stays() && opensMore()) onStep(GameStep.Piles)
                             }
                         }
 
@@ -271,14 +269,19 @@ fun GameContent(
                 }
                 val overButton = step == GameStep.Match && !short
                 // Large text on a small phone leaves the message no room but over the title: the header gives it its own,
-                // and has it back when the message leaves, unless the player has gone down the page.
+                // and has it back when the message leaves, unless the player has gone down the page. Saved, as the message can
+                // leave with the phone turned, and a header the player closed stays closed.
+                var gaveRoom by rememberSaveable { mutableStateOf(false) }
                 LaunchedEffect(overButton) {
-                    if (!overButton) return@LaunchedEffect
-                    snapshotFlow { messageRoom > 0 }.filter { it }.collect {
+                    snapshotFlow { messageRoom > 0 }.collect { shows ->
                         val left = scroll.viewportSize - buttonRoom.intValue - messageRoom
-                        if (left < titleRoom.intValue) collapse.close()
-                        snapshotFlow { messageRoom }.first { it == 0 }
-                        if (scroll.atTop) collapse.expand()
+                        if (!shows && gaveRoom) {
+                            gaveRoom = false
+                            if (scroll.atTop) collapse.expand()
+                        } else if (shows && overButton && left < titleRoom.intValue && collapse.fraction() < 1f) {
+                            gaveRoom = true
+                            collapse.close()
+                        }
                     }
                 }
                 Box(
@@ -583,6 +586,7 @@ private fun SlotFace(catastrophe: NamedCatastrophe?) {
                     catastrophe.effect?.let(::withMinusSigns)
                 }
             if (text != null) {
+                val style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant)
                 BasicText(
                     text,
                     style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant).evenInLargeText(),
