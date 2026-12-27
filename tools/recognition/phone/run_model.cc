@@ -1,7 +1,7 @@
 // Runs a converted model on a phone from a shell, without installing anything: reads images from a file, writes the
 // answers to another, and says how long it took and how much memory. phone_check.py builds it and runs it.
 //
-// run_model <model> <cpu|gpu> <threads> <images> <answers>
+// run_model <model> <cpu|gpu> <threads> <images> <answers> [option of the GPU, such as precision=2] ...
 //
 // images: RGB bytes, one image after the other. answers: 32-bit floats, one answer after the other.
 
@@ -93,7 +93,7 @@ void PrintMemory() {
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (argc != 6) {
+  if (argc < 6) {
     fprintf(stderr, "run_model <model> <cpu|gpu> <threads> <images> <answers>\n");
     return 2;
   }
@@ -122,6 +122,13 @@ int main(int argc, char** argv) {
     LiteRtOpaqueOptions threads;
     Check(LiteRtCreateOpaqueOptions("xnnpack", text, free, &threads), "threads");
     Check(LiteRtAddOpaqueOptions(options, threads), "threads");
+  } else if (argc > 6) {
+    // Also text. The names and values are those of litert/c/options/litert_gpu_options.cc.
+    std::string lines;
+    for (int i = 6; i < argc; ++i) lines += std::string(argv[i]) + "\n";
+    LiteRtOpaqueOptions gpu;
+    Check(LiteRtCreateOpaqueOptions("gpu_options", strdup(lines.c_str()), free, &gpu), "GPU options");
+    Check(LiteRtAddOpaqueOptions(options, gpu), "GPU options");
   }
   LiteRtCompiledModel compiled;
   Check(LiteRtCreateCompiledModel(env, model, options, &compiled), "compiling the model");

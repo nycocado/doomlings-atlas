@@ -60,6 +60,9 @@ PROGRAM = "run_model"
 FOLDER = "/data/local/tmp/atlas-recognition-check-"
 STOPS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 COMPUTER = "LiteRT, cpu"
+# What the GPU computes in, as litert/c/litert_common.h numbers it. LiteRT's own default is 16 bits, which gave other
+# cards on the first phone measured.
+PRECISION = {16: 1, 32: 2}
 
 
 def download(folder):
@@ -166,7 +169,14 @@ class Phone:
         names = {"phone": "ro.product.model", "chip": "ro.soc.model", "Android": "ro.build.version.release"}
         return {k: self.adb("shell", "getprop", v).strip() for k, v in names.items()}
 
-    def run(self, model, place, threads, images, work):
+    def state(self):
+        """What may slow a run down: a warm phone, or one whose screen is off."""
+        said = self.adb("shell", "dumpsys battery; dumpsys power")
+        battery = re.search(r"^ *temperature: (\d+)", said, re.M)
+        screen = re.search(r"mWakefulness=(\w+)", said)
+        return {"battery, C": battery and int(battery[1]) / 10, "screen": screen and screen[1]}
+
+    def run(self, model, place, threads, images, work, options=()):
         """What the program says, its log, and its answers."""
         given, answers = work / "images.bin", work / "answers.bin"
         images.tofile(given)
@@ -176,7 +186,7 @@ class Phone:
                 "shell",
                 # The shell becomes the program, so its number is the program's.
                 f"cd {self.folder} && echo $$ > pid && "
-                f"exec ./{PROGRAM} {model} {place} {threads} images.bin answers.bin 2>errors.txt",
+                f"exec ./{PROGRAM} {model} {place} {threads} images.bin answers.bin {' '.join(options)} 2>errors.txt",
             )
         except RuntimeError as e:
             raise RuntimeError(f"{e}{self.adb('shell', 'cat', f'{self.folder}/errors.txt')}") from e
@@ -200,10 +210,13 @@ class Here:
     def about(self):
         return {"phone": "none, this computer"}
 
-    def run(self, model, place, threads, images, work):
+    def state(self):
+        return {}
+
+    def run(self, model, place, threads, images, work, options=()):
         given, answers = work / "images.bin", work / "answers.bin"
         images.tofile(given)
-        command = [self.files[PROGRAM], self.files[model], place, str(threads), given, answers]
+        command = [self.files[PROGRAM], self.files[model], place, str(threads), given, answers, *options]
         done = subprocess.run(command, capture_output=True, text=True)
         if done.returncode:
             raise RuntimeError(f"{PROGRAM} failed with {done.returncode}: {done.stdout}{done.stderr}")
@@ -259,14 +272,19 @@ def whole_photo(looks, images):
 def try_place(phone, place, a, photos, queries, cards, computer, size, r, save):
     """The whole way with the models on one place of the phone. Each model has a result of its own in r, saved as soon as
     it is there. computer: the corners and first cards found there, and the embeddings of the card images."""
+    # The processor computes in 32 bits whatever it is asked.
+    bits = a.bits if place == "gpu" else 32
+    options = [f"precision={PRECISION[bits]}"] if place == "gpu" else []
+    r["computes in"] = f"{bits} bits"
 
     def run(model, images, into):
-        said, log, answers = phone.run(model, place, a.threads, images, a.out)
+        before = phone.state()
+        said, log, answers = phone.run(model, place, a.threads, images, a.out, options)
         # Whole, as the phone may not be at hand again. The log says how LiteRT reached the GPU.
         name = f"{place}-{model}-{len(into) + 1}.txt"
         (a.out / f"said-{name}").write_text(said)
         (a.out / f"log-{name}").write_text(log)
-        into.append(read_said(said))
+        into.append(read_said(said) | {"before": before, "after": phone.state()})
         answers = answers.reshape(len(images), -1)
         if bad := int((~np.isfinite(answers)).any(1).sum()):
             raise RuntimeError(f"{bad} of {len(images)} answers aren't numbers")
@@ -329,6 +347,8 @@ def main():
     ap.add_argument("--build", type=Path, default=Path(cm.OUT, "phone-build"), help="downloads and the program")
     ap.add_argument("--out", type=Path, help="a new folder for each measurement (default: phone or here)")
     ap.add_argument("--photos", type=int, default=100, help="how many photos of the check half")
+    ap.add_argument("--place", choices=lr.PLACES, help="only the GPU or only the processor (default: both)")
+    ap.add_argument("--bits", type=int, choices=PRECISION, default=32, help="what the GPU computes in")
     ap.add_argument("--threads", type=int, default=4, help="processor threads")
     a = ap.parse_args()
     a.out = a.out or Path(cm.OUT, "here" if a.here else "phone")
@@ -372,7 +392,7 @@ def main():
             part.replace(report)
 
         # The GPU first, while the phone is cool.
-        for place in reversed(lr.PLACES):
+        for place in [a.place] if a.place else reversed(lr.PLACES):
             r = result["places"][place] = {}
             try_place(phone, place, a, photos, picked, cards, computer, size, r, save)
     print(report.read_text())

@@ -3,6 +3,7 @@ import contextlib
 import hashlib
 import io
 import json
+import os
 import signal
 import subprocess
 import sys
@@ -247,6 +248,20 @@ class ThePhone(unittest.TestCase):
         self.assertIn("line 2000\n", str(failed.exception))
         self.assertIn("failed with 3", str(failed.exception))
 
+    def test_the_program_gets_the_options_of_the_gpu(self):
+        with self.phone('echo "$@"; touch answers.bin') as phone:
+            said, _, _ = phone.run("m", "gpu", 4, np.zeros(1, np.uint8), self.root, ["precision=2"])
+        self.assertEqual(said, "m gpu 4 images.bin answers.bin precision=2\n")
+
+    def test_the_state_of_the_phone(self):
+        dumpsys = self.root / "dumpsys"
+        dumpsys.write_text("#!/bin/sh\n[ $1 = battery ] && echo '  temperature: 321' || echo '  mWakefulness=Asleep'\n")
+        dumpsys.chmod(0o755)
+        with mock.patch.dict(os.environ, {"PATH": f"{self.root}:{os.environ['PATH']}"}):
+            self.assertEqual(self.phone().state(), {"battery, C": 32.1, "screen": "Asleep"})
+            dumpsys.write_text("#!/bin/sh\necho nothing\n")
+            self.assertEqual(self.phone().state(), {"battery, C": None, "screen": None})
+
     def test_a_stopped_script_stops_its_program_and_deletes_the_folder(self):
         for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
             self.phone(f"echo $$ > {self.root}/running; exec sleep 60")
@@ -271,11 +286,17 @@ class OnAPlace(unittest.TestCase):
 
     CARD = [[20.0, 20.0], [83.0, 20.0], [83.0, 108.0], [20.0, 108.0]]
 
-    def try_place(self, answers):
+    def try_place(self, answers, place="gpu", bits=32):
         """answers: what each model answers per image, or None if it fails."""
 
+        self.asked = []
+
         class Phone:
-            def run(self, model, place, threads, images, work):
+            def state(_):
+                return {"screen": "Awake"}
+
+            def run(_, model, place, threads, images, work, options):
+                self.asked.append(options)
                 if answers[model] is None:
                     raise RuntimeError(f"{model} is refused")
                 said = "load_ms 1\noperations 1\nrun_ms 9\nrun_ms 5\npeak_kb 1024\n"
@@ -287,10 +308,10 @@ class OnAPlace(unittest.TestCase):
         card_data = {i: {"id": i, "name": i} for i in "xy"}
         saves, r = [], {}
         with tempfile.TemporaryDirectory() as folder:
-            a = argparse.Namespace(out=Path(folder), threads=4)
+            a = argparse.Namespace(out=Path(folder), threads=4, bits=bits)
             photo = np.zeros((128, 128, 3), np.uint8)
             pc.try_place(
-                Phone(), "gpu", a, [photo], [query], card_data, computer, 128, r, lambda: saves.append(json.dumps(r))
+                Phone(), place, a, [photo], [query], card_data, computer, 128, r, lambda: saves.append(json.dumps(r))
             )
             logs = sorted(p.name for p in Path(folder).glob("log-*"))
         self.assertEqual(len(saves), 2)
@@ -310,6 +331,18 @@ class OnAPlace(unittest.TestCase):
         self.assertEqual(r["each photo, ms"], 20)
         self.assertEqual(len(logs), 3)
         self.assertIn("no total", r["cards.tflite"]["runs"][0]["memory at the end (PSS), MB"])
+        self.assertEqual(r["cards.tflite"]["runs"][0]["before"], {"screen": "Awake"})
+
+    def test_what_each_place_computes_in(self):
+        for place, bits, computes, options in (
+            ("gpu", 32, "32 bits", ["precision=2"]),
+            ("gpu", 16, "16 bits", ["precision=1"]),
+            ("cpu", 16, "32 bits", []),
+        ):
+            r, _ = self.try_place({"corners.tflite": self.maps(), "cards.tflite": [0, 2]}, place, bits)
+            with self.subTest(place=place, bits=bits):
+                self.assertEqual(r["computes in"], computes)
+                self.assertEqual(self.asked, [options] * 3)
 
     def test_without_the_detector_the_image_model_takes_the_corners_of_the_computer(self):
         for corners in (None, self.maps() * np.nan, self.maps()[::-1]):

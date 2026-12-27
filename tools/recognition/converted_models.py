@@ -155,7 +155,7 @@ def compared(trained, converted, found, other, queries, check):
 
 
 def verdict(difference):
-    """Whether the converted models go to the app: not if they are worse by more than chance."""
+    """Whether the converted models are as good as the trained ones here: not if they are worse by more than chance."""
     return "yes" if difference["95% interval"][1] >= 0 else "no"
 
 
@@ -170,7 +170,7 @@ def markdown(result):
         lines += [
             f"- Photos with another first card: {len(changed)} {', '.join(changed)}",
             f"- Worst corner apart, as a share of the card's width: {c['corners apart']}",
-            f"- **Do they go to the app? {c['answer']}.**\n",
+            f"- **As good as the trained models on this computer? {c['answer']}.**\n",
         ]
     lines += nr.table([(n, {"bytes": s}) for n, s in result["files"].items()], "File")
     return "\n".join(lines)

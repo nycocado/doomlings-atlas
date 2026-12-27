@@ -265,7 +265,7 @@ First it opens every photo and card image, and stops with the names of the damag
 
 ## Models for the Phone
 
-The two models [ADR 0017](../../docs/adr/0017-card-recognition-by-image-with-trained-models.md) chose, the trained corner detector and the small trained image model, converted to LiteRT files in 16 bits, and measured against the trained ones on the computer (#419). The script that measures them on a phone is described below; it hasn't run on one yet. The conversion needs a venv of its own, so the one of the recorded results stays as it was:
+The two models [ADR 0017](../../docs/adr/0017-card-recognition-by-image-with-trained-models.md) chose, the trained corner detector and the small trained image model, converted to LiteRT files in 16 bits, and measured against the trained ones on the computer and on one phone (#419). The conversion needs a venv of its own, so the one of the recorded results stays as it was:
 
 ```sh
 uv venv -p 3.11 ~/.cache/atlas-recognition/venv-litert
@@ -289,19 +289,19 @@ Outside the main checkout, such as in a worktree, `converted_models.py` and `pho
   - The place of each patch is worked out for our image size and kept. As transformers computes it, LiteRT's GPU engine refuses the model.
   - GELU is written out by its tanh formula. The ready-made operation also ran whole here, but the [published conversion](https://huggingface.co/litert-community/DINOv2-ViT-S14-LiteRT) says it isn't checked on Mali GPUs.
   - The batch norms of the detector go into the convolutions before them.
-- **What the published conversion also changes and ours doesn't:** the attention, which already has no array of 5 dimensions in the version of transformers used here, and the layer norm. It divides by 64 before squaring, so that large values fit in 16 bits. The values of our model are small, and there the division loses them: in 16 bits it left the embeddings 0.993 alike on average (cosine), and 0.9998 without it, on 43 images, none of the check half.
+- **What the published conversion also changes and ours doesn't:** the attention, which already has no array of 5 dimensions in the version of transformers used here, and the layer norm. It divides by 64 before squaring, so that large values fit in 16 bits. The values of our model are small, and there the division loses them: in 16 bits it left the embeddings 0.993 alike on average (cosine), and 0.9998 without it, on 43 images, none of the check half, on the computer's graphics card. On the GPU of a phone, in 16 bits, no answer with it was a number.
 - **Check:** it stops if an answer of a converted model is less than 0.999 alike to the trained one's on 16 card images.
 
 **Measurement** (`converted_models.py`): the way of [From Photo to Card](#from-photo-to-card) with the image alone, three times: with PyTorch, with LiteRT on the processor and with LiteRT on the graphics card.
 
-- **What each one tests:** on the processor, LiteRT keeps the weights in 16 bits and **computes in 32**, so that run tests the conversion and the weights, and nothing about a phone's GPU. On the graphics card it computes in 16 bits, with the GPU engine LiteRT also has on phones, but through WebGPU instead of OpenCL and on another GPU. It is a better hint, still not a proof: only a phone tells.
+- **What each one tests:** on the processor, LiteRT keeps the weights in 16 bits and **computes in 32**, so that run tests the conversion and the weights, and nothing about a phone's GPU. On the graphics card it computes in 16 bits, with the GPU engine LiteRT also has on phones, but through WebGPU instead of OpenCL and on another GPU. It doesn't stand for a phone: the first one measured [gave other answers in 16 bits](#models-for-the-phone-1).
 - **Card images:** their embeddings come from the converted model too, on the processor. The run on the graphics card compares with those same ones, as an app that ships them would.
 - **Yes or no:** a no if the converted models put the right card first less often than PyTorch by more than chance, with the whole 95% interval below zero.
 - **Margin:** chosen again on the tuning half with the rule of ADR 0017, and measured on the check half.
 - **Refused:** weights that saw a photo of the check half, or any measured photo for the image model, and converted files that `models.json` doesn't tie to those weights.
 - **Options:** `--corners`, `--cards` (the weights), `--models`, `--data`, `--out`, `--without-gpu` and `--every` (every n-th pair of photos, for a quick try, in a folder of its own inside `--out`). The first run takes about 8 minutes. The next one takes what it saved in `--out`, and measures again what came from other photos, models or card images.
 
-**On a phone** (`phone_check.py`): the same way on some photos of the check half (`--photos`, 100), on the GPU and then on the processor alone. It says how far the corners are from the computer's, which photos have another first card, and the time and memory of each model.
+**On a phone** (`phone_check.py`): the same way on some photos of the check half (`--photos`, 100), on the GPU and then on the processor alone. It says how far the corners are from the computer's, which photos have another first card, the time and memory of each model, and the battery's temperature and whether the screen was on before and after each one.
 
 ```sh
 run() { systemd-run --user --scope -p MemoryMax=6G ~/.cache/atlas-recognition/venv-litert/bin/python "$@"; }
@@ -310,6 +310,8 @@ run tools/recognition/phone_check.py --here             # tries all of it on thi
 run tools/recognition/phone_check.py --phone <number>   # on the phone, by its number in adb devices
 ```
 
+- **The GPU computes in 32 bits,** unless `--bits 16` asks for LiteRT's own default. The report says which. The processor always computes in 32.
+- **`--place gpu` or `--place cpu`** runs only one of them, which helps with a phone that warms up. The script doesn't watch the temperature while it runs.
 - **Ask the owner of the phone first.** Every `adb` command names the phone.
 - **Nothing is installed.** A small program (`phone/run_model.cc`), the two libraries of LiteRT, the models and the images go to a folder of the run's own, `/data/local/tmp/atlas-recognition-check-<random>`.
 - **The folder goes away at the end,** also after an error, Ctrl-C, SIGTERM or SIGHUP, and the program is stopped first. If it can't be deleted, as when the cable comes off, the script prints the command that does it. SIGKILL can't be covered: after one, look for the folder with `adb -s <number> shell ls /data/local/tmp`.
@@ -319,7 +321,7 @@ run tools/recognition/phone_check.py --phone <number>   # on the phone, by its n
 - **How it reached the GPU,** OpenCL or OpenGL, is in LiteRT's log, kept in `--out` with everything the program said.
 - **Its report is never overwritten:** `--phone` and `--here` write to folders of their own, and the script stops if `--out` has the report of a phone.
 - **It needs** the Android NDK (27.1.12297006) and `converted_models.py`'s output.
-- **Limits:** a program run from a shell isn't an app, and Android may give an app other processor cores. The load time is without the cache of compiled GPU programs that an app can keep.
+- **Limits:** a program run from a shell isn't an app, and Android may give an app other processor cores. The load time is without the cache of compiled GPU programs that an app can keep. `phone/run_model.cc` takes any other option of LiteRT's GPU engine as text, which is how that cache was tried.
 
 ## Lint and Tests
 
@@ -950,7 +952,9 @@ Limits: those of [From Photo to Card](#from-photo-to-card-1) and [Trained Recogn
 
 ### Models for the Phone
 
-`converted_models.py` on 2026-12-27, with the two models ADR 0017 chose. Nothing here ran on a phone yet.
+`converted_models.py` on 2026-12-27, with the two models ADR 0017 chose, and then `phone_check.py` [on a phone](#on-a-phone).
+
+#### On the Computer
 
 `corners.tflite` takes 6.1 MB and `cards.tflite` 44.0 MB. PyTorch gives again the numbers of [Both Trainings Together](#both-trainings-together), photo by photo.
 
@@ -967,7 +971,7 @@ On the check half, 877 photos:
 | open directly with it / wrong | 860 / 2 | 859 / 1 | 861 / 2 |
 | open directly with 0.0806 / wrong | 860 / 2 | 859 / 1 | 860 / 2 |
 
-- **Yes, they go to the app,** as far as the computer can tell: neither run is worse than PyTorch by more than chance.
+- **Yes, on the processor:** it isn't worse than PyTorch by more than chance, and [a phone's processor](#on-a-phone) gave the same first cards. The run on the graphics card isn't worse either, but it didn't predict the phone's GPU in 16 bits.
 - **The margin stays at 0.08.** On the processor, the one chosen again opens the same 859 photos as 0.0806. On the graphics card, one more.
 - **The photo that changed,** `b_1323.jpg`, is a Swarm that becomes another Swarm of the same set, with nearly the same drawing. PyTorch was already unsure of it, 0.005 ahead. It is among the first 5 on both sides.
 - **The corners** differ by 0.02% of the card's width on the median photo on the processor, and 0.07% on the graphics card. The table below has every photo where the worst corner moved more than 2%. The first card stays right in all of them, at least 0.226 ahead of the second.
@@ -984,5 +988,42 @@ On the check half, 877 photos:
 
   Each number is the worst corner, as a share of the card's width. PyTorch's own corner was already more than 2% off in all of them.
 - **On a GPU:** both models ran whole on the one of this computer (RTX 4060 Laptop, through WebGPU), 854 and 205 operations. LiteRT's older check of what a GPU accepts found nothing against either file, but it also passed the version that this engine refused, so it proves little.
+
+#### On a Phone
+
+A Xiaomi 12 (Snapdragon 8 Gen 1, SM8450, Android 15). Its GPU ran both models whole, through OpenCL.
+
+**The whole way on 100 photos of the check half,** against LiteRT on the computer's processor, which has 99 right:
+
+| | Processor, 4 threads (32 bits) | GPU in 16 bits |
+| --- | --- | --- |
+| right | 99 | 84 |
+| photos with another first card | 0 | 16 |
+| worst corner, median photo / highest, share of the card's width | 0.00000 / 0.00003 | 0.008 / 0.720 |
+| worst corner more than 2% away | 0 photos | 8 photos |
+| each photo | 483 ms | 88 ms |
+| detector: each look, first and second | 56 and 57 ms | 13 and 12 ms |
+| image model: each image | 185 ms | 32 ms |
+| load, detector / image model | 0.1 s / 0.2 s | 2.6 to 3.0 s / 2.6 s |
+| highest resident memory, detector / image model | 115 / 190 MB | 144 / 288 MB |
+| PSS at the end, detector / image model | 98 / 170 MB | 89 / 165 MB |
+
+**Why the GPU got other cards:** each model alone, on 30 of those photos, with the corners and views of the computer, so an error of the detector doesn't reach the image model. The 30 were **picked because of the failures**: the 16 photos with another first card above, and 14 without. So the cards right among them are not an accuracy.
+
+| On the GPU | 16 bits | 32 bits |
+| --- | --- | --- |
+| image model: alike to the computer's (cosine), mean / worst of 60 images | 0.591 / 0.282 | 1.000 / 1.000 |
+| image model: photos of the 30 with another first card | 14 | 0 |
+| detector, first look: worst corner, median / highest of 30 | 0.016 / 0.486 | 0.000 / 0.000 |
+| detector, second look: worst corner, median / highest of 30 | 0.005 / 0.073 | 0.000 / 0.000 |
+| each look / each image | 10 / 32 ms | 21 / 54 ms |
+| load, detector / image model | 2.7 / 2.6 s | 2.0 / 2.4 s |
+| highest resident memory, detector / image model | 143 / 286 MB | 134 / 334 MB |
+
+- **The 16 bits are the cause, in both models.** In 32 bits the same GPU, with the same files, gave the computer's answers. The weights can stay in 16 bits.
+- **Why 16 bits fail there isn't known.** The layer norm of the published conversion doesn't repair it: with it, none of the 60 answers was a number.
+- **A photo in 32 bits would take about 150 ms.** That is a sum of the times above, two looks and both ways up, not a measurement: the whole way hasn't run in 32 bits on a phone.
+- **Saved GPU programs:** with LiteRT's program cache, in 32 bits, the image model loaded in 2.7 s the first time and 0.6 s the second, with the same answers. The cache takes 88 MB on the phone, and the detector's 12 MB. The second load of the detector wasn't measured.
+- **Limits:** one phone. Its screen was locked about twice during the runs on the 30 photos, and it isn't known in which, so the times of those runs and of the saved programs may be affected.
 
 These are the same synthetic photos as before, so nothing here says how the models do on real cards.
