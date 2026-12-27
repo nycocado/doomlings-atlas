@@ -18,6 +18,8 @@ class SavedImages(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.git("init", "--quiet")
+        # As on a machine where git doesn't look for renames by itself.
+        self.git("config", "diff.renames", "false")
 
     def git(self, *arguments):
         # Without the hooks and the signing of whoever runs the tests.
