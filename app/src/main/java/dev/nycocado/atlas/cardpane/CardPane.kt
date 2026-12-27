@@ -119,9 +119,10 @@ class CardPane internal constructor(
     @Composable
     fun DetailPlaceholder(
         layout: ListDetailLayout,
-        drawnOver: Modifier,
+        // Around the card, at its place.
+        modifier: Modifier = Modifier,
     ) {
-        Box(Modifier.fadesInPlace(drawnOver), propagateMinConstraints = true) {
+        Box(Modifier.fadesInPlace(drawnOver = modifier), propagateMinConstraints = true) {
             lastCard?.let { contentAt(it.depth)(it, layout) }
         }
     }
