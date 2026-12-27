@@ -300,7 +300,7 @@ private fun ColumnScope.Invitation(
     // The art, title and explanation centered as one group above the button, which stays down by the dock.
     Spacer(Modifier.weight(1f))
     Creatures(Modifier.align(Alignment.CenterHorizontally))
-    InvitationText(Modifier.padding(top = Space.s2), Modifier.padding(horizontal = Space.s2), TextAlign.Center)
+    InvitationText(TextAlign.Center, above = Space.s2, besideBody = Space.s2)
     Spacer(Modifier.weight(1f))
     ScoredSetsForNow(scoredSetNames, Modifier.padding(top = Space.s6))
     ForwardButton(stringResource(R.string.new_game), onNewGame, Modifier.padding(top = Space.s4))
@@ -322,19 +322,19 @@ private fun Creatures(modifier: Modifier = Modifier) =
 
 @Composable
 private fun InvitationText(
-    title: Modifier,
-    body: Modifier,
     align: TextAlign,
+    above: Dp = 0.dp,
+    besideBody: Dp = 0.dp,
 ) {
     val theme = AtlasTheme.colors
     BasicText(
         stringResource(R.string.score_empty_title),
-        title.fillMaxWidth().padding(bottom = Space.s3).semantics { heading() },
+        Modifier.fillMaxWidth().padding(top = above, bottom = Space.s3).semantics { heading() },
         style = AtlasTypography.headline.copy(color = theme.onSurface, textAlign = align).evenInLargeText(),
     )
     BasicText(
         stringResource(R.string.score_empty_body),
-        body.fillMaxWidth(),
+        Modifier.fillMaxWidth().padding(horizontal = besideBody),
         style = AtlasTypography.bodyMd.copy(color = theme.onSurfaceVariant, textAlign = align).evenInLargeText(),
     )
 }
@@ -369,7 +369,7 @@ private fun WideInvitation(
     bottom = { Space.s3.roundToPx() },
     belowFirst = { messageRoom() },
     second = {
-        InvitationText(Modifier, Modifier, TextAlign.Start)
+        InvitationText(TextAlign.Start)
         ScoredSetsForNow(scoredSetNames, Modifier.padding(top = Space.s4))
         ForwardButton(stringResource(R.string.new_game), onNewGame, Modifier.padding(top = Space.s4))
     },
@@ -822,10 +822,12 @@ internal fun ScoreHomeSummaryPreview() =
     }
 
 // The longest names that fit on one line at 100%, on the narrowest common phone.
-internal val LongNamedPlayers =
-    SixPlayers.zip(listOf("Christopher", "Bartolomeu", "Maximiliano", "Fernanda", "Sebastião", "Ana")) { it, name ->
-        it.copy(player = it.player.copy(name = name))
-    }
+// Made anew each time: kept, it would need SixPlayers as this file loads, which needs this file loaded.
+internal val LongNamedPlayers
+    get() =
+        SixPlayers.zip(listOf("Christopher", "Bartolomeu", "Maximiliano", "Fernanda", "Sebastião", "Ana")) { it, name ->
+            it.copy(player = it.player.copy(name = name))
+        }
 
 @PreviewLightDark
 @Composable
