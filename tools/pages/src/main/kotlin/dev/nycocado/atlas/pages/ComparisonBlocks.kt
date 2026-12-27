@@ -66,7 +66,7 @@ class Texts(
     fun unused() = texts.keys - used
 
     /** The names of the texts with words in them, and not only the empty ones `compare` leaves. */
-    fun written() = texts.filterValues { text -> strings(text).any(String::isNotBlank) }.keys
+    fun written() = texts.filterValues(::hasWords).keys
 }
 
 private fun text(value: String) = JsonPrimitive(value)
@@ -461,6 +461,13 @@ fun unaccounted(
         }
     }
 }
+
+private fun hasWords(json: JsonElement): Boolean =
+    when (json) {
+        is JsonObject -> json.values.any(::hasWords)
+        is JsonArray -> json.any(::hasWords)
+        is JsonPrimitive -> json.isString && json.content.isNotBlank()
+    }
 
 private fun strings(json: JsonElement): List<String> =
     when (json) {

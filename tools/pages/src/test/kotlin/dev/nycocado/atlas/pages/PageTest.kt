@@ -569,6 +569,9 @@ class PageTest {
         page("""{"type": "text", "text": "Nothing."}""", texts)
 
         assertContains(problem(), "no comparison block on the page for the text of \"About\"")
+
+        page("""{"type": "text", "text": "Nothing."}""", """"texts": {"Score": {"title": null, "full": true}},""")
+        assertTrue(build(folder, source).leavesComparisonOut)
     }
 
     @Test
@@ -647,24 +650,31 @@ class PageTest {
                 "cut.webp" to webps.getValue("lossless.webp").copyOf(30),
                 "cut-lossy.webp" to webps.getValue("lossy.webp").copyOf(40),
                 "text.png" to "not an image".toByteArray(),
+                "half.jpg" to photo().let { it.copyOf(it.size - 40) },
             )
         for ((name, bytes) in damaged) {
             folder.resolve(name).writeBytes(bytes)
             page("""{"type": "gallery", "images": [{"src": "$name"}]}""")
 
             assertContains(problem(), name)
+            assertFalse("null" in problem())
         }
     }
 
     @Test
     fun aPhotoThatIsTurnedOnlyWhenShownIsRefused() {
         page("""{"type": "gallery", "images": [{"src": "photo.jpg"}]}""")
-        folder.resolve("photo.jpg").writeBytes(photo(orientation = 1))
-        built()
+        // 0 and 9 mean nothing, and the last one has the Exif of another image after its own end.
+        for (shown in listOf(0, 1, 9).map(::photo) + listOf(photo(), photo() + photo(6))) {
+            folder.resolve("photo.jpg").writeBytes(shown)
+            built()
+        }
 
-        folder.resolve("photo.jpg").writeBytes(photo(orientation = 6))
-        assertContains(problem(), "photo.jpg")
-        assertContains(problem(), "upright")
+        for (turned in 2..8) {
+            folder.resolve("photo.jpg").writeBytes(photo(turned))
+            assertContains(problem(), "photo.jpg")
+            assertContains(problem(), "upright")
+        }
 
         // Chrome shows a WebP as it is saved, whatever its Exif says.
         folder.resolve("photo.jpg").writeBytes(webps.getValue("lossless.webp") + exif(orientation = 6))

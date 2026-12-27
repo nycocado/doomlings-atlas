@@ -54,10 +54,10 @@ fun exif(orientation: Int): ByteArray {
     return "Exif".toByteArray() + ByteArray(2) + tiff + ByteArray(4)
 }
 
-fun photo(orientation: Int): ByteArray {
+fun photo(orientation: Int? = null): ByteArray {
     val picture = BufferedImage(60, 30, BufferedImage.TYPE_INT_RGB)
     val jpeg = ByteArrayOutputStream().also { ImageIO.write(picture, "jpg", it) }.toByteArray()
-    val exif = exif(orientation)
+    val exif = exif(orientation ?: return jpeg)
     val marker = byteArrayOf(0xFF.toByte(), 0xE1.toByte(), 0, (exif.size + 2).toByte())
     return jpeg.copyOf(2) + marker + exif + jpeg.drop(2)
 }
