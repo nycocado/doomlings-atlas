@@ -269,11 +269,12 @@ def main():
     picked = [queries[i] for i in some]
     photos = list(cd.photos(a.data, picked))
     size = models["corners.tflite"]["settings"]["size"]
-    files = [*(p for p in program.iterdir()), *(a.models / name for name in models)]
+    files = [*program.iterdir(), *(a.models / name for name in models)]
     result = {}
     with Here(files) if a.here else Phone(a.phone, files) as phone:
         result |= {"where": phone.about(), "photos": len(some), "threads": a.threads, "places": {}}
-        for place in lr.PLACES:
+        # The GPU first, while the phone is cool.
+        for place in reversed(lr.PLACES):
             try:
                 found, side, took = try_place(
                     phone, place, a.threads, photos, picked, cards, signals["cards"], size, a.out
@@ -293,9 +294,10 @@ def main():
                 "right on the computer": int(computer["top1"][some].sum()),
                 "models": took,
             }
-    text = json.dumps(result, indent=1)
-    print(text)
-    (a.out / "report.json").write_text(text)
+        # Before the phone's folder is deleted, which fails if the phone was unplugged.
+        text = json.dumps(result, indent=1)
+        print(text)
+        (a.out / "report.json").write_text(text)
 
 
 if __name__ == "__main__":

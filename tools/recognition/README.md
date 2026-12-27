@@ -279,7 +279,8 @@ systemd-run --user --scope -p MemoryMax=6G \
 
 **Conversion** (`convert_models.py`, 25 s): writes `corners.tflite`, `cards.tflite` and `models.json` to `--out` (default `~/.cache/atlas-recognition/litert`, never in the repo).
 
-- **`models.json`** is the text file to commit with the models. It says which weights each one comes from, with their settings and how many photos they saw, which versions converted them, and that they are under the notice of the Doomlings assets.
+- **`models.json`** is the text file the repository will keep. It has the SHA-256 of each model and says which weights it comes from, with their settings and how many photos they saw, which versions converted them, and that they are under the notice of the Doomlings assets.
+- **Where the models live:** in a GitHub release of their own, not in Git ([#347](https://github.com/nycocado/doomlings-atlas/issues/347)). It isn't in place yet: they exist only on the maintainer's computer, and no script here publishes or downloads them.
 - **Input:** both take RGB from 0 to 255, 512 × 512 for the detector and 224 × 308 for the image model, one image at a time.
 - **Output:** the 4 maps of the corners, and the 384 values of the class token, which have to be normalized before they are compared.
 - **What differs from the trained networks** (`phone_models.py`), with the same weights:
