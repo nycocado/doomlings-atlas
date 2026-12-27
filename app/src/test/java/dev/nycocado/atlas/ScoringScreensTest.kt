@@ -42,10 +42,10 @@ class ScoringScreensTest : AtlasBehaviorTest() {
                 AtlasTheme {
                     Row {
                         Box(Modifier.weight(1f)) {
-                            ScoreHomeScreen(home, 1f, false, {}, {}, {})
+                            ScoreHomeScreen(home, 1f, false, {}, {}, {}, { true })
                         }
                         Box(Modifier.weight(1f)) {
-                            GameScreen(game, {}, {})
+                            GameScreen(game, {}, {}, { true })
                         }
                     }
                 }

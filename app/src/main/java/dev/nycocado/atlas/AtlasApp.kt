@@ -12,6 +12,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
@@ -30,16 +32,15 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.core.content.edit
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
-import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import dev.nycocado.atlas.about.AboutScreen
 import dev.nycocado.atlas.about.NoticeDialog
 import dev.nycocado.atlas.cardpane.CardKey
 import dev.nycocado.atlas.cardpane.rememberCardPane
 import dev.nycocado.atlas.cardpane.rememberListDetailLayout
+import dev.nycocado.atlas.cardpane.sideBySide
 import dev.nycocado.atlas.compendium.CompendiumScreen
 import dev.nycocado.atlas.compendium.CompendiumViewModel
 import dev.nycocado.atlas.compendium.RailMinWidth
@@ -108,17 +109,6 @@ private val Push =
                 slideOutHorizontally(Motion.underFinger()) { it }
         }
 
-// A screen fading out keeps its back button, which can fire again after the screen left: it must not take the screen
-// below with it.
-fun NavBackStack<NavKey>.leave(key: NavKey) {
-    if (lastOrNull() == key) removeLastOrNull()
-}
-
-// A double tap during the enter fade finds the button still there: the screen goes on the stack once.
-fun NavBackStack<NavKey>.open(key: NavKey) {
-    if (lastOrNull() != key) add(key)
-}
-
 // The one preferences file: the notice flag and the card language. The name is kept so installs keep their flag.
 internal const val APP_PREFS = "atlas"
 internal const val CARD_LANGUAGE = "card_language"
@@ -129,7 +119,8 @@ internal const val NOTICE_SEEN = "notice_seen"
 fun AtlasApp(flags: FeatureFlags) {
     val prefs = LocalContext.current.getSharedPreferences(APP_PREFS, Context.MODE_PRIVATE)
     var noticeSeen by remember { mutableStateOf(prefs.getBoolean(NOTICE_SEEN, false)) }
-    val backStack = rememberNavBackStack(CompendiumKey)
+    val windowDirective = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2())
+    val backStack = rememberBackStack(windowDirective.sideBySide)
     val viewModel: CompendiumViewModel = hiltViewModel()
     val updates: UpdateViewModel = hiltViewModel()
     val update by updates.update.collectAsStateWithLifecycle()
@@ -153,14 +144,14 @@ fun AtlasApp(flags: FeatureFlags) {
             viewModel.cards.collectAsStateWithLifecycle(),
             viewModel::chooseCardLanguage,
         )
-    val layout = rememberListDetailLayout(cardPane)
+    val layout = rememberListDetailLayout(windowDirective, cardPane.isOpen)
     // Here and not in the compendium, which isn't there to close its sheet while a card covers it: turned upright beside an
     // open card, the sheet would come back by itself with the list.
     var showSets by rememberSaveable { mutableStateOf(false) }
     if (layout.cardCoversList && showSets) SideEffect { showSets = false }
     // The dock's highlight, shared by the dock of every screen: it slides when the Score tab opens or closes, by the dock
     // or by back.
-    val tab = if (ScoreKey in backStack) DockTab.Score else DockTab.Cards
+    val tab = if (ScoreKey in backStack.keys) DockTab.Score else DockTab.Cards
     val dockHighlight = remember { Animatable(tab.ordinal.toFloat()) }
     LaunchedEffect(tab) { dockHighlight.animateTo(tab.ordinal.toFloat(), Motion.spec()) }
     // The Score tab's dock is a rail exactly when the compendium's is (its pane is 600dp or more, beside a card or
@@ -178,17 +169,15 @@ fun AtlasApp(flags: FeatureFlags) {
         )
     // The list and the card share one scene beside each other, which NavDisplay sees as having nothing to go back to:
     // without this, back leaves the app instead of closing the card.
-    BackHandler(enabled = layout.besideCard && backStack.lastOrNull() is CardKey, onBack = {
-        (backStack.lastOrNull() as? CardKey)?.let(cardPane::close)
-    })
+    BackHandler(enabled = backStack.cardBesideList, onBack = backStack::back)
     SharedTransitionLayout(Modifier.takesFirstFocus()) {
         CompositionLocalProvider(LocalDockTransition provides this) {
             NavDisplay(
-                backStack = backStack,
+                backStack = backStack.keys,
                 sharedTransitionScope = this,
                 // Shows wherever the panes leave room, like around the fold.
                 modifier = Modifier.background(AtlasTheme.colors.surface),
-                onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+                onBack = backStack::back,
                 transitionSpec = { crossfade() },
                 popTransitionSpec = { crossfade() },
                 // The predictive one stays the library's: the finger drives it, and the app's easing barely moves the screen
@@ -208,13 +197,15 @@ fun AtlasApp(flags: FeatureFlags) {
                             CompendiumScreen(
                                 viewModel,
                                 onCardClick = cardPane::open,
-                                onAboutClick = { backStack.open(AboutKey) },
+                                onAboutClick = { backStack.open(CompendiumKey, AboutKey) },
                                 layout = layout,
                                 update = banner,
                                 updateState = updateState,
                                 onInstallUpdate = updates::install,
                                 onDismissUpdate = updates::dismiss,
-                                onScoreClick = if (flags.score) ({ backStack.open(ScoreKey) }) else null,
+                                onShowCards = { backStack.show(DockTab.Cards) },
+                                onScoreClick = if (flags.score) ({ backStack.show(DockTab.Score) }) else null,
+                                inUse = { backStack.inUse(CompendiumKey) },
                                 showSets = showSets,
                                 onShowSetsChange = { showSets = it },
                                 onSearchFocusChange = { cardPane.searchHasFocus = it },
@@ -234,7 +225,7 @@ fun AtlasApp(flags: FeatureFlags) {
                                         boundsAnimationSpec = snap(),
                                     ),
                         ) { key ->
-                            cardPane.Detail(key, layout) { backStack.open(AboutKey) }
+                            cardPane.Detail(key, layout)
                         }
                         entry<ScoreKey>(metadata = TabSwitch) {
                             StatusBarIcons(dark = false)
@@ -242,10 +233,10 @@ fun AtlasApp(flags: FeatureFlags) {
                                 hiltViewModel(),
                                 dockHighlight.value,
                                 dockRail,
-                                onCardsClick = { backStack.leave(ScoreKey) },
-                                // Tapped while this screen leaves for the cards, the tab comes back.
-                                onScoreClick = { if (ScoreKey !in backStack) backStack.open(ScoreKey) },
-                                onOpenGame = { backStack.open(GameKey) },
+                                onCardsClick = { backStack.show(DockTab.Cards) },
+                                onScoreClick = { backStack.show(DockTab.Score) },
+                                onOpenGame = { backStack.open(ScoreKey, GameKey) },
+                                inUse = { backStack.inUse(ScoreKey) },
                             )
                         }
                         entry<GameKey>(metadata = Push) {
@@ -253,12 +244,13 @@ fun AtlasApp(flags: FeatureFlags) {
                             GameScreen(
                                 hiltViewModel(),
                                 onBack = { backStack.leave(GameKey) },
-                                onPickCatastrophe = { backStack.open(CatastropheKey(it)) },
+                                onPickCatastrophe = { backStack.open(GameKey, CatastropheKey(it)) },
+                                inUse = { backStack.inUse(GameKey) },
                             )
                         }
                         entry<CatastropheKey>(metadata = Push) { key ->
                             StatusBarIcons(dark = false)
-                            CatastrophePickerScreen(hiltViewModel(), key.slot) {
+                            CatastrophePickerScreen(hiltViewModel(), key.slot, inUse = { backStack.inUse(key) }) {
                                 backStack.leave(key)
                             }
                         }
