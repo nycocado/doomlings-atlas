@@ -240,19 +240,32 @@ internal class HeaderCollapse(
         consumed: Velocity,
         available: Velocity,
     ): Velocity {
-        when {
-            // The drag may have stopped it halfway.
-            closedOverContentThatFits -> {
-                moveTo(0f)
-            }
-
-            // Content that took all the room the header gave keeps it as it is: springing open would hide its end again.
-            !rail && collapsed > 0f && collapsed < distance && canScrollForward -> {
-                moveTo(if (collapsed < distance / 2) 0f else distance)
-            }
-        }
+        end?.let { moveTo(it) }
         return Velocity.Zero
     }
+
+    // For a scroll that something other than the player stops, which has no end of its fling. At once, as the screen may be
+    // leaving.
+    fun settles() {
+        val end = end ?: return
+        moving?.cancel()
+        collapsed = end
+    }
+
+    // Where the header goes from where a scroll left it, null when it stays there.
+    private val end: Float?
+        get() =
+            when {
+                // The drag may have stopped it halfway.
+                closedOverContentThatFits -> 0f
+
+                // Content that took all the room the header gave keeps it as it is: springing open would hide its end again.
+                rail || collapsed <= 0f || collapsed >= distance || !canScrollForward -> null
+
+                collapsed < distance / 2 -> 0f
+
+                else -> distance
+            }
 
     private val canScrollForward get() = content?.canScrollForward == true
 }

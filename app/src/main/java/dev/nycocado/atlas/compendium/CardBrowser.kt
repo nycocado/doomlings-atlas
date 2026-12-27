@@ -240,6 +240,7 @@ internal fun CardBrowser(
                             opened,
                             onCardClick = {
                                 leaveSearch()
+                                collapse.settles()
                                 onCardClick(it)
                             },
                             onGroupToggle = {
