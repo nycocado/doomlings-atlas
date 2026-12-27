@@ -344,16 +344,75 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
 
     @Test
     @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun aCardThatLostTheFocusToAnotherControlOfTheListDoesNotHaveItAgain() {
+    fun aControlOfTheListWithTheFocusAsTheCardClosesKeepsIt() {
         val scenario = launchPastNotice()
         openWithTheKeyboard("Adorable")
-        press(Key.DirectionRight)
-        assertNotEquals("Adorable", focused()?.substringBefore(','))
-        text(R.string.unofficial_notice).requestFocus().assertIsFocused()
+        text(R.string.unofficial_notice).requestFocus()
+        text(R.string.kind_ages).requestFocus().assertIsFocused()
 
         pressBack(scenario)
 
-        card("Adorable").assertIsNotFocused()
+        text(R.string.kind_ages).assertIsFocused()
+    }
+
+    // The cards passed on the way have the focus too.
+    private fun walksToTheOpenCardAndBack(name: String) {
+        val scenario = launchPastNotice()
+        openWithTheKeyboard(name)
+        val besideTheList =
+            compose
+                .onRoot()
+                .fetchSemanticsNode()
+                .size.width / 2
+        val walked = mutableListOf<String?>()
+        while (focusedNode().positionInRoot.x < besideTheList) {
+            walked += focused()
+            assertTrue("never at the open card: $walked", walked.size < 10)
+            press(Key.DirectionRight)
+        }
+        assertTrue("$walked", walked.size > 1)
+
+        pressBack(scenario)
+
+        detailOf(name).assertDoesNotExist()
+        card(name).assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun walkingToTheOpenCardWithTheArrowsReturnsTheFocusToTheOneInTheFirstColumn() =
+        walksToTheOpenCardAndBack("Adorable")
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun walkingToTheOpenCardWithTheArrowsReturnsTheFocusToTheOneInTheSecondColumn() =
+        walksToTheOpenCardAndBack("Altruistic")
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun aCardClosedAfterAndroidClosesTheAppReturnsTheFocusToIt() {
+        val scenario = launchPastNotice()
+        openWithTheKeyboard("Adorable")
+
+        val restored = killAndRestore(scenario)
+        detailOf("Adorable").assertIsDisplayed()
+        pressBack { restored.dispatchKeyEvent(it) }
+
+        detailOf("Adorable").assertDoesNotExist()
+        card("Adorable").assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun aControlOfTheListKeepsTheFocusAlsoAfterAndroidClosesTheApp() {
+        val scenario = launchPastNotice()
+        openWithTheKeyboard("Adorable")
+
+        val restored = killAndRestore(scenario)
+        text(R.string.kind_ages).requestFocus().assertIsFocused()
+        pressBack { restored.dispatchKeyEvent(it) }
+
+        text(R.string.kind_ages).assertIsFocused()
     }
 
     @Test

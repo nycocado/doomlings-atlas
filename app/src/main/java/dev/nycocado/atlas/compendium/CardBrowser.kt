@@ -313,10 +313,10 @@ private fun CardGrid(
                     mark(cell.card),
                     tiltAt(cell.index),
                     {
-                        opened.keep(cell.card)
+                        opened.keep(cell.card, groupFocus.here)
                         onCardClick(cell.card)
                     },
-                    with(opened) { modifier.focusOf(cell.card) },
+                    with(opened) { modifier.refocuses(cell.card) },
                 )
             }
 
@@ -340,10 +340,10 @@ private fun CardGrid(
                     mark(cell.card),
                     tiltAt(cell.position - 1),
                     {
-                        opened.keep(cell.card)
+                        opened.keep(cell.card, groupFocus.here)
                         onCardClick(cell.card)
                     },
-                    with(opened) { modifier.focusOf(cell.card) },
+                    with(opened) { modifier.refocuses(cell.card) },
                     cell,
                 )
             }
@@ -351,46 +351,46 @@ private fun CardGrid(
     }
 }
 
-// The card a keyboard opened, which has the focus again, once, as it closes. Another control of the list that takes the focus
-// before that keeps it. The id is kept here as Compose's focusRestorer forgets the focus of a screen that leaves, and on a phone
-// the open card takes the place of the list.
+// The card a keyboard opened, which has the focus again, once, as it closes, unless a control of the list has it by then. The id
+// is kept here as Compose's focusRestorer forgets the focus of a screen that leaves, and on a phone the open card takes the
+// place of the list.
 private class OpenedCard(
     private val id: MutableState<String?>,
 ) {
     private val requester = FocusRequester()
-    private var focused by mutableStateOf<String?>(null)
-    private var inTheList by mutableStateOf(false)
+    private var inTheList = false
 
-    // In a list made again, until it has the focus: Android gives it to the first control, not knowing which one had it.
+    // In a list made again, until it has the focus with its cards there: Android gives it to the first control, not knowing which
+    // one had it.
     private var comesBack = id.value != null
+    var loaded = false
 
     fun Modifier.givesTheFocusBack() =
         onFocusChanged {
             inTheList = it.hasFocus
-            if (it.hasFocus) comesBack = false
+            if (it.hasFocus && loaded) comesBack = false
         }.focusProperties { onEnter = { if (comesBack) takesFocus() } }
             .focusGroup()
 
-    fun Modifier.focusOf(card: Card) =
-        onFocusChanged {
-            if (it.hasFocus) {
-                focused = card.id
-            } else if (focused == card.id) {
-                focused = null
-            }
-        }.then(if (card.id == id.value) Modifier.focusRequester(requester) else Modifier)
+    fun Modifier.refocuses(card: Card) = if (card.id == id.value) focusRequester(requester) else this
 
-    fun keep(card: Card) {
-        id.value = card.id.takeIf { it == focused }
+    fun keep(
+        card: Card,
+        focused: Boolean,
+    ) {
+        id.value = card.id.takeIf { focused }
     }
 
-    fun close() {
-        takesFocus()
-        id.value = null
+    suspend fun giveBack(cardOpen: Boolean) {
+        val gives = if (cardOpen) comesBack && inTheList else comesBack || !inTheList
+        // The cards of a list that comes back are only there once it is laid out.
+        withFrameNanos {}
+        if (gives) {
+            takesFocus()
+            comesBack = false
+        }
+        if (!cardOpen) id.value = null
     }
-
-    suspend fun forgetOnceAnotherHasTheFocus() =
-        snapshotFlow { inTheList && focused != id.value }.filter { it }.collect { id.value = null }
 
     private fun takesFocus() {
         if (id.value != null) requester.requestFocus()
@@ -404,12 +404,9 @@ private fun rememberOpenedCard(
 ): OpenedCard {
     val id = rememberSaveable { mutableStateOf<String?>(null) }
     val opened = remember { OpenedCard(id) }
-    LaunchedEffect(opened) { opened.forgetOnceAnotherHasTheFocus() }
     LaunchedEffect(cardOpen, loaded) {
-        if (cardOpen || !loaded) return@LaunchedEffect
-        // The cards of a list that comes back are only there once it is laid out.
-        withFrameNanos {}
-        opened.close()
+        opened.loaded = loaded
+        if (loaded) opened.giveBack(cardOpen)
     }
     return opened
 }
@@ -418,7 +415,8 @@ private fun rememberOpenedCard(
 // it.
 private class GroupFocus {
     private val requester = FocusRequester()
-    private var here = false
+    var here = false
+        private set
     private var moves = false
 
     val modifier = Modifier.focusRequester(requester).onFocusChanged { here = it.hasFocus }
