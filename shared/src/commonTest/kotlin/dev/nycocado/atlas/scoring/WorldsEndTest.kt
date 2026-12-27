@@ -224,6 +224,28 @@ class WorldsEndTest {
     }
 
     @Test
+    fun immunityStillCountsThePrintedNegativeUnderAiTakeover() {
+        val score = scoresOf("AI Takeover", player("Ana", "Immunity", "Confusion"), filler).first()
+
+        assertEquals(
+            listOf(RuleValue(card("Immunity"), 1, Counted.NegativeFaceValues, 2)),
+            score.breakdown.rules,
+        )
+        // Immunity 4 + 2, Confusion 2 in place of its -2.
+        assertEquals(8, score.score)
+    }
+
+    @Test
+    fun pollinationStillCountsThePrintedOneUnderAiTakeover() {
+        val score = scoresOf("AI Takeover", player("Ana", "Pollination", "Fear"), filler).first()
+
+        // Itself and Fear.
+        assertEquals(listOf(RuleValue(card("Pollination"), 2, Counted.FaceValue(1))), score.breakdown.rules)
+        // Pollination 1 + 2, Fear 2 in place of its 1.
+        assertEquals(5, score.score)
+    }
+
+    @Test
     fun deusExMachinaAddsTheDrawnTraitsFaceValueUpToFive() {
         val deus = catastrophe("Deus Ex Machina")
         val scores =
@@ -298,6 +320,38 @@ class WorldsEndTest {
             WorldsEndValue(catastrophe("Ice Age"), 1, Counted.TraitsOfColor(Red), -1),
             score.breakdown.worldsEnd,
         )
+    }
+
+    @Test
+    fun prepperChoiceOutsideTheGamesCatastrophesIsIgnored() {
+        // Overpopulation isn't one of the 3, so the game ends on Ice Age, the 3rd.
+        val ana = player("Ana", "Prepper", "Antlers", choices = Choices(prepper = catastrophe("Overpopulation")))
+        val scores = scoresOf("Ice Age", ana, player("Ben", "Bark", "Fear", "Blubber"))
+
+        assertEquals(
+            WorldsEndValue(catastrophe("Ice Age"), 1, Counted.TraitsOfColor(Red), -1),
+            scores[0].breakdown.worldsEnd,
+        )
+        // Ana 2 + 3 - 1, Ben 2 + 1 + 4.
+        assertEquals(listOf(4, 7), scores.map { it.score })
+    }
+
+    @Test
+    fun aPlayerExemptedByDenialStillCountsForTheMostTraits() {
+        // Ana has the most, 3, so Ben's 2 aren't.
+        val ana = player("Ana", "Denial", "Antlers", "Fangs", choices = Choices(deniedThirdCatastrophe = true))
+        val scores = scoresOf("Grey Goo", ana, player("Ben", "Bark", "Quick"))
+
+        assertEquals(listOf(8, 4), scores.map { it.score })
+    }
+
+    @Test
+    fun aPlayerExemptedByDenialStillCountsForTheFewestTraits() {
+        // Ana has the fewest, 1, so Ben's 2 aren't.
+        val ana = player("Ana", "Denial", choices = Choices(deniedThirdCatastrophe = true))
+        val scores = scoresOf("Overpopulation", ana, player("Ben", "Bark", "Quick"))
+
+        assertEquals(listOf(4, 4), scores.map { it.score })
     }
 
     @Test

@@ -46,7 +46,7 @@ Each catastrophe ends an era. A finished game has 3 eras.
 
 ## World's End
 
-Flipping the 3rd catastrophe ends the game. No more turns are taken and the 1st player does not move.
+Flipping the 3rd catastrophe ends the game. No more turns are taken.
 
 1. Apply its Gene Pool and catastrophic effects as usual.
 2. In turn order, each player resolves the World's End effects (World's End icon) in their trait pile.
@@ -61,7 +61,7 @@ Flipping the 3rd catastrophe ends the game. No more turns are taken and the 1st 
 Readings of the card text, decided with the maintainer:
 
 - **Denial** exempts its player only from the 3rd catastrophe's World's End; if Prepper chose another catastrophe, it counts for them too. A player exempted by Denial still counts when Grey Goo or Overpopulation looks for the most or fewest traits.
-- **AI Takeover** leaves dominant colorless traits untouched. Each other colorless trait is worth 2 in place of its face value, and its own scoring effect is ignored.
+- **AI Takeover** leaves dominant colorless traits untouched. Each other colorless trait is worth 2 in place of its face value, and its own scoring effect is ignored. Cards that look at its face value still read the printed number: Confusion still gives Immunity +2, and Fear still gives Pollination +1.
 - **Deus Ex Machina** adds at most +5. A negative face value counts as it is, a compass star as 0.
 
 Tie: each tied player draws a trait from the deck and adds only its face value.
