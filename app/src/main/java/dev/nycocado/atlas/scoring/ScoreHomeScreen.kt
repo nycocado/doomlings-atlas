@@ -2,6 +2,7 @@ package dev.nycocado.atlas.scoring
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -81,6 +83,7 @@ import dev.nycocado.atlas.ui.theme.PlayerCard
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Space
+import dev.nycocado.atlas.ui.theme.focusInView
 import dev.nycocado.atlas.ui.theme.hardShadow
 import dev.nycocado.atlas.ui.theme.sticker
 import kotlin.math.roundToInt
@@ -182,28 +185,32 @@ fun ScoreHomeContent(
         Box {
             // No page while loading: an empty one would cut the place its scroll comes back to.
             if (!loading) {
-                Column(
-                    Modifier
-                        .fillMaxSize()
-                        .verticalScroll(scroll)
-                        // The invitation keeps its button down by the dock, and scrolls only when it doesn't fit.
-                        .then(
-                            with(collapse) {
-                                Modifier.page(if (summary == null) Alignment.Bottom else Alignment.Top)
-                            },
-                        ).wrapContentWidth()
-                        .widthIn(max = MaxWidth.compact)
-                        .fillMaxWidth()
-                        // The bottom gap and the dock's own make the compendium's.
-                        .padding(start = Space.s5, end = Space.s5, top = Space.s4, bottom = Space.s3),
-                ) {
-                    if (summary == null) {
-                        Invitation(scoredSetNames, onNewGame)
-                    } else {
-                        Summary(summary, onContinue) { if (inUse()) confirming = true }
+                // What takes the focus stops above the message.
+                val covered = with(LocalDensity.current) { messageRoom.toDp() }
+                CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(covered)) {
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .verticalScroll(scroll)
+                            // The invitation keeps its button down by the dock, and scrolls only when it doesn't fit.
+                            .then(
+                                with(collapse) {
+                                    Modifier.page(if (summary == null) Alignment.Bottom else Alignment.Top)
+                                },
+                            ).wrapContentWidth()
+                            .widthIn(max = MaxWidth.compact)
+                            .fillMaxWidth()
+                            // The bottom gap and the dock's own make the compendium's.
+                            .padding(start = Space.s5, end = Space.s5, top = Space.s4, bottom = Space.s3),
+                    ) {
+                        if (summary == null) {
+                            Invitation(scoredSetNames, onNewGame)
+                        } else {
+                            Summary(summary, onContinue) { if (inUse()) confirming = true }
+                        }
+                        // The page's end scrolls clear of the message while it shows.
+                        Spacer(Modifier.layout { _, _ -> layout(0, messageRoom) {} })
                     }
-                    // The page's end scrolls clear of the message while it shows.
-                    Spacer(Modifier.layout { _, _ -> layout(0, messageRoom) {} })
                 }
             }
             Box(Modifier.align(Alignment.BottomCenter).onSizeChanged { messageRoom = it.height }) {

@@ -216,6 +216,23 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
     }
 
     @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun movingDownTheScoreTabStopsAboveTheMessageThatTheGameIsNotSaved() {
+        openScore()
+        startGame()
+        blockedSave.mkdirs()
+        addPlayer("Ana", R.string.gene_pool_blue)
+        button(R.string.back).performClick()
+        val message = text(R.string.game_not_saved).assertIsDisplayed()
+
+        listOf(R.string.end_game, R.string.continue_game).forEach {
+            button(it).requestFocus()
+            compose.waitForIdle()
+            assertFocusedAbove(message.fetchSemanticsNode().boundsInRoot.top)
+        }
+    }
+
+    @Test
     @Config(qualifiers = "w320dp-h640dp-xhdpi")
     fun movingAcrossTheKindsStopsClearOfTheFade() {
         launchPastNotice()
