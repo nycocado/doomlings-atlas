@@ -20,12 +20,19 @@ All of them run on the JVM; none needs an emulator or device.
 
 | To run                         | Command                                                     |
 | ------------------------------ | ----------------------------------------------------------- |
-| Everything CI runs             | `./gradlew spotlessApply check validateDebugScreenshotTest` |
+| Before every push              | `./gradlew spotlessApply check validateDebugScreenshotTest` |
 | Unit, data, integration and UI | `./gradlew test` (`:app:testDebugUnitTest` for `app` only)  |
 | One UI test class              | `./gradlew :app:testDebugUnitTest --tests '*NoticeTest'`    |
 | Screenshot tests               | `./gradlew validateDebugScreenshotTest`                     |
 | The commands of the pages      | `./gradlew :pages:test`                                     |
 | Save new screenshot images     | `./gradlew updateDebugScreenshotTest`                       |
+
+On every PR, CI also runs what a change rarely breaks. Run it here when you touch that part:
+
+- `./gradlew assembleDebug`: the debug build, packaged.
+- `./gradlew assembleRelease lintRelease`: the release build, and Lint on it, for `app/src/release`, R8 or a dependency.
+- `python3 -m unittest discover -s .github/scripts`: the tests of the release scripts.
+- `uvx zizmor==1.31.1 .github/`: the audit of the workflows.
 
 ## UI Tests on Robolectric
 

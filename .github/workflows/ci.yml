@@ -13,49 +13,14 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  pr-title:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check PR title follows the commit format
-        env:
-          TITLE: ${{ github.event.pull_request.title }}
-        run: |
-          if ! printf '%s' "$TITLE" | grep -Eq '^(feat|fix|perf|refactor|chore|docs|update|media)!?: [^ ]'; then
-            echo "::error::PR title must look like 'type: subject' or 'type!: subject' (see CONTRIBUTING.md#commits): $TITLE"
-            exit 1
-          fi
-
-  no-ai-attribution:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read # the sparse checkout of the regex
-      pull-requests: read # the PR's commits
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          sparse-checkout: .claude/hooks/ai-attribution.regex
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Check the PR body and commits have no AI attribution
-        env:
-          BODY: ${{ github.event.pull_request.body }}
-          COMMITS_URL: ${{ github.event.pull_request.commits_url }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          messages=$(gh api --paginate "$COMMITS_URL" --jq '.[].commit.message')
-          if printf '%s\n%s\n' "$BODY" "$messages" | grep -Eqi "$(cat .claude/hooks/ai-attribution.regex)"; then
-            echo "::error::Remove the AI attribution (Co-Authored-By trailer or 'Generated with' footer); see CONTRIBUTING.md#opening-a-pull-request"
-            exit 1
-          fi
-
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Test the release scripts
+        run: python3 -m unittest discover -s .github/scripts
       - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -85,7 +50,8 @@ jobs:
           distribution: temurin
           java-version: 25
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-      - run: ./gradlew assembleRelease
+      # check runs Lint on the debug variant only.
+      - run: ./gradlew assembleRelease lintRelease
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

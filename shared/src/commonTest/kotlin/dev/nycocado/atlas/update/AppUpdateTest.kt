@@ -47,6 +47,18 @@ class AppUpdateTest {
     }
 
     @Test
+    fun apkIsFoundAmongTheReleasesOtherFiles() {
+        val apk = "doomlings-atlas-v1.3.0.apk"
+        val assets =
+            listOf("$apk.mapping.txt.gz", "$apk.sigstore.json", apk)
+                .joinToString { apkAsset("v1.3.0", name = it) }
+        assertEquals(
+            "$RELEASES/download/v1.3.0/$apk",
+            availableUpdate(release("v1.3.0", assets = assets), installedVersion = "1.2.4")?.apkUrl,
+        )
+    }
+
+    @Test
     fun apkWithoutDigestIsNoUpdate() {
         assertNull(
             availableUpdate(release("v1.3.0", assets = apkAsset("v1.3.0", digest = null)), installedVersion = "1.2.4"),
