@@ -7,12 +7,11 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.robolectric.RuntimeEnvironment
 
 // The Match step in two columns. The measures are those of the approved mockup of #435.
 @HiltAndroidTest
@@ -226,9 +225,10 @@ class WideMatchStepTest : WideScoreTest() {
 
     @Test
     fun theMessageIsAtTheFootOfThePlayersColumnAndMovesNothing() =
-        listOf(smallest, shortTablet, tablet, sideways).forEach { size ->
-            val bar = if (size == sideways) NavigationBarSide.Right else NavigationBarSide.Below
-            openGame("pt-$size", bar = bar)
+        // In English at 840dp the players' column is the one that needs the room the message takes.
+        listOf("en-$smallest", "pt-$smallest", "pt-$shortTablet", "pt-$tablet", "pt-$sideways").forEach { size ->
+            val bar = if (size.endsWith(sideways)) NavigationBarSide.Right else NavigationBarSide.Below
+            openGame(size, bar = bar)
             val before = listOf(whoPlayed, slot(1), slot(3), build, token(names[0])).map(::place)
 
             failToSave()
@@ -257,29 +257,12 @@ class WideMatchStepTest : WideScoreTest() {
                 scrollBy(50f)
             }
 
-            println(
-                "DBG $language ${scrollRange.value()} of ${scrollRange.maxValue()} page $pageTop ${names.map {
-                    place(
-                        token(it),
-                    )
-                }}",
-            )
             message.assertIsDisplayed()
             assertTrue("$language: $left from $pageTop to ${place(message).top}", left.isEmpty())
             startOver()
         }
 
     // The change between one column and two
-
-    private fun ActivityScenario<MainActivity>.turn(
-        qualifiers: String,
-        fontScale: Float = 1f,
-    ) {
-        RuntimeEnvironment.setQualifiers(qualifiers)
-        RuntimeEnvironment.setFontScale(fontScale)
-        recreate()
-        compose.waitForIdle()
-    }
 
     // A short one, for the page to scroll in one column as far as in two.
     private val upright = "w411dp-h700dp-port-xhdpi"
@@ -300,14 +283,18 @@ class WideMatchStepTest : WideScoreTest() {
 
     @Test
     fun anOpenSheetSurvivesTheTurnOfThePhone() {
+        fun hasTwoColumns() = place(token(names[4])).right < place(slot(1)).left
         val scenario = openGame(sideways)
         token("Maximiliano").performClick()
         nameField.assertIsDisplayed()
+        assertTrue(hasTwoColumns())
 
         scenario.turn(upright)
         nameField.assertIsDisplayed()
+        assertFalse(hasTwoColumns())
         scenario.turn(sideways)
         nameField.assertIsDisplayed()
+        assertTrue(hasTwoColumns())
     }
 
     // The steps go below the title, and the header still closed is then the steps alone.

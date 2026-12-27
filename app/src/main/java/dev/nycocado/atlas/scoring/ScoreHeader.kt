@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.ui.component.HeaderCollapse
+import dev.nycocado.atlas.ui.component.RailPreviewLightDark
 import dev.nycocado.atlas.ui.component.TitleHeader
 import dev.nycocado.atlas.ui.component.WideWindow
 import dev.nycocado.atlas.ui.component.titleEnd
@@ -127,17 +129,17 @@ private fun stepsBeside(
     return if (link >= ShortestLink) StepsPlace(false, minOf(link, FullLink), Space.s1) else null
 }
 
-// Of the first steps, without the lines between them. Each as wide as the current one, whose name is bold, so that they stay
-// where they are from step to step.
+// Of the first steps, without the lines between them. Each as wide as the current one, whose name is bold.
 @Composable
 private fun stepsWidth(steps: Int): Dp {
-    val measurer = rememberTextMeasurer()
-    val label = AtlasTypography.bodyMd.copy(fontWeight = FontWeight.Bold)
-    val names =
-        GameStep.entries.take(steps).map {
-            measurer.measure(stringResource(it.label()), label, maxLines = 1).size.width
-        }
+    val names = GameStep.entries.take(steps).map { boldWidth(stringResource(it.label())) }
     return with(LocalDensity.current) { names.sum().toDp() } + (StepDisc + Space.s2 + Space.s1 * 2) * steps
+}
+
+@Composable
+private fun boldWidth(label: String): Int {
+    val style = AtlasTypography.bodyMd.copy(fontWeight = FontWeight.Bold)
+    return rememberTextMeasurer().measure(label, style, maxLines = 1).size.width
 }
 
 @Composable
@@ -149,7 +151,7 @@ private fun StepsLine(
     Modifier.fillMaxWidth().padding(horizontal = Space.s5),
     if (place.centered) Arrangement.Center else Arrangement.End,
     Alignment.CenterVertically,
-) { Steps(current, place.link, place.margin, onStep) }
+) { Steps(current, place.link, place.margin, onStep, inPlace = true) }
 
 // The game's three steps, centered and joined by short lines; each one can be opened at any time. They stay when the
 // header collapses: they are the way between the steps, and the flow's back stays one gesture away. A step before the
@@ -189,9 +191,11 @@ private fun Steps(
     link: Dp,
     margin: Dp,
     onStep: (GameStep) -> Unit,
+    // They stay where they are from step to step, though only the current one's name is bold.
+    inPlace: Boolean = false,
 ) = GameStep.entries.forEach { step ->
     Row(verticalAlignment = Alignment.CenterVertically) {
-        StepItem(step, current) { onStep(step) }
+        StepItem(step, current, inPlace) { onStep(step) }
         if (step != GameStep.entries.last()) {
             Box(
                 Modifier
@@ -213,6 +217,7 @@ private val ShortestLink = 6.dp
 private fun StepItem(
     step: GameStep,
     current: GameStep,
+    inPlace: Boolean,
     onClick: () -> Unit,
 ) {
     val theme = AtlasTheme.colors
@@ -275,6 +280,7 @@ private fun StepItem(
         }
         BasicText(
             label,
+            if (inPlace) Modifier.widthIn(min = with(LocalDensity.current) { boldWidth(label).toDp() }) else Modifier,
             style = AtlasTypography.bodyMd.copy(color = text, fontWeight = if (isCurrent) FontWeight.Bold else null),
         )
     }
@@ -292,5 +298,23 @@ internal fun StepsHeaderPreview() =
             TitleHeader("New count", eyebrow = "Today's game · 2:32 PM", onBack = {}) { StepsRow(GameStep.Result) {} }
             TitleHeader("New count", onBack = {
             }, collapse = remember { HeaderCollapse(initial = 1f) }) { StepsRow(GameStep.Piles) {} }
+        }
+    }
+
+@RailPreviewLightDark
+@Composable
+internal fun GameHeaderPreview() =
+    AtlasTheme {
+        BoxWithConstraints {
+            val width = maxWidth
+            Column(
+                Modifier.background(AtlasTheme.colors.surface).padding(bottom = Space.s4),
+                verticalArrangement = Arrangement.spacedBy(Space.s4),
+            ) {
+                GameStep.entries.forEach {
+                    val eyebrow = "Today's game · 2:32 PM"
+                    GameHeader(eyebrow, {}, it, {}, remember { HeaderCollapse() }, width, WindowInsets())
+                }
+            }
         }
     }

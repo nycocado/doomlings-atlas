@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
@@ -48,6 +49,17 @@ class WideScoreFocusTest : WideScoreTest() {
 
     private val message get() = text(R.string.game_not_saved)
 
+    // Whole, with its ring.
+    private fun assertInSight(
+        case: String,
+        end: Dp,
+    ) {
+        val place = place(focused)
+        val name = focused.fetchSemanticsNode().spoken()
+        assertTrue("$case: $name from ${place.top}, header to $pageTop", place.top - FocusRingReach >= pageTop - 1.dp)
+        assertTrue("$case: $name to ${place.bottom}, room to $end", place.bottom + FocusRingReach <= end + 1.dp)
+    }
+
     // From the last step to the button of the second column, and what each has around it.
     private fun walkThePage(
         case: String,
@@ -60,15 +72,7 @@ class WideScoreFocusTest : WideScoreTest() {
             val name = focused.fetchSemanticsNode().spoken().orEmpty()
             walked += name
             val build = name == string(R.string.build_piles)
-            if (!build) {
-                val place = place(focused)
-                val end = ends(walked.size > names.size)
-                assertTrue(
-                    "$case: $name from ${place.top}, header to $pageTop",
-                    place.top - FocusRingReach >= pageTop - 1.dp,
-                )
-                assertTrue("$case: $name to ${place.bottom}, room to $end", place.bottom + FocusRingReach <= end + 1.dp)
-            }
+            if (!build) assertInSight(case, ends(walked.size > names.size))
             if (build || walked.size > 12) return walked
         }
     }
@@ -134,6 +138,27 @@ class WideScoreFocusTest : WideScoreTest() {
             assertOneColumnThenTheOther(size, walked)
             startOver()
         }
+
+    @Test
+    fun inLargeTextOnAPhoneOnItsSideTheKeyboardStaysClearOfTheMessageBothWays() {
+        // In Portuguese the message is the tallest.
+        openGame("pt-$sideways", bar = NavigationBarSide.Right, fontScale = 2f)
+        blockedSave.mkdirs()
+        button(R.string.step_piles).performClick()
+        button(R.string.step_match).performClick()
+        button(R.string.step_result).requestFocus()
+        val ends = { inSecond: Boolean -> if (inSecond) foot(NavigationBarSide.Right) else place(message).top }
+
+        assertOneColumnThenTheOther("Tab", walkThePage("Tab", ends = ends))
+        // Back from the button, over the catastrophes, to the first of the players.
+        (names.size + 3 downTo 1).forEach { nth ->
+            compose.onRoot().performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.Tab) } }
+            compose.waitForIdle()
+            assertInSight("Shift+Tab", ends(nth > names.size))
+        }
+
+        message.assertIsDisplayed()
+    }
 
     // The order in which TalkBack goes through a screen, from the extras Compose leaves in its nodes for tests.
     private fun talkBackOrder(): List<String> {

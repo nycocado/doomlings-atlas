@@ -365,7 +365,7 @@ private fun WideInvitation(
     onNewGame: () -> Unit,
 ) = TwoColumns(
     InvitationColumns,
-    ColumnsAlign.Middle,
+    ColumnsAlign.MiddleWithRoom,
     bottom = { Space.s3.roundToPx() },
     belowFirst = { messageRoom() },
     second = {

@@ -1,9 +1,15 @@
 package dev.nycocado.atlas.scoring
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
@@ -12,7 +18,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.nycocado.atlas.ui.component.RailPreviewLightDark
+import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.MaxWidth
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Space
@@ -45,6 +54,9 @@ internal class ColumnWidths(
 internal enum class ColumnsAlign {
     Top,
     Middle,
+
+    // The first beside the middle of the second, or at the top with it where they don't fit the room.
+    MiddleWithRoom,
 
     // The second at the top, and the first toward the middle of it by no more than both have gone down. With no room they
     // both start at the top.
@@ -101,6 +113,7 @@ internal fun TwoColumns(
         when (align) {
             ColumnsAlign.Top -> 0
             ColumnsAlign.Middle -> maxOf(slack / 2, 0)
+            ColumnsAlign.MiddleWithRoom -> if (left > 0) maxOf(slack / 2, 0) else 0
             ColumnsAlign.AsRoomAllows -> (slack / 2).coerceIn(0, left / 2)
         }
     val secondDown = if (align == ColumnsAlign.Middle) maxOf(-slack / 2, 0) else 0
@@ -122,4 +135,28 @@ internal fun Modifier.overFirstColumn(widths: ColumnWidths) =
         val width = places.firstWidth + Shadow.sticker.roundToPx()
         val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width, minHeight = 0))
         layout(constraints.maxWidth, placeable.height) { placeable.placeRelative(places.first, 0) }
+    }
+
+// Each way to align them, with room left over and without it.
+@RailPreviewLightDark
+@Composable
+internal fun TwoColumnsPreview() =
+    AtlasTheme {
+        val theme = AtlasTheme.colors
+        val halves = remember { ColumnWidths { room -> room / 2 to room / 2 } }
+
+        @Composable
+        fun Block(height: Dp) = Box(Modifier.fillMaxWidth().height(height).background(theme.highlight))
+        Column(Modifier.background(theme.surface), verticalArrangement = Arrangement.spacedBy(Space.s2)) {
+            ColumnsAlign.entries.forEach { align ->
+                listOf(120.dp, 60.dp).forEach { room ->
+                    Box(
+                        Modifier.heightIn(min = room).background(theme.surfaceSunk),
+                        propagateMinConstraints = true,
+                    ) {
+                        TwoColumns(halves, align, { 0 }, { 0 }, second = { Block(60.dp) }) { Block(24.dp) }
+                    }
+                }
+            }
+        }
     }

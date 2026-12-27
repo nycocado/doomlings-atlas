@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.tools.screenshot.PreviewTest
+import dev.nycocado.atlas.scoring.GameHeaderPreview
 import dev.nycocado.atlas.scoring.GameMatchFullPreview
 import dev.nycocado.atlas.scoring.GameMatchFullScrolledPreview
 import dev.nycocado.atlas.scoring.GameNotSavedFullPreview
@@ -13,6 +14,8 @@ import dev.nycocado.atlas.scoring.ScoreHomeEmptyPreview
 import dev.nycocado.atlas.scoring.ScoreHomeFullPreview
 import dev.nycocado.atlas.scoring.ScoreHomeNoPlayersPreview
 import dev.nycocado.atlas.scoring.ScoreHomeNotSavedFullPreview
+import dev.nycocado.atlas.scoring.TwoColumnsPreview
+import dev.nycocado.atlas.ui.component.RailPreviewLightDark
 
 // The scoring screens where they have two columns, which TabletPreviews shows too.
 
@@ -30,6 +33,18 @@ annotation class WideSidewaysPreviews
 @Preview(name = "Short", device = "spec:width=960dp,height=600dp,dpi=240", locale = "es")
 @Preview(name = "FontScale200", device = "spec:width=1280dp,height=800dp,dpi=240", locale = "es", fontScale = 2f)
 annotation class WideWindowPreviews
+
+@PreviewTest
+@RailPreviewLightDark
+@Preview(name = "Middle", widthDp = 1280, locale = "es")
+@Preview(name = "FontScale200", widthDp = 1280, fontScale = 2f, locale = "pt")
+@Composable
+fun GameHeaderScreenshot() = GameHeaderPreview()
+
+@PreviewTest
+@RailPreviewLightDark
+@Composable
+fun TwoColumnsScreenshot() = TwoColumnsPreview()
 
 @PreviewTest
 @WideSidewaysPreviews

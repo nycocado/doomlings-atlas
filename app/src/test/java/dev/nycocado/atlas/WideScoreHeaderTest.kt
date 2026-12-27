@@ -2,6 +2,7 @@ package dev.nycocado.atlas
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
@@ -88,6 +89,21 @@ class WideScoreHeaderTest : WideScoreTest() {
         }
     }
 
+    // Only the current one's name is bold, which is wider.
+    @Test
+    fun theStepsOnTheTitlesLineStayInTheirPlacesFromStepToStep() =
+        listOf("w1280dp-h800dp-xhdpi", "pt-w1040dp-h800dp-xhdpi").forEach { qualifiers ->
+            openNewGame(qualifiers)
+            val places = steps.map { bounds(button(it)) }
+
+            steps.reversed().forEach { step ->
+                button(step).performClick()
+                compose.waitForIdle()
+                assertEquals(qualifiers, places, steps.map { bounds(button(it)) })
+            }
+            startOver()
+        }
+
     // In Portuguese the middle leaves less than 48dp to the title under about 1050dp.
     @Test
     fun withoutRoomInTheMiddleTheStepsGoToTheEndOfTheLineOnEveryStep() {
@@ -165,22 +181,11 @@ class WideScoreHeaderTest : WideScoreTest() {
     }
 
     @Test
-    fun withTheStepsBelowTheTitleOnlyTheyStayAsThePageScrolls() {
-        RuntimeEnvironment.setFontScale(2f)
-        openNewGame("pt-w840dp-h700dp-xhdpi")
-
-        dragToTheEnd()
-
-        title.assertIsNotDisplayed()
-        button(R.string.back).assertIsNotDisplayed()
-        steps.forEach { button(it).assertIsDisplayed() }
-    }
-
-    @Test
     fun theHeaderComesBackWholeOnAStepThatDoesNotScroll() {
         openNewGame(sideways)
         val page = pageTop
         dragToTheEnd()
+        assertNear(page - 14.dp, pageTop)
 
         button(R.string.step_piles).performClick()
         compose.waitForIdle()
@@ -188,6 +193,75 @@ class WideScoreHeaderTest : WideScoreTest() {
         compose.waitForIdle()
 
         assertNear(page, pageTop)
+    }
+
+    // For the page not to go on by itself once the finger leaves.
+    private fun TouchInjectionScope.hold() = repeat(5) { moveBy(Offset.Zero, delayMillis = 100) }
+
+    // Enough for the band to leave, with the page still at its start.
+    private fun dragTheBandAway() {
+        val open = pageTop
+        compose.onNode(scrollingList).performTouchInput {
+            down(center)
+            moveBy(Offset(0f, -viewConfiguration.touchSlop - 14.dp.toPx()))
+            hold()
+            up()
+        }
+        compose.waitForIdle()
+        assertNear(open - 14.dp, pageTop)
+        assertEquals(0f, scrollRange.value())
+    }
+
+    // The title leaves there too, which over a page at its start would only hide the way back.
+    private fun opensWhereItsTitleLeavesToo(
+        from: String,
+        to: String,
+        fontScale: Float = 1f,
+    ) {
+        val scenario = openGame(from, bar = NavigationBarSide.Right)
+        dragTheBandAway()
+
+        scenario.turn(to, fontScale)
+
+        assertEquals(0f, scrollRange.value())
+        title.assertIsDisplayed()
+        button(R.string.back).assertIsDisplayed()
+        startOver()
+    }
+
+    @Test
+    fun aHeaderWithoutItsBandOpensWhereItsTitleLeavesToo() {
+        opensWhereItsTitleLeavesToo(sideways, "w411dp-h891dp-port-xhdpi")
+        opensWhereItsTitleLeavesToo(sideways, "w600dp-h411dp-land-xhdpi")
+        opensWhereItsTitleLeavesToo("pt-w840dp-h411dp-land-xhdpi", "pt-w840dp-h411dp-land-xhdpi", fontScale = 2f)
+    }
+
+    // The other way round: the band is there at the start of the page, and gone further down.
+    @Test
+    fun aHeaderClosedUprightHasItsBandOnItsSideOnlyAtTheStartOfThePage() {
+        val upright = "w411dp-h500dp-port-xhdpi"
+        val scenario = openGame(sideways, bar = NavigationBarSide.Right)
+        val open = pageTop
+        scenario.turn(upright)
+        // As much as the title and the band take to leave.
+        compose.onNode(scrollingList).performTouchInput {
+            down(center)
+            moveBy(Offset(0f, -viewConfiguration.touchSlop - 96.dp.toPx()))
+            hold()
+            up()
+        }
+        compose.waitForIdle()
+        title.assertIsNotDisplayed()
+        assertEquals(0f, scrollRange.value())
+
+        scenario.turn(sideways)
+        assertNear(open, pageTop)
+
+        scenario.turn(upright)
+        dragToTheEnd()
+        scenario.turn(sideways)
+        assertNear(open - 14.dp, pageTop)
+        title.assertIsDisplayed()
     }
 
     @Test

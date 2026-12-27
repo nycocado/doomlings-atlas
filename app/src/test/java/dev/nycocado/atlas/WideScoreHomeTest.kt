@@ -1,8 +1,11 @@
 package dev.nycocado.atlas
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -55,6 +58,19 @@ class WideScoreHomeTest : WideScoreTest() {
             assertClearOfBars()
             startOver()
         }
+
+    // Or they would be cut on opening, beside a text that has just begun.
+    @Test
+    fun theCreaturesAreAtTheTopWhereTheTextIsTallerThanTheRoom() {
+        openTheTab("pt-$sideways", players = null, bar = NavigationBarSide.Right, fontScale = 2f)
+        assertTrue(scrollRange.maxValue() > 0f)
+
+        val creatures =
+            compose
+                .onNode(SemanticsMatcher.expectValue(SemanticsProperties.TraversalIndex, 1f), useUnmergedTree = true)
+                .onChildren()[0]
+        assertNear(pageTop + 24.dp, place(creatures).top)
+    }
 
     @Test
     fun under840dpTheActionsAreBelowTheGame() {

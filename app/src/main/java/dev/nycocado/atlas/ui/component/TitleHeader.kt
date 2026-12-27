@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -100,8 +101,8 @@ internal fun LogoMark(modifier: Modifier = Modifier) =
 // Between it and the title.
 internal val LogoGap = Space.s3
 
-// Of a header with the logo, as tall as the compendium's beside a rail or above its search: the logo and the title are at the
-// same place in both tabs.
+// Of a header with the logo, as tall as the compendium's beside a rail or above its search: the logo is at the same place in
+// both tabs, but for a phone so narrow that the app's name takes two lines there.
 internal fun logoRow(rail: Boolean) = if (rail) Sizes.searchField else Sizes.touchTarget + Shadow.sticker
 
 private val EyebrowStyle =
@@ -144,6 +145,7 @@ internal fun TitleHeader(
 ) {
     val theme = AtlasTheme.colors
     val row = logoRow ?: Sizes.touchTarget
+    SideEffect { collapse.layoutTitle(titleStays) }
     HeaderSurface(collapse, bandGap, bars, modifier) {
         // As the compendium's: this much stays above what remains once the title row has collapsed.
         Spacer(Modifier.height(Space.s2))

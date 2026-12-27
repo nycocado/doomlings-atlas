@@ -110,4 +110,15 @@ abstract class WideScoreTest : ScoreBehaviorTest() {
         }
         compose.waitForIdle()
     }
+
+    // To another window, or another text size.
+    protected fun ActivityScenario<MainActivity>.turn(
+        qualifiers: String,
+        fontScale: Float = 1f,
+    ) {
+        RuntimeEnvironment.setQualifiers(qualifiers)
+        RuntimeEnvironment.setFontScale(fontScale)
+        recreate()
+        compose.waitForIdle()
+    }
 }

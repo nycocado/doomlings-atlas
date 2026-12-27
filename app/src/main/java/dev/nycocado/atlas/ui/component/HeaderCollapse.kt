@@ -79,6 +79,8 @@ internal class HeaderCollapse(
     rail: Boolean = false,
     // Closed for something that needs the room, and not moved by the player since.
     private var gaveRoom: Boolean = false,
+    // null before the first layout of a header with a title.
+    private var titleStays: Boolean? = null,
 ) : NestedScrollConnection {
     // From 0, open, to 1, closed: as a share, so it means the same after the window or the text size changes what leaves.
     private var collapsed by mutableFloatStateOf(initial)
@@ -112,9 +114,17 @@ internal class HeaderCollapse(
     companion object {
         // With the layout it was in, so a rotation out of the rail layout still counts as leaving it.
         fun saver(distance: Float) =
-            listSaver<HeaderCollapse, Any>(
-                { listOf(it.collapsed, it.rail, it.gaveRoom) },
-                { HeaderCollapse(distance, (it[0] as Float).coerceIn(0f, 1f), it[1] as Boolean, it[2] as Boolean) },
+            listSaver<HeaderCollapse, Any?>(
+                { listOf(it.collapsed, it.rail, it.gaveRoom, it.titleStays) },
+                {
+                    HeaderCollapse(
+                        distance,
+                        (it[0] as Float).coerceIn(0f, 1f),
+                        it[1] as Boolean,
+                        it[2] as Boolean,
+                        it[3] as Boolean?,
+                    )
+                },
             )
     }
 
@@ -122,6 +132,16 @@ internal class HeaderCollapse(
     fun layout(rail: Boolean) {
         if (this.rail && !rail) collapsed = if (content.atTop) 0f else 1f
         this.rail = rail
+    }
+
+    // Called before each frame's layout too. What leaves with the page still at its top differs between a title that stays
+    // and one that leaves, so there the header opens as one becomes the other.
+    fun layoutTitle(stays: Boolean) {
+        val before = titleStays
+        titleStays = stays
+        if (before == null || before == stays || !content.atTop) return
+        moving?.cancel()
+        collapsed = 0f
     }
 
     fun fraction() = if (rail) 0f else collapsed
