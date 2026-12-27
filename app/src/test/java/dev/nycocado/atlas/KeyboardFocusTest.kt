@@ -41,6 +41,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipeWithVelocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.test.core.app.ActivityScenario
@@ -615,6 +616,75 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
     }
 
     @Test
+    @Config(qualifiers = "w900dp-h800dp-xhdpi")
+    fun theListGoesBackAlsoAfterACardGroupOpenedBesideTheCard() {
+        touch()
+        listOf(true, false).forEach { closesTheGroup ->
+            val scenario = launchPastNotice()
+            scrollListTo(collapsedStack("Kidney", 6))
+            val before = firstInTheList()
+            card("Just").performClick()
+
+            compose.onNode(collapsedStack("Kidney", 6)).performClick()
+            if (closesTheGroup) compose.onNode(openGroup("Kidney", 6)).performClick()
+            pressBack(scenario)
+
+            assertEquals("group closed: $closesTheGroup", before, firstInTheList())
+            scenario.close()
+            process.restart()
+        }
+    }
+
+    // A click of TalkBack's or Switch Access's doesn't stop the list, as a finger does.
+    @Test
+    @Config(qualifiers = "w960dp-h800dp-xhdpi")
+    fun aCardOpenedWhileTheListStillMovesStopsItAndStaysInSight() {
+        touch()
+        listOf(1_560f to 48L, 3_900f to 48L, 0f to 400L).forEach { (place, millis) ->
+            val scenario = launchPastNotice()
+            scrollTheListBy(place)
+            compose.mainClock.autoAdvance = false
+            compose.onAllNodes(scrollingList).onFirst().performTouchInput {
+                swipeWithVelocity(percentOffset(0.5f, 0.8f), percentOffset(0.5f, 0.3f), 6_000f, 160)
+            }
+            compose.mainClock.advanceTimeBy(millis)
+            val before = firstInTheList()
+            val name = lastInTheList()
+
+            card(name).performSemanticsAction(SemanticsActions.OnClick)
+            repeat(60) { compose.mainClock.advanceTimeByFrame() }
+            compose.mainClock.autoAdvance = true
+            detailOf(name).assertIsDisplayed()
+            assertShown(name)
+
+            pressBack(scenario)
+            assertEquals("$name, $millis ms after a fling from $place", before, firstInTheList())
+            scenario.close()
+            process.restart()
+        }
+    }
+
+    @Test
+    fun theOpenCardIsInSightInAListMadeAgainInAnotherWidth() {
+        touch()
+        listOf(700 to 900, 1280 to 1000).forEach { (from, to) ->
+            RuntimeEnvironment.setQualifiers("w${from}dp-h900dp-xhdpi")
+            val scenario = launchPastNotice()
+            scrollTheListBy(1_900f)
+            val name = lastInTheList()
+            card(name).performClick()
+
+            RuntimeEnvironment.setQualifiers("w${to}dp-h900dp-xhdpi")
+            scenario.recreate()
+
+            detailOf(name).assertIsDisplayed()
+            assertShown(name)
+            scenario.close()
+            process.restart()
+        }
+    }
+
+    @Test
     @Config(qualifiers = "w1000dp-h800dp-xhdpi")
     fun theListGoesBackFromACardClosedRightAfterItOpened() {
         touch()
@@ -943,6 +1013,26 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
 
         detailOf("Adorable").assertDoesNotExist()
         card("Adorable").assertIsFocused()
+    }
+
+    // The card is farther down the narrow list.
+    @Test
+    fun aCardClosedAfterTheWindowNarrowsReturnsTheFocusToIt() {
+        listOf(1000 to 411, 1280 to 600).forEach { (from, to) ->
+            RuntimeEnvironment.setQualifiers("w${from}dp-h900dp-xhdpi")
+            val scenario = launchPastNotice()
+            scrollTheListBy(1_900f)
+            val name = lastInTheList()
+            openWithTheKeyboard(name)
+
+            RuntimeEnvironment.setQualifiers("w${to}dp-h900dp-xhdpi")
+            scenario.recreate()
+            pressBack(scenario)
+
+            assertInSight(name)
+            scenario.close()
+            process.restart()
+        }
     }
 
     @Test
