@@ -231,6 +231,7 @@ The second test of step 3 (#339): both image models trained on our cards, agains
 
 - **A group left out teaches nothing:** no card image of it, not even as a wrong answer, and no photo that shows one of its cards in the crop, neither to train nor to decide when to stop. A card behind or beside the main one is painted over; one that lies on top of it rules the photo out.
 - **Cards in more than one set:** Kidney and Swarm are in several sets, with nearly the same drawing, so leaving a group out leaves out all cards with a name it has. Nightflower Island and Mokoko Village print the same drawing of Silence, Honor and an Age, so they share a group. The script stops if two groups have the same drawing under different names.
+- **The exception is the art area:** its box per card type is measured on the card images of every group. It is measured, not learned, so a new set only needs it measured again, without training, and every model gets the same box. Without group 2 the top edge of the traits' box moves from 0.284 to 0.295 of the height, and without group 3 its right edge from 0.889 to 0.825 of the width. The boxes of Ages and Catastrophes move by up to 0.08, and Merchants, Trinkets and Treasures exist only in group 3, and Meanings of Life, Gene Pools and Birth of Life only in group 1.
 - **Checks:** before the first epoch the script checks all of this. Each weights file lists the photos it learned from, the cards in their crops and the card images. The measurement refuses one that saw a card left out or any measured photo.
 
 **Measurement,** on the check half, with labelled corners and the whole gallery of 902 cards, image alone and all signals, by scene and by group:
@@ -238,11 +239,14 @@ The second test of step 3 (#339): both image models trained on our cards, agains
 - **Untrained,** with the present weights of the combined score. One more row has them chosen again as for the trained models, to tell what comes from the training.
 - **Trained with the photo's set:** the model that saw every set.
 - **Trained without it:** each photo is identified by the model that left its group out. Its weights are chosen on the tuning photos of the other groups, as they would be before a new set.
+- **On as many photos:** the model that saw every set also learned from more photos, so a fall may come from that alone. One more comparison takes, for each photo, the model that left out the next group instead of its own. It saw the photo's set, from about as many photos as the model that didn't. Kidney and Swarm are left out of this comparison, since no model without a group saw them. It doesn't decide the answer.
 
 **Yes or no,** by the top-1 with all signals over the whole check half. It is a yes if both hold:
 
 - **It beats the untrained model:** the 95% interval of the difference is above zero.
-- **It stays level on sets it never saw:** the interval of the model that saw the set minus the one that didn't holds zero or less, and ends below 2 points (`LEVEL`). If it is all above zero, the report says by how much it falls. If it is wider than that, the photos can't tell, and the answer is no.
+- **It stays level on sets it never saw:** the interval of the model that saw the set minus the one that didn't holds zero or less, and ends below 2 points (`LEVEL`). If it is all above zero, it falls. If it ends at 2 points or more, the photos can't tell. Either way the answer is no.
+
+The answer always gives the three differences with their intervals: the gain, the fall, and the model that didn't see the set minus the untrained one, which is what a new set would get without training again.
 
 ```sh
 export TORCH_HOME=~/.cache/atlas-recognition/torch HF_HOME=~/.cache/atlas-recognition/hf
@@ -253,7 +257,7 @@ systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
 
 First it opens every photo and card image, and stops with the names of the damaged ones. Then it reads the signals that don't depend on the image model, measures the untrained models, trains the 8 models and measures them. Everything goes to `--out` (default `~/.cache/atlas-recognition/training/cards`, never in the repo): `report.md`, `report.json`, the signals and similarities, and a folder per training with `best.pt`, `last.pt` and `log.jsonl`.
 
-- **After an interruption:** the same command. It skips what is finished, and a training cut off goes on from its last whole epoch and ends as it would have. It refuses other settings, photos or cards.
+- **After an interruption:** the same command. It skips what is finished, and a training cut off goes on from its last whole epoch and ends as it would have. It refuses other settings, photos, labelled corners or cards.
 - **To train again from the same seed:** the same command, photos and `--seed` (default 339), with another `--out`. On the CPU the network comes out the same. On the GPU the script makes PyTorch stop at any operation it knows doesn't repeat.
 - **For a quick try:** `--photos 64 --epochs 2 --every 40`, with another `--out`.
 

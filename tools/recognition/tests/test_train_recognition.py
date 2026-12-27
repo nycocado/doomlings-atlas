@@ -179,6 +179,18 @@ class Training(unittest.TestCase):
             self.train("a", lr=1e-3)
         self.assertIn("lr", str(stopped.exception))
 
+    def test_other_labels_of_the_same_photos_are_refused(self):
+        self.train("a", stop_after=1)
+        photo = self.fit[0]
+        moved = np.add(photo["corners"], 1).tolist()
+        for key, value in (("corners", moved), ("id", self.fit[2]["id"])):
+            self.fit[0] = {**photo, key: value}
+            with self.subTest(key), self.assertRaises(SystemExit) as stopped:
+                self.train("a")
+            self.assertIn("photos", str(stopped.exception))
+        self.fit[0] = photo
+        self.train("a")
+
     def test_stops_when_the_held_out_photos_get_no_better(self):
         self.assertEqual([h["epoch"] for h in self.train("a", lr=0.0, epochs=9, patience=2)], [0, 1, 2, 3])
 

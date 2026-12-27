@@ -47,6 +47,8 @@ TRIED = {
 # holds zero or less.
 LEVEL = 0.02
 UNTRAINED, AGAIN, SEEN, UNSEEN = "untrained", "untrained, weights chosen again", "trained with the set", "without it"
+# The model that saw every set also saw more photos. This one left another group out, so it saw about as many as UNSEEN.
+SAME_AMOUNT = "trained with the set, without the next group"
 
 
 def refuse_damaged(photos, cards, workers):
@@ -101,6 +103,11 @@ def train_setup(setup, a, fit, held_out, cards, device):
         torch.cuda.empty_cache()
 
 
+def source_of(hashes, queries, cards, what):
+    """What saved signals depend on: the photos, their labelled corners, the cards, and what else is given."""
+    return pp.made_from(hashes, [[q["corners"] for q in queries], what], cards)
+
+
 def saved_once(path, source, read):
     """What read gives, or what an earlier run saved of it. Refused if it came from something else."""
     if os.path.exists(path):
@@ -152,7 +159,8 @@ def by_group(judged, groups):
 
 def measure(sims, names, matches, queries, cards, tuning):
     """Per way of identifying a card, the outcome of each measurement, and the weights chosen for each model. sims:
-    the image similarities by model, UNTRAINED, None (every set) or the group left out."""
+    the image similarities by model, UNTRAINED, None (every set) or the group left out. Also the group of each photo, and
+    which ones SAME_AMOUNT can judge: the model without the next group saw all their cards but Kidney and Swarm."""
     true = nr.true_columns(queries, cards)
     in_group = rp.groups_of(cards)
     groups = np.array([in_group[q["id"]] for q in queries])
@@ -178,25 +186,34 @@ def measure(sims, names, matches, queries, cards, tuning):
     }
     for way, judged in (("image alone", alone), ("all signals", both)):
         ways[way][UNSEEN] = by_group({g: judged[g] for g in left_out}, groups)
-    return ways, weights, groups
+        ways[way][SAME_AMOUNT] = by_group({g: judged[rp.next_group(g)] for g in left_out}, groups)
+    unseen = {g: rp.left_out_cards(cards, rp.next_group(g)) for g in left_out}
+    return ways, weights, groups, np.array([q["id"] not in unseen[g] for q, g in zip(queries, groups)])
 
 
-def tables(ways, parts):
-    """Accuracy and differences in top-1, per way and part of the photos."""
+def tables(ways, parts, fair):
+    """Accuracy and differences in top-1, per way and part of the photos. fair: the photos SAME_AMOUNT can judge."""
     accuracy, differences = {}, {}
-    pairs = [(SEEN, UNTRAINED), (SEEN, AGAIN), (SEEN, UNSEEN), (UNSEEN, UNTRAINED)]
+    pairs = [(SEEN, UNTRAINED), (SEEN, AGAIN), (SEEN, UNSEEN), (UNSEEN, UNTRAINED), (SAME_AMOUNT, UNSEEN)]
     for way, found in ways.items():
         accuracy[way] = [
             (
                 name,
                 {"n": int(p.sum())}
-                | {f"{m}, top-{k}": nr.share(o[f"top{k}"], p) for m, o in found.items() for k in (1, 5)},
+                | {
+                    f"{m}, top-{k}": nr.share(o[f"top{k}"], p)
+                    for m, o in found.items()
+                    if m != SAME_AMOUNT
+                    for k in (1, 5)
+                },
             )
             for name, p in parts.items()
         ]
         differences[way] = {
             f"{a} minus {b}": [
-                (name, pp.difference(found[a]["top1"][p], found[b]["top1"][p])) for name, p in parts.items() if p.any()
+                (name, pp.difference(found[a]["top1"][p], found[b]["top1"][p]))
+                for name, part in parts.items()
+                if (p := part & fair if a == SAME_AMOUNT else part).any()
             ]
             for a, b in pairs
             if b in found
@@ -204,21 +221,29 @@ def tables(ways, parts):
     return accuracy, differences
 
 
-def answer(gain, fall):
-    """Whether a trained model goes to the ADR. gain: trained with the set minus untrained. fall: trained with the set
-    minus without it. Both of all signals, over the whole check half."""
+def points(d):
+    low, high = d["95% interval"]
+    return f"{100 * d['difference']:+.1f} points ({100 * low:+.1f} to {100 * high:+.1f})"
+
+
+def answer(gain, fall, unseen):
+    """Whether a trained model goes to the ADR, and what decides it. gain: trained with the set minus untrained. fall:
+    trained with the set minus without it. unseen: without it minus untrained, which is what a new set would get without
+    training again. All of all signals, over the whole check half."""
     better = gain["95% interval"][0] > 0
     low, high = fall["95% interval"]
     if low > 0:
-        level = f"on sets it never saw it falls by {100 * fall['difference']:.1f} points"
+        level = "on sets it never saw it falls"
     elif high >= LEVEL:
-        level = (
-            f"these photos can't tell if it stays level on sets it never saw: it may fall by {100 * high:.1f} points"
-        )
+        level = "these photos can't tell if it stays level on sets it never saw"
     else:
         level = "on sets it never saw it stays level"
     gained = "it beats the untrained model" if better else "it doesn't beat the untrained model by more than chance"
-    return f"{'yes' if better and low <= 0 and high < LEVEL else 'no'}: {gained}, and {level}"
+    return (
+        f"{'yes' if better and low <= 0 and high < LEVEL else 'no'}: {gained}, and {level}. In top-1, with the 95% "
+        f"interval, {SEEN} minus untrained: {points(gain)}. {SEEN.capitalize()} minus {UNSEEN}: {points(fall)}. "
+        f"Without it minus untrained, what a new set gets without training again: {points(unseen)}"
+    )
 
 
 def markdown(result):
@@ -277,7 +302,7 @@ def main():
     step("every photo and card image can be read")
 
     hashes = ps.photo_hashes(a.data, queries)
-    source = functools.partial(pp.made_from, hashes, cards=cards)
+    source = functools.partial(source_of, hashes, queries, cards)
     printed = saved_once(f"{a.out}/print.npz", source(None), lambda: read_print(a.data, queries, cards, device))
     step("name, points and color are read")
     models = {s: {UNTRAINED: None} for s in a.images}
@@ -314,14 +339,18 @@ def main():
     settings = {**vars(a), "queries": len(queries), "check half": int((~tuning).sum()), "skipped": dict(skipped)}
     result = {"settings": settings, "setups": {}}
     for setup in a.images:
-        ways, weights, groups = measure(sims[setup], printed["names"], matches, queries, cards, tuning)
+        ways, weights, groups, fair = measure(sims[setup], printed["names"], matches, queries, cards, tuning)
         scenes = nr.splits(queries)
         parts = {k: scenes[k] & ~tuning for k in ("overall", "scene A", "scene B")}
         parts |= {g: (groups == g) & ~tuning for g in rp.GROUPS}
-        accuracy, differences = tables(ways, parts)
+        accuracy, differences = tables(ways, parts, fair)
         overall = {title: rows[0][1] for title, rows in differences["all signals"].items()}
         result["setups"][setup] = {
-            "answer": answer(overall[f"{SEEN} minus {UNTRAINED}"], overall[f"{SEEN} minus {UNSEEN}"]),
+            "answer": answer(
+                overall[f"{SEEN} minus {UNTRAINED}"],
+                overall[f"{SEEN} minus {UNSEEN}"],
+                overall[f"{UNSEEN} minus {UNTRAINED}"],
+            ),
             "accuracy": accuracy,
             "differences": differences,
             "weights": {

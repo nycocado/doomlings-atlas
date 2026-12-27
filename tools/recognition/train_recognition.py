@@ -122,7 +122,9 @@ def what_teaches(fit, held_out, cards, hashes, left_out):
     sides = {"training": rp.without(fit, banned), "held out": rp.without(held_out, banned)}
     if empty := [side for side, photos in sides.items() if not photos]:
         sys.exit(f"without {left_out} no {empty[0]} photo is left")
-    seen = {s: {p["image"]: {k: p[k] for k in ("sha256", "cards")} for p in photos} for s, photos in sides.items()}
+    # The corners and the card come from the labels, which can change while the photo stays the same.
+    kept = ("sha256", "cards", "id", "corners")
+    seen = {s: {p["image"]: {k: p[k] for k in kept} for p in photos} for s, photos in sides.items()}
     seen["card images"] = {i: hashes[i] for i in cards if i not in banned}
     # The same check the measurement makes, before hours of training.
     rp.refuse_left_out(seen, left_out, cards, "this training")

@@ -22,9 +22,10 @@ GROUPS = {
     "group 2": ("overlush", "mokoko-village", "nightflower-island", "castle-glass"),
     "group 3": ("imaginary-ends", "legends-of-enderas", "shadow-puppets"),
 }
-# How alike the gray art of two cards is, from -1 to 1. Reprints reach 0.99. The most alike that aren't one drawing,
-# Tetrachromatic and Nosy, reach 0.95.
-SAME_DRAWING = 0.96
+# How alike the gray art of two cards is, from -1 to 1. The same drawing in two sets gives 0.98 (Silence) or more. Of the
+# cards in different sets that aren't one drawing, Tetrachromatic and Selfish are the most alike, with 0.92. Within a set
+# Saliva and Fangs reach 0.96, but a set is never split.
+SAME_DRAWING = 0.95
 # Each corner of a training crop is off by up to this share of the card's width, about what identification tolerates.
 NOISE = 0.02
 # The rounded corners of a card, in millimeters of its 63 x 88 (tools/synth/LABELS.md).
@@ -38,6 +39,11 @@ def groups_of(cards):
     if unknown := sorted({c["set"] for c in cards.values()} - by_set.keys()):
         sys.exit(f"no group has the set {', '.join(unknown)}: add it to GROUPS")
     return {i: by_set[c["set"]] for i, c in cards.items()}
+
+
+def next_group(group):
+    groups = list(GROUPS)
+    return groups[(groups.index(group) + 1) % len(groups)]
 
 
 def left_out_cards(cards, group):
