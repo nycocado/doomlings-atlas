@@ -703,13 +703,7 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
         val scenario = openScore()
         button(R.string.new_game).performScrollTo()
         startGame()
-        button(R.string.add_player).performScrollTo().performClick()
-        nameField.performTextInput("Ana")
-        // The sheet scrolls to them in a window this short.
-        button(R.string.gene_pool_blue).performScrollTo().performClick()
-        button(R.string.add).performScrollTo().performClick()
-        pressBack(scenario)
-        button(R.string.end_game).performScrollTo().performClick()
+        askToEndTheGame(scenario)
 
         scrollsWithTheKeyboard(hasText(string(R.string.replace_game_question)), above = string(R.string.cancel))
     }

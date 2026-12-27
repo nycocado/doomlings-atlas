@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ActivityScenario
 import java.io.File
 
 // The Score tab and the game's flow, driven like a player. Catastrophe names come from
@@ -48,6 +49,16 @@ abstract class ScoreBehaviorTest : AtlasBehaviorTest() {
         nameField.performTextInput(name)
         button(color).performClick()
         button(R.string.add).performClick()
+    }
+
+    // From a game just started, in a window too short for its controls.
+    protected fun askToEndTheGame(scenario: ActivityScenario<MainActivity>) {
+        button(R.string.add_player).performScrollTo().performClick()
+        nameField.performTextInput("Ana")
+        button(R.string.gene_pool_blue).performScrollTo().performClick()
+        button(R.string.add).performScrollTo().performClick()
+        pressBack(scenario)
+        button(R.string.end_game).performScrollTo().performClick()
     }
 
     // Of the game, or of its summary on the Score tab, where it isn't a button.
