@@ -4,6 +4,7 @@ import base64
 import io
 import sys
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 from PIL import Image
@@ -79,6 +80,21 @@ def version(before_path, after_path, before=None, after=None):
 def changed(name, *drawn):
     """A saved image of paper that now has [drawn] on it."""
     return version(f"dir/{name}", f"dir/{name}", screen(), screen(*drawn))
+
+
+def full_disk(name):
+    """A disk with no room left for the whole of a file whose name starts with [name]."""
+
+    def cut(write):
+        def writing(file, content, *more, **options):
+            if not file.name.startswith(name):
+                return write(file, content, *more, **options)
+            write(file, content[: len(content) // 2], *more, **options)
+            raise OSError("no space left")
+
+        return writing
+
+    return mock.patch.multiple(Path, write_bytes=cut(Path.write_bytes), write_text=cut(Path.write_text))
 
 
 def new(name):

@@ -8,7 +8,8 @@ from dataclasses import dataclass, replace
 from comparison import compare
 from data import DATA, read_data
 from difference import Kind
-from folder import COMPARISON, decode_comparison, save
+from files import write_whole
+from folder import read_comparison, save
 from page import DRAWING
 from problem import Problem
 from report import report
@@ -55,8 +56,7 @@ def start_page(kind, page, pages, commit, language):
 
 def compare_page(folder, versions, unchanged, commits, language):
     """Puts a comparison in the page of [folder], new or not, keeping its texts, and says what there is to look at."""
-    file = folder / COMPARISON
-    old = decode_comparison(file.read_text(encoding="utf-8")) if file.is_file() else None
+    old = read_comparison(folder)
     nothing = f"No saved image differs between {commits.base[:7]} and {commits.head[:7]}."
     if not versions and not old:
         return nothing
@@ -106,8 +106,7 @@ def _since(old, new, images, folder):
 
 
 def _write(file, data):
-    file.parent.mkdir(parents=True, exist_ok=True)
-    file.write_bytes((json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode())
+    write_whole(file, (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode())
 
 
 def _with_texts(data, comparison):

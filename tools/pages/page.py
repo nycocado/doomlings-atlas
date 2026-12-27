@@ -15,7 +15,8 @@ from pathlib import Path
 from comparison_blocks import Texts, comparison_blocks, comparison_index, unaccounted
 from crops import crop_around
 from data import DATA, blanks, check, compact, read_data, text_of
-from folder import COMPARISON, decode_comparison
+from files import write_whole
+from folder import read_comparison
 from number_places import Mark, number_places
 from problem import Problem
 from raster import Box, Raster
@@ -56,14 +57,14 @@ def build(folder, source):
     """Makes the folder `page` of [folder] from its page.json, its images and, if it has one, its comparison."""
     data = read_data(folder / DATA)
     check(data)
-    language = text_of(data, "lang") or "pt-BR"
+    # Only what is missing has a default: what is there and empty is still to write.
+    language = _given(text_of(data, "lang"), "pt-BR")
     words = Words.of(language)
-    file = folder / COMPARISON
-    comparison = decode_comparison(file.read_text(encoding="utf-8")) if file.is_file() else None
+    comparison = read_comparison(folder)
     texts = Texts(data.get("texts", {}))
     blocks = _with_comparison(data, comparison, texts, words)
-    commit = text_of(data, "commit") or (comparison.head if comparison else None)
-    if not commit:
+    commit = _given(text_of(data, "commit"), comparison.head if comparison else None)
+    if commit is None:
         raise Problem('"commit" is missing')
 
     site = _Site(folder, folder / "page")
@@ -78,7 +79,7 @@ def build(folder, source):
         "kind": kind,
         "repo": source.url,
         "commit": commit[:7],
-        "date": text_of(data, "date") or words.date(date.today()),
+        "date": _given(text_of(data, "date"), words.date(date.today())),
         "blocks": preparation.blocks(blocks),
     }
     if "blocks" in data["summary"]:
@@ -101,14 +102,13 @@ def build(folder, source):
         site,
         source.root,
         lang=language,
-        title=text_of(data, "name") or title,
-        description=text_of(data, "description") or f"{kind}: {text_of(data, 'title')}",
+        title=_given(text_of(data, "name"), title),
+        description=_given(text_of(data, "description"), f"{kind}: {text_of(data, 'title')}"),
     )
     site.finish()
 
     now = _hashes(folder)
-    file = folder / PUBLISHED
-    before = json.loads(file.read_text(encoding="utf-8")) if file.is_file() else {}
+    before = _last_published(folder)
     missing = [] if "source" in data else ["source (the ticket or PR, or {} for none)"]
     if not is_drawn:
         missing.append(f"{DRAWING}/ (the HTML of the mockup, with its fonts and art)")
@@ -120,6 +120,10 @@ def build(folder, source):
         numbers=preparation.numbers,
         leaves_comparison_out=comparison is not None and not _is_compared(data),
     )
+
+
+def _given(value, default):
+    return default if value is None else value
 
 
 def _is_compared(data):
@@ -170,7 +174,21 @@ def published(folder):
     hashes = _hashes(folder)
     if not hashes:
         raise Problem(f"no page in {folder}: run build first")
-    (folder / PUBLISHED).write_text(compact(hashes), encoding="utf-8")
+    write_whole(folder / PUBLISHED, compact(hashes).encode())
+
+
+def _last_published(folder):
+    """The files of the page last published, as _hashes gives them."""
+    file = folder / PUBLISHED
+    if not file.is_file():
+        return {}
+    try:
+        hashes = json.loads(file.read_bytes())
+    except ValueError:
+        hashes = None
+    if not isinstance(hashes, dict):
+        raise Problem(f"{file} is damaged: delete it, and build lists every file to publish")
+    return hashes
 
 
 def _files_in(folder):
@@ -348,9 +366,8 @@ class _Preparation:
 
     def _picture(self, given):
         """An image as the page has it, with what it holds before, in a pair, and after."""
-        files = {
-            key: self.site.image(given[key]) for key in ("src", "before", "after") if text_of(given, key) is not None
-        }
+        paths = {key: text_of(given, key) for key in ("src", "before", "after")}
+        files = {key: self.site.image(path) for key, path in paths.items() if path is not None}
         if not files:
             raise Problem("an image has no src")
         shown = next(files[key][1] for key in ("src", "after", "before") if key in files)

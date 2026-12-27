@@ -9,6 +9,8 @@ from enum import Enum
 from comparison import Change, Comparison, Place, Screen, Shot, Status
 from crops import Piece, crop_around, sheet
 from difference import Difference, Kind
+from files import write_whole
+from problem import Problem
 from raster import Box, Raster, Size
 
 COMPARISON = "comparison.json"
@@ -29,7 +31,18 @@ def _encoded(value):
     return value
 
 
-def decode_comparison(text):
+def read_comparison(folder):
+    """The comparison in [folder], or None."""
+    file = folder / COMPARISON
+    if not file.is_file():
+        return None
+    try:
+        return _decoded(json.loads(file.read_bytes()))
+    except (ValueError, KeyError, TypeError, AttributeError):
+        raise Problem(f"{file} is damaged: delete it and run compare again") from None
+
+
+def _decoded(data):
     def box(data):
         return Box(**data) if data else None
 
@@ -46,7 +59,6 @@ def decode_comparison(text):
         by, edge = tuple(found.get("by", ())), box(found.get("edge"))
         return Place(data["shot"], Difference(Kind[found["kind"]], box(found["before"]), box(found["after"]), by, edge))
 
-    data = json.loads(text)
     return Comparison(
         [shot(it) for it in data["shots"]],
         [Change(it["id"], it["screen"], [place(own) for own in it["places"]]) for it in data["changes"]],
@@ -73,7 +85,7 @@ def save(comparison, versions, folder):
         file.parent.mkdir(parents=True, exist_ok=True)
         sheet(_rows(change, comparison, by_path)).save(file)
     text = json.dumps(_encoded(comparison), ensure_ascii=False, separators=(",", ":"))
-    _write(folder / COMPARISON, text.encode())
+    write_whole(folder / COMPARISON, text.encode())
 
 
 def _write(file, content):

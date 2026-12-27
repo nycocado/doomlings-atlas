@@ -1,5 +1,6 @@
 import json
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -32,7 +33,7 @@ class CommandLine(unittest.TestCase):
 
     def run_it(self, *arguments):
         path = f"{self.folder / 'bin'}{os.pathsep}{os.environ['PATH']}"
-        own = {"PATH": path, "XDG_CACHE_HOME": str(self.folder / "cache"), "ATLAS_PAGES": str(self.folder / "pages")}
+        own = {"PATH": path, "XDG_CACHE_HOME": str(self.folder / "my cache"), "ATLAS_PAGES": str(self.folder / "pages")}
         return subprocess.run(
             [COMMAND, *arguments],
             cwd=self.folder,
@@ -89,7 +90,23 @@ class CommandLine(unittest.TestCase):
 
         self.assertEqual(done.returncode, 1)
         self.assertEqual(done.stderr.count("\n"), 1, done.stderr)
-        self.assertIn("pip install -r", done.stderr)
+        make, install = done.stderr.partition(": ")[2].split(" && ")
+        venv = self.folder / "my cache/atlas-pages-tool/venv"
+        # Over what an install that failed halfway left there, too.
+        self.assertEqual(shlex.split(make), ["python3", "-m", "venv", "--clear", str(venv)])
+        requirements = str(COMMAND.parent / "requirements.txt")
+        self.assertEqual(shlex.split(install), [str(venv / "bin/pip"), "install", "-r", requirements])
+
+    def test_an_older_python_is_said_to_be_too_old(self):
+        run = "import runpy, sys; sys.version_info = (3, 11, 9); del sys.argv[0]; sys.path[0] = sys.argv[0][:-7]"
+        self.python(f"""exec "{sys.executable}" -c '{run}; runpy.run_path(sys.argv[0], run_name="__main__")' "$@" """)
+
+        done = self.run_it("build", "7-report")
+
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(done.stderr.count("\n"), 1, done.stderr)
+        self.assertIn("needs Python 3.12 or newer, and this one is 3.11", done.stderr)
+        self.assertNotIn("python3 -m venv", done.stderr)
 
 
 if __name__ == "__main__":

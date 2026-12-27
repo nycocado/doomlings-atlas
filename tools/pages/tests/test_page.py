@@ -3,8 +3,26 @@ import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from unittest import mock
 
-from pictures import BLUE, DAY, LARGE, RED, WEBPS, changed, exif, fill, gone, new, photo, png, screen, version
+from pictures import (
+    BLUE,
+    DAY,
+    LARGE,
+    RED,
+    WEBPS,
+    changed,
+    exif,
+    fill,
+    full_disk,
+    gone,
+    new,
+    photo,
+    png,
+    rows,
+    screen,
+    version,
+)
 
 from comparison import compare
 from comparison_blocks import Texts, comparison_blocks, unaccounted
@@ -209,6 +227,34 @@ class ComparisonOnThePage(PageTest):
             ],
         )
 
+    def test_a_build_stops_at_an_image_of_the_comparison_that_the_page_leaves_out(self):
+        self.comparison()
+        self.page(COMPARISON)
+
+        with mock.patch("page.comparison_blocks", lambda *it: of_type(comparison_blocks(*it), "table")):
+            self.assert_problem("the page neither shows nor names", "images/Score-light.png")
+
+    def test_a_change_inside_what_moved_is_enlarged_where_it_was_and_where_it_is(self):
+        before = rows(screen((Box(20, 40, 360, 60), BLUE)), 140, 5)
+        after = fill(rows(screen((Box(20, 40, 360, 90), BLUE)), 170, 5), Box(300, 380, 40, 40), RED)
+        name = f"dir/About{DAY}"
+
+        (pair,) = item_of(self.compared([version(name, name, before, after)]), "About")["blocks"]
+
+        point = next(it for it in pair["points"] if it["at"] == [[300, 380, 40, 40]])
+        self.assertEqual(point["atBefore"], [[300, 350, 40, 40]])
+        self.assertEqual(point["crop"], [[190, 341, 210, 118]])
+        self.assertEqual(point["cropBefore"], [[190, 311, 210, 118]])
+
+    def test_a_cut_comparison_says_what_to_do(self):
+        self.comparison()
+        self.page(COMPARISON)
+        for cut in ('{"shots":[', "{}", "[]"):
+            with self.subTest(cut):
+                self.write("comparison.json", cut)
+
+                self.assert_problem("comparison.json is damaged: delete it and run compare again")
+
     def test_a_page_written_by_hand_builds_beside_a_comparison(self):
         self.comparison()
         self.page({"type": "gallery", "images": [{"src": "images/Score-light.png"}]})
@@ -352,6 +398,47 @@ class Data(PageTest):
         self.page({"type": "table", "columns": ["A", "B"], "rows": [["1"]]})
         self.assert_problem("blocks[0].rows[0]")
 
+    def test_a_mistake_beside_an_item_or_in_the_summary_is_named_too(self):
+        wrong = {"type": "tabel"}
+        self.page({"type": "item", "title": "One", "beside": [wrong]})
+        self.assert_problem("blocks[0].beside[0]: no block of type")
+
+        self.page(summary={"title": "The end", "blocks": [wrong]})
+        self.assert_problem("summary.blocks[0]: no block of type")
+
+    def test_a_key_that_is_missing_is_named(self):
+        self.page({"type": "section", "text": "No title."})
+        self.assert_problem('blocks[0]: "title" is missing')
+
+        self.write("page.json", '{"kind": "report", "title": "A", "blocks": []}')
+        self.assert_problem('"summary" is missing')
+
+    def test_a_tone_that_doesnt_exist_is_named(self):
+        for tone, said in (("red", '"red"'), (None, "null")):
+            with self.subTest(said):
+                self.page({"type": "item", "title": "One", "tone": tone})
+
+                self.assert_problem(f"blocks[0]: {said} is not a tone, only bad, on, off")
+
+    def test_a_line_break_written_inside_a_text_is_part_of_it(self):
+        self.page({"type": "text", "text": "One BREAK two"})
+        self.write("page.json", (self.folder / "page.json").read_text().replace(" BREAK ", "\n"))
+
+        self.assertEqual(self.blocks()[0]["text"], "One\ntwo")
+
+    def test_a_field_left_empty_is_to_write_and_has_no_default(self):
+        self.page(commit="", name="", date="", description="")
+
+        self.assertEqual(self.build().missing, ["commit", "name", "date", "description"])
+
+        self.assertEqual((self.built()["commit"], self.built()["date"]), ("", ""))
+        html = (self.folder / "page/index.html").read_text()
+        self.assertIn("<title></title>", html)
+        self.assertRegex(html, '<meta name="description" content="" ?/?>')
+
+        self.page(lang="")
+        self.assert_problem("no words for the language")
+
     def test_what_is_not_of_the_right_kind_is_named_with_its_place(self):
         self.write("a.png", png(screen()))
         image = {"src": "a.png"}
@@ -365,6 +452,8 @@ class Data(PageTest):
             (points({"text": "Cut"}), "blocks[0].points: a list goes here"),
             (points(None), "blocks[0].points: a list goes here"),
             (points([{"text": "Cut", "image": [0]}]), "blocks[0].points[0]: image is the label"),
+            (points([{"text": "Cut", "only": ""}]), "blocks[0].points[0]: only is before or after"),
+            ({"type": "gallery", "images": [{"src": 5}]}, "no image at 5"),
             ({"type": "gallery", "images": ["a.png"]}, "blocks[0].images[0]: an object goes here"),
             (
                 {"type": "gallery", "images": [{**image, "images": ["a.png"]}]},
@@ -465,6 +554,25 @@ class Data(PageTest):
 
         self.assertEqual(set(built.to_publish), {"data.js", "img/c.png"})
         self.assertEqual(built.to_remove, ["img/b.png"])
+
+    def test_a_full_disk_leaves_what_was_published_as_it_was(self):
+        self.page()
+        self.build()
+        published(self.folder)
+        before = (self.folder / "published.json").read_bytes()
+
+        with full_disk("published.json"), self.assertRaises(OSError):
+            published(self.folder)
+
+        self.assertEqual((self.folder / "published.json").read_bytes(), before)
+
+    def test_a_cut_list_of_what_was_published_says_what_to_do(self):
+        self.page()
+        for cut in ('{"data.js":"12', "[]"):
+            with self.subTest(cut):
+                self.write("published.json", cut)
+
+                self.assert_problem("published.json is damaged: delete it, and build lists every file to publish")
 
 
 class Images(PageTest):

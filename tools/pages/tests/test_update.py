@@ -3,9 +3,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from pictures import BLUE, DAY, LARGE, NIGHT, RED, changed
+from pictures import BLUE, DAY, LARGE, NIGHT, RED, changed, full_disk
 
-from folder import COMPARISON, decode_comparison
+from folder import COMPARISON, read_comparison
 from problem import Problem
 from raster import Box
 from update import Commits, compare_page, start_page
@@ -30,7 +30,7 @@ class Update(unittest.TestCase):
         return compare_page(self.folder, list(versions), [], Commits("1111111", "2222222", 7), "en")
 
     def saved(self):
-        return decode_comparison((self.folder / COMPARISON).read_text(encoding="utf-8"))
+        return read_comparison(self.folder)
 
     def data(self, page):
         return json.loads((self.pages / page / "page.json").read_text(encoding="utf-8"))
@@ -57,6 +57,35 @@ class Update(unittest.TestCase):
             self.compared(recolored(f"NoticeScreenshot{DAY}"))
 
         self.assertEqual((self.folder / COMPARISON).read_bytes(), before)
+
+    def test_a_full_disk_leaves_the_file_that_was_there(self):
+        self.compared(recolored(f"AboutScreenshot{DAY}"))
+        for name in ("page.json", COMPARISON):
+            with self.subTest(name):
+                before = (self.folder / name).read_bytes()
+
+                with full_disk(name), self.assertRaises(OSError):
+                    self.compared(recolored(f"NoticeScreenshot{DAY}"))
+
+                self.assertEqual((self.folder / name).read_bytes(), before)
+
+    def test_data_that_isnt_utf8_is_refused_and_left_as_it_was(self):
+        self.compared(recolored(f"AboutScreenshot{DAY}"))
+        written = '{"title": "Emoção"}'.encode("latin-1")
+        (self.folder / "page.json").write_bytes(written)
+
+        with self.assertRaisesRegex(Problem, "page.json is not UTF-8"):
+            self.compared(recolored(f"NoticeScreenshot{DAY}"))
+
+        self.assertEqual((self.folder / "page.json").read_bytes(), written)
+
+    def test_a_cut_comparison_says_what_to_do(self):
+        self.compared(recolored(f"AboutScreenshot{DAY}"))
+        file = self.folder / COMPARISON
+        file.write_bytes(file.read_bytes()[:50])
+
+        with self.assertRaisesRegex(Problem, f"{COMPARISON} is damaged: delete it and run compare again"):
+            self.compared(recolored(f"AboutScreenshot{DAY}"))
 
     def test_what_no_longer_differs_leaves_the_page(self):
         self.compared(recolored(f"AboutScreenshot{DAY}"))

@@ -2,12 +2,20 @@
 
 import argparse
 import os
+import shlex
 import sys
 from pathlib import Path
 
 from problem import Problem
 
 ROOT = Path(__file__).resolve().parents[2]
+
+# Before the imports, which an older Python can't read.
+if sys.version_info[:2] < (3, 12):  # noqa: UP036
+    sys.exit(
+        f"tools/pages needs Python 3.12 or newer, and this one is {'.'.join(map(str, sys.version_info[:2]))}: "
+        f"{sys.executable}. Make its venv again with a newer one, as tools/pages/README.md says."
+    )
 
 try:
     from crops import Piece, sheet
@@ -18,10 +26,11 @@ try:
 except ModuleNotFoundError as error:
     if error.name not in ("numpy", "PIL"):
         raise
-    venv = f"{os.environ.get('XDG_CACHE_HOME') or '~/.cache'}/atlas-pages-tool/venv"
+    venv = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache", "atlas-pages-tool/venv")
+    # An install that failed halfway leaves a venv that only --clear repairs.
     sys.exit(
-        f"tools/pages needs Pillow and NumPy: python3 -m venv {venv} && "
-        f"{venv}/bin/pip install -r {ROOT / 'tools/pages/requirements.txt'}"
+        f"tools/pages needs Pillow and NumPy: python3 -m venv --clear {shlex.quote(str(venv))} && "
+        f"{shlex.quote(str(venv / 'bin/pip'))} install -r {shlex.quote(str(ROOT / 'tools/pages/requirements.txt'))}"
     )
 
 USAGE = """tools/pages/pages <command>

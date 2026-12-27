@@ -12,7 +12,10 @@ def read_data(file):
     if not file.is_file():
         raise Problem(f"no {file.name} in {file.parent}: run new or compare first")
     try:
-        data = json.loads(file.read_text(encoding="utf-8", errors="replace"))
+        # A line break written as it is inside a text is part of it.
+        data = json.loads(file.read_text(encoding="utf-8"), strict=False)
+    except UnicodeDecodeError as error:
+        raise Problem(f"{file.name} is not UTF-8, from its byte {error.start} on: save it as UTF-8") from None
     except json.JSONDecodeError as error:
         raise Problem(f"{file.name} is not valid JSON: {error}") from None
     if not isinstance(data, dict):
@@ -138,7 +141,7 @@ def _check_blocks(blocks, at):
 def check_points(points, at):
     _check_list(points, POINT, at)
     for index, point in enumerate(points):
-        if (text_of(point, "only") or "after") not in ("before", "after"):
+        if text_of(point, "only") not in (None, "before", "after"):
             raise Problem(f"{at}[{index}]: only is before or after")
         if "image" in point and text_of(point, "image") is None:
             raise Problem(f"{at}[{index}]: image is the label of an image, or its position from 0")
