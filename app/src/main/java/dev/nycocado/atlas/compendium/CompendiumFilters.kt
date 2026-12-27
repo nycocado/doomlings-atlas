@@ -40,6 +40,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -285,6 +286,7 @@ private fun KindSegments(
                 Modifier
                     .overTheMargins()
                     .marginFade(row, ListMargin)
+                    .atItsStop(row, stop)
                     .horizontalScroll(row)
                     .padding(horizontal = ListMargin, vertical = OutlineRoom),
                 contentAlignment = Alignment.Center,
@@ -302,6 +304,21 @@ private fun KindSegments(
             }
         }
     }
+}
+
+// As a card opens or closes beside the list, the row is measured at the list's old width too, for the frame drawn before
+// the list has its new one (NavDisplay's transition). Where every kind fits, that measure takes the scroll back to the
+// start, and Compose leaves it there.
+private fun Modifier.atItsStop(
+    row: ScrollState,
+    stop: Int,
+) = layout { measurable, constraints ->
+    val measuredFor = Snapshot.withoutReadObservation { row.viewportSize }
+    val content = measurable.measure(constraints)
+    Snapshot.withoutReadObservation {
+        if (row.viewportSize != measuredFor) row.dispatchRawDelta((stop - row.value).toFloat())
+    }
+    layout(content.width, content.height) { content.place(0, 0) }
 }
 
 // For the outer half of the line that covers a sticker's edge, which the fade's layer would cut.

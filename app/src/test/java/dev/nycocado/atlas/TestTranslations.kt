@@ -63,6 +63,9 @@ private fun classicWithAdorableInTheExpansion(cards: String): String {
 // TestProcess sees the change; the test that fills it empties it.
 val cardsLeftOutOfTheData = mutableSetOf<String>()
 
+// While true, the packaged sets, with every kind of card, instead of Classic alone. The test that sets it clears it.
+var everyPackagedSet = false
+
 // How many times the cards were decoded.
 var cardDecodings = 0
 
@@ -88,6 +91,7 @@ object TestCardRepositoryModule {
             override suspend fun library(): CardLibrary {
                 cardDataHeld?.await()
                 cardDecodings++
+                if (everyPackagedSet) return super.library()
                 return CardLibrary.decode(classicWithAdorableInTheExpansion(packaged("cards.json")), testSets)
             }
 

@@ -11,19 +11,23 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
 import androidx.lifecycle.SavedStateHandle
 import androidx.savedstate.serialization.encodeToSavedState
+import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.card.CardKind
 import dev.nycocado.atlas.card.CardLibrary
@@ -34,6 +38,7 @@ import dev.nycocado.atlas.compendium.CompendiumViewModel
 import dev.nycocado.atlas.compendium.Filters
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import kotlinx.coroutines.CompletableDeferred
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -260,11 +265,119 @@ class CardKindsTest : AtlasBehaviorTest() {
 @HiltAndroidTest
 @Config(qualifiers = "w1280dp-h800dp-xhdpi")
 class CardKindsWideWindowTest : AtlasBehaviorTest() {
+    @After
+    fun classicAlone() {
+        everyPackagedSet = false
+    }
+
     @Test
     fun theKindsAreAccessibleOnAWideWindow() {
         launchPastNotice()
         card("Adorable").assertIsDisplayed()
 
         assertAccessible()
+    }
+
+    // The list goes from a width where every kind fits to one where they don't.
+    @Test
+    fun theLastKindIsAtItsStopWithACardBesideTheList() = staysAtItsStop(R.string.kind_merchants, "Bon")
+
+    @Test
+    fun aKindInTheMiddleIsAtItsStopWithACardBesideTheList() = staysAtItsStop(R.string.kind_catastrophes, "AI Takeover")
+
+    @Test
+    fun theLastKindIsAtItsStopWithACardBesideTheListInLargeText() {
+        RuntimeEnvironment.setFontScale(2f)
+        staysAtItsStop(R.string.kind_merchants, "Bon")
+    }
+
+    @Test
+    fun aKindInTheMiddleIsAtItsStopWithACardBesideTheListInLargeText() {
+        RuntimeEnvironment.setFontScale(2f)
+        staysAtItsStop(R.string.kind_catastrophes, "AI Takeover")
+    }
+
+    // From a list that scrolls already to a narrower one.
+    @Test
+    @Config(qualifiers = "w900dp-h800dp-xhdpi")
+    fun theLastKindIsAtItsStopAsANarrowListGetsNarrower() = staysAtItsStop(R.string.kind_merchants, "Bon")
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-xhdpi")
+    fun theLastKindIsAtItsStopAsThePhoneTurns() {
+        val scenario = openAt(R.string.kind_merchants)
+        assertAtItsStop(R.string.kind_merchants)
+
+        RuntimeEnvironment.setQualifiers("w891dp-h411dp-land")
+        scenario.recreate()
+        assertAtItsStop(R.string.kind_merchants)
+    }
+
+    private fun staysAtItsStop(
+        @StringRes kind: Int,
+        card: String,
+    ) {
+        val scenario = openAt(kind)
+        assertAtItsStop(kind)
+        val openWidth = list.width
+
+        compose.mainClock.autoAdvance = false
+        compose.onNode(described(card)).performClick()
+        everyFrameAtItsStop(kind)
+        assertTrue("no card beside the list: $scroll", list.width < openWidth && scroll.maxValue() > 0f)
+
+        pressBack(scenario)
+        everyFrameAtItsStop(kind)
+    }
+
+    // The list gets to its new width in a few frames, in each of which the row is drawn.
+    private fun everyFrameAtItsStop(
+        @StringRes kind: Int,
+    ) {
+        repeat(12) {
+            compose.mainClock.advanceTimeByFrame()
+            assertAtItsStop(kind)
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertAtItsStop(kind)
+    }
+
+    // 72dp from the list's edge, or as near to it as the end of the row lets it.
+    private fun assertAtItsStop(
+        @StringRes kind: Int,
+    ) {
+        val chosen = compose.onNode(hasText(string(kind)) and isSelectable()).getUnclippedBoundsInRoot()
+        val here = "$chosen on $list, scrolled ${scroll.value()} of ${scroll.maxValue()}"
+        if (scroll.value() < scroll.maxValue()) {
+            assertEquals(here, 72f, (chosen.left - list.left).value, 0.5f)
+        } else {
+            assertTrue(here, chosen.left - list.left >= 71.5.dp && list.right - chosen.right >= 23.5.dp)
+        }
+    }
+
+    private val row
+        get() =
+            compose.onNode(
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange) and
+                    hasAnyDescendant(isSelectable()),
+            )
+
+    private val scroll get() = row.fetchSemanticsNode().config[SemanticsProperties.HorizontalScrollAxisRange]
+
+    // As wide as the row, which goes from one of its edges to the other.
+    private val list get() = row.getUnclippedBoundsInRoot()
+
+    // Merchants and most other kinds come from the expansions.
+    private fun openAt(
+        @StringRes kind: Int,
+    ): ActivityScenario<MainActivity> {
+        everyPackagedSet = true
+        val scenario = launchPastNotice()
+        val chosen = hasText(string(kind)) and isSelectable()
+        compose.waitUntil(20_000) { compose.onAllNodes(chosen).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(chosen).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        return scenario
     }
 }
