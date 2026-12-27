@@ -79,7 +79,7 @@ fun UnofficialSticker(
         )
         BasicText(
             stringResource(R.string.unofficial_notice),
-            style = AtlasTypography.bodyLg.copy(color = theme.onSurface),
+            style = AtlasTypography.bodyLg.copy(color = theme.onSurface, lineBreak = LineBreak.Heading),
         )
         BasicText(
             stringResource(R.string.unofficial_explanation),

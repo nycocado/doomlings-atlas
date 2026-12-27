@@ -27,6 +27,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -57,6 +58,7 @@ import dev.nycocado.atlas.ui.theme.pressSink
 import dev.nycocado.atlas.ui.theme.sinkingSticker
 import dev.nycocado.atlas.ui.theme.sticker
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 // A catastrophe as the game shows it: its name and first effect in the card language.
 data class NamedCatastrophe(
@@ -213,16 +215,24 @@ internal fun InfoLine(
 ) {
     val theme = AtlasTheme.colors
     val style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant)
+    // 16dp at 100%.
+    val icon = with(LocalDensity.current) { style.fontSize.toDp() * (16 / 13f) }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
         Image(
             painterResource(R.drawable.ic_info_circle),
             null,
-            Modifier.size(16.dp),
+            // Centered on the first line, whose middle is as far above its baseline as in the font.
+            Modifier.alignBy { it.measuredHeight / 2 + (it.measuredHeight * LINE_MIDDLE).roundToInt() }.size(icon),
             colorFilter = ColorFilter.tint(theme.onSurfaceVariant),
         )
-        if (balanced) BalancedText(text, style) else BasicText(text, style = style)
+        Box(Modifier.alignBy(FirstBaseline)) {
+            if (balanced) BalancedText(text, style) else BasicText(text, style = style)
+        }
     }
 }
+
+// From the baseline to the middle of a line of text, as a share of the info glyph beside it.
+private const val LINE_MIDDLE = 0.28f
 
 // Handwritten because text that wraps takes all the width it is given, however short its lines.
 @Composable

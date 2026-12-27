@@ -57,11 +57,12 @@ class GameTimeTest {
         assertEquals("Game from 11/29/26\u00A0· 14:32", gameEyebrow(context, started, now))
 
         Settings.System.putString(context.contentResolver, Settings.System.TIME_12_24, "12")
-        assertEquals("today, 2:32 PM", gameStarted(context, started, started))
+        assertEquals("today, 2:32\u00A0PM", gameStarted(context, started, started))
     }
 
-    // Android's space before AM and PM: a narrow one in its newer data, but for the English of the United States.
-    private val space = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) "\u202F" else " "
+    // Before AM and PM, one that keeps them on the line of the time: in its newer data Android has a narrow one of its own,
+    // but for the English of the United States.
+    private val space = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) "\u202F" else "\u00A0"
 
     private fun assertClock(
         with12Hours: String,
@@ -76,7 +77,7 @@ class GameTimeTest {
 
     @Test
     @Config(sdk = [26, 36], qualifiers = "en-rUS")
-    fun anEnglishPhonesClock() = assertClock("today, 2:32 PM", "today, 14:32")
+    fun anEnglishPhonesClock() = assertClock("today, 2:32\u00A0PM", "today, 14:32")
 
     @Test
     @Config(sdk = [26, 36], qualifiers = "en-rGB")

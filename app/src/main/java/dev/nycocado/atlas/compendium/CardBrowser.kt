@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
@@ -334,7 +335,12 @@ private fun NothingFound(
             message
         },
         Modifier.fillMaxWidth(),
-        style = AtlasTypography.bodyMd.copy(color = AtlasTheme.colors.onSurfaceVariant, textAlign = TextAlign.Center),
+        style =
+            AtlasTypography.bodyMd.copy(
+                color = AtlasTheme.colors.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                lineBreak = LineBreak.Heading,
+            ),
     )
     note?.invoke()
 }

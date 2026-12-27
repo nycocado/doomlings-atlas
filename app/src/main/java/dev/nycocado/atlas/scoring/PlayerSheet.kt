@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
@@ -165,7 +166,12 @@ internal fun PlayerForm(
                     .heightIn(min = Sizes.touchTarget)
                     .clickable(role = Role.Button, onClick = onRemove)
                     .padding(horizontal = Space.s3, vertical = Space.s3),
-                style = AtlasTypography.labelLg.copy(color = theme.error, textDecoration = TextDecoration.Underline),
+                style =
+                    AtlasTypography.labelLg.copy(
+                        color = theme.error,
+                        textAlign = TextAlign.Center,
+                        textDecoration = TextDecoration.Underline,
+                    ),
             )
         }
     }

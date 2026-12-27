@@ -69,6 +69,7 @@ import dev.nycocado.atlas.compendium.CompendiumPreview
 import dev.nycocado.atlas.compendium.CompendiumUpdatePreview
 import dev.nycocado.atlas.compendium.FiltersAgesPreview
 import dev.nycocado.atlas.compendium.FiltersGreenPreview
+import dev.nycocado.atlas.compendium.FiltersLongTitlePreview
 import dev.nycocado.atlas.compendium.FiltersPreview
 import dev.nycocado.atlas.compendium.FiltersSetsChosenPreview
 import dev.nycocado.atlas.compendium.HeaderHalfCollapsedPreview
@@ -1206,3 +1207,25 @@ fun WholeWordsTextScreenshot() = WholeWordsTextPreview()
 @Preview(name = "FontScale200", fontScale = 2f)
 @Composable
 fun DiscNumberScreenshot() = DiscNumberPreview()
+
+// The width of the compendium's filters on phones 360 and 411dp wide.
+@PreviewTest
+@Preview(name = "Portuguese", widthDp = 352, fontScale = 2f, locale = "pt")
+@Preview(name = "Spanish", widthDp = 403, fontScale = 2f, locale = "es")
+@Composable
+fun FiltersLongTitleScreenshot() = FiltersLongTitlePreview()
+
+@Preview(name = "Portuguese", device = "spec:width=360dp,height=640dp,dpi=240", locale = "pt")
+@Preview(name = "Spanish", device = "spec:width=360dp,height=640dp,dpi=240", locale = "es")
+@Preview(name = "Spanish320dp", device = "spec:width=320dp,height=640dp,dpi=240", locale = "es")
+annotation class NarrowTranslatedPreviews
+
+@PreviewTest
+@NarrowTranslatedPreviews
+@Composable
+fun NoticeNarrowScreenshot() = NoticePreview()
+
+@PreviewTest
+@NarrowTranslatedPreviews
+@Composable
+fun CatastrophePickerNarrowTranslatedScreenshot() = CatastrophePickerPreview()

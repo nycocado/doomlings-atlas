@@ -58,7 +58,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.CardColor
 import dev.nycocado.atlas.card.CardKind
@@ -66,7 +65,9 @@ import dev.nycocado.atlas.card.CardSet
 import dev.nycocado.atlas.ui.component.FadeDepth
 import dev.nycocado.atlas.ui.component.TraitColorOptions
 import dev.nycocado.atlas.ui.component.TraitGlyph
+import dev.nycocado.atlas.ui.component.WholeWordsText
 import dev.nycocado.atlas.ui.component.colorName
+import dev.nycocado.atlas.ui.component.largestFitting
 import dev.nycocado.atlas.ui.component.minLabelSize
 import dev.nycocado.atlas.ui.component.scrollFade
 import dev.nycocado.atlas.ui.theme.AtlasTheme
@@ -111,10 +112,10 @@ internal fun Filters(
                 horizontalArrangement = Arrangement.spacedBy(Space.s2),
                 itemVerticalAlignment = Alignment.Bottom,
             ) {
-                BasicText(
+                WholeWordsText(
                     stringResource(filter.kind.title),
-                    Modifier.semantics { heading() },
-                    style = AtlasTypography.titleLg.copy(color = theme.onSurface),
+                    AtlasTypography.titleLg.copy(color = theme.onSurface),
+                    Modifier.semantics(mergeDescendants = true) { heading() },
                 )
                 AnimatedVisibility(
                     visible = filter.kind == CardKind.Trait && filter.colors.isEmpty(),
@@ -159,14 +160,14 @@ private fun labelsThatFit(width: Dp): TextStyle {
     val names = TraitColorOptions.map { stringResource(colorName(it)) }
     val measurer = rememberTextMeasurer(names.size)
     val room = with(LocalDensity.current) { width.toPx() }
-    val least = minLabelSize.value
+    val least = minLabelSize
     val style = AtlasTypography.labelSm
     return remember(names, measurer, room, least) {
-        generateSequence(style.fontSize.value) { it - 0.25f }
-            .takeWhile { it > least }
-            .plus(least)
-            .map { style.copy(fontSize = it.sp) }
-            .run { firstOrNull { sized -> names.all { measurer.measure(it, sized).size.width <= room } } ?: last() }
+        val size =
+            largestFitting(style.fontSize, least) { size ->
+                names.all { measurer.measure(it, style.copy(fontSize = size)).size.width <= room }
+            }
+        style.copy(fontSize = size)
     }
 }
 
@@ -330,6 +331,10 @@ internal fun FiltersGreenPreview() = FiltersSample(CompendiumFilter(colors = set
 @PreviewLightDark
 @Composable
 internal fun FiltersAgesPreview() = FiltersSample(CompendiumFilter(kind = CardKind.Age))
+
+@PreviewLightDark
+@Composable
+internal fun FiltersLongTitlePreview() = FiltersSample(CompendiumFilter(kind = CardKind.Catastrophe), SampleSets)
 
 // Only some kinds offered, as with Classic alone.
 @PreviewLightDark
