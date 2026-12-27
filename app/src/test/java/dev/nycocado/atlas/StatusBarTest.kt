@@ -150,7 +150,8 @@ class StatusBarTest : AtlasBehaviorTest() {
             back.dispatchOnBackProgressed(BackEventCompat(0.3f, 0.5f, 0.5f, BackEventCompat.EDGE_LEFT))
         }
         compose.waitForIdle()
-        scenario.assertIcons(dark = true)
+        // Over the list's header, which shows behind the card.
+        scenario.assertIcons(dark = false)
         scenario.onActivity { it.onBackPressedDispatcher.dispatchOnBackCancelled() }
         compose.waitForIdle()
 

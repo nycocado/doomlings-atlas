@@ -190,6 +190,8 @@ fun CardDetailScreen(
 @Composable
 fun CardDetailContent(
     card: Card,
+            stays = screenStays(),
+            atLeft = atLeft,
     tilt: Float,
     onBack: () -> Unit,
     onAboutClick: () -> Unit,
@@ -209,11 +211,14 @@ fun CardDetailContent(
     val colored = face.colors.isNotEmpty()
     val fills = if (colored) face.colors.map { theme.trait(it).fill } else listOf(theme.surfaceSunk)
     val dots = if (colored) theme.inkOver(face.colors) else theme.outlineSoft
+    // Not on its way out, as when the back gesture shows the screen below.
+    stays: Boolean = true,
+    atLeft: FocusRequester? = null,
     // Status bar icons take the color the design puts on the panel, then on the page once the panel has scrolled past.
     val onPanel = if (colored) dots else theme.onSurface
     val panelHeight = with(LocalDensity.current) { PanelHeight.roundToPx() }
     val panelPassed by remember(scroll, panelHeight) { derivedStateOf { scroll.value >= panelHeight } }
-    CardStatusBarIcons(layout, (if (panelPassed) theme.onSurface else onPanel).luminance() < 0.5f)
+    CardStatusBarIcons(layout, (if (panelPassed) theme.onSurface else onPanel).luminance() < 0.5f, stays)
 
     BoxWithConstraints(Modifier.fillMaxSize().background(theme.surface)) {
         // At least screen-tall, so the notice sits at the bottom of short cards and right after long ones.
