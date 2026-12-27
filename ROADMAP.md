@@ -87,15 +87,15 @@ Done so far:
 - The training data: synthetic phone photos with exact labels rendered by [tools/synth](tools/synth/README.md) ([ADR 0014](docs/adr/0014-synthetic-training-data-from-blender.md)).
 - The recognition tests without training, in [tools/recognition](tools/recognition/README.md): off-the-shelf image models, the printed name, the points circle and the frame color, alone and combined, and corner detection.
 - A corner detector trained on the synthetic photos, which beats the untrained SAM 2 there ([results](tools/recognition/README.md#from-photo-to-card-1)).
+- Card recognition trained on the same kind of photos, which beats the untrained models there. On sets it never saw it does at most about 1 point worse than on sets it saw ([results](tools/recognition/README.md#trained-recognition-1)).
 
 Steps ahead, each settled before the next starts ([#300](https://github.com/nycocado/doomlings-atlas/issues/300)):
 
-1. Trained models against the untrained ones, on synthetic photos. The corner detector is done; card recognition, measured on sets it never saw, comes next.
-2. ADR on recognition: pipeline, models, on-device runtime and licenses.
-3. Compendium search by image.
-4. A release with it, before any test on real cards: players' reports tell whether it works.
-5. Photos sent by players to show what has to change in the scanner, entirely voluntary, after an ADR on how.
-6. Table scoring from a photo, after Manual Scoring.
+1. ADR on recognition: pipeline, models, on-device runtime and licenses.
+2. Compendium search by image.
+3. A release with it, before any test on real cards: players' reports tell whether it works.
+4. Photos sent by players to show what has to change in the scanner, entirely voluntary, after an ADR on how.
+5. Table scoring from a photo, after Manual Scoring.
 
 Our own real photos are measured whenever they can be taken, and no step waits for them.
 

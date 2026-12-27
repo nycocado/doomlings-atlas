@@ -2,6 +2,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import cv2
 import numpy as np
@@ -106,7 +107,7 @@ class WeightsFile(unittest.TestCase):
         with self.assertRaises(SystemExit) as stopped:
             tc.load(self.path, "cpu")
         self.assertIn(str(self.path), str(stopped.exception))
-        self.assertIn("train it again", str(stopped.exception))
+        self.assertIn(f"delete or move it and run {tc.SCRIPT} again", str(stopped.exception))
 
     def test_a_damaged_one_is_refused(self):
         torch.save({"net": tc.CornerNet().state_dict(), "settings": tc.NETWORK, "photos": {}}, self.path)
@@ -115,11 +116,29 @@ class WeightsFile(unittest.TestCase):
             with self.subTest(kept):
                 self.path.write_bytes(whole[:kept])
                 self.refused()
-        self.path.write_text("no weights at all")
+        # Each of these ends the reader with another error.
+        for text in ("no weights at all", "text", "a", "c", "e", "(", "}", "\x80"):
+            with self.subTest(text):
+                self.path.write_text(text)
+                self.refused()
+
+    def test_one_that_cannot_be_read_now_is_not_called_damaged(self):
+        with (
+            mock.patch.object(Path, "read_bytes", side_effect=PermissionError(13, "Permission denied")),
+            self.assertRaises(SystemExit) as stopped,
+        ):
+            tc.load(self.path, "cpu")
+        self.assertIn(str(self.path), str(stopped.exception))
+        self.assertIn("Permission denied", str(stopped.exception))
+        self.assertNotIn("delete", str(stopped.exception))
+
+    def test_a_missing_one_is_refused(self):
         self.refused()
 
     def test_one_that_the_training_did_not_make_is_refused(self):
-        for name, content in (("only values", tc.mobilenet().state_dict()), ("no network", {}), ("a list", [1])):
+        whole = {"net": {}, "settings": tc.NETWORK, "photos": {}}
+        odd = [(f"{key} is a list", {**whole, key: [1]}) for key in whole]
+        for name, content in (("only values", tc.mobilenet().state_dict()), ("no network", {}), ("a list", [1]), *odd):
             with self.subTest(name):
                 torch.save(content, self.path)
                 self.refused()

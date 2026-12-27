@@ -149,20 +149,25 @@ def save(path, content):
     os.replace(f"{path}.part", path)
 
 
-def start(out, settings, photos, labels, resume):
-    """The state saved in the output folder, or None for a new training. Refuses to mix two trainings."""
+def digest(label):
+    return hashlib.sha256(json.dumps(label).encode()).hexdigest()
+
+
+def start(out, settings, photos, labels, resume, script=tc.SCRIPT):
+    """The state saved in the output folder, or None for a new training. Refuses to mix two trainings. script: the
+    command that trains."""
     last = f"{out}/last.pt"
     if not os.path.exists(last):
         return None
     if not resume:
         sys.exit(f"{out} has a training already: go on with it with --resume, or give another --out")
-    state = torch.load(last, map_location="cpu", weights_only=True)
+    state = tc.read_saved(last, script, ("optimizer", "history"))
     if other := [k for k in settings if state["settings"].get(k) != settings[k]]:
         sys.exit(f"{out} was trained without the same {', '.join(other)}: {state['settings']}")
     if state["photos"] != photos:
         sys.exit(f"{out} was trained on other photos")
     if "labels" not in state:
-        sys.exit(f"{out} doesn't say which labelled corners it was trained on: train it again")
+        tc.refuse_saved(last, "doesn't say which labelled corners it was trained on", script)
     if other := [i for i, digest in labels.items() if state["labels"].get(i) != digest]:
         sys.exit(f"{out} was trained on other labelled corners in {len(other)} photos, such as {other[0]}")
     return state
@@ -175,7 +180,7 @@ def train(fit, held_out, settings, out, device, workers, resume=False, pretraine
     settings = {**settings, **tc.NETWORK}
     sides = {"training": fit, "held out": held_out}
     photos = {side: {p["image"]: p["sha256"] for p in side_photos} for side, side_photos in sides.items()}
-    labels = {p["image"]: hashlib.sha256(json.dumps(p["cards"]).encode()).hexdigest() for p in fit + held_out}
+    labels = {p["image"]: digest(p["cards"]) for p in fit + held_out}
     state = start(out, settings, photos, labels, resume)
     seed, size, batch = settings["seed"], settings["size"], settings["batch"]
     torch.manual_seed(seed)

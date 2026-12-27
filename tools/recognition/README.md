@@ -2,7 +2,7 @@
 
 Step 1 of the card scanner plan (#300, #302): how well do off-the-shelf image models identify a card once it is straightened? It measures identification alone, without a corner detector, on the synthetic photos of [tools/synth](../synth/README.md).
 
-The later steps have sections of their own below. Only the [Trained Corner Detector](#trained-corner-detector) is trained.
+The later steps have sections of their own below. Only the two tests of trained models, the [Trained Corner Detector](#trained-corner-detector) and [Trained Recognition](#trained-recognition), train anything.
 
 ## The Assets
 
@@ -205,6 +205,64 @@ systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
 
 Options: `--data`, `--out` (default `tools/recognition/out/photo-to-card`), `--detectors sam2 trained`, `--weights` (default the `best.pt` of the training), `--images`, `--batch` and `--reuse` (take the detections and signals an earlier run saved in `--out` and read only the missing ones; refused if they came from other photos, weights, corners, card data or card images; run without it after changing a detector or a signal; the labels are read again on every run) and `--every` (every n-th pair of photos, one of each half, for a quick try).
 
+## Trained Recognition
+
+The second test of trained models (#339): both image models trained on our cards, against the untrained ones, also on sets they never saw. `trained_recognition.py` trains, measures and reports in one command.
+
+**Method** (`train_recognition.py`):
+
+- **Models:** the two image setups of [Card Name Reading](#card-name-reading), DINOv2 small on the whole card and DINOv2 base on the art area. The model learns the same image summary, on the same crop, that is measured.
+- **What it learns:** to put the crop of a photo closest to its own card image among all the card images that teach: a cross-entropy over cosine similarities, at a temperature of 0.05. The images of the cards in the batch are embedded anew, and the others are remembered from the last time they were ([Cross-Batch Memory](https://arxiv.org/abs/1912.06798)). So every card counts in every step, the look-alikes most, with a batch that fits in 8 GB.
+- **What changes in the model:** the last 4 of its 12 blocks and the last norm. For DINOv2 base, [SALAD](https://arxiv.org/abs/2311.15937) got the best results with the last 2 or 4, better than with all. The highest learning rate (`--lr`) is 5e-5, close to the 6e-5 it used. In a small trial on 160 extra photos it did better than 1e-5 on the ones held out.
+- **Crops:** straightened with the labelled corners, each moved by up to 2% of the card's width, with changed colors. Everything around the card is painted over with a random color.
+- **When to stop:** a tenth of the photos (`--held-out`) decides, by the same loss. Up to 30 epochs, ending after 6 (`--patience`) without a better one. The best epoch is kept.
+- **Wrong card types:** in the art area setup, a photo is measured with the box of each card type. In training it is cropped with the box of its own type only.
+
+**What may teach** (`recognition_photos.py`):
+
+- **Photos:** only the main card of scenes A and B in the extra folders (`--extra`). Neither half of the measured folder teaches. The weights of the combined score are chosen on the tuning half, and a model that had learned from those photos would look better there than it is.
+- **Groups of sets,** always the same (`GROUPS`):
+
+| Group | Sets | cards | photos, check half |
+| --- | --- | --- | --- |
+| group 1 | Classic, Upgrade, Special | 295 | 282 |
+| group 2 | Overlush, Mokoko Village, Nightflower Island, Castle Glass | 320 | 330 |
+| group 3 | Imaginary Ends, Legends of Enderas, Shadow Puppets | 287 | 265 |
+
+- **A group left out teaches nothing:** no card image of it, not even as a wrong answer, and no photo that shows one of its cards in the crop, neither to train nor to decide when to stop. A card behind or beside the main one is painted over; one that lies on top of it rules the photo out.
+- **Cards in more than one set:** Kidney and Swarm are in several sets, with nearly the same drawing, so leaving a group out leaves out all cards with a name it has. Nightflower Island and Mokoko Village print the same drawing of Silence, Honor and an Age, so they share a group. The script stops if two groups have the same drawing under different names.
+- **The exception is the art area:** its box per card type is measured on the card images of every group. It is measured, not learned, so a new set only needs it measured again, without training, and every model gets the same box. Without group 2 the top edge of the traits' box moves from 0.284 to 0.295 of the height, and without group 3 its right edge from 0.889 to 0.825 of the width. The boxes of Ages and Catastrophes move by up to 0.08, and Merchants, Trinkets and Treasures exist only in group 3, and Meanings of Life, Gene Pools and Birth of Life only in group 1.
+- **Checks:** before the first epoch the script checks all of this. Each weights file lists the photos it learned from, the cards in their crops and the card images. The measurement refuses one that saw a card left out or any measured photo.
+
+**Measurement,** on the check half, with labelled corners and the whole gallery of 902 cards, image alone and all signals, by scene and by group:
+
+- **Untrained,** with the present weights of the combined score. One more row has them chosen again as for the trained models, to tell what comes from the training.
+- **Trained with the photo's set:** the model that saw every set.
+- **Trained without it:** each photo is identified by the model that left its group out. Its weights are chosen on the tuning photos of the other groups, as they would be before a new set.
+- **On as many photos:** the model that saw every set also learned from more photos, so a fall may come from that alone. One more comparison takes, for each photo, the model that left out the next group instead of its own. It saw the photo's set, from about as many photos as the model that didn't. Kidney and Swarm are left out of this comparison, since no model without a group saw them. It doesn't decide the answer.
+
+**Yes or no,** by the top-1 with all signals over the whole check half. It is a yes if both hold:
+
+- **It beats the untrained model:** the 95% interval of the difference is above zero.
+- **It stays level on sets it never saw:** the interval of the model that saw the set minus the one that didn't holds zero or less, and ends below 2 points (`LEVEL`). If it is all above zero, it falls. If it ends at 2 points or more, the photos can't tell. Either way the answer is no.
+
+The answer always gives the three differences with their intervals: the gain, the fall, and the model that didn't see the set minus the untrained one, which is what a new set would get without training again.
+
+```sh
+export TORCH_HOME=~/.cache/atlas-recognition/torch HF_HOME=~/.cache/atlas-recognition/hf
+export EASYOCR_MODULE_PATH=~/.cache/atlas-recognition/easyocr
+systemd-run --user --scope -p MemoryMax=8G \
+  ~/.cache/atlas-recognition/venv/bin/python tools/recognition/trained_recognition.py --extra <folder>
+```
+
+First it opens every photo and card image, and stops with the names of the damaged ones. Then it reads the signals that don't depend on the image model, measures the untrained models, trains the 8 models and measures them. Everything goes to `--out` (default `~/.cache/atlas-recognition/training/cards`, never in the repo): `report.md`, `report.json`, the signals and similarities, and a folder per training with `best.pt`, `last.pt` and `log.jsonl`.
+
+- **Memory:** the limits of this command are the ones of the run in the results, which reached 5.8 GB and 1.4 GB of swap. The 6 GB without swap of the other scripts may not be enough.
+- **After an interruption:** the same command. It skips what is finished, and a training cut off goes on from its last whole epoch and ends as it would have. It refuses other settings, photos, labelled corners or cards. If the file of a training is damaged, it names it and says which folder to delete to start that training over.
+- **To train again from the same seed:** the same command, photos and `--seed` (default 339), with another `--out`. On the CPU the network comes out the same. On the GPU the script makes PyTorch stop at any operation it knows doesn't repeat.
+- **Time:** 103 minutes in all on an RTX 4060 Laptop, 82 of them for the 8 trainings.
+- **For a quick try:** `--photos 64 --epochs 2 --every 40`, with another `--out`.
+
 ## Lint and Tests
 
 CI runs the tests, which need only the packages of `requirements-test.txt` and no photos or weights: they draw their own cards. It also checks the scripts with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. From `tools/recognition`:
@@ -218,7 +276,7 @@ ruff check . && ruff format --check .   # ruff format . applies the format
 
 ## Results
 
-These are identification numbers on synthetic photos, with perfect labelled corners except in [Corner Error and Corner Detection](#corner-error-and-corner-detection-1) and [From Photo to Card](#from-photo-to-card-1), not a claim about how well the scanner works: that is measured on real photos only ([ADR 0014](../../docs/adr/0014-synthetic-training-data-from-blender.md)). What they mean for the pipeline is for the recognition ADR of step 2 (#300) to conclude.
+These are identification numbers on synthetic photos, with perfect labelled corners except in [Corner Error and Corner Detection](#corner-error-and-corner-detection-1) and [From Photo to Card](#from-photo-to-card-1), not a claim about how well the scanner works: that is measured on real photos only ([ADR 0014](../../docs/adr/0014-synthetic-training-data-from-blender.md)). What they mean for the pipeline is for the recognition ADR (#300) to conclude.
 
 1,754 queries (1,008 A, 746 B), on the photos rendered for #342. The older numbers, on photos with the defects of #341, are in this file's history.
 
@@ -686,3 +744,104 @@ Limits:
 - **The detector learned from the generator that measures it:** the same hands, tables, playmats and lights. SAM 2's network never saw them, though the thresholds and the main card rule of our `sam2` detector were compared on older photos of the same generator ([Corner Error and Corner Detection](#corner-error-and-corner-detection)). Part of the lead may not hold on real photos, and nothing here measures how much. Synthetic numbers choose between options, they don't promise accuracy ([ADR 0014](../../docs/adr/0014-synthetic-training-data-from-blender.md)).
 - **The points of certainty come from photos the detector learned from.** At the 1% point, the check half stays under 1% wrong with both detectors and both models. At the 5% point the trained detector with the large model opens all but one photo and is slightly over, with 5.0% wrong (44 of 876).
 - **One training, one seed.** The intervals cover the draw of the photos, not how much another training would change.
+
+### Trained Recognition
+
+The check half, 877 photos that no training saw, with labelled corners. The small model is DINOv2 small (step 1's setup) and the large one DINOv2 base (the best setup of #305).
+
+**Yes, for both models: training beats the untrained model, and on sets it never saw the trained model stays level.** Top-1 with all signals:
+
+| | untrained | trained with the photo's set | trained without it |
+| --- | --- | --- | --- |
+| Small model | 94.6% (47 wrong) | 99.4% (5 wrong) | 99.0% (9 wrong) |
+| Large model | 96.4% (32 wrong) | 99.2% (7 wrong) | 98.9% (10 wrong) |
+
+So a new set would get 4.3 points more than today with the small model and 2.5 with the large one, without training again. The limits below say how far this goes.
+
+In the tables, each cell is top-1 / top-5. The differences are in top-1, in points, with their 95% interval. The last column is the comparison [on as many photos](#trained-recognition), without Kidney and Swarm: 855 photos.
+
+**All signals.** Small model:
+
+| | n | untrained | trained with the set | without it | with the set minus untrained | with the set minus without it | without it minus untrained | on as many photos, minus without it |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| overall | 877 | 94.6% / 98.1% | 99.4% / 100.0% | 99.0% / 99.8% | +4.8 [+3.3, +6.4] | +0.5 [-0.2, +1.1] | +4.3 [+3.0, +5.8] | +0.2 [-0.2, +0.7] |
+| scene A | 504 | 94.8% / 97.6% | 99.2% / 100.0% | 99.0% / 99.8% | +4.4 [+2.4, +6.3] | +0.2 [-0.6, +1.0] | +4.2 [+2.4, +6.2] | +0.2 [0.0, +0.6] |
+| scene B | 373 | 94.4% / 98.7% | 99.7% / 100.0% | 98.9% / 99.7% | +5.4 [+3.2, +7.8] | +0.8 [-0.3, +1.9] | +4.6 [+2.4, +6.7] | +0.3 [-0.6, +1.1] |
+| group 1 | 282 | 92.6% / 96.8% | 99.3% / 100.0% | 98.6% / 99.6% | +6.7 [+3.5, +9.9] | +0.7 [-0.7, +2.1] | +6.0 [+3.2, +9.2] | +0.4 [0.0, +1.1] |
+| group 2 | 330 | 95.5% / 99.4% | 99.4% / 100.0% | 99.1% / 100.0% | +3.9 [+1.8, +6.4] | +0.3 [-0.9, +1.5] | +3.6 [+1.8, +5.8] | 0.0 [-0.9, +0.9] |
+| group 3 | 265 | 95.8% / 97.7% | 99.6% / 100.0% | 99.2% / 99.6% | +3.8 [+1.5, +6.0] | +0.4 [0.0, +1.1] | +3.4 [+1.5, +5.7] | +0.4 [0.0, +1.1] |
+
+Large model:
+
+| | n | untrained | trained with the set | without it | with the set minus untrained | with the set minus without it | without it minus untrained | on as many photos, minus without it |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| overall | 877 | 96.4% / 99.1% | 99.2% / 99.9% | 98.9% / 99.9% | +2.9 [+1.7, +4.0] | +0.3 [-0.1, +0.8] | +2.5 [+1.4, +3.6] | -0.1 [-0.6, +0.2] |
+| scene A | 504 | 96.6% / 98.8% | 99.4% / 99.8% | 99.0% / 99.8% | +2.8 [+1.4, +4.4] | +0.4 [-0.4, +1.2] | +2.4 [+1.0, +4.0] | -0.2 [-1.0, +0.4] |
+| scene B | 373 | 96.0% / 99.5% | 98.9% / 100.0% | 98.7% / 100.0% | +2.9 [+1.1, +4.8] | +0.3 [0.0, +0.8] | +2.7 [+1.1, +4.6] | 0.0 [0.0, 0.0] |
+| group 1 | 282 | 95.0% / 98.6% | 99.3% / 100.0% | 98.2% / 100.0% | +4.3 [+2.1, +6.7] | +1.1 [0.0, +2.5] | +3.2 [+1.1, +5.7] | +0.4 [0.0, +1.1] |
+| group 2 | 330 | 97.3% / 99.7% | 98.8% / 100.0% | 98.8% / 100.0% | +1.5 [-0.3, +3.3] | 0.0 [-0.9, +0.9] | +1.5 [-0.3, +3.3] | -0.6 [-1.5, 0.0] |
+| group 3 | 265 | 96.6% / 98.9% | 99.6% / 99.6% | 99.6% / 99.6% | +3.0 [+1.1, +5.3] | 0.0 [0.0, 0.0] | +3.0 [+1.1, +5.3] | 0.0 [0.0, 0.0] |
+
+**Image alone.** Small model:
+
+| | n | untrained | trained with the set | without it | with the set minus untrained | with the set minus without it | without it minus untrained | on as many photos, minus without it |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| overall | 877 | 65.3% / 80.3% | 99.3% / 99.8% | 98.6% / 99.7% | +34.0 [+30.9, +37.2] | +0.7 [-0.1, +1.5] | +33.3 [+30.2, +36.5] | +0.4 [-0.2, +0.9] |
+| scene A | 504 | 60.3% / 76.2% | 99.2% / 99.8% | 98.8% / 99.6% | +38.9 [+34.5, +43.3] | +0.4 [-0.4, +1.2] | +38.5 [+34.3, +42.9] | 0.0 [0.0, 0.0] |
+| scene B | 373 | 72.1% / 85.8% | 99.5% / 99.7% | 98.4% / 99.7% | +27.3 [+22.8, +31.9] | +1.1 [-0.3, +2.7] | +26.3 [+21.7, +30.8] | +0.8 [-0.6, +2.2] |
+| group 1 | 282 | 56.7% / 73.4% | 98.9% / 99.6% | 97.9% / 99.3% | +42.2 [+36.2, +47.9] | +1.1 [-0.7, +2.8] | +41.1 [+35.1, +47.2] | +0.4 [-0.7, +1.5] |
+| group 2 | 330 | 67.9% / 81.8% | 99.4% / 100.0% | 99.1% / 100.0% | +31.5 [+26.4, +36.7] | +0.3 [-0.6, +1.2] | +31.2 [+26.1, +36.4] | 0.0 [-0.9, +0.9] |
+| group 3 | 265 | 71.3% / 85.7% | 99.6% / 99.6% | 98.9% / 99.6% | +28.3 [+23.0, +33.6] | +0.8 [0.0, +1.9] | +27.5 [+22.3, +32.8] | +0.8 [0.0, +1.9] |
+
+Large model:
+
+| | n | untrained | trained with the set | without it | with the set minus untrained | with the set minus without it | without it minus untrained | on as many photos, minus without it |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| overall | 877 | 84.8% / 92.9% | 98.9% / 99.8% | 98.1% / 99.8% | +14.0 [+11.6, +16.4] | +0.8 [0.0, +1.6] | +13.2 [+10.9, +15.6] | +0.6 [0.0, +1.2] |
+| scene A | 504 | 82.5% / 92.1% | 98.8% / 99.8% | 98.6% / 99.8% | +16.3 [+13.1, +19.6] | +0.2 [-0.8, +1.2] | +16.1 [+12.9, +19.4] | +0.2 [-0.4, +0.8] |
+| scene B | 373 | 87.9% / 94.1% | 98.9% / 99.7% | 97.3% / 99.7% | +11.0 [+7.8, +14.2] | +1.6 [+0.5, +2.9] | +9.4 [+6.4, +12.6] | +1.1 [+0.3, +2.2] |
+| group 1 | 282 | 80.5% / 90.4% | 98.6% / 99.6% | 96.8% / 100.0% | +18.1 [+13.5, +22.7] | +1.8 [0.0, +3.5] | +16.3 [+12.1, +20.9] | +1.5 [+0.4, +3.0] |
+| group 2 | 330 | 88.5% / 96.1% | 98.5% / 100.0% | 98.2% / 100.0% | +10.0 [+6.7, +13.6] | +0.3 [-0.9, +1.5] | +9.7 [+6.4, +13.3] | 0.0 [-0.9, +0.9] |
+| group 3 | 265 | 84.9% / 91.7% | 99.6% / 99.6% | 99.2% / 99.2% | +14.7 [+10.6, +19.2] | +0.4 [0.0, +1.1] | +14.3 [+10.2, +18.5] | +0.4 [0.0, +1.1] |
+
+**The weights of the combined score.** Chosen again for the untrained models, they change no accuracy above. The trained ones keep the present weights, except the small model that saw every set: it gives the name no weight.
+
+**The trainings:** 1,725 photos taught and 192 decided when to stop, all of them from the 1,917 extra ones. The trainings without a group had 1,010 to 1,123 photos. Everything ran on 2026-12-27 on an RTX 4060 Laptop in 103 minutes, without an interruption. With a short trial before it, it peaked at 5.8 GB of memory, page cache included, and 1.4 GB of swap. The best epoch, of those that ran:
+
+| | every set | without group 1 | without group 2 | without group 3 |
+| --- | --- | --- | --- | --- |
+| Small model | 23 of 29 | 19 of 25 | 26 of 30 | 29 of 30 |
+| Large model | 30 of 30 | 13 of 19 | 28 of 30 | 19 of 25 |
+
+Limits:
+
+- **The photos and the card images come from the same files.** The card in a synthetic photo is the very image it is compared with, and the photos that teach come from the same scenes and simulated camera as the ones that measure. The model may have learned to undo our camera. The sets left out don't show that, because their photos come from the same camera. A printed card differs from its file in ways nothing here measures ([ADR 0014](../../docs/adr/0014-synthetic-training-data-from-blender.md)).
+- **What counts as level is still for the maintainer to settle.** The yes uses a margin of 2 points. The interval of the fall ends at 1.1 points with the small model and 0.8 with the large one, so any margin from 1.2 points up gives the same yes for both. With 1 point, only the large one would get it.
+- **By group, the photos tell less.** In group 1, with all signals, the interval of the fall ends at 2.1 points with the small model and 2.5 with the large one. In group 2 the gain of the large model may be chance.
+- **With the image alone, the large model does fall in scene B:** 1.6 points [0.5, 2.9], and still 1.1 [0.3, 2.2] on as many photos. On as many photos it also falls in group 1, by 1.5 points [0.4, 3.0]. These are 4 to 6 photos each, among many splits. No other split has an interval of the fall all above zero, and none has with all signals.
+- **Near the ceiling, small differences mean little.** The trained models get 5 to 10 of the 877 photos wrong. Two trainings had their best epoch at 29 or 30 of 30, so more epochs might still help.
+- **One seed per training.** The intervals cover the draw of the photos, not how much another training would change.
+
+#### Checks Outside the Script
+
+Three one-off comparisons for the ADR, from the similarities and signals the run saved, on the same photos and with the same kind of interval. The script doesn't include them.
+
+**Small or large?** No clear difference between the trained models. Top-1, in points, small minus large:
+
+| | trained with the set | trained without it |
+| --- | --- | --- |
+| all signals | +0.2 [-0.3, +0.8] | +0.1 [-0.6, +0.8] |
+| image alone | +0.5 [0.0, +1.0] | +0.6 [-0.3, +1.5] |
+
+**Are the name, the points and the color still worth reading?** They add little to a trained model. "Without the name" is image, points and color, with the weights of the last two chosen again on the tuning half, by the script's rule: they stay at 0.2 and 0.1. Top-1:
+
+| | image alone | without the name | all signals | all signals minus image alone, points | all signals minus without the name, points |
+| --- | --- | --- | --- | --- | --- |
+| Small, with the set | 99.3% | 99.4% | 99.4% | +0.1 [0.0, +0.3] | 0.0 [0.0, 0.0] |
+| Small, without it | 98.6% | 98.9% | 99.0% | +0.3 [-0.1, +0.8] | +0.1 [-0.2, +0.5] |
+| Large, with the set | 98.9% | 99.0% | 99.2% | +0.3 [-0.1, +0.8] | +0.2 [-0.2, +0.7] |
+| Large, without it | 98.1% | 98.6% | 98.9% | +0.8 [+0.2, +1.4] | +0.2 [-0.2, +0.7] |
+
+The small model that saw every set already gave the name no weight, so for it the last column can only be zero. Only the large model without the set gains more than chance explains from the other signals together. The name, the one signal that needs a text reader, adds at most 0.2 points, which may be chance in every row.
+
+**What does the small model without the set still get wrong,** with all signals? 9 photos, and 6 of them are cards that exist in nearly the same drawing: a Swarm of Classic taken for another one (3), the Age Spring Nightflower Island of the Nightflower Island set taken for the Age Nightflower Island of Mokoko Village (2), which print different names, and Honor of Mokoko Village taken for Honor of the Nightflower Island set (1). The other 3 are Ethereal taken for Collective, Migratory for Mitosis, and Tiny Shells for Fall Nightflower Island. 5 are in scene A and 4 in scene B, none with flash.

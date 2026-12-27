@@ -1,5 +1,5 @@
 # Lints the recognition test in tools/recognition and tests how it loads photos and saved results, how it splits the photos
-# to train on, and a tiny training on drawn cards. The measurements and the real training need the synthetic photos and
+# and sets to train on, and tiny trainings on drawn cards. The measurements and the real training need the synthetic photos and
 # model weights, so CI doesn't run them.
 name: Recognition
 

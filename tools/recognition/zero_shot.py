@@ -145,20 +145,28 @@ def gallery_images(cards, box=None):
         yield to_tensor(card_art(c), box)
 
 
+def load_dinov2(name, device):
+    from transformers import AutoModel
+
+    repo, revision = DINOV2[name]
+    return AutoModel.from_pretrained(repo, revision=revision).to(device).eval()
+
+
+def both_summaries(m):
+    """A function from images to both summaries of a DINOv2, from one pass, each normalized: the class token, then the
+    patch mean (see summaries)."""
+    norm = torch.nn.functional.normalize
+
+    def run(x):
+        out = m(pixel_values=x)
+        return torch.cat([norm(out.pooler_output, dim=1), norm(out.last_hidden_state[:, 1:].mean(1), dim=1)], 1)
+
+    return run
+
+
 def load_model(name, device):
     if name in DINOV2:
-        from transformers import AutoModel
-
-        repo, revision = DINOV2[name]
-        m = AutoModel.from_pretrained(repo, revision=revision).to(device).eval()
-        norm = torch.nn.functional.normalize
-
-        def run(x):
-            # Both summaries from one pass, each normalized: the class token, then the patch mean (see summaries).
-            out = m(pixel_values=x)
-            return torch.cat([norm(out.pooler_output, dim=1), norm(out.last_hidden_state[:, 1:].mean(1), dim=1)], 1)
-
-        return run
+        return both_summaries(load_dinov2(name, device))
     if name == "mobilenet-v3-large":
         m = torchvision.models.mobilenet_v3_large(weights="IMAGENET1K_V2")
         # Penultimate features: the 1280-wide layer before the ImageNet classifier.
