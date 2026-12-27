@@ -5,6 +5,7 @@ per corner. It looks twice: at the whole photo, then at a close-up of the card i
 it and photo_to_card.py measures it.
 """
 
+import pickle
 import sys
 from functools import partial
 
@@ -211,16 +212,23 @@ def detector(net, size, device):
     return detect
 
 
-def check_network(path, saved):
-    """Stops the script if a weights file is of a network that computes something else."""
+def read_weights(path):
+    """The content of a weights file of train_corners.py. Stops the script if the file is damaged, was made by
+    something else or is of a network that computes something else."""
+    try:
+        saved = torch.load(path, map_location="cpu", weights_only=True)
+    except (EOFError, RuntimeError, pickle.UnpicklingError):
+        sys.exit(f"{path} is damaged or isn't a weights file: train it again")
+    if not isinstance(saved, dict) or not {"net", "settings", "photos"} <= saved.keys():
+        sys.exit(f"{path} isn't a weights file of train_corners.py: train it again")
     if other := [k for k in NETWORK if saved["settings"].get(k) != NETWORK[k]]:
         sys.exit(f"{path} doesn't have the {' and '.join(other)} of this network: train it again")
+    return saved
 
 
 def load(path, device):
     """The detector of a weights file of train_corners.py, and the file's content."""
-    saved = torch.load(path, map_location=device, weights_only=True)
-    check_network(path, saved)
+    saved = read_weights(path)
     net = CornerNet().to(device).eval()
     net.load_state_dict(saved["net"])
     return detector(net, saved["settings"]["size"], device), saved

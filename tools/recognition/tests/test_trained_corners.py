@@ -1,4 +1,5 @@
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -93,6 +94,35 @@ class Find(unittest.TestCase):
     def test_a_bad_second_look_leaves_the_first(self):
         found = tc.find(self.network([CARD, CARD[[0, 2, 1, 3]]]), self.photo, 256)
         np.testing.assert_allclose(found, CARD, atol=3)
+
+
+class WeightsFile(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name, "best.pt")
+
+    def refused(self):
+        with self.assertRaises(SystemExit) as stopped:
+            tc.load(self.path, "cpu")
+        self.assertIn(str(self.path), str(stopped.exception))
+        self.assertIn("train it again", str(stopped.exception))
+
+    def test_a_damaged_one_is_refused(self):
+        torch.save({"net": tc.CornerNet().state_dict(), "settings": tc.NETWORK, "photos": {}}, self.path)
+        whole = self.path.read_bytes()
+        for kept in (len(whole) // 2, 100, 0):
+            with self.subTest(kept):
+                self.path.write_bytes(whole[:kept])
+                self.refused()
+        self.path.write_text("no weights at all")
+        self.refused()
+
+    def test_one_that_the_training_did_not_make_is_refused(self):
+        for name, content in (("only values", tc.mobilenet().state_dict()), ("no network", {}), ("a list", [1])):
+            with self.subTest(name):
+                torch.save(content, self.path)
+                self.refused()
 
 
 class Network(unittest.TestCase):

@@ -270,8 +270,8 @@ def detect(name, a, queries, hashes, device):
 
 
 def refuse_seen(weights, data, queries):
-    """Stops the script if the trained detector saw a photo it would be measured on."""
-    saved = torch.load(weights, map_location="cpu", weights_only=True)
+    """Stops the script if the weights can't be used, or if they saw a photo they would be measured on."""
+    saved = tc.read_weights(weights)
     check = tp.identified(data, tp.check_half(queries))
     for side, photos in saved["photos"].items():
         seen = [{"image": i, "sha256": h} for i, h in photos.items()]
@@ -316,8 +316,7 @@ def main():
     if "trained" in a.detectors:
         if not a.weights.exists():
             ap.error(f"{a.weights} is missing: train_corners.py makes it, or leave trained out of --detectors")
-        # Before any detector runs. With --reuse, nothing else would look at the network of the weights.
-        tc.check_network(a.weights, torch.load(a.weights, map_location="cpu", weights_only=True))
+        # Before any detector runs. With --reuse, nothing else would look at the weights.
         refuse_seen(a.weights, a.data, queries)
     queries = some_pairs(queries, a.every)
     print(f"{len(cards)} card images, {len(queries)} queries, skipped {dict(skipped)}, on {device}")

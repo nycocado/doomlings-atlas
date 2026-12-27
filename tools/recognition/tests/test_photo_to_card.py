@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import photo_set as ps  # noqa: E402
 import photo_to_card as p2c  # noqa: E402
+import trained_corners as tc  # noqa: E402
 import training_photos as tp  # noqa: E402
 import zero_shot as zs  # noqa: E402
 
@@ -173,7 +174,8 @@ class SeenPhotos(Photos):
 
     def refuse(self, training, held_out):
         weights = self.root / "best.pt"
-        torch.save({"photos": {"training": training, "held out": held_out}}, weights)
+        photos = {"training": training, "held out": held_out}
+        torch.save({"net": {}, "settings": tc.NETWORK, "photos": photos}, weights)
         p2c.refuse_seen(weights, self.root, self.queries)
 
     def test_the_tuning_half_may_have_been_seen(self):
@@ -196,7 +198,7 @@ class SeenPhotos(Photos):
 class OtherNetwork(Photos):
     def test_its_weights_are_refused_before_any_detector_runs(self):
         weights = self.root / "best.pt"
-        torch.save({"photos": {}, "settings": {"size": 64}}, weights)
+        torch.save({"net": {}, "photos": {}, "settings": {"size": 64}}, weights)
         args = ["photo_to_card.py", "--data", str(self.root), "--out", str(self.root), "--weights", str(weights)]
         for more in ([], ["--reuse"]):
             with (
