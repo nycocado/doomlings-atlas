@@ -18,6 +18,7 @@ import folders
 import name_reading as nr
 import photo_set as ps
 import points_color as pc
+import system
 import zero_shot as zs
 
 # All were chosen on the tuning half (see README.md). ORDER is from the most to the least trusted signal.
@@ -305,7 +306,7 @@ def main():
     images = {s: nr.image_similarities(s, a.data, queries, cards, device, a.batch) for s in a.images}
     result = {
         "settings": {
-            **vars(a),
+            **system.as_saved(vars(a)),
             "queries": len(queries),
             "order": ORDER,
             "weights": WEIGHTS,
@@ -318,11 +319,10 @@ def main():
     }
     md = markdown(result)
     print(md)
-    with open(f"{a.out}/report.json", "w") as f:
-        json.dump(result, f, indent=1)
-    with open(f"{a.out}/report.md", "w") as f:
-        f.write(md)
+    system.write_text(f"{a.out}/report.json", json.dumps(result, indent=1))
+    system.write_text(f"{a.out}/report.md", md)
 
 
 if __name__ == "__main__":
+    system.say_in_utf8()
     main()

@@ -119,7 +119,7 @@ class WeightsFile(unittest.TestCase):
         # Each of these ends the reader with another error.
         for text in ("no weights at all", "text", "a", "c", "e", "(", "}", "\x80"):
             with self.subTest(text):
-                self.path.write_text(text)
+                self.path.write_text(text, encoding="utf-8")
                 self.refused()
 
     def test_one_that_cannot_be_read_now_is_not_called_damaged(self):

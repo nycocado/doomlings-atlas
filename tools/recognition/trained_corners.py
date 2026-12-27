@@ -229,7 +229,8 @@ def detector(net, size, device):
 
 def refuse_saved(path, why, script):
     """Stops the script and says how to train again: while the folder is there, a training goes on from it or refuses."""
-    folder = Path(path).parent
+    path = Path(path)
+    folder = path.parent
     sys.exit(
         f"{path} {why}. If {folder} is the folder of a training, delete or move it and run {script} again: "
         "that training starts over"

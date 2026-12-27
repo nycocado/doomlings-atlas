@@ -12,7 +12,6 @@ import os
 import sys
 import time
 
-import cv2
 import numpy as np
 import torch
 from torch.utils.data import DataLoader, Dataset
@@ -21,6 +20,7 @@ from torchvision.transforms import v2
 import corner_detection as cd
 import folders
 import photo_set as ps
+import system
 import trained_corners as tc
 import training_photos as tp
 import zero_shot as zs
@@ -37,8 +37,6 @@ CLOSE_SIDE, CLOSE_OFF = (0.9, 1.2), 0.06
 HELD_OUT_SIDE = 1024
 # The worst corner of a held out card counts at most this, as a share of its width, and so does a card not found.
 WORST = 0.1
-# How long to wait for a worker to load photos, in seconds.
-WAIT = 300
 COLORS = v2.ColorJitter(brightness=0.3, contrast=0.3, saturation=0.3, hue=0.05)
 
 
@@ -191,10 +189,7 @@ def train(fit, held_out, settings, out, device, workers, resume=False, pretraine
         net.load_state_dict(state["net"])
         optimizer.load_state_dict(state["optimizer"])
         history = state["history"]
-    # One thread per worker. Set here, since a worker that sets it hangs forever if OpenCV used threads before the fork.
-    # The time limit ends a run whose workers hang for another reason.
-    cv2.setNumThreads(0)
-    options = {"num_workers": workers, "timeout": WAIT if workers else 0}
+    options = system.loading(workers)
     # In the middle of the training, a photo that can't be read would end it with the error of a worker.
     if bad := [d for d in DataLoader(Damage(fit + held_out), batch_size=None, collate_fn=as_is, **options) if d]:
         sys.exit("\n".join(bad))
@@ -238,8 +233,7 @@ def train(fit, held_out, settings, out, device, workers, resume=False, pretraine
         if best() == epoch:
             save(f"{out}/best.pt", weights)
         save(f"{out}/last.pt", {**weights, "optimizer": optimizer.state_dict(), "history": history})
-        with open(f"{out}/log.jsonl", "w") as f:
-            f.writelines(json.dumps(h) + "\n" for h in history)
+        system.write_text(f"{out}/log.jsonl", "".join(json.dumps(h) + "\n" for h in history))
     print(f"best epoch: {best()} of {len(history)}, in {out}/best.pt")
     return history
 
@@ -287,4 +281,5 @@ def main():
 
 
 if __name__ == "__main__":
+    system.say_in_utf8()
     main()

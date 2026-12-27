@@ -20,6 +20,7 @@ import torch
 import folders
 import name_reading as nr
 import photo_set as ps
+import system
 import zero_shot as zs
 
 SEED = 317
@@ -400,7 +401,7 @@ def overlays(data, queries, found, path, n=12):
                 tiles[t] = cv2.resize(cv2.getRectSubPix(photo, (800, 800), (float(x), float(y))), (400, 400))
             halves.append(np.vstack([np.hstack(tiles[j : j + 4]) for j in range(0, n, 4)]))
         rows.append(np.hstack(halves))
-    cv2.imwrite(path, cv2.cvtColor(np.vstack(rows), cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 85])
+    system.write_jpeg(path, cv2.cvtColor(np.vstack(rows), cv2.COLOR_RGB2BGR), 85)
 
 
 def markdown(result):
@@ -515,11 +516,10 @@ def main():
     md = markdown(result)
     print(md)
     name = "-".join([a.part, *detections])
-    with open(f"{a.out}/{name}.json", "w") as f:
-        json.dump(result, f, indent=1)
-    with open(f"{a.out}/{name}.md", "w") as f:
-        f.write(md)
+    system.write_text(f"{a.out}/{name}.json", json.dumps(result, indent=1))
+    system.write_text(f"{a.out}/{name}.md", md)
 
 
 if __name__ == "__main__":
+    system.say_in_utf8()
     main()

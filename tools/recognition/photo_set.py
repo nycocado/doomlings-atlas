@@ -8,17 +8,21 @@ import os
 import sys
 import tempfile
 import threading
+import warnings
 
 import cv2
 import numpy as np
 
+import system
+
 # The stderr that decode borrows belongs to the whole process, so one photo is decoded at a time.
 DECODING = threading.Lock()
+WINDOWS = os.name == "nt"
 
 
 def read_json(path):
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             return json.load(f)
     except FileNotFoundError:
         sys.exit(f"{path} is missing")
@@ -60,6 +64,20 @@ def photo_bytes(data, query):
         sys.exit(f"{path} is missing, but its label is there")
 
 
+def warn_as_libjpeg(content):
+    """Decodes a JPEG again with torchvision, only for the warnings of its libjpeg: OpenCV's says nothing on Windows."""
+    import torch
+    from torchvision.io import decode_jpeg
+
+    try:
+        with warnings.catch_warnings():
+            # That torchvision will leave this to another library.
+            warnings.simplefilter("ignore", DeprecationWarning)
+            decode_jpeg(torch.frombuffer(bytearray(content), dtype=torch.uint8))
+    except RuntimeError as e:
+        os.write(2, f"JPEG: {e}".encode())
+
+
 def decode(content):
     """A JPEG as BGR, or None if it can't be decoded, and what the decoder said about it. OpenCV and Pillow open a
     damaged JPEG as if it were whole: only libjpeg's warnings tell, and it writes them to the process's own stderr,
@@ -69,6 +87,8 @@ def decode(content):
         os.dup2(said.fileno(), 2)
         try:
             photo = cv2.imdecode(np.frombuffer(content, np.uint8), cv2.IMREAD_COLOR) if content else None
+            if WINDOWS and photo is not None:
+                warn_as_libjpeg(content)
         finally:
             os.dup2(stderr, 2)
             os.close(stderr)
@@ -97,8 +117,7 @@ def save_results(path, hashes, results, **extra):
     are replaced during the run, load_results then refuses its results."""
     photos = {i: {"sha256": h, "result": r} for (i, h), r in zip(hashes.items(), results, strict=True)}
     # A run stopped while saving leaves the previous file whole.
-    with open(f"{path}.part", "w") as f:
-        json.dump({**extra, "photos": photos}, f, indent=1)
+    system.write_text(f"{path}.part", json.dumps({**extra, "photos": photos}, indent=1))
     os.replace(f"{path}.part", path)
 
 

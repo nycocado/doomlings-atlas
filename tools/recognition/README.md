@@ -6,7 +6,7 @@ The later steps have sections of their own below. Only the two tests of trained 
 
 ## The Assets
 
-The straightened crops and the failure contact sheets show card art, © Doomlings LLC and used with permission by Doomlings Atlas only ([Doomlings Assets](../../CONTRIBUTING.md#doomlings-assets)). What the scripts write shows card art or was trained on it, so it never goes into git or anywhere public. The one exception is `models.json`, a text file ([Models for the Phone](#models-for-the-phone)). The card art is read in place from `assets/doomlings/`, never copied, and the ready-made model weights are downloaded into `~/.cache`, never committed.
+The straightened crops and the failure contact sheets show card art, © Doomlings LLC and used with permission by Doomlings Atlas only ([Doomlings Assets](../../CONTRIBUTING.md#doomlings-assets)). What the scripts write shows card art or was trained on it, so it never goes into git or anywhere public. The one exception is `models.json`, a text file ([Models for the Phone](#models-for-the-phone)). The card art is read in place from `assets/doomlings/`, never copied, and the ready-made model weights are downloaded outside the repo ([How to Run](#how-to-run)), never committed.
 
 ## What It Measures
 
@@ -36,26 +36,60 @@ Everything the scripts write goes to `tools/recognition/out`, which Git ignores.
 | `litert/phone-build`, `litert/phone`, `litert/here` | `phone_check.py`: what it downloads and builds, and the measurements with `--phone` and with `--here` |
 
 - **Options win:** `--out` says where one run writes, and `--weights`, `--corners`, `--cards`, `--models` and `--measured` where it reads.
-- **In a worktree** `out` is a new, empty folder that goes away with the worktree. A training stops there before it begins, unless `ATLAS_RECOGNITION` or `--out` says where the weights go. The other scripts can write there, and one that doesn't find the weights or the converted models says where it looked. A worktree has no venv and no photos either: run the scripts with the Python of the main checkout's venv, `<main checkout>/tools/recognition/.venv/bin/python` (`.venv-litert` for the [phone models](#models-for-the-phone)), and give `--data <main checkout>/tools/synth/out` to every one that reads the photos, which is all but `convert_models.py`.
-- **Trainings from before #425** are in `~/.cache/atlas-recognition`. With `ATLAS_RECOGNITION` set to that folder, the scripts find them.
-- **Weights downloaded ready-made** aren't in this folder: the variables in the commands below keep them in `~/.cache`, since they can be downloaded again.
+- **In a worktree** `out` is a new, empty folder that goes away with the worktree. A training stops there before it begins, unless `ATLAS_RECOGNITION` or `--out` says where the weights go. The other scripts can write there, and one that doesn't find the weights or the converted models says where it looked. A worktree has no venv and no photos either: run the scripts with the Python of the main checkout's venv, `<main checkout>/tools/recognition/.venv/bin/python` (`.venv\Scripts\python` on Windows, and `.venv-litert` for the [phone models](#models-for-the-phone)), and give `--data <main checkout>/tools/synth/out` to every one that reads the photos, which is all but `convert_models.py`.
+- **Trainings from before #425** are in `~/.cache/atlas-recognition`. With `ATLAS_RECOGNITION` set to that folder, the scripts find them. The weights downloaded then are there too: `HF_HOME` set to its `hf`, `TORCH_HOME` to its `torch` and `EASYOCR_MODULE_PATH` to its `easyocr` avoid downloading them again.
+- **Weights downloaded ready-made** aren't in this folder, since they can be downloaded again: each library keeps its own ([How to Run](#how-to-run)).
 
 ## How to Run
 
-The venv goes in `tools/recognition/.venv`; the model run is capped at 6 GB.
+On Linux, Windows and macOS, with Python 3.11 to 3.14, except 3.14.1, which the pinned torchvision refuses. The pinned packages have no build for 3.15.
+
+**First, the photos.** The trainings and the measurements read the synthetic photos in `tools/synth/out`, which aren't in Git. Render some of scenes A and B as [tools/synth](../synth/README.md#how-to-run) says, or point `--data` at a folder that has them.
+
+**Then the venv,** in `tools/recognition/.venv`. From the root of the repo, with a Python called by its version, since the system's own may be another (`py -3.13` instead of `python3.13` on Windows):
 
 ```sh
-uv venv -p 3.11 tools/recognition/.venv
-VIRTUAL_ENV=tools/recognition/.venv uv pip install -r tools/recognition/requirements.txt \
-  --extra-index-url https://download.pytorch.org/whl/cu130   # or /whl/cpu
-export TORCH_HOME=~/.cache/atlas-recognition/torch HF_HOME=~/.cache/atlas-recognition/hf
-systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
-  tools/recognition/.venv/bin/python tools/recognition/zero_shot.py
+python3.13 -m venv tools/recognition/.venv
 ```
+
+Activate it in each new terminal:
+
+- **Linux and macOS:** `. tools/recognition/.venv/bin/activate`
+- **Windows, in PowerShell:** `Set-ExecutionPolicy -Scope Process -Force RemoteSigned`, then `tools\recognition\.venv\Scripts\Activate.ps1`. PowerShell refuses scripts by default, and the first command allows them only until that window closes.
+- **Windows, in the Command Prompt:** `tools\recognition\.venv\Scripts\activate.bat`
+
+Unless a section says otherwise, the commands of this file are for the root of the repo with the venv active, and are the same on the three systems:
+
+```sh
+pip install -r tools/recognition/requirements.txt --extra-index-url https://download.pytorch.org/whl/cu130
+python tools/recognition/zero_shot.py
+```
+
+- **The index** is for an NVIDIA GPU. To use the processor alone, `/whl/cpu` in its place is a smaller download, and a Mac needs no index: leave the option out.
+- **With [uv](https://docs.astral.sh/uv/),** which brings a Python when there is none: `uv venv -p 3.13 tools/recognition/.venv`, and with the venv active `uv pip install` in place of `pip install`. On a Mac, leave the index out: with it, uv finds no PyTorch.
+- **Downloaded weights** go where each library keeps them, in the home folder: `.cache/huggingface`, `.cache/torch` and `.EasyOCR`. `HF_HOME`, `TORCH_HOME` and `EASYOCR_MODULE_PATH` name other folders.
+- **On Linux, a memory limit** is optional. The recorded runs had one of 6 GB, or what their section says: `systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 python tools/recognition/zero_shot.py`.
 
 Options: `--data` (default `tools/synth/out`), `--out`, `--models`, `--min-visible`, `--batch`, and `--sheet` for a contact sheet of failures (straightened photo, prediction, true card). It writes the report, and the sheets.
 
 What every script shares about the photos is in `photo_set.py`. Saved readings and detections keep the SHA-256 of each photo they came from. The times in the reports leave out loading the model or reader, which they counted before #342: don't compare them with older ones. The image summaries of one model come from the same pass, so its time counts in each of them.
+
+### What Runs Where
+
+PyTorch uses an NVIDIA GPU or the processor, never the GPU of a Mac, of AMD or of Intel.
+
+| System | Runs | Tested |
+| --- | --- | --- |
+| Linux, x86_64 | Everything | Every script, on the maintainer's computer with an NVIDIA GPU; the tests, in CI |
+| Windows, x86_64 | All but `convert_models.py` and `phone_check.py` | In CI, on the processor |
+| macOS 15 or newer, Apple processor | All but `phone_check.py` | In CI, on the processor, with macOS 26. The 15 is what the builds of OpenCV and tesserocr ask for |
+
+- **What CI runs:** the tests, and in them short trainings of both models on images they draw, also with two processes that load photos, and once with the command of the corner detector.
+- **Not tested on Windows and macOS:** installing `requirements.txt` and `requirements-phone.txt` (CI installs only `requirements-test.txt`), the measurements, a whole training, the ready-made weights, EasyOCR and Tesseract, LiteRT, the conversion on a Mac and an NVIDIA GPU on Windows.
+- **A Mac with an Intel processor** runs nothing here: the pinned PyTorch has no build for it.
+- **Windows on an ARM processor** can't install it: the pinned torchvision has no build for it.
+- **Linux on an ARM processor** wasn't tried. The packages have builds for it, but not the ones of the conversion.
+- **Windows and macOS** start each process that loads photos anew in every epoch, which takes some seconds and more memory. `--workers` says how many there are.
 
 ## Variations
 
@@ -83,12 +117,10 @@ Another signal of step 2 (#307), in its own script: `name_reading.py` reads the 
 
 Gene Pools have no name: they are never a name match, and a Gene Pool query would be skipped (the data set has none).
 
-`EASYOCR_MODULE_PATH` says where EasyOCR downloads its weights, `~/.EasyOCR` by default. Tesseract is optional: it needs the system's English data, `eng.traineddata`, in `TESSDATA_PREFIX` or `/usr/share/tesseract/tessdata`.
+`EASYOCR_MODULE_PATH` says where EasyOCR downloads its weights, `~/.EasyOCR` by default. Tesseract is optional: it needs its English data, `eng.traineddata`. `TESSDATA_PREFIX` says in which folder it is, and without it the script looks in `/usr/share/tesseract/tessdata`, where some Linux systems keep it.
 
 ```sh
-export EASYOCR_MODULE_PATH=~/.cache/atlas-recognition/easyocr
-systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
-  tools/recognition/.venv/bin/python tools/recognition/name_reading.py --images step1 best
+python tools/recognition/name_reading.py --images step1 best
 ```
 
 Options: `--data`, `--out`, `--readers easyocr tesseract`, `--images` (`step1`: DINOv2 small, class token, whole card; `best`: DINOv2 base, `cls+mean`, `--art`), `--scale` (size of the straightened card), `--threshold`, `--margin`, `--min-visible` and `--batch`. It writes the report and every reading (`readings-<reader>.json`).
@@ -117,8 +149,7 @@ Two more signals of step 2 (#306), in `points_color.py`: the value in the points
 An unreadable signal leaves all 902 cards. So do two signals that contradict each other (no card has both).
 
 ```sh
-systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
-  tools/recognition/.venv/bin/python tools/recognition/points_color.py --images step1 best
+python tools/recognition/points_color.py --images step1 best
 ```
 
 Options: `--data`, `--out`, `--images`, `--points-threshold`, `--points-margin`, `--frame-threshold`, `--min-patches`, `--share`, `--gray` (saturation below which a pixel is gray), `--exact`, `--min-visible` and `--batch`. It writes the report, with a sweep of each threshold on both halves, and every reading (`readings.json`).
@@ -136,9 +167,7 @@ The last test of step 2 (#308), in `combined_signals.py`: name, points and color
 - **Gallery limited to some sets:** the galleries of `--gallery-sizes`. The signals see only the cards of the gallery too: a name is matched against its names alone.
 
 ```sh
-export EASYOCR_MODULE_PATH=~/.cache/atlas-recognition/easyocr
-systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
-  tools/recognition/.venv/bin/python tools/recognition/combined_signals.py
+python tools/recognition/combined_signals.py
 ```
 
 Options: `--data`, `--out`, `--images` (default both setups), `--readings` (a `readings-<reader>.json` of `name_reading.py`, instead of running EasyOCR; refused if it came from other photos), `--min-visible` and `--batch`. It writes the report, and the readings when it runs the reader.
@@ -159,10 +188,9 @@ Another test of step 2 (#317), in its own script: `corner_detection.py` measures
 - **Tuning:** thresholds and the main card rule were compared on half of the tuning half of the photos before #341, and weren't changed on the present ones.
 
 ```sh
-for part in tolerance orientation detectors; do
-  systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
-    tools/recognition/.venv/bin/python tools/recognition/corner_detection.py $part
-done
+python tools/recognition/corner_detection.py tolerance
+python tools/recognition/corner_detection.py orientation
+python tools/recognition/corner_detection.py detectors
 ```
 
 Options: `--data`, `--out`, `--detectors`, `--reuse` (take the detections an earlier run saved in `--out`, refused if they came from other photos; run without it after changing a detector), `--no-identify` (only the corners), `--sheet` (draw detected and labelled corners on some photos, local only), `--sizes` and `--seed` (of the corner error), `--every` (a subset, for a quick try), `--min-visible` and `--batch`. A run writes over the files of the last one in `--out`, so give another `--out` to a run with other options or on other data.
@@ -185,7 +213,7 @@ The first test of trained models (#338): a small network trained on the syntheti
 - **Held out:** a tenth (`--held-out`) of the photos of each folder and scene decides when to stop and which epoch is kept. All views of one table go to the same side.
 - **The check half is never used.** The script stops if a photo to train on, or one held out, is a photo of the check half (same SHA-256) or has its number. The same goes for a photo in two folders. The weights file lists every photo it saw, and `photo_to_card.py` refuses one that saw the check half.
 
-**The extra photos** of #338 are 909 of scene A and 1,008 of scene B, numbered from 10000, with seed 1. They must not enter the measured folder, so they are rendered in a second copy of the repo, such as a `git worktree`, with its own `tools/synth` set up as in [its README](../synth/README.md#setup). From that copy's `tools/synth`:
+**The extra photos** of #338 are 909 of scene A and 1,008 of scene B, numbered from 10000, with seed 1. They must not enter the measured folder, so they are rendered in a second copy of the repo, such as a `git worktree`, with its own `tools/synth` set up as in [its README](../synth/README.md#setup). From that copy's `tools/synth` (on Windows, with `python` and `.venv\Scripts\python`):
 
 ```sh
 python3 scripts/bl.py -P scripts/scene.py -- --scene A --start 10000 --count 909 --seed 1
@@ -199,9 +227,7 @@ A photo takes about 22 s on an RTX 4060 Laptop, about 12 hours in all. The same 
 **Training** (`train_corners.py`): up to 60 epochs, one view per photo in each, turned at random and with changed colors. It stops after 15 epochs (`--patience`) without a lower error on the photos held out: the mean of each card's worst corner, as a share of its width, at most 10%.
 
 ```sh
-export HF_HOME=~/.cache/atlas-recognition/hf
-systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
-  tools/recognition/.venv/bin/python tools/recognition/train_corners.py --extra <folder>
+python tools/recognition/train_corners.py --extra <folder>
 ```
 
 Before the first epoch it opens every photo, and stops with the names of the damaged ones. It writes `best.pt`, the epoch that did best, `last.pt`, and `log.jsonl`, one line per epoch.
@@ -220,10 +246,7 @@ Before the first epoch it opens every photo, and stops with the names of the dam
 - **How sure the app can be:** certainty is how far the first card's score is ahead of the second's. For several shares of wrong cards, the report takes the lowest certainty that stays within that share on the tuning half, and says how many photos open directly from there on, and how many of them wrong, on both halves. Here a right card counts as right even if its outline was poor, since the app opens the right card. For the trained detector, the tuning half is one it learned from, so its points may be too low: the check half tells.
 
 ```sh
-export TORCH_HOME=~/.cache/atlas-recognition/torch HF_HOME=~/.cache/atlas-recognition/hf
-export EASYOCR_MODULE_PATH=~/.cache/atlas-recognition/easyocr
-systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
-  tools/recognition/.venv/bin/python tools/recognition/photo_to_card.py
+python tools/recognition/photo_to_card.py
 ```
 
 Options: `--data`, `--out`, `--detectors sam2 trained`, `--weights` (default the `best.pt` of the training), `--images`, `--batch` and `--reuse` (take the detections and signals an earlier run saved in `--out` and read only the missing ones; refused if they came from other photos, weights, corners, card data or card images; run without it after changing a detector or a signal; the labels are read again on every run) and `--every` (every n-th pair of photos, one of each half, for a quick try).
@@ -272,15 +295,12 @@ The second test of trained models (#339): both image models trained on our cards
 The answer always gives the three differences with their intervals: the gain, the fall, and the model that didn't see the set minus the untrained one, which is what a new set would get without training again.
 
 ```sh
-export TORCH_HOME=~/.cache/atlas-recognition/torch HF_HOME=~/.cache/atlas-recognition/hf
-export EASYOCR_MODULE_PATH=~/.cache/atlas-recognition/easyocr
-systemd-run --user --scope -p MemoryMax=8G \
-  tools/recognition/.venv/bin/python tools/recognition/trained_recognition.py --extra <folder>
+python tools/recognition/trained_recognition.py --extra <folder>
 ```
 
 First it opens every photo and card image, and stops with the names of the damaged ones. Then it reads the signals that don't depend on the image model, measures the untrained models, trains the 8 models and measures them. It writes `report.md`, `report.json`, the signals and similarities, and a folder per training with `best.pt`, `last.pt` and `log.jsonl`.
 
-- **Memory:** the limits of this command are the ones of the run in the results, which reached 5.8 GB and 1.4 GB of swap. The 6 GB without swap of the other scripts may not be enough.
+- **Memory:** the run in the results reached 5.8 GB and 1.4 GB of swap, on Linux with `-p MemoryMax=8G` alone as its limit. The 6 GB without swap of the other scripts may not be enough.
 - **After an interruption:** the same command. It skips what is finished, and a training cut off goes on from its last whole epoch and ends as it would have. It refuses other settings, photos, labelled corners or cards. If the file of a training is damaged, it names it and says which folder to delete to start that training over.
 - **To train again from the same seed:** the same command, photos and `--seed` (default 339), with another `--out`. On the CPU the network comes out the same. On the GPU the script makes PyTorch stop at any operation it knows doesn't repeat.
 - **Time:** 103 minutes in all on an RTX 4060 Laptop, 82 of them for the 8 trainings.
@@ -288,17 +308,17 @@ First it opens every photo and card image, and stops with the names of the damag
 
 ## Models for the Phone
 
-The two models [ADR 0017](../../docs/adr/0017-card-recognition-by-image-with-trained-models.md) chose, the trained corner detector and the small trained image model, converted to LiteRT files in 16 bits, and measured against the trained ones on the computer and on one phone (#419). The conversion needs a venv of its own, so the one of the recorded results stays as it was:
+The two models [ADR 0017](../../docs/adr/0017-card-recognition-by-image-with-trained-models.md) chose, the trained corner detector and the small trained image model, converted to LiteRT files in 16 bits, and measured against the trained ones on the computer and on one phone (#419). The conversion needs a venv of its own, so the one of the recorded results stays as it was: `tools/recognition/.venv-litert`, made and activated as in [How to Run](#how-to-run).
 
 ```sh
-uv venv -p 3.11 tools/recognition/.venv-litert
-VIRTUAL_ENV=tools/recognition/.venv-litert uv pip install -r tools/recognition/requirements-phone.txt
-export HF_HOME=~/.cache/atlas-recognition/hf
-systemd-run --user --scope -p MemoryMax=6G \
-  tools/recognition/.venv-litert/bin/python tools/recognition/convert_models.py
-systemd-run --user --scope -p MemoryMax=6G \
-  tools/recognition/.venv-litert/bin/python tools/recognition/converted_models.py
+pip install -r tools/recognition/requirements-phone.txt
+python tools/recognition/convert_models.py
+python tools/recognition/converted_models.py
 ```
+
+**The conversion runs on Linux with an x86_64 processor and on a Mac with an Apple processor,** where `litert-converter` has a build. Elsewhere `requirements-phone.txt` leaves its packages out and the script stops with a message. On Windows, run it in WSL. The measurement runs on the three systems, with models converted on another computer. It also needs the two `best.pt` they were converted from. Copy the whole output folder and set `ATLAS_RECOGNITION` to the copy, or give `--models`, `--corners` and `--cards`.
+
+The recorded runs had a memory limit of 6 GB and could use swap: `-p MemoryMax=6G` alone, on Linux.
 
 **Conversion** (`convert_models.py`, 25 s): writes `corners.tflite`, `cards.tflite` and `models.json`.
 
@@ -322,13 +342,12 @@ systemd-run --user --scope -p MemoryMax=6G \
 - **Refused:** weights that saw a photo of the check half, or any measured photo for the image model, and converted files that `models.json` doesn't tie to those weights.
 - **Options:** `--corners`, `--cards` (the weights), `--models`, `--data`, `--out`, `--without-gpu` and `--every` (every n-th pair of photos, for a quick try, in a folder of its own inside `--out`). The first run takes about 8 minutes. The next one takes what it saved in `--out`, and measures again what came from other photos, models or card images.
 
-**On a phone** (`phone_check.py`): the same way on some photos of the check half (`--photos`, 100), on the GPU and then on the processor alone. It says how far the corners are from the computer's, which photos have another first card, the time and memory of each model, and the battery's temperature and whether the screen was on before and after each one.
+**On a phone** (`phone_check.py`, only on Linux): the same way on some photos of the check half (`--photos`, 100), on the GPU and then on the processor alone. It says how far the corners are from the computer's, which photos have another first card, the time and memory of each model, and the battery's temperature and whether the screen was on before and after each one.
 
 ```sh
-run() { systemd-run --user --scope -p MemoryMax=6G tools/recognition/.venv-litert/bin/python "$@"; }
-run tools/recognition/phone_check.py --prepare          # downloads LiteRT for Android and builds the program
-run tools/recognition/phone_check.py --here             # tries all of it on this computer
-run tools/recognition/phone_check.py --phone <number>   # on the phone, by its number in adb devices
+python tools/recognition/phone_check.py --prepare          # downloads LiteRT for Android and builds the program
+python tools/recognition/phone_check.py --here             # tries all of it on this computer
+python tools/recognition/phone_check.py --phone <number>   # on the phone, by its number in adb devices
 ```
 
 - **The GPU computes in 32 bits,** unless `--bits 16` asks for LiteRT's own default. The report says which. The processor always computes in 32.
@@ -347,13 +366,13 @@ run tools/recognition/phone_check.py --phone <number>   # on the phone, by its n
 
 ## Lint and Tests
 
-CI runs the tests, which need only the packages of `requirements-test.txt` and no photos or weights: they draw their own cards. One reads the card data, to see that every set is in one of the [groups](#trained-recognition) the trainings leave out, and that each group has about a third of the cards, so CI runs them when a set's `cards.json` changes too. It also checks the scripts with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. From `tools/recognition`:
+CI runs the tests on Linux, Windows and macOS. They need only the packages of `requirements-test.txt` and no photos or weights: they draw their own cards. One reads the card data, to see that every set is in one of the [groups](#trained-recognition) the trainings leave out, and that each group has about a third of the cards, so CI runs them when a set's `cards.json` changes too. What `phone_check.py` does with a phone is tested only on Linux; its options and its message for other systems, on all three. CI also checks the scripts with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. From `tools/recognition`:
 
 ```sh
-pip install -r requirements-lint.txt -r requirements-test.txt \
-  --extra-index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements-lint.txt -r requirements-test.txt --extra-index-url https://download.pytorch.org/whl/cpu
 python -m unittest discover -s tests
-ruff check . && ruff format --check .   # ruff format . applies the format
+ruff check .
+ruff format --check .   # ruff format . applies the format
 ```
 
 ## Results

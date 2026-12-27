@@ -24,6 +24,7 @@ import folders
 import name_reading as nr
 import photo_set as ps
 import points_color as pc
+import system
 import trained_corners as tc
 import training_photos as tp
 import zero_shot as zs
@@ -379,11 +380,10 @@ def main():
         result["answer"] = verdict({s: rows[0][1] for s, rows in result["comparison"].items()})
     md = markdown(result)
     print(md)
-    with open(f"{a.out}/report.json", "w") as f:
-        json.dump(result, f, indent=1)
-    with open(f"{a.out}/report.md", "w") as f:
-        f.write(md)
+    system.write_text(f"{a.out}/report.json", json.dumps(result, indent=1))
+    system.write_text(f"{a.out}/report.md", md)
 
 
 if __name__ == "__main__":
+    system.say_in_utf8()
     main()

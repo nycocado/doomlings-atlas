@@ -1,9 +1,11 @@
 import contextlib
 import json
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import cv2
 import numpy as np
@@ -24,7 +26,7 @@ class PhotoSet(unittest.TestCase):
     def photo(self, name, shade=100, visible=1.0):
         card = {"id": "classic/traits/x", "face_up": True, "visible_fraction": visible}
         label = {"image": f"{name}.jpg", "scene": name[0].upper(), "flash": False, "cards": [card]}
-        (self.data / "labels" / f"{name}.json").write_text(json.dumps(label))
+        (self.data / "labels" / f"{name}.json").write_text(json.dumps(label), encoding="utf-8")
         cv2.imwrite(str(self.path(name)), np.full((40, 30, 3), shade, np.uint8))
 
     def path(self, name):
@@ -60,7 +62,7 @@ class LoadQueries(PhotoSet):
 
     def test_a_damaged_label_is_named(self):
         self.photo("a_1000")
-        (self.data / "labels" / "a_1000.json").write_text('{"image": "a_10')
+        (self.data / "labels" / "a_1000.json").write_text('{"image": "a_10', encoding="utf-8")
         with self.refused("a_1000.json", "damaged"):
             self.queries()
 
@@ -108,6 +110,25 @@ class LoadPhoto(PhotoSet):
                 self.path("a_1000").write_bytes(whole[:third] + middle + whole[2 * third :])
                 with self.refused("a_1000.jpg", "damaged"):
                     self.load()
+
+    def test_the_second_look_of_windows_says_the_same(self):
+        read = cv2.imdecode
+
+        def in_silence(*given):
+            """As on Windows, where OpenCV says nothing of a damaged photo."""
+            stderr, nowhere = os.dup(2), os.open(os.devnull, os.O_WRONLY)
+            os.dup2(nowhere, 2)
+            try:
+                return read(*given)
+            finally:
+                os.dup2(stderr, 2)
+                os.close(stderr)
+                os.close(nowhere)
+
+        with mock.patch.object(ps, "WINDOWS", True), mock.patch.object(cv2, "imdecode", in_silence):
+            self.test_a_good_photo_is_rgb()
+            self.test_a_photo_cut_short_is_named()
+            self.test_a_photo_damaged_in_the_middle_is_named()
 
     def test_a_file_that_is_no_photo_is_named(self):
         self.path("a_1000").write_bytes(b"not a photo\xff\xd9")
@@ -157,7 +178,7 @@ class SavedResults(PhotoSet):
             self.load()
 
     def test_a_half_written_file_is_named(self):
-        self.saved.write_text(self.saved.read_text()[:50])
+        self.saved.write_text(self.saved.read_text(encoding="utf-8")[:50], encoding="utf-8")
         with self.refused(str(self.saved), "damaged"):
             self.load()
 
@@ -168,7 +189,7 @@ class SavedResults(PhotoSet):
         self.assertEqual(self.load()[0], [["Kidney"], None])
 
     def test_are_refused_without_a_record_of_their_photos(self):
-        self.saved.write_text(json.dumps({"a_1000.jpg": ["Kidney"], "a_1001.jpg": None}))
+        self.saved.write_text(json.dumps({"a_1000.jpg": ["Kidney"], "a_1001.jpg": None}), encoding="utf-8")
         with self.refused(str(self.saved), "doesn't say which photos"):
             self.load()
 

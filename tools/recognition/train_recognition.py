@@ -8,7 +8,6 @@ import json
 import sys
 import time
 
-import cv2
 import numpy as np
 import torch
 from torch.utils.data import DataLoader, Dataset
@@ -16,6 +15,7 @@ from torch.utils.data import DataLoader, Dataset
 import name_reading as nr
 import photo_set as ps
 import recognition_photos as rp
+import system
 import train_corners as tc
 import trained_corners
 import zero_shot as zs
@@ -162,9 +162,7 @@ def train(make, fit, held_out, cards, art, hashes, boxes, settings, out, device,
         put(learned, state["net"])
         optimizer.load_state_dict(state["optimizer"])
         history = state["history"]
-    # As in train_corners.py: one thread per worker, set before the workers exist.
-    cv2.setNumThreads(0)
-    options = {"num_workers": workers, "timeout": tc.WAIT if workers else 0}
+    options = system.loading(workers)
     ids = list(seen["card images"])
     kinds = {i: cards[i]["type"] for i in ids}
     column = {i: c for c, i in enumerate(ids)}
@@ -236,7 +234,6 @@ def train(make, fit, held_out, cards, art, hashes, boxes, settings, out, device,
         if best(history) == epoch:
             tc.save(f"{out}/best.pt", weights)
         tc.save(f"{out}/last.pt", {**weights, "optimizer": optimizer.state_dict(), "history": history})
-        with open(f"{out}/log.jsonl", "w") as f:
-            f.writelines(json.dumps(h) + "\n" for h in history)
+        system.write_text(f"{out}/log.jsonl", "".join(json.dumps(h) + "\n" for h in history))
     print(f"best epoch: {best(history)} of {history[-1]['epoch']}, in {out}/best.pt")
     return history
