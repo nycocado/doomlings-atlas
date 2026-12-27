@@ -77,9 +77,9 @@ android {
         generateLocaleConfig = true
         // The languages with a res/values folder, and the regions the libraries have of them. The libraries bring texts in
         // some 80 other languages, and Android would take the app to have those too: on a phone in Japanese with Portuguese
-        // second, it would stop at the Japanese.
-        localeFilters +=
-            setOf("en", "en-rAU", "en-rCA", "en-rGB", "en-rIN", "es", "es-rUS", "pt", "pt-rBR", "pt-rPT")
+        // second, it would stop at the Japanese. Not the libraries' two Portugueses, which would win over close_sheet in
+        // values-pt: their plain one is the Brazilian.
+        localeFilters += setOf("en", "en-rAU", "en-rCA", "en-rGB", "en-rIN", "es", "es-rUS", "pt")
     }
     testOptions {
         // Robolectric reads the merged resources and assets, which include the packaged cards.json.

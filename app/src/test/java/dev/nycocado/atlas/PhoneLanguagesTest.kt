@@ -2,10 +2,13 @@ package dev.nycocado.atlas
 
 import android.content.res.Configuration
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.LayoutDirection
@@ -80,6 +83,25 @@ class PhoneLanguagesTest : AtlasBehaviorTest() {
 
     private fun ActivityScenario<MainActivity>.assertWritesBrazilianPortuguese() =
         assertWrites("pt-BR", "1 ponto", "2 pontos", "Coleções: 1", "29/11/2026, 14:32")
+
+    // The shade over the list, which TalkBack finds and a tap closes. Its words are the library's, for which a sheet is a
+    // spreadsheet in Brazil and a sheet of paper in Portugal.
+    private fun assertTheShadeOfASheetSays(words: String) {
+        compose.onNode(hasClickAction() and hasText(string(R.string.sets_filter))).performClick()
+        compose.onNodeWithContentDescription(words).assertExists().assertHasClickAction()
+    }
+
+    @Test
+    fun aSheetIsClosedInBrazilianPortuguese() {
+        launchIn("pt-BR")
+        assertTheShadeOfASheetSays("Fechar")
+    }
+
+    @Test
+    fun aSheetIsClosedInEuropeanPortuguese() {
+        launchIn("pt-PT")
+        assertTheShadeOfASheetSays("Fechar")
+    }
 
     @Test
     @Config(sdk = [26, 36])
