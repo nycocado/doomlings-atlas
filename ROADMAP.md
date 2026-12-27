@@ -89,6 +89,7 @@ Done so far:
 - A corner detector trained on the synthetic photos, which beats the untrained SAM 2 there ([results](tools/recognition/README.md#from-photo-to-card-1)).
 - Card recognition trained on the same kind of photos, which beats the untrained models there. On sets it never saw it does at most about 1 point worse than on sets it saw ([results](tools/recognition/README.md#trained-recognition-1)).
 - The decision on how the app recognizes a card: both trained models, the image alone, on LiteRT ([ADR 0017](docs/adr/0017-card-recognition-by-image-with-trained-models.md)).
+- Both models converted to LiteRT and measured on the synthetic photos. On the one phone tried, they give the computer's cards on the processor and on the GPU in 32 bits, but not on the GPU in 16 bits, LiteRT's default ([results](tools/recognition/README.md#models-for-the-phone-1)).
 
 Steps ahead, each settled before the next starts ([#300](https://github.com/nycocado/doomlings-atlas/issues/300)):
 
