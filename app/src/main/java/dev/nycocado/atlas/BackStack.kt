@@ -48,6 +48,15 @@ class BackStack internal constructor(
         if (stack.last() == screen) back()
     }
 
+    // How many screens closed by a button are still finishing their move.
+    internal var closing = 0
+
+    // A screen's own back button. The one of the screen that was closed over it was at the same place, so a second quick tap
+    // was for that one, and is dropped.
+    fun backFrom(screen: NavKey) {
+        if (closing == 0) leave(screen)
+    }
+
     // For the system's back, which is no screen's.
     fun back() {
         if (stack.size > 1) stack.removeLastOrNull()

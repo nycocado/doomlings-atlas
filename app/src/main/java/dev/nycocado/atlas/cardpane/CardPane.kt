@@ -99,7 +99,7 @@ class CardPane internal constructor(
                             onLanguageChange,
                             layout,
                             library,
-                            onBack = { backStack.leave(key) },
+                            onBack = { backStack.backFrom(key) },
                             onAboutClick = { backStack.open(key, AboutKey) },
                             // On top of this one, which back returns to.
                             onCardClick = { backStack.open(key, CardKey(it, key.depth + 1, Random.nextInt())) },
@@ -114,11 +114,16 @@ class CardPane internal constructor(
     fun Detail(
         key: CardKey,
         layout: ListDetailLayout,
-    ) = contentAt(key.depth)(key, layout)
+    ) = Box(Modifier.fadesInPlace(), propagateMinConstraints = true) { contentAt(key.depth)(key, layout) }
 
     @Composable
-    fun DetailPlaceholder(layout: ListDetailLayout) {
-        lastCard?.let { contentAt(it.depth)(it, layout) }
+    fun DetailPlaceholder(
+        layout: ListDetailLayout,
+        drawnOver: Modifier,
+    ) {
+        Box(Modifier.fadesInPlace(drawnOver), propagateMinConstraints = true) {
+            lastCard?.let { contentAt(it.depth)(it, layout) }
+        }
     }
 }
 
