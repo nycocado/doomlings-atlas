@@ -1,11 +1,13 @@
 package dev.nycocado.atlas
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
 import android.content.res.Configuration
 import android.os.Bundle
 import android.os.LocaleList
 import android.os.Parcel
 import android.view.KeyEvent
+import android.view.accessibility.AccessibilityManager
 import androidx.annotation.StringRes
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.ViewRootForTest
@@ -49,6 +51,7 @@ import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.drawAndroidBars
@@ -192,6 +195,14 @@ abstract class AtlasBehaviorTest {
             }.map { it.config.getOrNull(SemanticsProperties.Text)?.single() ?: AnnotatedString("") }
 
     protected fun announcements(): List<String> = announcementTexts().map { it.text }
+
+    // For Android: nothing speaks.
+    protected fun turnTalkBackOn() =
+        shadowOf(context.getSystemService(AccessibilityManager::class.java)).run {
+            setEnabledAccessibilityServiceList(listOf(AccessibilityServiceInfo()))
+            setEnabled(true)
+            setTouchExplorationEnabled(true)
+        }
 
     // A card in the list is described as "Name, color, points": matched by the name it starts with.
     protected fun cardNamed(name: String): SemanticsMatcher = described("$name,", substring = true)

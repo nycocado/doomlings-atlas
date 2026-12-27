@@ -1,7 +1,5 @@
 package dev.nycocado.atlas
 
-import android.accessibilityservice.AccessibilityServiceInfo
-import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo.FOCUS_INPUT
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.ViewRootForTest
@@ -35,7 +33,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 private const val UPRIGHT = "w411dp-h891dp-port-notnight-xxhdpi"
@@ -213,13 +210,6 @@ class AboutTest : AtlasBehaviorTest() {
         assertAndroidFindsTheFocusOn(app)
         compose.onNode(app).assertIsDisplayed()
     }
-
-    private fun turnTalkBackOn() =
-        shadowOf(context.getSystemService(AccessibilityManager::class.java)).run {
-            setEnabledAccessibilityServiceList(listOf(AccessibilityServiceInfo()))
-            setEnabled(true)
-            setTouchExplorationEnabled(true)
-        }
 
     private fun assertAndroidFindsTheFocusOn(closed: SemanticsMatcher) {
         // Compose tells Android what changed every tenth of a second.

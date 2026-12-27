@@ -1,5 +1,6 @@
 package dev.nycocado.atlas
 
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -18,6 +19,9 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.robolectric.annotation.Config
+
+// Where Compose leaves, for tests, the node it told Android to go to after this one.
+private const val TRAVERSAL_BEFORE = "android.view.accessibility.extra.EXTRA_DATA_TEST_TRAVERSALBEFORE_VAL"
 
 // What the app gives TalkBack to say, and in which language. Card names come from assets/doomlings/classic: cards.json and pt.json.
 @HiltAndroidTest
@@ -216,6 +220,53 @@ class SpokenNamesTest : ScoreBehaviorTest() {
         slot(1).performScrollTo()
         announced { slot(1).performClick() }.assertSaid("1st catastrophe")
         announced { compose.onNode(described("AI Takeover")).performClick() }.assertSaid(string(R.string.game_title))
+    }
+
+    // TalkBack puts its first focus on the first thing it can say, in the order Android gives it.
+    private fun assertAControlComesFirst(opens: () -> Unit) {
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        opens()
+        compose.mainClock.advanceTimeBy(1_500)
+        val announcers = compose.onAllNodes(isAnnouncement).fetchSemanticsNodes()
+        val saying = announcers.single { !it.config.getOrNull(SemanticsProperties.Text).isNullOrEmpty() }
+        val provider = (saying.root as ViewRootForTest).view.accessibilityNodeProvider
+
+        fun next(id: Int) =
+            provider
+                .createAccessibilityNodeInfo(id)
+                ?.extras
+                ?.getInt(TRAVERSAL_BEFORE, 0)
+                ?.takeIf { it != 0 }
+        val everything = compose.onAllNodes(SemanticsMatcher("is anything") { true }, useUnmergedTree = true)
+        val before = everything.fetchSemanticsNodes().filter { next(it.id) == saying.id }
+
+        assertEquals("what comes after the announcement", null, next(saying.id))
+        assertEquals("how many come right before it", 1, before.size)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun aScreenThatOpensStartsAtAControlAndNotAtWhatIsSaid() {
+        turnTalkBackOn()
+        val scenario = launchPastNotice()
+        assertAControlComesFirst { button(R.string.about).performClick() }
+        assertAControlComesFirst { pressBackNow(scenario) }
+        assertAControlComesFirst { card("Adorable").performClick() }
+        assertAControlComesFirst { pressBackNow(scenario) }
+        assertAControlComesFirst { button(R.string.dock_score).performClick() }
+        assertAControlComesFirst { button(R.string.new_game).performClick() }
+        slot(1).performScrollTo()
+        assertAControlComesFirst { slot(1).performClick() }
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun aCardThatOpensBesideTheListStartsAtAControlAndNotAtWhatIsSaid() {
+        turnTalkBackOn()
+        launchPastNotice()
+        assertAControlComesFirst { card("Adorable").performClick() }
     }
 
     @Test

@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 
@@ -25,6 +26,8 @@ internal fun Announcement(saying: AnnotatedString?) =
     Box(
         Modifier.size(1.dp).semantics {
             liveRegion = LiveRegionMode.Polite
+            // After everything else in the window: TalkBack puts its first focus on the first text or control of what opens.
+            traversalIndex = Float.MAX_VALUE
             // A text, as a description can't say its language.
             saying?.let { text = it }
         },
