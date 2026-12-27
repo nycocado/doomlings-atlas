@@ -265,7 +265,7 @@ First it opens every photo and card image, and stops with the names of the damag
 
 ## Models for the Phone
 
-The two models [ADR 0017](../../docs/adr/0017-card-recognition-by-image-with-trained-models.md) chose, the trained corner detector and the small trained image model, converted to LiteRT files in 16 bits, and measured against the trained ones on the computer (#419). The measurement on a phone comes in a second PR, with the script described below. The conversion needs a venv of its own, so the one of the recorded results stays as it was:
+The two models [ADR 0017](../../docs/adr/0017-card-recognition-by-image-with-trained-models.md) chose, the trained corner detector and the small trained image model, converted to LiteRT files in 16 bits, and measured against the trained ones on the computer (#419). The script that measures them on a phone is described below; it hasn't run on one yet. The conversion needs a venv of its own, so the one of the recorded results stays as it was:
 
 ```sh
 uv venv -p 3.11 ~/.cache/atlas-recognition/venv-litert
@@ -301,7 +301,7 @@ Outside the main checkout, such as in a worktree, `converted_models.py` and `pho
 - **Refused:** weights that saw a photo of the check half, or any measured photo for the image model, and converted files that `models.json` doesn't tie to those weights.
 - **Options:** `--corners`, `--cards` (the weights), `--models`, `--data`, `--out`, `--without-gpu` and `--every` (every n-th pair of photos, for a quick try, in a folder of its own inside `--out`). The first run takes about 8 minutes. The next one takes what it saved in `--out`, and measures again what came from other photos, models or card images.
 
-**On a phone** (`phone_check.py`): the same way on some photos of the check half (`--photos`, 100), on the GPU and then on the processor alone. It says how far the corners are from the computer's, which photos have another first card, and the time and memory of each model. Nothing ran on a phone yet.
+**On a phone** (`phone_check.py`): the same way on some photos of the check half (`--photos`, 100), on the GPU and then on the processor alone. It says how far the corners are from the computer's, which photos have another first card, and the time and memory of each model.
 
 ```sh
 run() { systemd-run --user --scope -p MemoryMax=6G ~/.cache/atlas-recognition/venv-litert/bin/python "$@"; }
