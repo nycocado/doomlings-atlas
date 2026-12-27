@@ -51,19 +51,28 @@ fun build(
     val words = Words.of(data.string("lang") ?: "pt-BR")
     val comparison = folder.resolve(COMPARISON).takeIf(File::isFile)?.let { decodeComparison(it.readText()) }
     val texts = Texts(data["texts"]?.jsonObject ?: JsonObject(emptyMap()))
-    val blocks =
-        data.getValue("blocks").jsonArray.flatMap { block ->
+    val given = data.getValue("blocks").jsonArray
+    val types = given.map { it.jsonObject.string("type") }
+    // A page may be written by hand beside a comparison. With texts for it, the block was forgotten.
+    if ("comparison" !in types && texts.unused().isNotEmpty()) {
+        throw Problem(
+            "there are texts of a comparison, but no comparison block on the page: " +
+                "add {\"type\": \"comparison\"} to its blocks, or remove the texts",
+        )
+    }
+    val drawnBlocks =
+        given.flatMap { block ->
             if (block.jsonObject.string("type") != "comparison") return@flatMap listOf(block)
             comparison ?: throw Problem("there is a comparison block, but no comparison: run compare first")
             comparisonBlocks(comparison, texts, words)
         }
-    if (comparison != null) {
-        if (data.getValue("blocks").jsonArray.none { it.jsonObject.string("type") == "comparison" }) {
-            throw Problem("there is a comparison, but not on the page: add {\"type\": \"comparison\"} to its blocks")
-        }
-        val left = unaccounted(comparison, blocks)
+    val isCompared = comparison != null && "comparison" in types
+    if (isCompared) {
+        val left = unaccounted(comparison, drawnBlocks)
         if (left.isNotEmpty()) throw Problem("the page neither shows nor names ${left.joinToString()}")
     }
+    val needsIndex = isCompared && comparison.shots.isNotEmpty() && "index" !in types
+    val blocks = if (needsIndex) listOf(comparisonIndex(words)) + drawnBlocks else drawnBlocks
     texts.unused().firstOrNull()?.let {
         throw Problem(
             "texts: nothing in the comparison is called \"$it\" any more; look at the change again and move its text",

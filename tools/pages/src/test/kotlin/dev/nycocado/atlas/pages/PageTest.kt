@@ -229,6 +229,27 @@ class PageTest {
     }
 
     @Test
+    fun aWebpImageGoesWhereverAnImageDoes() {
+        for ((name, bytes) in webps) folder.resolve(name).writeBytes(bytes)
+        val point = """{"at": [10, 50, 10, 10], "crop": true, "text": "A."}"""
+        for (name in webps.keys) {
+            page(
+                """{"type": "images", "images": [{"src": "$name"}], "points": [$point]},
+                    {"type": "pair", "images": [{"before": "$name", "after": "$name"}], "points": [$point]},
+                    {"type": "gallery", "images": [{"src": "$name", "images": [{"src": "$name"}]}]}""",
+            )
+
+            val blocks = built().at("blocks")
+
+            assertEquals(List(3) { "[40,80]" }, List(3) { blocks.at(it, "images", 0, "size").toString() })
+            assertEquals("img/$name", blocks.text(1, "images", 0, "before"))
+            assertContains(folder.resolve("page/img/$name").readBytes().decodeToString(), "WEBP")
+            assertEquals(Size(40, 80), Raster.read(webps.getValue(name)).size)
+        }
+        assertEquals(RED, Raster.read(webps.getValue("lossless.webp")).at(15, 55))
+    }
+
+    @Test
     fun aMarkIsEnlargedWhenItIsOnOneImageOrAsksForIt() {
         saveImage("light.png")
         saveImage("dark.png")
@@ -518,11 +539,43 @@ class PageTest {
     }
 
     @Test
-    fun aComparisonThatThePageDoesntShowIsAProblem() {
+    fun aPageWrittenByHandBuildsBesideAComparison() {
         comparison()
-        page("""{"type": "text", "text": "Nothing."}""")
+        page("""{"type": "gallery", "images": [{"src": "images/Score-light.png"}]}""")
 
-        assertContains(problem(), "comparison")
+        assertEquals("img/Score-light.png", built().text("blocks", 0, "images", 0, "src"))
+    }
+
+    @Test
+    fun textsOfAComparisonThatThePageDoesntShowAreAProblem() {
+        comparison()
+        page("""{"type": "text", "text": "Nothing."}""", """"texts": {"About": {"title": "The About screen"}},""")
+
+        assertContains(problem(), "no comparison block")
+    }
+
+    @Test
+    fun theIndexOfAComparisonIsAtTheTopOfThePage() {
+        comparison()
+        val before = """{"type": "section", "title": "By hand"}, {"type": "item", "title": "One"}"""
+        page("""$before, {"type": "comparison"}""")
+
+        val blocks = built().at("blocks").jsonArray
+
+        assertEquals(listOf("index", "section", "item", "section", "item"), blocks.take(5).map { it.text("type") })
+        assertEquals(1, blocks.count { it.text("type") == "index" })
+    }
+
+    @Test
+    fun aPageWithAnIndexOfItsOwnKeepsOnlyThatOne() {
+        comparison()
+        val before = """{"type": "text", "text": "First."}, {"type": "index", "title": "Mine"}"""
+        page("""$before, {"type": "comparison"}""")
+
+        val blocks = built().at("blocks").jsonArray
+
+        assertEquals("Mine", blocks.single { it.text("type") == "index" }.text("title"))
+        assertEquals("index", blocks[1].text("type"))
     }
 
     @Test

@@ -350,7 +350,7 @@
           h("div.head", {}, h(cls("span.disc", b.tone), {}, b.number), h("div", {}, h(b.card ? "h3" : "h2", {}, rich(b.title)), b.chip && h(cls("span.chip", b.chip.tone), {}, b.chip.text), b.source && h("code.muted", {}, b.source))),
           b.text && h("div.text", {}, paragraphs(b.text)),
           b.beside && draw(b.blocks),
-          b.facts && h("dl.facts", {}, b.facts.map(([name, text]) => h("div", {}, h("dt", {}, `${name}: `), h("dd", {}, rich(text)))))),
+          b.facts && h("dl.facts", {}, b.facts.map(([name, text]) => h("div", {}, h("dt", {}, `${name}: `), h("dd", {}, Array.isArray(text) ? list(text) : rich(text)))))),
         h("div.in", {}, draw(b.beside ?? b.blocks))),
 
     // Images side by side: themes, sizes, states or variants of one thing.

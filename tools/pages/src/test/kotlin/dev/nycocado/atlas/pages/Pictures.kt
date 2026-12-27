@@ -1,6 +1,7 @@
 package dev.nycocado.atlas.pages
 
 import java.io.ByteArrayOutputStream
+import java.util.Base64
 import javax.imageio.ImageIO
 
 const val PAPER = 0xFFFFF4E8.toInt()
@@ -51,3 +52,14 @@ fun version(
     before: Raster? = null,
     after: Raster? = null,
 ) = Version(beforePath, afterPath, { before!!.png() }, { after!!.png() })
+
+/** 40x80 of [PAPER] with a [RED] square at 10,50,10,10. Written out, because Java has nothing that writes WebP. */
+val webps =
+    mapOf(
+        "lossless.webp" to
+            "UklGRjIAAABXRUJQVlA4TCYAAAAvJ8ATAA9wJ/qz/58Lff7jAYratoHKoPy5FsG1fSP6PwH4vOg3EQ==",
+        "lossy.webp" to
+            "UklGRqYAAABXRUJQVlA4IJoAAAAQBgCdASooAFAAPm00l0ikIqIhJnqoAIANiWUA1QHAuzQ0l+wHwV+UABOwhm7AcHtdHDYlh6KL" +
+            "3wAA/vq5M4VO/RvcAAx+YpH2z+k+6rHXOcQIsjx5vNPKNd7S1a5f+O32tt/nIbX/84rqM4vcUTGWuf/ru49wXOKAbCyLx9uHu/F9" +
+            "0V/9Xh0CQrWsL6F/8rN25dZZecaE1AAA",
+    ).mapValues { Base64.getDecoder().decode(it.value) }
