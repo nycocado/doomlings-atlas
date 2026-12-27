@@ -66,11 +66,12 @@ def _decoded(data):
         data.get("base", ""),
         data.get("head", ""),
         data.get("pr"),
+        data.get("unfinished", False),
     )
 
 
-def save(comparison, versions, folder):
-    """Leaves in [folder] what the agent and the page need: the comparison, its images, and a sheet for each change."""
+def save_images(comparison, versions, folder):
+    """Leaves in [folder] the images of a comparison, and a sheet for each change."""
     for old in ("images", "look"):
         shutil.rmtree(folder / old, ignore_errors=True)
     by_path = {it.path: it for it in versions}
@@ -84,6 +85,9 @@ def save(comparison, versions, folder):
         file = folder / f"look/{change.id}.png"
         file.parent.mkdir(parents=True, exist_ok=True)
         sheet(_rows(change, comparison, by_path)).save(file)
+
+
+def save_comparison(comparison, folder):
     text = json.dumps(_encoded(comparison), ensure_ascii=False, separators=(",", ":"))
     write_whole(folder / COMPARISON, text.encode())
 

@@ -61,6 +61,8 @@ def build(folder, source):
     language = _given(text_of(data, "lang"), "pt-BR")
     words = Words.of(language)
     comparison = read_comparison(folder)
+    if comparison and comparison.unfinished:
+        raise Problem("the last compare stopped before its end: run compare again")
     texts = Texts(data.get("texts", {}))
     blocks = _with_comparison(data, comparison, texts, words)
     commit = _given(text_of(data, "commit"), comparison.head if comparison else None)
@@ -118,7 +120,7 @@ def build(folder, source):
         to_publish=[path for path, hash in now.items() if before.get(path) != hash],
         to_remove=[it for it in before if it not in now],
         numbers=preparation.numbers,
-        leaves_comparison_out=comparison is not None and not _is_compared(data),
+        leaves_comparison_out=comparison is not None and not is_compared(data),
     )
 
 
@@ -126,14 +128,16 @@ def _given(value, default):
     return default if value is None else value
 
 
-def _is_compared(data):
-    return any(it["type"] == "comparison" for it in data["blocks"])
+def is_compared(data):
+    """Whether the page has a block for its comparison."""
+    blocks = data.get("blocks")
+    return isinstance(blocks, list) and any(isinstance(it, dict) and it.get("type") == "comparison" for it in blocks)
 
 
 def _with_comparison(data, comparison, texts, words):
     """The blocks of the page, with those of the comparison where its block is."""
     # A page may be written by hand beside a comparison, but nothing somebody wrote is left out in silence.
-    if not _is_compared(data):
+    if not is_compared(data):
         for name in texts.written():
             raise Problem(
                 f'there is no comparison block on the page for the text of "{name}": '
@@ -393,6 +397,8 @@ class _Preparation:
         path, lines = text_of(block, "path"), text_of(block, "lines")
         if path is None or lines is None:
             return block
+        if not self.commit.strip():
+            raise Problem(f'"commit" is not written, and the lines of {path} are read at it')
         ends = [int(it) if it.strip().isdecimal() else 0 for it in lines.split("-")]
         first, last = ends[0], ends[-1]
         code = re.split("\r\n|\n|\r", self.read(self.commit, path).removesuffix("\n"))

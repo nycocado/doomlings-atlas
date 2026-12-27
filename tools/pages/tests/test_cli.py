@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 import PIL
-from pictures import RED, png, screen
+from pictures import RED, png, screen, without_git
 from PIL import Image
 from write_page import write_page
 
@@ -31,7 +31,7 @@ class CommandLine(unittest.TestCase):
         self.venv = self.home / ".cache/atlas-pages-tool/venv"
         # Path.home() reads one on Windows and the other elsewhere.
         homes = {"HOME": str(self.home), "USERPROFILE": str(self.home)}
-        self.env = {**os.environ, **homes, "ATLAS_PAGES": str(self.folder / "pages")}
+        self.env = {**without_git(os.environ), **homes, "ATLAS_PAGES": str(self.folder / "pages")}
 
     def run_it(self, *arguments, python=(sys.executable,)):
         return subprocess.run(
@@ -164,17 +164,45 @@ class CommandLine(unittest.TestCase):
             self.assertEqual((done.returncode, done.stderr), (0, ""))
         self.assertIn("data.js", json.loads(file.read_text(encoding="utf-8")))
 
+    def test_a_file_or_a_folder_that_cant_be_used_is_named(self):
+        self.run_it("new", "report", "7")
+        page = self.folder / "pages/7-report"
+        write_page(page)
+        # A file where a folder goes, which no system writes in, whoever runs the tests.
+        (page / "page").write_text("", encoding="utf-8")
+
+        done = self.run_it("build", "7-report")
+
+        self.assertEqual((done.returncode, done.stderr.count("\n")), (1, 1), done.stderr)
+        self.assertIn(str(page / "page"), done.stderr)
+
+    @unittest.skipIf(os.name == "nt" or os.geteuid() == 0, "Windows has no such permissions, and root has them all")
+    def test_a_file_that_cant_be_read_and_a_folder_that_cant_be_written_are_named(self):
+        self.run_it("new", "report", "7")
+        page = self.folder / "pages/7-report"
+        self.addCleanup(page.chmod, 0o700)
+        for path, mode in ((page / "page.json", 0o000), (page, 0o500)):
+            with self.subTest(path):
+                write_page(page)
+                path.chmod(mode)
+                done = self.run_it("build", "7-report")
+                path.chmod(0o700)
+
+                self.assertEqual((done.returncode, done.stderr.count("\n")), (1, 1), done.stderr)
+                self.assertIn(str(path), done.stderr)
+
     def test_an_older_python_is_said_to_be_too_old(self):
         run = (
             "import runpy, sys; sys.version_info = (3, 11, 9); sys.argv = sys.argv[1:]; "
             "sys.path[0] = str(__import__('pathlib').Path(sys.argv[0]).parent); "
             "runpy.run_path(sys.argv[0], run_name='__main__')"
         )
+        another = "py -3.13 tools/pages/pages.py setup" if os.name == "nt" else "python3.13 tools/pages/pages.py setup"
         for command in (["build", "7-report"], ["setup"]):
             with self.subTest(command):
                 done = self.run_it(*command, python=(sys.executable, "-c", run))
 
-                self.assert_one_line(done, "needs Python 3.12 or newer, and this one is 3.11", "pages.py setup")
+                self.assert_one_line(done, "needs Python 3.12 or newer, and this one is 3.11", another)
         self.assertFalse(self.venv.exists())
 
     def test_setup_doesnt_run_in_the_venv_it_makes(self):

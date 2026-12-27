@@ -87,6 +87,22 @@ class Update(unittest.TestCase):
         with self.assertRaisesRegex(Problem, f"{COMPARISON} is damaged: delete it and run compare again"):
             self.compared(recolored(f"AboutScreenshot{DAY}"))
 
+    def test_after_a_damaged_comparison_a_page_whose_images_no_longer_differ_gets_an_empty_one(self):
+        self.compared(recolored(f"AboutScreenshot{DAY}"))
+        (self.folder / COMPARISON).unlink()
+
+        self.assertIn("No saved image differs", self.compared())
+
+        self.assertEqual(self.saved().shots, [])
+
+    def test_a_page_without_a_comparison_gets_none_when_nothing_differs(self):
+        self.start("report", "7")
+        self.folder = self.pages / "7-report"
+
+        self.assertIn("No saved image differs", self.compared())
+
+        self.assertIsNone(self.saved())
+
     def test_what_no_longer_differs_leaves_the_page(self):
         self.compared(recolored(f"AboutScreenshot{DAY}"))
         (change,) = self.saved().changes

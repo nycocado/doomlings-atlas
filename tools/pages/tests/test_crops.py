@@ -7,7 +7,7 @@ from PIL import Image
 
 from comparison import compare
 from crops import Piece, crop_around, sheet
-from folder import save
+from folder import save_images
 from raster import Box, Size
 
 PAPER_COLOR = (0xFF, 0xF4, 0xE8)
@@ -49,7 +49,7 @@ class Sheet(unittest.TestCase):
         """The sheet of the only change of a comparison."""
         with tempfile.TemporaryDirectory() as folder:
             comparison = compare([version])
-            save(comparison, [version], Path(folder))
+            save_images(comparison, [version], Path(folder))
             with Image.open(Path(folder, f"look/{comparison.changes[-1].id}.png")) as image:
                 return image.convert("RGB")
 

@@ -1,3 +1,4 @@
+import itertools
 import json
 import tempfile
 import unittest
@@ -21,13 +22,14 @@ from pictures import (
     png,
     rows,
     screen,
+    stopped_at,
     version,
 )
 
 from comparison import compare
 from comparison_blocks import Texts, comparison_blocks, unaccounted
 from crops import crop_around
-from folder import save
+from folder import read_comparison, save_comparison, save_images
 from number_places import Mark, number_places
 from page import Source, build, published
 from problem import Problem
@@ -49,6 +51,11 @@ def of_type(blocks, kind):
 def item_of(blocks, source):
     (item,) = [it for it in blocks if it.get("source") == source]
     return item
+
+
+def to_look_at(said):
+    (line,) = [it for it in said.splitlines() if it.startswith("  to look at: ")]
+    return set(line.partition(": ")[2].split(", "))
 
 
 class PageTest(unittest.TestCase):
@@ -86,6 +93,10 @@ class PageTest(unittest.TestCase):
             self.assertIn(word, str(raised.exception))
         return str(raised.exception)
 
+    def save(self, comparison, versions):
+        save_images(comparison, versions, self.folder)
+        save_comparison(comparison, self.folder)
+
     def comparison(self):
         """A comparison of one changed screen, seen in another too, and two new ones."""
         icons = [(Box(100, 500, 40, 40), RED), (Box(100, 100, 40, 40), RED)]
@@ -96,7 +107,7 @@ class PageTest(unittest.TestCase):
             version(None, f"dir/Token{DAY}", after=screen(*icons)),
         ]
         comparison = replace(compare(versions), base="1111111", head="2222222", pr=7)
-        save(comparison, versions, self.folder)
+        self.save(comparison, versions)
         return comparison
 
     def ids(self):
@@ -107,7 +118,7 @@ class ComparisonOnThePage(PageTest):
     def compared(self, versions, unchanged=(), **texts):
         """The blocks of the page of a comparison."""
         comparison = compare(versions, [f"dir/{it}" for it in unchanged])
-        save(replace(comparison, base="1111111", head="2222222"), versions, self.folder)
+        self.save(replace(comparison, base="1111111", head="2222222"), versions)
         self.page(COMPARISON, texts=texts)
         return self.blocks()
 
@@ -248,6 +259,49 @@ class ComparisonOnThePage(PageTest):
         self.assertEqual(point["crop"], [[190, 341, 210, 118]])
         self.assertEqual(point["cropBefore"], [[190, 311, 210, 118]])
 
+    def test_a_compare_that_stops_anywhere_is_as_before_or_says_to_run_it_again(self):
+        def changed_to(color):
+            return [changed(f"{it}Screenshot{DAY}", (Box(100, 500, 40, 40), color)) for it in ("About", "Dock")]
+
+        def run(color):
+            return compare_page(self.folder, changed_to(color), [], Commits("1111111", "2222222", 7), "en")
+
+        def files():
+            found = (it for it in self.folder.rglob("*") if it.is_file())
+            return {it.relative_to(self.folder).as_posix(): it.read_bytes() for it in found if "page" not in it.parts}
+
+        for old in (None, RED):
+            with tempfile.TemporaryDirectory() as folder:
+                self.folder = Path(folder, "7-before-after")
+                if old:
+                    run(old)
+                before, said = files(), run(BLUE)
+                after = files()
+            for stop in itertools.count(1):
+                with self.subTest(old=old, stop=stop), tempfile.TemporaryDirectory() as folder:
+                    self.folder = Path(folder, "7-before-after")
+                    if old:
+                        run(old)
+                    with stopped_at(stop) as writes:
+                        try:
+                            run(BLUE)
+                        except KeyboardInterrupt:
+                            pass
+                    if len(writes) < stop:
+                        break
+                    if not old or files() != before:
+                        self.assert_problem("run compare again" if old else "compare first")
+
+                    again = run(BLUE)
+
+                    self.assertEqual(files(), after)
+                    for change in read_comparison(self.folder).changes:
+                        self.assertIn(change.id, again)
+                    if old:
+                        # After a stop, also the images that are the same as before.
+                        self.assertLessEqual(to_look_at(said), to_look_at(again))
+            self.assertGreater(stop, 5)
+
     def test_a_cut_comparison_says_what_to_do(self):
         self.comparison()
         self.page(COMPARISON)
@@ -323,7 +377,7 @@ class ComparisonOnThePage(PageTest):
         self.assert_problem("blocks[1].blocks[0]")
 
     def test_a_comparison_with_nothing_left_says_so(self):
-        save(replace(compare([]), base="1111111", head="2222222"), [], self.folder)
+        self.save(replace(compare([]), base="1111111", head="2222222"), [])
         self.page(COMPARISON)
 
         self.assertEqual([it["type"] for it in self.blocks()], ["text"])
@@ -445,7 +499,12 @@ class Data(PageTest):
         self.assertIn('<meta name="claude:search" content="">', html)
 
         self.page(lang="")
-        self.assert_problem("no words for the language")
+        self.assert_problem('"lang" is empty')
+
+    def test_code_isnt_read_without_the_commit_it_is_read_at(self):
+        self.page({"type": "code", "path": "a.kt", "lines": "1"}, commit="")
+
+        self.assert_problem('"commit" is not written', "a.kt")
 
     def test_what_is_not_of_the_right_kind_is_named_with_its_place(self):
         self.write("a.png", png(screen()))

@@ -146,16 +146,21 @@ def published_command(given, repo):
     published(page_folder(given.pages, given.page))
 
 
+def _said(error):
+    """What to say of a file or a folder that the system refuses."""
+    if isinstance(error, PermissionError):
+        return f"{error.filename} can't be read or written: it is read-only, not yours or open in another program"
+    return f"{error.filename}: {error.strerror}" if error.filename else str(error)
+
+
 def run(arguments):
     say_in_utf8()
     try:
         main(arguments)
     except Problem as problem:
         sys.exit(str(problem))
-    except PermissionError as error:
-        sys.exit(
-            f"{error.filename} can't be written or read: close it if it is open in another program, and run this again"
-        )
+    except OSError as error:
+        sys.exit(_said(error))
     except KeyboardInterrupt:
         sys.exit(INTERRUPTED)
 

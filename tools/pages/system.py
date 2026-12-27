@@ -46,7 +46,8 @@ def too_old():
     if sys.version_info[:2] >= (3, 12):  # noqa: UP036
         return None
     version = ".".join(map(str, sys.version_info[:2]))
+    other = "py -3.13" if os.name == "nt" else "python3.13"
     return (
         f"tools/pages needs Python 3.12 or newer, and this one is {version}, {sys.executable}: "
-        "run tools/pages/pages.py setup with a newer one"
+        f"call a newer one by its name, as in {other} tools/pages/pages.py setup"
     )

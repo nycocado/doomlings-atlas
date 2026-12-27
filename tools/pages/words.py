@@ -44,6 +44,8 @@ class Words:
 
     @staticmethod
     def of(language):
+        if not language.strip():
+            raise Problem('"lang" is empty: write a language, such as pt-BR or en')
         words = {"pt": PORTUGUESE, "en": ENGLISH}.get(language.partition("-")[0])
         if not words:
             raise Problem(f"no words for the language {language}: add them to words.py and to page.js")

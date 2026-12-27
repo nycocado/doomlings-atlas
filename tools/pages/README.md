@@ -4,7 +4,7 @@ They make the pages agents show the maintainer: they compare the saved images of
 
 ## Setup
 
-With Python 3.12 or newer, once per machine (`python` instead of `python3` on Windows):
+With Python 3.12 or newer, once per machine (`python` instead of `python3` on Windows; when that one is older, another by its name, such as `python3.13`, or `py -3.13` on Windows):
 
 ```sh
 python3 tools/pages/pages.py setup

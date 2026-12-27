@@ -32,7 +32,7 @@ def write_page(folder):
             }
         ],
     }
-    data.pop("decision")
+    data.pop("decision", None)
     file.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 

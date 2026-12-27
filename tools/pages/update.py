@@ -9,8 +9,8 @@ from comparison import compare
 from data import DATA, read_data
 from difference import Kind
 from files import write_whole
-from folder import read_comparison, save
-from page import DRAWING
+from folder import read_comparison, save_comparison, save_images
+from page import DRAWING, is_compared
 from problem import Problem
 from report import report
 from starters import starter
@@ -61,20 +61,25 @@ def compare_page(folder, versions, unchanged, commits, language):
     """Puts a comparison in the page of [folder], new or not, keeping its texts, and says what there is to look at."""
     old = read_comparison(folder)
     nothing = f"No saved image differs between {commits.base[:7]} and {commits.head[:7]}."
-    if not versions and not old:
+    data = folder / DATA
+    # A page with a block for its comparison needs one, even with nothing in it.
+    if not versions and not old and not (data.is_file() and is_compared(read_data(data))):
         return nothing
     comparison = replace(compare(versions, unchanged), base=commits.base, head=commits.head, pr=commits.pr)
-    # All that can fail comes before the last comparison is replaced: what is new is found by comparing with it.
-    data = folder / DATA
     if data.is_file():
         given = read_data(data)
     else:
         page = _compared_page(folder.name.removesuffix("-before-after"), commits.pr)
         given = starter("before-after", page, None, language)
     written = _with_texts(given, comparison)
-    images = _images(folder, old) if old else {}
-    save(comparison, versions, folder)
+    # Which of the images are new can't be told from those a compare that stopped left: then all are to look at.
+    images = _images(folder, old) if old and not old.unfinished else {}
+    # What is new is found by comparing with the last comparison, so it stays until all the rest is written.
+    if old:
+        save_comparison(replace(old, unfinished=True), folder)
+    save_images(comparison, versions, folder)
     _write(data, written)
+    save_comparison(comparison, folder)
     said = report(comparison, folder) if versions else nothing
     return f"{said}\n\n{_since(old, comparison, images, folder)}" if old else said
 

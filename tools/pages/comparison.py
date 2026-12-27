@@ -107,6 +107,8 @@ class Comparison:
     base: str = ""
     head: str = ""
     pr: int | None = None
+    # While the next comparison takes its place: its images may already be those of the next one.
+    unfinished: bool = False
 
     def change(self, id):
         return next(it for it in self.changes if it.id == id)
