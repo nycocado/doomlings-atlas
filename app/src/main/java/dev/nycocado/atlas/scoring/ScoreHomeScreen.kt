@@ -329,7 +329,6 @@ private fun InvitationText(
     val theme = AtlasTheme.colors
     BasicText(
         stringResource(R.string.score_empty_title),
-<<<<<<< HEAD
         Modifier.fillMaxWidth().padding(top = above, bottom = Space.s3).semantics { heading() },
         style = AtlasTypography.headline.copy(color = theme.onSurface, textAlign = align).evenInLargeText(),
     )
@@ -337,24 +336,6 @@ private fun InvitationText(
         stringResource(R.string.score_empty_body),
         Modifier.fillMaxWidth().padding(horizontal = besideBody),
         style = AtlasTypography.bodyMd.copy(color = theme.onSurfaceVariant, textAlign = align).evenInLargeText(),
-=======
-        Modifier
-            .fillMaxWidth()
-            .padding(top = Space.s2, bottom = Space.s3)
-            .semantics { heading() },
-        style =
-            AtlasTypography.headline
-                .copy(color = theme.onSurface, textAlign = TextAlign.Center)
-                .evenInLargeText(),
-    )
-    BasicText(
-        stringResource(R.string.score_empty_body),
-        Modifier.fillMaxWidth().padding(horizontal = Space.s2),
-        style =
-            AtlasTypography.bodyMd
-                .copy(color = theme.onSurfaceVariant, textAlign = TextAlign.Center)
-                .evenInLargeText(),
->>>>>>> origin/fix/closing-screens-finish-their-move
     )
 }
 
@@ -438,18 +419,7 @@ private fun Summary(
             .padding(Space.s4),
     ) {
         if (summary.players.isEmpty()) {
-<<<<<<< HEAD
             NoPlayersYet()
-=======
-            BasicText(
-                stringResource(R.string.no_players_yet),
-                Modifier.fillMaxWidth(),
-                style =
-                    AtlasTypography.bodyMd
-                        .copy(color = theme.onSurfaceVariant, textAlign = TextAlign.Center)
-                        .evenInLargeText(),
-            )
->>>>>>> origin/fix/closing-screens-finish-their-move
         } else {
             Players(summary.players)
         }
