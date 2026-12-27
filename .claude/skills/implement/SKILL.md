@@ -69,7 +69,7 @@ Then give these fixes the look review.md asks for, from new agents or by reading
 4. If the PR has a before and after, have the agent that made it bring it to the last commit (`compare` again, and look at what is new).
 5. Report to the maintainer, opening with what was decided without asking. Then the PR, the link of its before and after, what changes for the player, what the review found, and what only they can check. When that is more than fits in the chat, make it a report with the `pages` skill.
 
-The merge is the maintainer's. Until then the worktree stays: what they ask for goes to the same implementer, and through steps 3 and 4 again, with `ready-to-merge` off meanwhile.
+The merge is the maintainer's. Until then the worktree stays: what they ask for goes to the same implementer, and through steps 3 and 4 again, with the look review.md gives it and `ready-to-merge` off meanwhile.
 
 ## Several Tickets
 
