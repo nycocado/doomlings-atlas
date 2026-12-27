@@ -9,7 +9,9 @@ import argparse
 import collections
 import json
 import os
+import sys
 import time
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -18,7 +20,9 @@ from PIL import Image
 from rapidfuzz import process
 from rapidfuzz.distance import Levenshtein
 
+import folders
 import photo_set as ps
+import system
 import zero_shot as zs
 
 # Name area measurement (name_areas): the names are in the top 40% of every card, a line of text belongs to the name
@@ -41,6 +45,14 @@ IMAGE_SETUPS = {"step1": ("dinov2-small", "cls", False), "best": ("dinov2-base",
 READERS = ("easyocr", "tesseract")
 
 
+def tessdata():
+    """The folder of Tesseract's English data. Only some Linux systems keep it where the default says."""
+    folder = os.environ.get("TESSDATA_PREFIX") or "/usr/share/tesseract/tessdata"
+    if not Path(folder, "eng.traineddata").exists():
+        sys.exit(f"Tesseract's English data, eng.traineddata, isn't in {folder}: set TESSDATA_PREFIX to its folder")
+    return folder
+
+
 def load_reader(name, device):
     """A function from an RGB image to its text fragments, in reading order, as (text, (x0, y0, x1, y1))."""
     if name == "easyocr":
@@ -61,7 +73,7 @@ def load_reader(name, device):
         import tesserocr
 
         api = tesserocr.PyTessBaseAPI(
-            path=os.environ.get("TESSDATA_PREFIX", "/usr/share/tesseract/tessdata"),
+            path=tessdata(),
             lang="eng",
             psm=tesserocr.PSM.SPARSE_TEXT,
         )
@@ -347,12 +359,12 @@ def image_similarities(setup, data, queries, cards, device, batch):
     return zs.similarities(zs.load_model(model, device), data, queries, cards, device, batch, boxes, [pool])[pool]
 
 
-def main():
+def arguments():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument(
         "--data", default=os.path.join(zs.ROOT, "tools", "synth", "out"), help="tools/synth's output folder"
     )
-    ap.add_argument("--out", default=os.path.join(zs.ROOT, "tools", "recognition", "out", "name"))
+    ap.add_argument("--out", default=folders.of("name_reading"))
     ap.add_argument("--readers", nargs="+", choices=READERS, default=["easyocr"])
     ap.add_argument("--images", nargs="*", choices=IMAGE_SETUPS, default=["step1"], help="image setups to combine with")
     ap.add_argument("--scale", type=float, default=1, help="size of the straightened card, times 541 x 757")
@@ -360,8 +372,15 @@ def main():
     ap.add_argument("--margin", type=float, default=MARGIN, help="names this far below the best one also match")
     ap.add_argument("--min-visible", type=float, default=0.5, help="skip main cards less visible than this")
     ap.add_argument("--batch", type=int, default=64)
-    a = ap.parse_args()
+    return ap.parse_args()
+
+
+def main():
+    a = arguments()
     device = "cuda" if torch.cuda.is_available() else "cpu"
+    if "tesseract" in a.readers:
+        # Before EasyOCR reads for minutes.
+        tessdata()
     os.makedirs(a.out, exist_ok=True)
     cards = zs.load_cards()
     queries, skipped = ps.load_queries(a.data, a.min_visible)
@@ -393,11 +412,10 @@ def main():
         print(f"{reader}: {seconds} s")
     md = markdown(result)
     print(md)
-    with open(f"{a.out}/report.json", "w") as f:
-        json.dump(result, f, indent=1)
-    with open(f"{a.out}/report.md", "w") as f:
-        f.write(md)
+    system.write_text(f"{a.out}/report.json", json.dumps(result, indent=1))
+    system.write_text(f"{a.out}/report.md", md)
 
 
 if __name__ == "__main__":
+    system.say_in_utf8()
     main()

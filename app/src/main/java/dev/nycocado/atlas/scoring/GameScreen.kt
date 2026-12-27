@@ -240,6 +240,12 @@ fun GameContent(
             )
         },
         collapse,
+<<<<<<< HEAD
+=======
+        eyebrow = eyebrow,
+        onBack = onBack,
+        stays = { if (match != null && !loading) StepsRow(step) { if (opensMore()) onStep(it) } },
+>>>>>>> origin/fix/closing-screens-finish-their-move
     ) {
         if (match != null && !loading) {
             Box {
@@ -269,10 +275,14 @@ fun GameContent(
                                 buttonRoom,
                                 titleRoom,
                                 // Over the button, lifted from it too.
+<<<<<<< HEAD
                                 {
                                     val lift = if (messageRoom > 0 && !short && !wide) Space.s2.roundToPx() else 0
                                     messageRoom + lift
                                 },
+=======
+                                { if (messageRoom > 0 && !short) messageRoom + Space.s2.roundToPx() else messageRoom },
+>>>>>>> origin/fix/closing-screens-finish-their-move
                                 { if (stays() && opensMore()) editing = it },
                             ) {
                                 if (stays() && opensMore()) onStep(GameStep.Piles)
@@ -284,6 +294,7 @@ fun GameContent(
                         }
                     }
                 }
+<<<<<<< HEAD
                 // Its columns leave the button clear of it, at the foot of the first.
                 val inColumn = step == GameStep.Match && wide
                 val overButton = step == GameStep.Match && !short && !wide
@@ -296,6 +307,17 @@ fun GameContent(
                         if (!shows) {
                             collapse.takesRoomBack()
                         } else if (overPlayers && left < titleRoom.intValue) {
+=======
+                val overButton = step == GameStep.Match && !short
+                // Large text on a small phone leaves the message no room but over the title: the header gives it its own,
+                // and has it back when the message leaves, also with the phone turned.
+                LaunchedEffect(overButton) {
+                    snapshotFlow { messageRoom > 0 }.collect { shows ->
+                        val left = scroll.viewportSize - buttonRoom.intValue - messageRoom
+                        if (!shows) {
+                            collapse.takesRoomBack()
+                        } else if (overButton && left < titleRoom.intValue) {
+>>>>>>> origin/fix/closing-screens-finish-their-move
                             collapse.givesRoom()
                         }
                     }
@@ -409,6 +431,7 @@ private fun Match(
     // room from the first frame. Without it the list would seem to fit, and its place would be cut short.
     Layout(
         {
+<<<<<<< HEAD
             if (wide) {
                 WideMatch(
                     match,
@@ -437,6 +460,19 @@ private fun Match(
                     end = { if (short) Box(Modifier.padding(top = Space.s5)) { button() } },
                 )
             }
+=======
+            MatchList(
+                match,
+                onPickCatastrophe,
+                editing,
+                scroll,
+                collapse,
+                titleRoom,
+                { if (short) maxOf(below.roundToPx(), messageRoom()) else buttonRoom.intValue + messageRoom() },
+                onEditing,
+                end = { if (short) Box(Modifier.padding(top = Space.s5)) { button() } },
+            )
+>>>>>>> origin/fix/closing-screens-finish-their-move
             // Sticky at the bottom, the list fading out behind it.
             Box(
                 if (short) {
@@ -569,10 +605,56 @@ private fun MatchList(
                 .fillMaxWidth()
                 .padding(horizontal = Space.s5, vertical = Space.s4),
         ) {
+<<<<<<< HEAD
             WhoPlayedTitle(Modifier.onPlaced { titleRoom.intValue = it.boundsInParent().bottom.roundToInt() })
             WhoPlayed(match, editing, onEditing)
             CatastrophesTitle(Modifier.padding(top = Space.s2, bottom = Space.s3))
             Catastrophes(match, onPickCatastrophe)
+=======
+            SectionTitle(
+                stringResource(R.string.who_played),
+                Modifier
+                    .onPlaced { titleRoom.intValue = it.boundsInParent().bottom.roundToInt() }
+                    .padding(top = Space.s1, bottom = Space.s3),
+                hint = stringResource(R.string.clockwise),
+            )
+            PlayerTable(
+                match.players,
+                (editing as? Editing.Existing)?.id,
+                onPlayer = { onEditing(Editing.Existing(it)) },
+                onAdd = { onEditing(Editing.New) },
+                Modifier.padding(top = Space.s1, bottom = Space.s3),
+            )
+            AnimatedVisibility(
+                match.players.size < MIN_PLAYERS,
+                enter = expandVertically(Motion.spec()) + fadeIn(Motion.spec()),
+                exit = shrinkVertically(Motion.spec()) + fadeOut(Motion.spec()),
+            ) {
+                BasicText(
+                    stringResource(R.string.at_least_two_players),
+                    Modifier.padding(bottom = Space.s3),
+                    style = AtlasTypography.bodySm.copy(color = AtlasTheme.colors.onSurfaceVariant).evenInLargeText(),
+                )
+            }
+            SectionTitle(
+                stringResource(R.string.catastrophes_in_order),
+                Modifier.padding(top = Space.s2, bottom = Space.s3),
+                hint = stringResource(R.string.third_ends),
+            )
+            match.catastrophes.forEachIndexed { slot, catastrophe ->
+                CatastropheSlot(slot, catastrophe, Modifier.padding(bottom = Space.s4)) { onPickCatastrophe(slot) }
+            }
+            if (match.scoredSetNames.isNotEmpty()) {
+                InfoLine(
+                    LocalResources.current.getQuantityString(
+                        R.plurals.scored_sets_notice,
+                        match.scoredSetNames.size,
+                        match.scoredSetNames.joinToString(),
+                    ),
+                    Modifier.padding(top = Space.s1),
+                )
+            }
+>>>>>>> origin/fix/closing-screens-finish-their-move
             end()
             Spacer(Modifier.layout { _, _ -> layout(0, room()) {} })
         }

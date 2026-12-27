@@ -20,10 +20,11 @@ import torch
 
 import combined_signals as cs
 import corner_detection as cd
+import folders
 import name_reading as nr
 import photo_set as ps
 import points_color as pc
-import train_corners as tr
+import system
 import trained_corners as tc
 import training_photos as tp
 import zero_shot as zs
@@ -299,29 +300,35 @@ def markdown(result):
     return "\n".join(lines)
 
 
-def main():
+def arguments():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument(
         "--data", default=os.path.join(zs.ROOT, "tools", "synth", "out"), help="tools/synth's output folder"
     )
-    ap.add_argument("--out", default=os.path.join(zs.ROOT, "tools", "recognition", "out", "photo-to-card"))
+    ap.add_argument("--out", default=folders.of("photo_to_card"))
     ap.add_argument("--detectors", nargs="+", choices=DETECTORS, default=list(DETECTORS))
-    ap.add_argument("--weights", type=Path, default=Path(tr.OUT, "best.pt"), help="the weights of train_corners.py")
+    ap.add_argument(
+        "--weights",
+        type=Path,
+        default=Path(folders.of("train_corners"), "best.pt"),
+        help="the weights of train_corners.py",
+    )
     ap.add_argument("--images", nargs="+", choices=nr.IMAGE_SETUPS, default=list(nr.IMAGE_SETUPS), help="image setups")
     ap.add_argument("--reuse", action="store_true", help="take the detections and signals an earlier run left in --out")
     ap.add_argument("--every", type=int, default=1, help="take only every n-th pair of photos, for a quick try")
     ap.add_argument("--batch", type=int, default=64)
-    a = ap.parse_args()
+    return ap.parse_args()
+
+
+def main():
+    a = arguments()
+    if "trained" in a.detectors:
+        folders.refuse_missing_weights(a.weights, tc.SCRIPT, "--weights", ", or leave trained out of --detectors")
     device = "cuda" if torch.cuda.is_available() else "cpu"
     os.makedirs(a.out, exist_ok=True)
     cards = zs.load_cards()
     queries, skipped = ps.load_queries(a.data, tp.MIN_VISIBLE)
     if "trained" in a.detectors:
-        if not a.weights.exists():
-            ap.error(
-                f"{a.weights} is missing: train_corners.py makes it, after deleting the folder of the training if that "
-                "is finished, or leave trained out of --detectors"
-            )
         # Before any detector runs. With --reuse, nothing else would look at the weights.
         refuse_seen(a.weights, a.data, queries)
     queries = some_pairs(queries, a.every)
@@ -373,11 +380,10 @@ def main():
         result["answer"] = verdict({s: rows[0][1] for s, rows in result["comparison"].items()})
     md = markdown(result)
     print(md)
-    with open(f"{a.out}/report.json", "w") as f:
-        json.dump(result, f, indent=1)
-    with open(f"{a.out}/report.md", "w") as f:
-        f.write(md)
+    system.write_text(f"{a.out}/report.json", json.dumps(result, indent=1))
+    system.write_text(f"{a.out}/report.md", md)
 
 
 if __name__ == "__main__":
+    system.say_in_utf8()
     main()

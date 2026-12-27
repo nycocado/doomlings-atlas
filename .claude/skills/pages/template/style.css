@@ -108,6 +108,7 @@ main > .card + .card { margin-top: -20px; }
 .item .facts { display: grid; gap: 6px; border-top: var(--stroke-thin) dashed var(--outline-soft); padding-top: var(--space-2); max-width: 68ch; }
 .item .facts dt { display: inline; font-weight: 700; }
 .item .facts dd { display: inline; }
+.item .facts .list { margin-top: var(--space-1); }
 .item .in { display: grid; gap: var(--space-4); align-content: start; }
 
 /* Images: side by side, or a pair of versions; marks on them, points and crops beside them */

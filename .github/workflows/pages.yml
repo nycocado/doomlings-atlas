@@ -1,0 +1,54 @@
+# Installs the commands of the pages with their own setup, starts and builds a page with them, and runs their tests on
+# Windows and macOS. On Linux, check in ci.yml lints and tests them.
+name: Pages
+
+on:
+  pull_request:
+    paths:
+      - tools/pages/**
+      - .claude/skills/pages/template/**
+      - design/**
+      - app/src/main/res/font/**
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # In the shell of each system, PowerShell on Windows.
+  commands:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python tools/pages/pages.py setup
+      - run: python tools/pages/pages.py new report ci
+      - run: python tools/pages/tests/write_page.py $HOME/.cache/atlas-pages/ci-report
+      - run: python tools/pages/pages.py build ci-report
+      - run: python tools/pages/pages.py published ci-report
+      - name: List the hash of each file of the page
+        run: python -m json.tool $HOME/.cache/atlas-pages/ci-report/published.json
+      # In Python, as the two shells look for a text in other ways.
+      - name: Check that nothing is left to publish
+        run: >-
+          python -c "import subprocess, sys;
+          said = subprocess.check_output([sys.executable, 'tools/pages/pages.py', 'build', 'ci-report'], encoding='utf-8');
+          print(said);
+          sys.exit('To publish: nothing' not in said.splitlines())"
+      # The packages for this Python, which had none until here: the commands above found those of setup.
+      - run: pip install -r tools/pages/requirements.txt
+      - if: ${{ !cancelled() }}
+        run: python -m unittest discover -s tools/pages/tests

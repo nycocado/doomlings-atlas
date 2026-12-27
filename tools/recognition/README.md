@@ -6,7 +6,7 @@ The later steps have sections of their own below. Only the two tests of trained 
 
 ## The Assets
 
-The straightened crops and the failure contact sheets show card art, © Doomlings LLC and used with permission by Doomlings Atlas only ([Doomlings Assets](../../CONTRIBUTING.md#doomlings-assets)). The output (`out/`) never goes into git or anywhere public. The card art is read in place from `assets/doomlings/`, never copied, and the model weights are downloaded into `~/.cache`, never committed.
+The straightened crops and the failure contact sheets show card art, © Doomlings LLC and used with permission by Doomlings Atlas only ([Doomlings Assets](../../CONTRIBUTING.md#doomlings-assets)). What the scripts write shows card art or was trained on it, so it never goes into git or anywhere public. The one exception is `models.json`, a text file ([Models for the Phone](#models-for-the-phone)). The card art is read in place from `assets/doomlings/`, never copied, and the ready-made model weights are downloaded outside the repo ([How to Run](#how-to-run)), never committed.
 
 ## What It Measures
 
@@ -17,22 +17,79 @@ The straightened crops and the failure contact sheets show card art, © Doomling
 - **Models:** DINOv2 small (`facebook/dinov2-small` at a pinned revision, Apache-2.0, CLS token) and MobileNetV3-Large (torchvision's ImageNet weights `IMAGENET1K_V2`, which state no license of their own; the code is BSD-3-Clause; the 1280-wide penultimate layer).
 - **Same name, other id:** a prediction with the same `name` in `cards.json` as the true card but another id (the same card in another set, or another copy of a card printed several times, like Kidney or Swarm) is counted apart, neither right nor wrong. Sameness is by name only: the same art under another name, or a translated card, is not detected.
 
+## Where the Files Go
+
+Everything the scripts write goes to `tools/recognition/out`, which Git ignores. `ATLAS_RECOGNITION` replaces that folder, to keep the files elsewhere or to share them between worktrees. Each script has a folder of its own in it, and looks there for what another one wrote:
+
+| Folder | Script |
+| --- | --- |
+| `image` | `zero_shot.py` |
+| `name` | `name_reading.py` |
+| `points-color` | `points_color.py` |
+| `combined` | `combined_signals.py` |
+| `corners` | `corner_detection.py` |
+| `photo-to-card` | `photo_to_card.py` |
+| `training/corners` | `train_corners.py` |
+| `training/cards` | `trained_recognition.py` |
+| `litert` | `convert_models.py` |
+| `litert/measured` | `converted_models.py` |
+| `litert/phone-build`, `litert/phone`, `litert/here` | `phone_check.py`: what it downloads and builds, and the measurements with `--phone` and with `--here` |
+
+- **Options win:** `--out` says where one run writes, and `--weights`, `--corners`, `--cards`, `--models` and `--measured` where it reads.
+- **In a worktree** `out` is a new, empty folder that goes away with the worktree. A training stops there before it begins, unless `ATLAS_RECOGNITION` or `--out` says where the weights go. The other scripts can write there, and one that doesn't find the weights or the converted models says where it looked. A worktree has no venv and no photos either: run the scripts with the Python of the main checkout's venv, `<main checkout>/tools/recognition/.venv/bin/python` (`.venv\Scripts\python` on Windows, and `.venv-litert` for the [phone models](#models-for-the-phone)), and give `--data <main checkout>/tools/synth/out` to every one that reads the photos, which is all but `convert_models.py`.
+- **Trainings from before #425** are in `~/.cache/atlas-recognition`. With `ATLAS_RECOGNITION` set to that folder, the scripts find them. The weights downloaded then are there too: `HF_HOME` set to its `hf`, `TORCH_HOME` to its `torch` and `EASYOCR_MODULE_PATH` to its `easyocr` avoid downloading them again.
+- **Weights downloaded ready-made** aren't in this folder, since they can be downloaded again: each library keeps its own ([How to Run](#how-to-run)).
+
 ## How to Run
 
-The venv and weights go in `~/.cache`, since `/tmp` may be RAM; the model run is capped at 6 GB.
+On Linux, Windows and macOS, with Python 3.11 to 3.14, except 3.14.1, which the pinned torchvision refuses. The pinned packages have no build for 3.15.
+
+**First, the photos.** The trainings and the measurements read the synthetic photos in `tools/synth/out`, which aren't in Git. Render some of scenes A and B as [tools/synth](../synth/README.md#how-to-run) says, or point `--data` at a folder that has them.
+
+**Then the venv,** in `tools/recognition/.venv`. From the root of the repo, with a Python called by its version, since the system's own may be another (`py -3.13` instead of `python3.13` on Windows):
 
 ```sh
-uv venv -p 3.11 ~/.cache/atlas-recognition/venv
-VIRTUAL_ENV=~/.cache/atlas-recognition/venv uv pip install -r tools/recognition/requirements.txt \
-  --extra-index-url https://download.pytorch.org/whl/cu130   # or /whl/cpu
-export TORCH_HOME=~/.cache/atlas-recognition/torch HF_HOME=~/.cache/atlas-recognition/hf
-systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
-  ~/.cache/atlas-recognition/venv/bin/python tools/recognition/zero_shot.py
+python3.13 -m venv tools/recognition/.venv
 ```
 
-Options: `--data` (default `tools/synth/out`), `--out` (default `tools/recognition/out`), `--models`, `--min-visible`, `--batch`, and `--sheet` for a contact sheet of failures (straightened photo, prediction, true card). Everything in `out/` stays local: it holds card art.
+Activate it in each new terminal:
+
+- **Linux and macOS:** `. tools/recognition/.venv/bin/activate`
+- **Windows, in PowerShell:** `Set-ExecutionPolicy -Scope Process -Force RemoteSigned`, then `tools\recognition\.venv\Scripts\Activate.ps1`. PowerShell refuses scripts by default, and the first command allows them only until that window closes.
+- **Windows, in the Command Prompt:** `tools\recognition\.venv\Scripts\activate.bat`
+
+Unless a section says otherwise, the commands of this file are for the root of the repo with the venv active, and are the same on the three systems:
+
+```sh
+pip install -r tools/recognition/requirements.txt --extra-index-url https://download.pytorch.org/whl/cu130
+python tools/recognition/zero_shot.py
+```
+
+- **The index** is for an NVIDIA GPU. To use the processor alone, `/whl/cpu` in its place is a smaller download, and a Mac needs no index: leave the option out.
+- **With [uv](https://docs.astral.sh/uv/),** which brings a Python when there is none: `uv venv -p 3.13 tools/recognition/.venv`, and with the venv active `uv pip install` in place of `pip install`. On a Mac, leave the index out: with it, uv finds no PyTorch.
+- **Downloaded weights** go where each library keeps them, in the home folder: `.cache/huggingface`, `.cache/torch` and `.EasyOCR`. `HF_HOME`, `TORCH_HOME` and `EASYOCR_MODULE_PATH` name other folders.
+- **On Linux, a memory limit** is optional. The recorded runs had one of 6 GB, or what their section says: `systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 python tools/recognition/zero_shot.py`.
+
+Options: `--data` (default `tools/synth/out`), `--out`, `--models`, `--min-visible`, `--batch`, and `--sheet` for a contact sheet of failures (straightened photo, prediction, true card). It writes the report, and the sheets.
 
 What every script shares about the photos is in `photo_set.py`. Saved readings and detections keep the SHA-256 of each photo they came from. The times in the reports leave out loading the model or reader, which they counted before #342: don't compare them with older ones. The image summaries of one model come from the same pass, so its time counts in each of them.
+
+### What Runs Where
+
+PyTorch uses an NVIDIA GPU or the processor, never the GPU of a Mac, of AMD or of Intel.
+
+| System | Runs | Tested |
+| --- | --- | --- |
+| Linux, x86_64 | Everything | Every script, on the maintainer's computer with an NVIDIA GPU; the tests, in CI |
+| Windows, x86_64 | All but `convert_models.py` and `phone_check.py` | In CI, on the processor |
+| macOS 15 or newer, Apple processor | All but `phone_check.py` | In CI, on the processor, with macOS 26. The 15 is what the builds of OpenCV and tesserocr ask for |
+
+- **What CI runs:** the tests, and in them short trainings of both models on images they draw, also with two processes that load photos, and once with the command of the corner detector.
+- **Not tested on Windows and macOS:** installing `requirements.txt` and `requirements-phone.txt` (CI installs only `requirements-test.txt`), the measurements, a whole training, the ready-made weights, EasyOCR and Tesseract, LiteRT, the conversion on a Mac and an NVIDIA GPU on Windows.
+- **A Mac with an Intel processor** runs nothing here: the pinned PyTorch has no build for it.
+- **Windows on an ARM processor** can't install it: the pinned torchvision has no build for it.
+- **Linux on an ARM processor** wasn't tried. The packages have builds for it, but not the ones of the conversion.
+- **Windows and macOS** start each process that loads photos anew in every epoch, which takes some seconds and more memory. `--workers` says how many there are.
 
 ## Variations
 
@@ -60,15 +117,13 @@ Another signal of step 2 (#307), in its own script: `name_reading.py` reads the 
 
 Gene Pools have no name: they are never a name match, and a Gene Pool query would be skipped (the data set has none).
 
-`EASYOCR_MODULE_PATH` says where EasyOCR downloads its weights, `~/.EasyOCR` by default. Tesseract is optional: it needs the system's English data, `eng.traineddata`, in `TESSDATA_PREFIX` or `/usr/share/tesseract/tessdata`.
+`EASYOCR_MODULE_PATH` says where EasyOCR downloads its weights, `~/.EasyOCR` by default. Tesseract is optional: it needs its English data, `eng.traineddata`. `TESSDATA_PREFIX` says in which folder it is, and without it the script looks in `/usr/share/tesseract/tessdata`, where some Linux systems keep it.
 
 ```sh
-export EASYOCR_MODULE_PATH=~/.cache/atlas-recognition/easyocr
-systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
-  ~/.cache/atlas-recognition/venv/bin/python tools/recognition/name_reading.py --images step1 best
+python tools/recognition/name_reading.py --images step1 best
 ```
 
-Options: `--data`, `--out` (default `tools/recognition/out/name`), `--readers easyocr tesseract`, `--images` (`step1`: DINOv2 small, class token, whole card; `best`: DINOv2 base, `cls+mean`, `--art`), `--scale` (size of the straightened card), `--threshold`, `--margin`, `--min-visible` and `--batch`. It writes the report and every reading (`readings-<reader>.json`).
+Options: `--data`, `--out`, `--readers easyocr tesseract`, `--images` (`step1`: DINOv2 small, class token, whole card; `best`: DINOv2 base, `cls+mean`, `--art`), `--scale` (size of the straightened card), `--threshold`, `--margin`, `--min-visible` and `--batch`. It writes the report and every reading (`readings-<reader>.json`).
 
 For other scripts: `read_names` returns the readings per query, `name_similarities` the queries × cards matrix, `name_matches` the mask of matching cards, and `combine` puts those first in an image similarity matrix.
 
@@ -94,11 +149,10 @@ Two more signals of step 2 (#306), in `points_color.py`: the value in the points
 An unreadable signal leaves all 902 cards. So do two signals that contradict each other (no card has both).
 
 ```sh
-systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
-  ~/.cache/atlas-recognition/venv/bin/python tools/recognition/points_color.py --images step1 best
+python tools/recognition/points_color.py --images step1 best
 ```
 
-Options: `--data`, `--out` (default `tools/recognition/out/points-color`), `--images`, `--points-threshold`, `--points-margin`, `--frame-threshold`, `--min-patches`, `--share`, `--gray` (saturation below which a pixel is gray), `--exact`, `--min-visible` and `--batch`. It writes the report, with a sweep of each threshold on both halves, and every reading (`readings.json`).
+Options: `--data`, `--out`, `--images`, `--points-threshold`, `--points-margin`, `--frame-threshold`, `--min-patches`, `--share`, `--gray` (saturation below which a pixel is gray), `--exact`, `--min-visible` and `--batch`. It writes the report, with a sweep of each threshold on both halves, and every reading (`readings.json`).
 
 For other scripts: `read_signals` returns the points similarities and frame patches per query, `frame_votes` turns patches into votes, `read_points` and `read_colors` give the readings, `points_matches` and `color_matches` the queries × cards masks in the shape of `name_matches`, and `both_matches` joins two masks.
 
@@ -113,12 +167,10 @@ The last test of step 2 (#308), in `combined_signals.py`: name, points and color
 - **Gallery limited to some sets:** the galleries of `--gallery-sizes`. The signals see only the cards of the gallery too: a name is matched against its names alone.
 
 ```sh
-export EASYOCR_MODULE_PATH=~/.cache/atlas-recognition/easyocr
-systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
-  ~/.cache/atlas-recognition/venv/bin/python tools/recognition/combined_signals.py
+python tools/recognition/combined_signals.py
 ```
 
-Options: `--data`, `--out` (default `tools/recognition/out/combined`), `--images` (default both setups), `--readings` (a `readings-<reader>.json` of `name_reading.py`, instead of running EasyOCR; refused if it came from other photos), `--min-visible` and `--batch`. It writes the report, and the readings when it runs the reader.
+Options: `--data`, `--out`, `--images` (default both setups), `--readings` (a `readings-<reader>.json` of `name_reading.py`, instead of running EasyOCR; refused if it came from other photos), `--min-visible` and `--batch`. It writes the report, and the readings when it runs the reader.
 
 ## Corner Error and Corner Detection
 
@@ -136,13 +188,12 @@ Another test of step 2 (#317), in its own script: `corner_detection.py` measures
 - **Tuning:** thresholds and the main card rule were compared on half of the tuning half of the photos before #341, and weren't changed on the present ones.
 
 ```sh
-for part in tolerance orientation detectors; do
-  systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
-    ~/.cache/atlas-recognition/venv/bin/python tools/recognition/corner_detection.py $part
-done
+python tools/recognition/corner_detection.py tolerance
+python tools/recognition/corner_detection.py orientation
+python tools/recognition/corner_detection.py detectors
 ```
 
-Options: `--data`, `--out` (default `tools/recognition/out/corners`), `--detectors`, `--reuse` (take the detections an earlier run saved in `--out`, refused if they came from other photos; run without it after changing a detector), `--no-identify` (only the corners), `--sheet` (draw detected and labelled corners on some photos, local only), `--sizes` and `--seed` (of the corner error), `--every` (a subset, for a quick try), `--min-visible` and `--batch`. A run writes over the files of the last one in `--out`, so give another `--out` to a run with other options or on other data.
+Options: `--data`, `--out`, `--detectors`, `--reuse` (take the detections an earlier run saved in `--out`, refused if they came from other photos; run without it after changing a detector), `--no-identify` (only the corners), `--sheet` (draw detected and labelled corners on some photos, local only), `--sizes` and `--seed` (of the corner error), `--every` (a subset, for a quick try), `--min-visible` and `--batch`. A run writes over the files of the last one in `--out`, so give another `--out` to a run with other options or on other data.
 
 ## Trained Corner Detector
 
@@ -153,7 +204,7 @@ The first test of trained models (#338): a small network trained on the syntheti
 - **Main card:** the one nearest the middle, as in the photos it learns from.
 - **Orientation:** a card upside down counts as right in training, since the way from photo to card tries both.
 - **Starting weights:** `timm/mobilenetv3_large_100.ra_in1k` at a pinned revision, whose model card states Apache-2.0, compatible with GPL-3.0. They fill torchvision's MobileNetV3-Large (code under BSD-3-Clause) exactly, once its batch norms use timm's eps, and then the whole network gives the same output as timm's own. torchvision's `IMAGENET1K_V2` weights were ruled out, since they state no license.
-- **What they were trained on:** ImageNet-1k, which is given out for non-commercial research and education only. timm's README says it isn't clear what that means for weights, and to assume the terms of ImageNet apply to the ones its author trained, like these. The ADR of #300 has to weigh that before the app ships a detector that started from them.
+- **What they were trained on:** ImageNet-1k, which is given out for non-commercial research and education only. timm's README says it isn't clear what that means for weights, and to assume the terms of ImageNet apply to the ones its author trained, like these. [ADR 0017](../../docs/adr/0017-card-recognition-by-image-with-trained-models.md) accepts that as a risk.
 
 **Photos to train on** (`training_photos.py`):
 
@@ -162,7 +213,7 @@ The first test of trained models (#338): a small network trained on the syntheti
 - **Held out:** a tenth (`--held-out`) of the photos of each folder and scene decides when to stop and which epoch is kept. All views of one table go to the same side.
 - **The check half is never used.** The script stops if a photo to train on, or one held out, is a photo of the check half (same SHA-256) or has its number. The same goes for a photo in two folders. The weights file lists every photo it saw, and `photo_to_card.py` refuses one that saw the check half.
 
-**The extra photos** of #338 are 909 of scene A and 1,008 of scene B, numbered from 10000, with seed 1. They must not enter the measured folder, so they are rendered in a second copy of the repo, such as a `git worktree`, with its own `tools/synth` set up as in [its README](../synth/README.md#setup). From that copy's `tools/synth`:
+**The extra photos** of #338 are 909 of scene A and 1,008 of scene B, numbered from 10000, with seed 1. They must not enter the measured folder, so they are rendered in a second copy of the repo, such as a `git worktree`, with its own `tools/synth` set up as in [its README](../synth/README.md#setup). From that copy's `tools/synth` (on Windows, with `python` and `.venv\Scripts\python`):
 
 ```sh
 python3 scripts/bl.py -P scripts/scene.py -- --scene A --start 10000 --count 909 --seed 1
@@ -176,12 +227,10 @@ A photo takes about 22 s on an RTX 4060 Laptop, about 12 hours in all. The same 
 **Training** (`train_corners.py`): up to 60 epochs, one view per photo in each, turned at random and with changed colors. It stops after 15 epochs (`--patience`) without a lower error on the photos held out: the mean of each card's worst corner, as a share of its width, at most 10%.
 
 ```sh
-export HF_HOME=~/.cache/atlas-recognition/hf
-systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
-  ~/.cache/atlas-recognition/venv/bin/python tools/recognition/train_corners.py --extra <folder>
+python tools/recognition/train_corners.py --extra <folder>
 ```
 
-Before the first epoch it opens every photo, and stops with the names of the damaged ones. It writes to `--out` (default `~/.cache/atlas-recognition/training/corners`, never in the repo): `best.pt`, the epoch that did best, `last.pt`, and `log.jsonl`, one line per epoch.
+Before the first epoch it opens every photo, and stops with the names of the damaged ones. It writes `best.pt`, the epoch that did best, `last.pt`, and `log.jsonl`, one line per epoch.
 
 - **To train again from the same seed:** the same command, photos and `--seed` (default 338), with another `--out`. The split, the order and every view depend only on the seed, whatever `--workers` is. On the CPU the network comes out the same. On the GPU the script asks PyTorch for repeatable operations, and warns about any that isn't.
 - **After an interruption:** the same command with `--resume`. It goes on from the last whole epoch and ends as it would have, and refuses other settings, other photos, other labelled corners, or a network with other starting weights or another batch norm eps. `photo_to_card.py` refuses the weights of such a network too.
@@ -197,13 +246,10 @@ Before the first epoch it opens every photo, and stops with the names of the dam
 - **How sure the app can be:** certainty is how far the first card's score is ahead of the second's. For several shares of wrong cards, the report takes the lowest certainty that stays within that share on the tuning half, and says how many photos open directly from there on, and how many of them wrong, on both halves. Here a right card counts as right even if its outline was poor, since the app opens the right card. For the trained detector, the tuning half is one it learned from, so its points may be too low: the check half tells.
 
 ```sh
-export TORCH_HOME=~/.cache/atlas-recognition/torch HF_HOME=~/.cache/atlas-recognition/hf
-export EASYOCR_MODULE_PATH=~/.cache/atlas-recognition/easyocr
-systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
-  ~/.cache/atlas-recognition/venv/bin/python tools/recognition/photo_to_card.py
+python tools/recognition/photo_to_card.py
 ```
 
-Options: `--data`, `--out` (default `tools/recognition/out/photo-to-card`), `--detectors sam2 trained`, `--weights` (default the `best.pt` of the training), `--images`, `--batch` and `--reuse` (take the detections and signals an earlier run saved in `--out` and read only the missing ones; refused if they came from other photos, weights, corners, card data or card images; run without it after changing a detector or a signal; the labels are read again on every run) and `--every` (every n-th pair of photos, one of each half, for a quick try).
+Options: `--data`, `--out`, `--detectors sam2 trained`, `--weights` (default the `best.pt` of the training), `--images`, `--batch` and `--reuse` (take the detections and signals an earlier run saved in `--out` and read only the missing ones; refused if they came from other photos, weights, corners, card data or card images; run without it after changing a detector or a signal; the labels are read again on every run) and `--every` (every n-th pair of photos, one of each half, for a quick try).
 
 ## Trained Recognition
 
@@ -249,34 +295,89 @@ The second test of trained models (#339): both image models trained on our cards
 The answer always gives the three differences with their intervals: the gain, the fall, and the model that didn't see the set minus the untrained one, which is what a new set would get without training again.
 
 ```sh
-export TORCH_HOME=~/.cache/atlas-recognition/torch HF_HOME=~/.cache/atlas-recognition/hf
-export EASYOCR_MODULE_PATH=~/.cache/atlas-recognition/easyocr
-systemd-run --user --scope -p MemoryMax=8G \
-  ~/.cache/atlas-recognition/venv/bin/python tools/recognition/trained_recognition.py --extra <folder>
+python tools/recognition/trained_recognition.py --extra <folder>
 ```
 
-First it opens every photo and card image, and stops with the names of the damaged ones. Then it reads the signals that don't depend on the image model, measures the untrained models, trains the 8 models and measures them. Everything goes to `--out` (default `~/.cache/atlas-recognition/training/cards`, never in the repo): `report.md`, `report.json`, the signals and similarities, and a folder per training with `best.pt`, `last.pt` and `log.jsonl`.
+First it opens every photo and card image, and stops with the names of the damaged ones. Then it reads the signals that don't depend on the image model, measures the untrained models, trains the 8 models and measures them. It writes `report.md`, `report.json`, the signals and similarities, and a folder per training with `best.pt`, `last.pt` and `log.jsonl`.
 
-- **Memory:** the limits of this command are the ones of the run in the results, which reached 5.8 GB and 1.4 GB of swap. The 6 GB without swap of the other scripts may not be enough.
+- **Memory:** the run in the results reached 5.8 GB and 1.4 GB of swap, on Linux with `-p MemoryMax=8G` alone as its limit. The 6 GB without swap of the other scripts may not be enough.
 - **After an interruption:** the same command. It skips what is finished, and a training cut off goes on from its last whole epoch and ends as it would have. It refuses other settings, photos, labelled corners or cards. If the file of a training is damaged, it names it and says which folder to delete to start that training over.
 - **To train again from the same seed:** the same command, photos and `--seed` (default 339), with another `--out`. On the CPU the network comes out the same. On the GPU the script makes PyTorch stop at any operation it knows doesn't repeat.
 - **Time:** 103 minutes in all on an RTX 4060 Laptop, 82 of them for the 8 trainings.
 - **For a quick try:** `--photos 64 --epochs 2 --every 40`, with another `--out`.
 
-## Lint and Tests
+## Models for the Phone
 
-CI runs the tests, which need only the packages of `requirements-test.txt` and no photos or weights: they draw their own cards. It also checks the scripts with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. From `tools/recognition`:
+The two models [ADR 0017](../../docs/adr/0017-card-recognition-by-image-with-trained-models.md) chose, the trained corner detector and the small trained image model, converted to LiteRT files in 16 bits, and measured against the trained ones on the computer and on one phone (#419). The conversion needs a venv of its own, so the one of the recorded results stays as it was: `tools/recognition/.venv-litert`, made and activated as in [How to Run](#how-to-run).
 
 ```sh
-pip install -r requirements-lint.txt -r requirements-test.txt \
-  --extra-index-url https://download.pytorch.org/whl/cpu
+pip install -r tools/recognition/requirements-phone.txt
+python tools/recognition/convert_models.py
+python tools/recognition/converted_models.py
+```
+
+**The conversion runs on Linux with an x86_64 processor and on a Mac with an Apple processor,** where `litert-converter` has a build. Elsewhere `requirements-phone.txt` leaves its packages out and the script stops with a message. On Windows, run it in WSL. The measurement runs on the three systems, with models converted on another computer. It also needs the two `best.pt` they were converted from. Copy the whole output folder and set `ATLAS_RECOGNITION` to the copy, or give `--models`, `--corners` and `--cards`.
+
+The recorded runs had a memory limit of 6 GB and could use swap: `-p MemoryMax=6G` alone, on Linux.
+
+**Conversion** (`convert_models.py`, 25 s): writes `corners.tflite`, `cards.tflite` and `models.json`.
+
+- **`models.json`** is the text file the repository will keep. It has the SHA-256 of each model and says which weights it comes from, with their settings and how many photos they saw, which versions converted them, and that they are under the notice of the Doomlings assets.
+- **Where the models live:** in a GitHub release of their own, not in Git ([#347](https://github.com/nycocado/doomlings-atlas/issues/347)). It isn't in place yet: they exist only on the maintainer's computer, and no script here publishes or downloads them.
+- **Input:** both take RGB from 0 to 255, 512 × 512 for the detector and 224 × 308 for the image model, one image at a time.
+- **Output:** the 4 maps of the corners, and the 384 values of the class token, which have to be normalized before they are compared.
+- **What differs from the trained networks** (`phone_models.py`), with the same weights:
+  - The place of each patch is worked out for our image size and kept. As transformers computes it, LiteRT's GPU engine refuses the model.
+  - GELU is written out by its tanh formula. The ready-made operation also ran whole here, but the [published conversion](https://huggingface.co/litert-community/DINOv2-ViT-S14-LiteRT) says it isn't checked on Mali GPUs.
+  - The batch norms of the detector go into the convolutions before them.
+- **What the published conversion also changes and ours doesn't:** the attention, which already has no array of 5 dimensions in the version of transformers used here, and the layer norm. It divides by 64 before squaring, so that large values fit in 16 bits. The values of our model are small, and there the division loses them: in 16 bits it left the embeddings 0.993 alike on average (cosine), and 0.9998 without it, on 43 images, none of the check half, on the computer's graphics card. On the GPU of a phone, in 16 bits, no answer with it was a number.
+- **Check:** it stops if an answer of a converted model is less than 0.999 alike to the trained one's on 16 card images.
+
+**Measurement** (`converted_models.py`): the way of [From Photo to Card](#from-photo-to-card) with the image alone, three times: with PyTorch, with LiteRT on the processor and with LiteRT on the graphics card.
+
+- **What each one tests:** on the processor, LiteRT keeps the weights in 16 bits and **computes in 32**, so that run tests the conversion and the weights, and nothing about a phone's GPU. On the graphics card it computes in 16 bits, with the GPU engine LiteRT also has on phones, but through WebGPU instead of OpenCL and on another GPU. It doesn't stand for a phone: the first one measured [gave other answers in 16 bits](#models-for-the-phone-1).
+- **Card images:** their embeddings come from the converted model too, on the processor. The run on the graphics card compares with those same ones, as an app that ships them would.
+- **Yes or no:** a no if the converted models put the right card first less often than PyTorch by more than chance, with the whole 95% interval below zero.
+- **Margin:** chosen again on the tuning half with the rule of ADR 0017, and measured on the check half.
+- **Refused:** weights that saw a photo of the check half, or any measured photo for the image model, and converted files that `models.json` doesn't tie to those weights.
+- **Options:** `--corners`, `--cards` (the weights), `--models`, `--data`, `--out`, `--without-gpu` and `--every` (every n-th pair of photos, for a quick try, in a folder of its own inside `--out`). The first run takes about 8 minutes. The next one takes what it saved in `--out`, and measures again what came from other photos, models or card images.
+
+**On a phone** (`phone_check.py`, only on Linux): the same way on some photos of the check half (`--photos`, 100), on the GPU and then on the processor alone. It says how far the corners are from the computer's, which photos have another first card, the time and memory of each model, and the battery's temperature and whether the screen was on before and after each one.
+
+```sh
+python tools/recognition/phone_check.py --prepare          # downloads LiteRT for Android and builds the program
+python tools/recognition/phone_check.py --here             # tries all of it on this computer
+python tools/recognition/phone_check.py --phone <number>   # on the phone, by its number in adb devices
+```
+
+- **The GPU computes in 32 bits,** unless `--bits 16` asks for LiteRT's own default. The report says which. The processor always computes in 32.
+- **`--place gpu` or `--place cpu`** runs only one of them, which helps with a phone that warms up. The script doesn't watch the temperature while it runs.
+- **Ask the owner of the phone first.** Every `adb` command names the phone.
+- **Nothing is installed.** A small program (`phone/run_model.cc`), the two libraries of LiteRT, the models and the images go to a folder of the run's own, `/data/local/tmp/atlas-recognition-check-<random>`.
+- **The folder goes away at the end,** also after an error, Ctrl-C, SIGTERM or SIGHUP, and the program is stopped first. If the phone went away, the script tries again for 30 s, and then prints the command that deletes it. SIGKILL can't be covered: after one, look for the folder with `adb -s <number> shell ls /data/local/tmp`.
+- **The images go in parts of 50,** each in a run of the program that loads the model again, so a phone that goes away doesn't take the finished parts with it: their answers stay in `--out`, and their times in the report. The script doesn't go on from there. The later parts aren't run, what comes next fails too unless the phone is back, and the finished answers aren't compared with the computer's.
+- **Each model has a result of its own,** saved in `report.json` as soon as it is there, with the whole reason if it fails. If the detector gives nothing on the GPU, the image model is still tried there, with the computer's corners, and the report says so.
+- **Time of a photo:** the median time of the detector's first look, plus the one of its second look, plus twice the one of the image model, for both ways up. Each time counts handing over the image, running and reading the answer. Left out: the first image of each part, which has a number of its own (the median, like the load), loading the models, decoding the photo, cutting the views, straightening the card and comparing it with the 902 card images.
+- **Memory, in two numbers that aren't alike:** the highest resident memory of the process (VmHWM), which leaves out what the GPU's driver holds, and what Android counts for it at the end (PSS), which isn't its highest and has the GPU's memory only if the driver reports it. The first is the highest of all parts, the second comes from the first part only.
+- **How it reached the GPU,** OpenCL or OpenGL, is in LiteRT's log, kept in `--out` with everything the program said.
+- **Its report is never overwritten:** `--phone` and `--here` write to folders of their own, and the script stops if `--out` has the report of a phone. `--phone` also stops if it has the answers of any run.
+- **It needs** the Android NDK (27.1.12297006) and `converted_models.py`'s output.
+- **Limits:** a program run from a shell isn't an app, and Android may give an app other processor cores. The load time is without the cache of compiled GPU programs that an app can keep. `phone/run_model.cc` takes any other option of LiteRT's GPU engine as text, which is how that cache was tried.
+
+## Lint and Tests
+
+CI runs the tests on Linux, Windows and macOS. They need only the packages of `requirements-test.txt` and no photos or weights: they draw their own cards. One reads the card data, to see that every set is in one of the [groups](#trained-recognition) the trainings leave out, and that each group has about a third of the cards, so CI runs them when a set's `cards.json` changes too. What `phone_check.py` does with a phone is tested only on Linux; its options and its message for other systems, on all three. CI also checks the scripts with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. From `tools/recognition`:
+
+```sh
+pip install -r requirements-lint.txt -r requirements-test.txt --extra-index-url https://download.pytorch.org/whl/cpu
 python -m unittest discover -s tests
-ruff check . && ruff format --check .   # ruff format . applies the format
+ruff check .
+ruff format --check .   # ruff format . applies the format
 ```
 
 ## Results
 
-These are identification numbers on synthetic photos, with perfect labelled corners except in [Corner Error and Corner Detection](#corner-error-and-corner-detection-1) and [From Photo to Card](#from-photo-to-card-1), not a claim about how well the scanner works: that is measured on real photos only ([ADR 0014](../../docs/adr/0014-synthetic-training-data-from-blender.md)). What they mean for the pipeline is for the recognition ADR (#300) to conclude.
+These are identification numbers on synthetic photos, with perfect labelled corners except in [Corner Error and Corner Detection](#corner-error-and-corner-detection-1), [From Photo to Card](#from-photo-to-card-1) and [Both Trainings Together](#both-trainings-together), not a claim about how well the scanner works: that is measured on real photos only ([ADR 0014](../../docs/adr/0014-synthetic-training-data-from-blender.md)). What they mean for the app is in [ADR 0017](../../docs/adr/0017-card-recognition-by-image-with-trained-models.md).
 
 1,754 queries (1,008 A, 746 B), on the photos rendered for #342. The older numbers, on photos with the defects of #341, are in this file's history.
 
@@ -845,3 +946,130 @@ Three one-off comparisons for the ADR, from the similarities and signals the run
 The small model that saw every set already gave the name no weight, so for it the last column can only be zero. Only the large model without the set gains more than chance explains from the other signals together. The name, the one signal that needs a text reader, adds at most 0.2 points, which may be chance in every row.
 
 **What does the small model without the set still get wrong,** with all signals? 9 photos, and 6 of them are cards that exist in nearly the same drawing: a Swarm of Classic taken for another one (3), the Age Spring Nightflower Island of the Nightflower Island set taken for the Age Nightflower Island of Mokoko Village (2), which print different names, and Honor of Mokoko Village taken for Honor of the Nightflower Island set (1). The other 3 are Ethereal taken for Collective, Migratory for Mitosis, and Tiny Shells for Fall Nightflower Island. 5 are in scene A and 4 in scene B, none with flash.
+
+### Both Trainings Together
+
+What the app would do from the photo to the card, with both trained models: the detector of #338 finds the corners, and the image models of #339 compare the card both ways up. A one-off measurement on 2026-12-27 for [ADR 0017](../../docs/adr/0017-card-recognition-by-image-with-trained-models.md), from the detections, signals and weights the two runs saved. Of its rows, a script here repeats only the one ADR 0017 chose, the small trained model with the image alone and the trained detector ([Models for the Phone](#models-for-the-phone)). Its rows with untrained image models and all signals give the numbers of [From Photo to Card](#from-photo-to-card-1) again.
+
+Each cell is top-1 / top-5 on the check half, 877 photos:
+
+| Detector | Image model | image alone | image, points and color | all signals |
+| --- | --- | --- | --- | --- |
+| `sam2` | small, untrained | 53.8% / 69.3% | 65.7% / 82.9% | 91.2% / 94.9% |
+| `sam2` | small, trained with the photo's set | 96.9% / 97.3% | 97.1% / 97.7% | 97.1% / 97.7% |
+| `sam2` | small, trained without it | 96.0% / 97.1% | 96.2% / 97.3% | 96.6% / 97.4% |
+| `sam2` | large, untrained | 74.9% / 84.7% | 80.4% / 90.2% | 93.0% / 95.9% |
+| `sam2` | large, trained with the photo's set | 96.6% / 97.4% | 96.6% / 97.4% | 96.7% / 97.4% |
+| `sam2` | large, trained without it | 96.1% / 97.1% | 96.4% / 97.4% | 96.6% / 97.5% |
+| trained | small, untrained | 59.3% / 72.3% | 71.7% / 87.2% | 94.1% / 97.1% |
+| trained | small, trained with the photo's set | 98.9% / 99.3% | 98.9% / 99.5% | 98.9% / 99.5% |
+| trained | small, trained without it | 98.1% / 99.0% | 98.2% / 99.2% | 98.7% / 99.3% |
+| trained | large, untrained | 78.4% / 87.6% | 85.9% / 94.0% | 94.9% / 97.7% |
+| trained | large, trained with the photo's set | 98.6% / 99.4% | 98.7% / 99.5% | 98.7% / 99.4% |
+| trained | large, trained without it | 98.1% / 99.3% | 98.4% / 99.4% | 99.0% / 99.5% |
+
+The weights of the combined score are the ones chosen in [Trained Recognition](#trained-recognition-1), and 0.2 for the points and 0.1 for the color without the name.
+
+- **Against today's models:** the small trained model with the image alone and the trained detector get 7.6 points more [5.8, 9.6] than the small untrained one with `sam2` and all signals, and 5.8 more [4.2, 7.5] than the large one. On sets the model never saw, 6.8 [5.0, 8.8] and 5.0 [3.4, 6.7].
+- **The trained detector still helps a trained model:** with the small one and the image alone, 1.9 points [0.9, 3.0] more than `sam2`, and 2.1 [1.0, 3.1] on sets it never saw.
+- **Small or large, with the image alone:** no clear difference, +0.2 [-0.3, +0.8] for the small one and 0.0 [-0.9, +0.9] on sets they never saw.
+- **The other signals** change nothing for the small model on sets it saw. On sets it never saw they give 0.7 points [0.1, 1.4]. The name gives 0.6 of them [0.0, 1.1], which may be chance.
+- **Cards covered by another one,** 77 photos: 96.1% with the small trained model, the image alone and the trained detector, and 90.9% on sets it never saw.
+
+**How sure the app can be,** with the trained detector and the image alone. The points are chosen on the tuning half. Each cell is the share of the check half that opens directly (photos) / how many of them are wrong:
+
+| Wrong at most | small, trained with the set | small, trained without it | large, trained with the set |
+| --- | --- | --- | --- |
+| 0.5% | 98.1% (860) / 2 | 97.0% (851) / 4 | 98.2% (861) / 4 |
+| 1% | 99.0% (868) / 6 | 98.1% (860) / 8 | 99.4% (872) / 9 |
+
+At 0.5%, the first card has to be at least 0.0806 ahead of the second with the small model that saw every set, and 0.0554 with the ones trained without the photo's set.
+
+**Reading the other signals only in doubt,** when the card wouldn't open directly at the 0.5% point: 17 of the 877 photos with the small model that saw every set, and 26 on sets it never saw. The wrong ones stay at 10 on sets it saw. On sets it never saw they go from 17 to 13, a gain of 0.5 points [0.0, 1.0] that may be chance, against 11 when the signals are always read.
+
+**Time:** on an RTX 4060 Laptop, over 50 photos, the detector and the small model take 31 ms per photo together, and EasyOCR 330 ms more, since it reads the 8 name areas both ways up. This says nothing about the time on a phone.
+
+Limits: those of [From Photo to Card](#from-photo-to-card-1) and [Trained Recognition](#trained-recognition-1) hold here too. The photos have only the mild blur, noise and compression of `phone_cam.py`, so nothing here says how the models do on a clearly bad photo.
+
+### Models for the Phone
+
+`converted_models.py` on 2026-12-27, with the two models ADR 0017 chose, and then `phone_check.py` [on a phone](#on-a-phone).
+
+#### On the Computer
+
+`corners.tflite` takes 6.1 MB and `cards.tflite` 44.0 MB. PyTorch gives again the numbers of [Both Trainings Together](#both-trainings-together), photo by photo.
+
+On the check half, 877 photos:
+
+| | PyTorch, 32 bits | LiteRT, processor (computes in 32 bits) | LiteRT, graphics card (computes in 16 bits) |
+| --- | --- | --- | --- |
+| top-1 | 98.9% (867) | 98.7% (866) | 98.9% (867) |
+| top-5 | 99.3% (871) | 99.3% (871) | 99.3% (871) |
+| top-1 minus PyTorch, 95% interval | | -0.1 points [-0.3, 0.0] | 0.0 [0.0, 0.0] |
+| photos with another first card | | 1 | 0 |
+| worst corner more than 2% of the card's width from PyTorch's | | 2 photos | 6 photos |
+| margin for 0.5% wrong, from the tuning half | 0.0806 | 0.0801 | 0.0758 |
+| open directly with it / wrong | 860 / 2 | 859 / 1 | 861 / 2 |
+| open directly with 0.0806 / wrong | 860 / 2 | 859 / 1 | 860 / 2 |
+
+- **Yes,** computing in 32 bits: it isn't worse than PyTorch by more than chance, and [a phone](#on-a-phone) gave the same first cards on its processor (100 photos) and on its GPU (the 94 photos it finished). In 16 bits the graphics card isn't worse either, but it didn't predict the phone's GPU, where 16 bits gave other cards.
+- **The margin stays at 0.08.** On the processor, the one chosen again opens the same 859 photos as 0.0806. On the graphics card, one more.
+- **The photo that changed,** `b_1323.jpg`, is a Swarm that becomes another Swarm of the same set, with nearly the same drawing. PyTorch was already unsure of it, 0.005 ahead. It is among the first 5 on both sides.
+- **The corners** differ by 0.02% of the card's width on the median photo on the processor, and 0.07% on the graphics card. The table below has every photo where the worst corner moved more than 2%. The first card stays right in all of them, at least 0.226 ahead of the second.
+  | Photo | Ran on | From PyTorch's | PyTorch's from the label | This one's from the label |
+  | --- | --- | --- | --- | --- |
+  | `a_1283` | processor | 0.730 | 0.388 | 0.299 |
+  | `b_1111` | processor | 0.052 | 0.029 | 0.027 |
+  | `b_1725` | graphics card | 0.284 | 0.302 | 0.152 |
+  | `b_1081` | graphics card | 0.235 | 0.120 | 0.118 |
+  | `b_1345` | graphics card | 0.099 | 0.228 | 0.284 |
+  | `b_1621` | graphics card | 0.075 | 0.136 | 0.067 |
+  | `a_1701` | graphics card | 0.053 | 0.080 | 0.029 |
+  | `a_1159` | graphics card | 0.020 | 0.118 | 0.101 |
+
+  Each number is the worst corner, as a share of the card's width. PyTorch's own corner was already more than 2% off in all of them.
+- **On a GPU:** both models ran whole on the one of this computer (RTX 4060 Laptop, through WebGPU), 854 and 205 operations. LiteRT's older check of what a GPU accepts found nothing against either file, but it also passed the version that this engine refused, so it proves little.
+
+#### On a Phone
+
+A Xiaomi 12 (Snapdragon 8 Gen 1, SM8450, Android 15). Its GPU ran both models whole, through OpenCL.
+
+**The whole way on 100 photos of the check half,** against LiteRT on the computer's processor, which has 99 right:
+
+| | Processor, 4 threads (32 bits) | GPU in 16 bits | GPU in 32 bits |
+| --- | --- | --- | --- |
+| right | 99 of 100 | 84 of 100 | 94 of 94 |
+| right on the computer, same photos | 99 | 99 | 94 |
+| photos with another first card | 0 | 16 | 0 |
+| worst corner, median photo / highest, share of the card's width | 0.00000 / 0.00003 | 0.008 / 0.720 | 0.00001 / 0.00005 |
+| worst corner more than 2% away | 0 photos | 8 photos | 0 photos |
+| each photo | 483 ms | 88 ms | about 150 ms, a sum |
+| detector: each look, first and second | 56 and 57 ms | 13 and 12 ms | 20 to 21 ms |
+| image model: each image | 185 ms | 32 ms | 54 ms * |
+| load, detector / image model | 0.1 s / 0.2 s | 2.6 to 3.0 s / 2.6 s | 2.0 to 2.3 s / 2.4 s * |
+| highest resident memory, detector / image model | 115 / 190 MB | 144 / 288 MB | 134 / 334 MB * |
+| PSS at the end, detector / image model | 98 / 170 MB | 89 / 165 MB | 85 / 206 MB * |
+
+\* From the runs on 30 photos below.
+
+**Why 94 photos:** the USB connection dropped in both runs in 32 bits, about 12 s after the image model started. The phone didn't restart and the program's log shows no error, though how it ended was lost. It didn't happen in the shorter runs nor in the 41 s on the processor. Why isn't known. The detector had already done the 100 photos, both times. In the second run the image model had written 189 of its 200 answers, both ways up of 94 photos. They were pulled from the phone and compared by hand, not by the report of `phone_check.py`: at least 0.9999999 alike to the computer's processor on the same images (cosine), and the same first card in all 94. What the program had said of its times was lost. Since then the script sends the images in parts, which hasn't run on a phone.
+
+**Why the GPU got other cards:** each model alone, on 30 of those photos, with the corners and views of the computer, so an error of the detector doesn't reach the image model. The 30 were **picked because of the failures**: the 16 photos with another first card above, and 14 without. So the cards right among them are not an accuracy.
+
+| On the GPU | 16 bits | 32 bits |
+| --- | --- | --- |
+| image model: alike to the computer's (cosine), mean / worst of 60 images | 0.591 / 0.282 | 1.000 / 1.000 |
+| image model: photos of the 30 with another first card | 14 | 0 |
+| detector, first look: worst corner, median / highest of 30 | 0.016 / 0.486 | 0.000 / 0.000 |
+| detector, second look: worst corner, median / highest of 30 | 0.005 / 0.073 | 0.000 / 0.000 |
+| each look / each image | 10 / 32 ms | 21 / 54 ms |
+| load, detector / image model | 2.7 / 2.6 s | 2.0 / 2.4 s |
+| highest resident memory, detector / image model | 143 / 286 MB | 134 / 334 MB |
+
+- **The 16 bits are the cause, in both models.** In 32 bits the same GPU, with the same files, gave the computer's answers. The weights can stay in 16 bits.
+- **Why 16 bits fail there isn't known.** The layer norm of the published conversion doesn't repair it: with it, none of the 60 answers was a number.
+- **A photo in 32 bits takes about 150 ms.** That is a sum, two looks of 20 ms and two images of 54 ms, from different runs. In the runs of the saved programs below, an image took 58 ms.
+- **Saved GPU programs:** with LiteRT's program cache, in 32 bits, the image model loaded in 2.7 s the first time and 0.6 s the second, with the same answers. The cache takes 88 MB on the phone, and the detector's 12 MB. It also costs memory: the image model's highest resident memory was 502 MB on the load that writes the cache and 395 MB on the next, against 334 MB without it. The second load of the detector wasn't measured.
+- **Limits:** one phone. Its screen was locked about twice during the runs on the 30 photos, and it isn't known in which, so the times of those runs and of the saved programs may be affected.
+
+These are the same synthetic photos as before, so nothing here says how the models do on real cards.

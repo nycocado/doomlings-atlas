@@ -17,23 +17,23 @@ import sys
 import time
 from pathlib import Path
 
-import cv2
 import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
 import combined_signals as cs
+import folders
 import name_reading as nr
 import photo_set as ps
 import photo_to_card as pp
 import points_color as pc
 import recognition_photos as rp
+import system
 import train_corners as tc
 import train_recognition as tr
 import training_photos as tp
 import zero_shot as zs
 
-OUT = os.path.expanduser("~/.cache/atlas-recognition/training/cards")
 # What one training is, besides its setup and the group it leaves out (see Trained Recognition in README.md).
 TEMPERATURE, BLOCKS = 0.05, 4
 # The weights tried for each signal. A trained model spreads its similarities more, so they go beyond the ones of
@@ -53,9 +53,8 @@ SAME_AMOUNT = "trained with the set, without the next group"
 
 def refuse_damaged(photos, cards, workers):
     """Stops the script if a photo or card image can't be read, before anything that takes hours."""
-    cv2.setNumThreads(0)
-    options = {"num_workers": workers, "timeout": tc.WAIT if workers else 0}
-    bad = [d for d in DataLoader(tc.Damage(photos), batch_size=None, collate_fn=tc.as_is, **options) if d]
+    loader = DataLoader(tc.Damage(photos), batch_size=None, collate_fn=tc.as_is, **system.loading(workers))
+    bad = [d for d in loader if d]
     for c in cards.values():
         try:
             zs.card_art(c)
@@ -259,7 +258,7 @@ def markdown(result):
     return "\n".join(lines)
 
 
-def main():
+def arguments():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument(
         "--data",
@@ -267,7 +266,7 @@ def main():
         help="tools/synth's output folder, with the photos that measure: none of them teaches",
     )
     ap.add_argument("--extra", nargs="+", required=True, help="folders like it, whose photos are only for training")
-    ap.add_argument("--out", default=OUT, help="where the weights, the logs and the report go")
+    ap.add_argument("--out", help="where the weights, the logs and the report go")
     ap.add_argument("--images", nargs="+", choices=nr.IMAGE_SETUPS, default=list(nr.IMAGE_SETUPS), help="image setups")
     ap.add_argument("--seed", type=int, default=339)
     ap.add_argument("--epochs", type=int, default=30)
@@ -279,6 +278,12 @@ def main():
     ap.add_argument("--photos", type=int, help="take only this many photos to train on, for a quick try")
     ap.add_argument("--every", type=int, default=1, help="measure only every n-th pair of photos, for a quick try")
     a = ap.parse_args()
+    a.out = folders.of_training("trained_recognition", a.out)
+    return a
+
+
+def main():
+    a = arguments()
     # The matrix products of CUDA repeat only with this set before the first one.
     os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -336,7 +341,12 @@ def main():
 
     matches = pp.signal_matches(printed, cards)
     tuning = nr.tuning_half(queries)
-    settings = {**vars(a), "queries": len(queries), "check half": int((~tuning).sum()), "skipped": dict(skipped)}
+    settings = {
+        **system.as_saved(vars(a)),
+        "queries": len(queries),
+        "check half": int((~tuning).sum()),
+        "skipped": dict(skipped),
+    }
     result = {"settings": settings, "setups": {}}
     for setup in a.images:
         ways, weights, groups, fair = measure(sims[setup], printed["names"], matches, queries, cards, tuning)
@@ -359,10 +369,11 @@ def main():
         }
     md = markdown(result)
     print(md)
-    Path(a.out, "report.json").write_text(json.dumps(result, indent=1))
-    Path(a.out, "report.md").write_text(md)
+    system.write_text(f"{a.out}/report.json", json.dumps(result, indent=1))
+    system.write_text(f"{a.out}/report.md", md)
     step("done")
 
 
 if __name__ == "__main__":
+    system.say_in_utf8()
     main()

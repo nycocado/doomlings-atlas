@@ -17,8 +17,10 @@ import cv2
 import numpy as np
 import torch
 
+import folders
 import name_reading as nr
 import photo_set as ps
+import system
 import zero_shot as zs
 
 SEED = 317
@@ -399,7 +401,7 @@ def overlays(data, queries, found, path, n=12):
                 tiles[t] = cv2.resize(cv2.getRectSubPix(photo, (800, 800), (float(x), float(y))), (400, 400))
             halves.append(np.vstack([np.hstack(tiles[j : j + 4]) for j in range(0, n, 4)]))
         rows.append(np.hstack(halves))
-    cv2.imwrite(path, cv2.cvtColor(np.vstack(rows), cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 85])
+    system.write_jpeg(path, cv2.cvtColor(np.vstack(rows), cv2.COLOR_RGB2BGR), 85)
 
 
 def markdown(result):
@@ -419,12 +421,12 @@ def markdown(result):
     return "\n".join(lines)
 
 
-def main():
+def arguments():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument(
         "--data", default=os.path.join(zs.ROOT, "tools", "synth", "out"), help="tools/synth's output folder"
     )
-    ap.add_argument("--out", default=os.path.join(zs.ROOT, "tools", "recognition", "out", "corners"))
+    ap.add_argument("--out", default=folders.of("corner_detection"))
     ap.add_argument("part", choices=("tolerance", "orientation", "detectors"), help="what to measure")
     ap.add_argument("--detectors", nargs="+", choices=DETECTORS, default=list(DETECTORS))
     ap.add_argument("--reuse", action="store_true", help="take the detections saved by an earlier run on the same data")
@@ -443,6 +445,11 @@ def main():
     a = ap.parse_args()
     if a.no_identify and a.part != "detectors":
         ap.error(f"--no-identify leaves nothing to measure in {a.part}")
+    return a
+
+
+def main():
+    a = arguments()
     device = "cuda" if torch.cuda.is_available() else "cpu"
     os.makedirs(a.out, exist_ok=True)
     cards = zs.load_cards()
@@ -509,11 +516,10 @@ def main():
     md = markdown(result)
     print(md)
     name = "-".join([a.part, *detections])
-    with open(f"{a.out}/{name}.json", "w") as f:
-        json.dump(result, f, indent=1)
-    with open(f"{a.out}/{name}.md", "w") as f:
-        f.write(md)
+    system.write_text(f"{a.out}/{name}.json", json.dumps(result, indent=1))
+    system.write_text(f"{a.out}/{name}.md", md)
 
 
 if __name__ == "__main__":
+    system.say_in_utf8()
     main()

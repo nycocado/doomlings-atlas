@@ -113,7 +113,11 @@ internal class HeaderCollapse(
         // With the layout it was in, so a rotation out of the rail layout still counts as leaving it.
         fun saver(distance: Float) =
             listSaver<HeaderCollapse, Any>(
+<<<<<<< HEAD
                 { listOf(it.collapsed, it.rail, it.gaveRoom) },
+=======
+                { listOf(it.collapsed / it.distance, it.rail, it.gaveRoom) },
+>>>>>>> origin/fix/closing-screens-finish-their-move
                 { HeaderCollapse(distance, (it[0] as Float).coerceIn(0f, 1f), it[1] as Boolean, it[2] as Boolean) },
             )
     }
@@ -173,9 +177,15 @@ internal class HeaderCollapse(
 
     // For something that needs the room more than the title does. A control of the header with the focus keeps it open.
     suspend fun givesRoom() {
+<<<<<<< HEAD
         if (rail || hidesFocus || collapsed == 1f) return
         gaveRoom = true
         moveTo(1f)
+=======
+        if (rail || hidesFocus || collapsed == distance) return
+        gaveRoom = true
+        moveTo(distance)
+>>>>>>> origin/fix/closing-screens-finish-their-move
     }
 
     // Once that leaves. A header the player has moved stays as they left it, and so does one over content scrolled down.
@@ -191,6 +201,7 @@ internal class HeaderCollapse(
             moving = launch { animate(collapsed, end, animationSpec = Motion.spec()) { value, _ -> collapsed = value } }
         }
 
+<<<<<<< HEAD
     // Toward open or closed by as much of these pixels as is left of the way, which it returns.
     private fun drag(
         by: Float,
@@ -198,6 +209,10 @@ internal class HeaderCollapse(
     ): Float {
         val left = distance * abs(end - collapsed)
         if (by <= 0f || left == 0f) return 0f
+=======
+    private fun drag(by: Float) {
+        if (by == 0f) return
+>>>>>>> origin/fix/closing-screens-finish-their-move
         gaveRoom = false
         moving?.cancel()
         collapsed = if (by >= left) end else collapsed + (end - collapsed) * (by / left)
@@ -282,11 +297,19 @@ internal class HeaderCollapse(
                 closedOverContentThatFits -> 0f
 
                 // Content that took all the room the header gave keeps it as it is: springing open would hide its end again.
+<<<<<<< HEAD
                 rail || collapsed <= 0f || collapsed >= 1f || !canScrollForward -> null
 
                 collapsed < 0.5f -> 0f
 
                 else -> 1f
+=======
+                rail || collapsed <= 0f || collapsed >= distance || !canScrollForward -> null
+
+                collapsed < distance / 2 -> 0f
+
+                else -> distance
+>>>>>>> origin/fix/closing-screens-finish-their-move
             }
 
     private val canScrollForward get() = content?.canScrollForward == true

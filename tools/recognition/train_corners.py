@@ -12,19 +12,19 @@ import os
 import sys
 import time
 
-import cv2
 import numpy as np
 import torch
 from torch.utils.data import DataLoader, Dataset
 from torchvision.transforms import v2
 
 import corner_detection as cd
+import folders
 import photo_set as ps
+import system
 import trained_corners as tc
 import training_photos as tp
 import zero_shot as zs
 
-OUT = os.path.expanduser("~/.cache/atlas-recognition/training/corners")
 # How wide the card is in the first look, as a share of the view: 0.10 to 0.24 in scenes A and B, and a little beyond.
 FIRST_WIDTH = (0.09, 0.26)
 # How far the card may be from the middle of the first look, as a share of the view. In scenes A and B it is 0.06. It
@@ -37,8 +37,6 @@ CLOSE_SIDE, CLOSE_OFF = (0.9, 1.2), 0.06
 HELD_OUT_SIDE = 1024
 # The worst corner of a held out card counts at most this, as a share of its width, and so does a card not found.
 WORST = 0.1
-# How long to wait for a worker to load photos, in seconds.
-WAIT = 300
 COLORS = v2.ColorJitter(brightness=0.3, contrast=0.3, saturation=0.3, hue=0.05)
 
 
@@ -191,10 +189,7 @@ def train(fit, held_out, settings, out, device, workers, resume=False, pretraine
         net.load_state_dict(state["net"])
         optimizer.load_state_dict(state["optimizer"])
         history = state["history"]
-    # One thread per worker. Set here, since a worker that sets it hangs forever if OpenCV used threads before the fork.
-    # The time limit ends a run whose workers hang for another reason.
-    cv2.setNumThreads(0)
-    options = {"num_workers": workers, "timeout": WAIT if workers else 0}
+    options = system.loading(workers)
     # In the middle of the training, a photo that can't be read would end it with the error of a worker.
     if bad := [d for d in DataLoader(Damage(fit + held_out), batch_size=None, collate_fn=as_is, **options) if d]:
         sys.exit("\n".join(bad))
@@ -238,13 +233,12 @@ def train(fit, held_out, settings, out, device, workers, resume=False, pretraine
         if best() == epoch:
             save(f"{out}/best.pt", weights)
         save(f"{out}/last.pt", {**weights, "optimizer": optimizer.state_dict(), "history": history})
-        with open(f"{out}/log.jsonl", "w") as f:
-            f.writelines(json.dumps(h) + "\n" for h in history)
+        system.write_text(f"{out}/log.jsonl", "".join(json.dumps(h) + "\n" for h in history))
     print(f"best epoch: {best()} of {len(history)}, in {out}/best.pt")
     return history
 
 
-def main():
+def arguments():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument(
         "--data",
@@ -252,7 +246,7 @@ def main():
         help="tools/synth's output folder, with the photos that measure: only the tuning half and scene C are used",
     )
     ap.add_argument("--extra", nargs="*", default=[], help="more folders like it, whose photos are only for training")
-    ap.add_argument("--out", default=OUT, help="where the weights and the log go")
+    ap.add_argument("--out", help="where the weights and the log go")
     ap.add_argument("--resume", action="store_true", help="go on with the training in --out")
     ap.add_argument("--seed", type=int, default=338)
     ap.add_argument("--epochs", type=int, default=60)
@@ -266,6 +260,12 @@ def main():
     a = ap.parse_args()
     if a.size % 32:
         ap.error("--size must be a multiple of 32")
+    a.out = folders.of_training("train_corners", a.out)
+    return a
+
+
+def main():
+    a = arguments()
     # The matrix products of CUDA repeat only with this set before the first one.
     os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
     torch.use_deterministic_algorithms(True, warn_only=True)
@@ -281,4 +281,5 @@ def main():
 
 
 if __name__ == "__main__":
+    system.say_in_utf8()
     main()

@@ -9,7 +9,7 @@ A **page** is what the maintainer opens to judge something: what changed, what t
 
 Your time goes into looking and into the words.
 
-Run `tools/pages/pages` without arguments for the commands. Everything happens in `~/.cache/atlas-pages/<page>/`, outside every worktree. A `<page>` is the number of the ticket or PR and its kind, such as `321-mockup`, `321-report` or `350-before-after`: each has its own folder and its own address, and making one never touches another.
+Run `python3 tools/pages/pages.py` (`python` on Windows) without arguments for the commands. If something it needs is missing, it says so in one line: run its `setup`, once per machine. Everything happens in `~/.cache/atlas-pages/<page>/`, outside every worktree. A `<page>` is the number of the ticket or PR and its kind, such as `321-mockup`, `321-report` or `350-before-after`: each has its own folder and its own address, and making one never touches another.
 
 | In the folder       | What it is                                                                     |
 | ------------------- | ------------------------------------------------------------------------------ |
@@ -25,7 +25,7 @@ Nothing of a page goes into the repo.
 - **The before and after of a PR:** `compare <PR>`, open or merged, makes `<PR>-before-after`. It compares the saved images of the screenshot tests and lists every change, then starts `page.json` with an empty text for each.
 - **A mockup or a report:** `new mockup <ticket>` or `new report <ticket>`. For a mockup, look at the ticket's Approved mockup first (below). A page about no ticket takes a name in its place, and `"source": {}`; a name that starts with a date, such as `2026-12-25-audit`, is not taken for a ticket.
 - **A second page of the same kind:** put something after the number. `new mockup 321-2` makes `321-2-mockup`, still a page of #321.
-- **Anything else:** start from the closest of the three. A kind is only a starting set of blocks: any page combines any of them ([BLOCKS.md](BLOCKS.md)), including a comparison inside a report.
+- **Anything else:** start from the closest of the three. A kind is only a starting set of blocks: any page combines any of them ([BLOCKS.md](BLOCKS.md)), including a comparison inside a report. A page written by hand may leave out the comparison in its folder: `build` says so, and stops only at a text already written for it.
 
 If the page is already there, go on with it when it is the one you were asked for: it is published at the same address.
 
@@ -54,7 +54,7 @@ Fill in `page.json`. The fields, the blocks and how to point at a place are in [
 
 `build <page>`. It stops at the first mistake and names its place, and it lists what still has no text: go on until it lists nothing. It prints the number each id got, for your message.
 
-For the first page with a new diagram, or with marks you placed by hand, capture it and look:
+For the first page with a new diagram, or with marks you placed by hand, capture it and look. On Linux, and with the path of Chrome and a temporary folder of its own on another system:
 
 ```sh
 google-chrome --headless --user-data-dir="$(mktemp -d)" --allow-file-access-from-files --hide-scrollbars \

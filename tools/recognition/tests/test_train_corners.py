@@ -1,7 +1,9 @@
 import contextlib
 import io
 import json
+import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -15,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import train_corners as tr  # noqa: E402
 import trained_corners as tc  # noqa: E402
+import training_photos as tp  # noqa: E402
 
 SETTINGS = {"seed": 1, "epochs": 3, "patience": 3, "batch": 4, "lr": 1e-3, "size": 64}
 
@@ -147,7 +150,7 @@ class Training(unittest.TestCase):
                     with self.assertRaises(SystemExit) as stopped:
                         self.train("a", resume=True)
                         tc.load(folder / "best.pt", "cpu")
-                    self.assertIn(f"{folder}/{name}", str(stopped.exception))
+                    self.assertIn(str(folder / name), str(stopped.exception))
                     self.assertIn(f"If {folder} is the folder of a training, delete or move it", str(stopped.exception))
                     shutil.rmtree(folder)
                     self.assertEqual([h["loss"] for h in self.train("a", resume=True)], whole)
@@ -197,8 +200,40 @@ class Training(unittest.TestCase):
         _, saved = tc.load(self.root / "a" / "best.pt", "cpu")
         self.assertEqual(set(saved["photos"]["training"]), {p["image"] for p in self.fit})
         self.assertEqual(set(saved["photos"]["held out"]), {p["image"] for p in self.held_out})
-        log = [json.loads(x) for x in (self.root / "a" / "log.jsonl").read_text().splitlines()]
+        log = [json.loads(x) for x in (self.root / "a" / "log.jsonl").read_text(encoding="utf-8").splitlines()]
         self.assertEqual([x["epoch"] for x in log], [1])
+
+
+class TheScript(unittest.TestCase):
+    def test_trains_with_workers(self):
+        """As it is run: a worker that isn't forked imports the script again, which it doesn't as a module of a test."""
+        with tempfile.TemporaryDirectory() as folder:
+            data, out = Path(folder, "data"), Path(folder, "Å ☃")
+            for name in ("final", "labels"):
+                (data / name).mkdir(parents=True)
+            rng = np.random.default_rng(0)
+            for i in range(12):
+                name = f"{'ac'[i % 2]}_{1000 + i}"
+                corners = drawn_photo(data / "final" / f"{name}.jpg", rng)
+                card = {"id": "classic/traits/x", "face_up": True, "visible_fraction": 1.0, "corners": corners}
+                label = {"image": f"{name}.jpg", "scene": name[0].upper(), "flash": False, "cards": [card]}
+                label |= {"width": 400, "height": 300}
+                (data / "labels" / f"{name}.json").write_text(json.dumps(label), encoding="utf-8")
+            fit, held_out = tp.load(str(data), [], 0.1, SETTINGS["seed"])
+            # The first epoch is trained here, since a new training of the script downloads its starting weights.
+            with contextlib.redirect_stdout(io.StringIO()):
+                tr.train(fit, held_out, SETTINGS, out, "cpu", 0, pretrained=False, stop_after=1)
+            options = [f"--{k}={v}" for k, v in SETTINGS.items()]
+            done = subprocess.run(
+                [sys.executable, tr.__file__, "--data", data, "--out", out, "--resume", "--workers", "2", *options],
+                env={**os.environ, "CUDA_VISIBLE_DEVICES": "", "PYTHONIOENCODING": "cp1252"},
+                capture_output=True,
+                encoding="utf-8",
+            )
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertIn(f"in {out}", done.stdout)
+            log = (out / "log.jsonl").read_text(encoding="utf-8").splitlines()
+            self.assertEqual([json.loads(x)["epoch"] for x in log], [1, 2, 3])
 
 
 if __name__ == "__main__":

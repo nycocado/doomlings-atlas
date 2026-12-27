@@ -132,6 +132,7 @@ internal fun MessageSticker(
                 onClickLabel = stringResource(R.string.close_message),
                 onClick = onClose,
             )
+<<<<<<< HEAD
             // TalkBack reads it as it comes in.
             .semantics { liveRegion = LiveRegionMode.Polite }
             .padding(horizontal = 18.dp, vertical = if (short) Space.s2 else 14.dp),
@@ -145,6 +146,10 @@ internal fun MessageSticker(
             colorFilter = ColorFilter.tint(theme.onPrimary),
         )
         BasicText(text, style = AtlasTypography.labelLg.copy(color = theme.onPrimary).evenInLargeText())
+=======
+            BasicText(text, style = AtlasTypography.labelLg.copy(color = theme.onPrimary).evenInLargeText())
+        }
+>>>>>>> origin/fix/closing-screens-finish-their-move
     }
 }
 

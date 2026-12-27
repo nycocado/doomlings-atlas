@@ -1,0 +1,8 @@
+# Lint and format of the commands of the pages, run in CI by ci.yml: the same rules as tools/synth.
+line-length = 120
+# NumPy needs 3.12.
+target-version = "py312"
+
+[lint]
+# pycodestyle errors, Pyflakes, import order and pyupgrade.
+select = ["E4", "E7", "E9", "F", "I", "UP"]
