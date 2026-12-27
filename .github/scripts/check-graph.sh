@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prints the dependency graph a PR's run saved, ready to submit, if it is that PR's: its head commit, its merge ref
-# and the run and job that built it. GitHub files a graph under what the file itself names, so anything else fails.
+# and the run and job that built it. Fails otherwise.
 # Usage: check-graph.sh <graph.json>, with GH_TOKEN, HEAD_SHA, RUN_ID and CORRELATOR.
 set -euo pipefail
 
@@ -9,8 +9,7 @@ fail() {
   exit 1
 }
 
-# Written again by jq, so what is submitted is what was read here, even with a key repeated in the file. The fields
-# are the ones gradle/actions submits.
+# Written again by jq, so what is submitted is what is checked. The fields are the ones gradle/actions submits.
 graph=$(jq -cs 'if length == 1 then .[0] else error("not one document") end
   | {version, job, sha, ref, detector, metadata, manifests, scanned} | with_entries(select(.value != null))' "$1") ||
   fail "The PR's dependency graph is not a JSON object"
