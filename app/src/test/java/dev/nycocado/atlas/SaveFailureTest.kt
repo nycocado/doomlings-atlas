@@ -332,6 +332,35 @@ class SaveFailureTest : ScoreBehaviorTest() {
 
     @Test
     @Config(qualifiers = "w320dp-h640dp-xhdpi", fontScale = 2f)
+    fun aHeaderThePlayerOpenedAndClosedUnderTheMessageStaysClosed() {
+        openScore()
+        button(R.string.new_game).performScrollTo()
+        blockedSave.mkdirs()
+        startGame()
+        button(R.string.back).assertIsNotDisplayed()
+
+        dragThePageBy(260f)
+        button(R.string.back).assertIsDisplayed()
+        dragThePageBy(-200f)
+        button(R.string.back).assertIsNotDisplayed()
+        waitForTheMessageToLeave()
+
+        button(R.string.back).assertIsNotDisplayed()
+    }
+
+    // Beside the title, clear of the message.
+    private fun dragThePageBy(pixels: Float) {
+        val title = text(R.string.who_played).fetchSemanticsNode().boundsInRoot
+        compose.onRoot().performTouchInput {
+            val from = Offset(12f, if (pixels > 0) title.center.y else title.top - 6f)
+            val to = Offset(from.x, (from.y + pixels).coerceIn(1f, height - 1f))
+            swipeWithVelocity(from, to, endVelocity = 50f, durationMillis = 600)
+        }
+        compose.waitForIdle()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-xhdpi", fontScale = 2f)
     fun theHeaderOpensAgainAlsoWhenTheMessageLeavesWithThePhoneTurned() {
         val scenario = openScore()
         button(R.string.new_game).performScrollTo()

@@ -83,7 +83,6 @@ import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.HeaderCollapse
 import dev.nycocado.atlas.ui.component.NameText
 import dev.nycocado.atlas.ui.component.ScreenFrame
-import dev.nycocado.atlas.ui.component.atTop
 import dev.nycocado.atlas.ui.component.describedButton
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.component.tagged
@@ -269,18 +268,14 @@ fun GameContent(
                 }
                 val overButton = step == GameStep.Match && !short
                 // Large text on a small phone leaves the message no room but over the title: the header gives it its own,
-                // and has it back when the message leaves, unless the player has gone down the page. Saved, as the message can
-                // leave with the phone turned, and a header the player closed stays closed.
-                var gaveRoom by rememberSaveable { mutableStateOf(false) }
+                // and has it back when the message leaves, also with the phone turned.
                 LaunchedEffect(overButton) {
                     snapshotFlow { messageRoom > 0 }.collect { shows ->
                         val left = scroll.viewportSize - buttonRoom.intValue - messageRoom
-                        if (!shows && gaveRoom) {
-                            gaveRoom = false
-                            if (scroll.atTop) collapse.expand()
-                        } else if (shows && overButton && left < titleRoom.intValue && collapse.fraction() < 1f) {
-                            gaveRoom = true
-                            collapse.close()
+                        if (!shows) {
+                            collapse.takesRoomBack()
+                        } else if (overButton && left < titleRoom.intValue) {
+                            collapse.givesRoom()
                         }
                     }
                 }

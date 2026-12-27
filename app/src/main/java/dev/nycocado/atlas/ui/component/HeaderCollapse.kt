@@ -75,6 +75,8 @@ internal class HeaderCollapse(
     private val distance: Float = 1f,
     initial: Float = 0f,
     rail: Boolean = false,
+    // Closed for something that needs the room, and not moved by the player since.
+    private var gaveRoom: Boolean = false,
 ) : NestedScrollConnection {
     private var collapsed by mutableFloatStateOf(initial * distance)
 
@@ -102,8 +104,8 @@ internal class HeaderCollapse(
         // it was in, so a rotation out of the rail layout still counts as leaving it.
         fun saver(distance: Float) =
             listSaver<HeaderCollapse, Any>(
-                { listOf(it.collapsed / it.distance, it.rail) },
-                { HeaderCollapse(distance, (it[0] as Float).coerceIn(0f, 1f), it[1] as Boolean) },
+                { listOf(it.collapsed / it.distance, it.rail, it.gaveRoom) },
+                { HeaderCollapse(distance, (it[0] as Float).coerceIn(0f, 1f), it[1] as Boolean, it[2] as Boolean) },
             )
     }
 
@@ -161,8 +163,16 @@ internal class HeaderCollapse(
     }
 
     // For something that needs the room more than the title does. A control of the header with the focus keeps it open.
-    suspend fun close() {
-        if (!rail && !hidesFocus) moveTo(distance)
+    suspend fun givesRoom() {
+        if (rail || hidesFocus || collapsed == distance) return
+        gaveRoom = true
+        moveTo(distance)
+    }
+
+    // Once that leaves. A header the player has moved stays as they left it, and so does one over content scrolled down.
+    suspend fun takesRoomBack() {
+        if (gaveRoom && content.atTop) expand()
+        gaveRoom = false
     }
 
     // In a job of its own, so that stopping it doesn't cancel the caller.
@@ -174,6 +184,7 @@ internal class HeaderCollapse(
 
     private fun drag(by: Float) {
         if (by == 0f) return
+        gaveRoom = false
         moving?.cancel()
         collapsed += by
     }
