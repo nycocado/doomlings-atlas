@@ -801,6 +801,43 @@ internal fun GameMatchScrolledPreview() =
         }
     }
 
+// As much as a game has: 6 players with long names and the three catastrophes.
+@PreviewLightDark
+@Composable
+internal fun GameMatchFullPreview() = GameMatchFullSample()
+
+@PreviewLightDark
+@Composable
+internal fun GameMatchFullScrolledPreview() = GameMatchFullSample(rememberScrollState(10_000), collapsedAtStart = 1f)
+
+@PreviewLightDark
+@Composable
+internal fun GameNotSavedFullPreview() =
+    GameMatchFullSample { _, short, modifier ->
+        MessageSticker(stringResource(R.string.game_not_saved), {}, short, modifier)
+    }
+
+@Composable
+private fun GameMatchFullSample(
+    scroll: ScrollState = rememberScrollState(),
+    collapsedAtStart: Float = 0f,
+    message: @Composable (Boolean, Boolean, Modifier) -> Unit = { _, _, _ -> },
+) = AtlasTheme {
+    BlankCardImages {
+        GameContent(
+            GameStep.Match,
+            {},
+            {},
+            stringResource(R.string.game_today, sampleTime()),
+            SampleMatch.copy(players = LongNamedPlayers, catastrophes = AllSampleCatastrophes),
+            NoActions,
+            scroll = scroll,
+            message = message,
+            collapsedAtStart = collapsedAtStart,
+        )
+    }
+}
+
 @Preview(fontScale = 2f)
 @Composable
 internal fun GameMatchLargeTextPreview() = GameMatchPreview()

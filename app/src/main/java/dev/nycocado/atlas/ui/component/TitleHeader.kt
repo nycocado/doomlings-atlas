@@ -149,7 +149,13 @@ internal fun TitleHeader(
         Spacer(Modifier.height(Space.s2))
         Box(with(collapse) { Modifier.collapsingTitle { if (titleStays) 0 else it } }.fillMaxWidth()) {
             // As tall in all as with a row of a button's height, whatever the row's.
-            val around = Modifier.padding(top = Space.s1, bottom = Space.s4 + Sizes.touchTarget - row)
+            val rest =
+                with(LocalDensity.current) {
+                    // To the pixel, or the page below would move by one.
+                    val whole = (Sizes.touchTarget + Space.s4).roundToPx()
+                    (whole - row.roundToPx()).toDp()
+                }
+            val around = Modifier.padding(top = Space.s1, bottom = rest)
             Row(
                 around.padding(start = if (onBack != null) Space.s4 else Space.s5, end = Space.s5),
                 verticalAlignment = Alignment.CenterVertically,

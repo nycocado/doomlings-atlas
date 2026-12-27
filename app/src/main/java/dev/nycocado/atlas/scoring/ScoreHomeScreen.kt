@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
@@ -55,6 +56,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -81,6 +83,7 @@ import dev.nycocado.atlas.ui.component.scrollFade
 import dev.nycocado.atlas.ui.component.scrollsWithTheKeyboard
 import dev.nycocado.atlas.ui.component.sharedNameSize
 import dev.nycocado.atlas.ui.component.tagged
+import dev.nycocado.atlas.ui.component.widest
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.CardSmRadius
@@ -94,6 +97,8 @@ import dev.nycocado.atlas.ui.theme.evenInLargeText
 import dev.nycocado.atlas.ui.theme.focusInView
 import dev.nycocado.atlas.ui.theme.hardShadow
 import dev.nycocado.atlas.ui.theme.sticker
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 // The game in progress, as the Score tab sums it up.
@@ -201,9 +206,24 @@ fun ScoreHomeContent(
         Box {
             // No page while loading: an empty one would cut the place its scroll comes back to.
             if (!loading) {
-                // What takes the focus stops above the message.
-                val covered = with(LocalDensity.current) { messageRoom.toDp() }
+                // What takes the focus stops above the message, which on a wide window is only over what takes none.
+                val covered = with(LocalDensity.current) { if (wide) 0.dp else messageRoom.toDp() }
                 CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(covered)) {
+                    if (wide) {
+                        Box(
+                            Modifier.fillMaxSize().verticalScroll(scroll).then(with(collapse) { Modifier.page() }),
+                            propagateMinConstraints = true,
+                        ) {
+                            if (summary == null) {
+                                WideInvitation(scoredSetNames, { messageRoom }, onNewGame)
+                            } else {
+                                WideSummary(summary, short, { messageRoom }, onContinue) {
+                                    if (inUse()) confirming = true
+                                }
+                            }
+                        }
+                        return@CompositionLocalProvider
+                    }
                     Column(
                         Modifier
                             .fillMaxSize()
@@ -229,11 +249,19 @@ fun ScoreHomeContent(
                     }
                 }
             }
-            Box(Modifier.align(Alignment.BottomCenter).onSizeChanged { messageRoom = it.height }) {
+            val columns = if (summary == null) InvitationColumns else SummaryColumns
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .then(if (wide) Modifier.overFirstColumn(columns) else Modifier)
+                    .onSizeChanged { messageRoom = it.height },
+            ) {
                 message(
                     confirming,
                     short,
-                    Modifier.padding(bottom = if (rail) Space.s4 else 0.dp).acrossThePage(short),
+                    Modifier
+                        .padding(bottom = if (rail) Space.s4 else 0.dp)
+                        .then(if (wide) Modifier.inItsColumn() else Modifier.acrossThePage(short)),
                 )
             }
         }
@@ -251,6 +279,8 @@ fun ScoreHomeContent(
     }
 }
 
+private val ClusterWidth = 350.dp
+
 // Where each creature of the cluster sits on its 350×210 stage, and its tilt: a handful of tokens dropped on the table.
 private val Cluster =
     listOf(
@@ -267,53 +297,83 @@ private fun ColumnScope.Invitation(
     scoredSetNames: List<String>,
     onNewGame: () -> Unit,
 ) {
-    val theme = AtlasTheme.colors
     // The art, title and explanation centered as one group above the button, which stays down by the dock.
     Spacer(Modifier.weight(1f))
+    Creatures(Modifier.align(Alignment.CenterHorizontally))
+    InvitationText(Modifier.padding(top = Space.s2), Modifier.padding(horizontal = Space.s2), TextAlign.Center)
+    Spacer(Modifier.weight(1f))
+    ScoredSetsForNow(scoredSetNames, Modifier.padding(top = Space.s6))
+    ForwardButton(stringResource(R.string.new_game), onNewGame, Modifier.padding(top = Space.s4))
+}
+
+@Composable
+private fun Creatures(modifier: Modifier = Modifier) =
     Box(
-        Modifier
-            .align(Alignment.CenterHorizontally)
+        modifier
             .padding(top = Space.s2, bottom = Space.s1)
             .shrinksToFit()
-            .size(350.dp, 210.dp)
+            .size(ClusterWidth, 210.dp)
             .clearAndSetSemantics {},
     ) {
         Cluster.forEach { (card, at, tilt) ->
             PlayerDisc(card, Modifier.offset(at.first.dp + Space.s2, at.second.dp).rotate(tilt))
         }
     }
+
+@Composable
+private fun InvitationText(
+    title: Modifier,
+    body: Modifier,
+    align: TextAlign,
+) {
+    val theme = AtlasTheme.colors
     BasicText(
         stringResource(R.string.score_empty_title),
-        Modifier
-            .fillMaxWidth()
-            .padding(top = Space.s2, bottom = Space.s3)
-            .semantics { heading() },
-        style =
-            AtlasTypography.headline
-                .copy(color = theme.onSurface, textAlign = TextAlign.Center)
-                .evenInLargeText(),
+        title.fillMaxWidth().padding(bottom = Space.s3).semantics { heading() },
+        style = AtlasTypography.headline.copy(color = theme.onSurface, textAlign = align).evenInLargeText(),
     )
     BasicText(
         stringResource(R.string.score_empty_body),
-        Modifier.fillMaxWidth().padding(horizontal = Space.s2),
-        style =
-            AtlasTypography.bodyMd
-                .copy(color = theme.onSurfaceVariant, textAlign = TextAlign.Center)
-                .evenInLargeText(),
+        body.fillMaxWidth(),
+        style = AtlasTypography.bodyMd.copy(color = theme.onSurfaceVariant, textAlign = align).evenInLargeText(),
     )
-    Spacer(Modifier.weight(1f))
-    if (scoredSetNames.isNotEmpty()) {
-        InfoLine(
-            LocalResources.current.getQuantityString(
-                R.plurals.scored_sets_for_now,
-                scoredSetNames.size,
-                scoredSetNames.joinToString(),
-            ),
-            Modifier.padding(top = Space.s6),
-        )
-    }
-    ForwardButton(stringResource(R.string.new_game), onNewGame, Modifier.padding(top = Space.s4))
 }
+
+@Composable
+private fun ScoredSetsForNow(
+    names: List<String>,
+    modifier: Modifier,
+) {
+    if (names.isEmpty()) return
+    InfoLine(
+        LocalResources.current.getQuantityString(R.plurals.scored_sets_for_now, names.size, names.joinToString()),
+        modifier,
+    )
+}
+
+// The creatures give way to the text.
+private val InvitationColumns =
+    ColumnWidths { room ->
+        val text = minOf(MaxWidth.compact.roundToPx(), (room * 0.6f).roundToInt())
+        minOf(ClusterWidth.roundToPx(), room - text) to text
+    }
+
+@Composable
+private fun WideInvitation(
+    scoredSetNames: List<String>,
+    messageRoom: () -> Int,
+    onNewGame: () -> Unit,
+) = TwoColumns(
+    InvitationColumns,
+    ColumnsAlign.Middle,
+    bottom = { Space.s3.roundToPx() },
+    belowFirst = { messageRoom() },
+    second = {
+        InvitationText(Modifier, Modifier, TextAlign.Start)
+        ScoredSetsForNow(scoredSetNames, Modifier.padding(top = Space.s4))
+        ForwardButton(stringResource(R.string.new_game), onNewGame, Modifier.padding(top = Space.s4))
+    },
+) { Creatures() }
 
 // Drawn smaller, whole, where the width is less than what follows takes.
 private fun Modifier.shrinksToFit() =
@@ -359,14 +419,7 @@ private fun Summary(
             .padding(Space.s4),
     ) {
         if (summary.players.isEmpty()) {
-            BasicText(
-                stringResource(R.string.no_players_yet),
-                Modifier.fillMaxWidth(),
-                style =
-                    AtlasTypography.bodyMd
-                        .copy(color = theme.onSurfaceVariant, textAlign = TextAlign.Center)
-                        .evenInLargeText(),
-            )
+            NoPlayersYet()
         } else {
             Players(summary.players)
         }
@@ -377,6 +430,119 @@ private fun Summary(
     }
     ForwardButton(stringResource(R.string.continue_game), onContinue, Modifier.padding(top = Space.s5))
     QuietButton(stringResource(R.string.end_game), onEnd, Modifier.padding(top = Space.s4))
+}
+
+@Composable
+private fun NoPlayersYet(modifier: Modifier = Modifier) =
+    BasicText(
+        stringResource(R.string.no_players_yet),
+        modifier.fillMaxWidth(),
+        style =
+            AtlasTypography.bodyMd
+                .copy(color = AtlasTheme.colors.onSurfaceVariant, textAlign = TextAlign.Center)
+                .evenInLargeText(),
+    )
+
+// The catastrophes and the players have the most of the page.
+private val SummaryColumns =
+    ColumnWidths { room ->
+        val actions = minOf(400.dp.roundToPx(), (room * 0.42f).roundToInt())
+        room - actions to actions
+    }
+
+// On a wide window: the cards large, with the players under them, and beside them the step and the ways out.
+@Composable
+private fun WideSummary(
+    summary: GameSummary,
+    // In a window with little height, whose first button is in sight as the tab opens.
+    short: Boolean,
+    messageRoom: () -> Int,
+    onContinue: () -> Unit,
+    onEnd: () -> Unit,
+) = BoxWithConstraints(propagateMinConstraints = true) {
+    val density = LocalDensity.current
+    val inside =
+        with(density) { with(SummaryColumns) { on(constraints.maxWidth) }.firstWidth.toDp() } - Space.s4 * 2
+    val gap = if (short) Space.s3 else Space.s5
+    // The tilted cards keep clear of the sticker's sides.
+    val card = minOf(if (short) 80.dp else 152.dp, (inside - gap * 2 - Space.s4) / 3)
+    val label = stringResource(R.string.worlds_end)
+    val labelWidth = with(density) { widest(listOf(label.uppercase()), AtlasTypography.labelSm).toDp() } + Space.s3 * 2
+    val labelled = labelWidth <= card + Space.s4
+    TwoColumns(
+        SummaryColumns,
+        if (short) ColumnsAlign.Top else ColumnsAlign.Middle,
+        bottom = { Space.s3.roundToPx() },
+        belowFirst = { messageRoom() },
+        second = {
+            SectionTitle(
+                stringResource(R.string.game_in_progress),
+                Modifier.padding(top = Space.s1, bottom = Space.s3),
+                hint = summary.started,
+            )
+            if (!short) {
+                Progress(summary.step, legend = !labelled)
+                Spacer(Modifier.height(Space.s5))
+            }
+            ForwardButton(stringResource(R.string.continue_game), onContinue)
+            QuietButton(stringResource(R.string.end_game), onEnd, Modifier.padding(top = Space.s4))
+            if (short) {
+                Spacer(Modifier.height(Space.s5))
+                Progress(summary.step, legend = !labelled)
+            }
+        },
+    ) {
+        val theme = AtlasTheme.colors
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .sticker(Radius.md, theme.surfaceSticker, theme.outline, shadow = Shadow.stickerLg)
+                .padding(start = Space.s4, end = Space.s4, top = Space.s5, bottom = Space.s4),
+        ) {
+            Minis(summary.catastrophes, card, gap, label.takeIf { labelled })
+            DashedRule(Modifier.padding(top = Space.s4, bottom = Space.s3))
+            if (summary.players.isEmpty()) {
+                NoPlayersYet(Modifier.padding(vertical = Space.s3))
+            } else {
+                WidePlayers(summary.players, inside, if (short) TokenSize.summary else TokenSize.match)
+            }
+        }
+    }
+}
+
+// In as few rows as leave each player room for the name, the fullest first, each in the middle.
+@Composable
+private fun WidePlayers(
+    players: List<PlayerEntry>,
+    width: Dp,
+    size: Dp,
+) {
+    val density = LocalDensity.current
+    val least = if (density.fontScale > 1f) 110.dp else 72.dp
+    val rows = ceil(players.size / floor(width / least).coerceAtLeast(1f)).toInt()
+    val inRow = ceil(players.size / rows.toFloat()).toInt()
+    val place = minOf(width / inRow, 132.dp)
+    val apart = 3.dp
+    val names = sharedNameSize(players.map { it.player.name }, with(density) { (place - apart * 2).roundToPx() })
+    Column(verticalArrangement = Arrangement.spacedBy(Space.s2)) {
+        players.chunked(inRow).forEach { row ->
+            Row(Modifier.fillMaxWidth(), Arrangement.Center) {
+                row.forEach { entry ->
+                    Box(Modifier.width(place).padding(horizontal = apart)) {
+                        PlayerToken(
+                            entry.player.name,
+                            entry.player.genePool,
+                            entry.genePool?.image,
+                            entry.spoken(),
+                            Modifier.fillMaxWidth(),
+                            size = size,
+                            nameSize = names,
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -419,14 +585,20 @@ private val NamesApart = listOf(4.dp, 2.dp)
 
 private val MiniTilts = listOf(-3f, 2f, -1.5f)
 
-// The three catastrophes as small cards on the table. The one the game ends on has a yellow shadow, which the legend in
-// Progress explains.
+// The three catastrophes as small cards on the table. The one the game ends on has a yellow shadow, which its label or the
+// legend in Progress explains.
 @Composable
-private fun Minis(catastrophes: List<NamedCatastrophe?>) {
+private fun Minis(
+    catastrophes: List<NamedCatastrophe?>,
+    width: Dp = MiniWidth,
+    gap: Dp = Space.s4,
+    // On the last, where it has room for it.
+    label: String? = null,
+) {
     val theme = AtlasTheme.colors
     Row(
         Modifier.fillMaxWidth().padding(bottom = Space.s1),
-        Arrangement.spacedBy(Space.s4, Alignment.CenterHorizontally),
+        Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
     ) {
         catastrophes.forEachIndexed { slot, catastrophe ->
             val ends = slot == CATASTROPHES - 1
@@ -435,41 +607,54 @@ private fun Minis(catastrophes: List<NamedCatastrophe?>) {
                     slot,
                     catastrophe?.name?.tagged() ?: AnnotatedString(stringResource(R.string.catastrophe_missing)),
                 )
-            val mini =
+            val height = width * MINI_RATIO
+            Box(
                 Modifier
                     .rotate(MiniTilts[slot % MiniTilts.size])
-                    .semantics { text = spoken }
-            if (catastrophe == null) {
-                EmptyCardPlace(
-                    MiniWidth,
-                    MiniHeight,
-                    mini.hardShadow(Radius.cardSm, theme.highlight, if (ends) Shadow.stickerLg else 0.dp),
-                )
-            } else {
-                AsyncImage(
-                    cardImage(catastrophe.image),
-                    null,
-                    mini
-                        .size(MiniWidth, MiniHeight)
-                        .sticker(
-                            Radius.cardSm,
-                            theme.surfaceSticker,
-                            theme.outline,
-                            shadow = if (ends) Shadow.stickerLg else Shadow.sticker,
-                            shadowColor = if (ends) theme.highlight else theme.outline,
-                        ).clip(Radius.cardSm),
-                )
+                    .semantics { text = spoken },
+            ) {
+                if (catastrophe == null) {
+                    EmptyCardPlace(
+                        width,
+                        height,
+                        Modifier.hardShadow(Radius.cardSm, theme.highlight, if (ends) Shadow.stickerLg else 0.dp),
+                    )
+                } else {
+                    AsyncImage(
+                        cardImage(catastrophe.image),
+                        null,
+                        Modifier
+                            .size(width, height)
+                            .sticker(
+                                Radius.cardSm,
+                                theme.surfaceSticker,
+                                theme.outline,
+                                shadow = if (ends) Shadow.stickerLg else Shadow.sticker,
+                                shadowColor = if (ends) theme.highlight else theme.outline,
+                            ).clip(Radius.cardSm),
+                    )
+                }
+                if (ends && label != null) {
+                    WorldsEndBadge(
+                        label,
+                        Modifier.align(Alignment.TopEnd).offset(8.dp, (-12).dp).clearAndSetSemantics {},
+                    )
+                }
             }
         }
     }
 }
 
 private val MiniWidth = 70.dp
-private val MiniHeight = 98.dp
+private const val MINI_RATIO = 1.4f
 
 // How far the game got. Until the Piles step counts each player's pile, the step is all there is to show.
 @Composable
-private fun Progress(step: GameStep) {
+private fun Progress(
+    step: GameStep,
+    // Not where the card itself is labelled.
+    legend: Boolean = true,
+) {
     val theme = AtlasTheme.colors
     val steps = GameStep.entries.size
     Row(
@@ -498,7 +683,7 @@ private fun Progress(step: GameStep) {
             Modifier.padding(end = Space.s3),
             style = AtlasTypography.labelLg.copy(color = theme.onSurface),
         )
-        WorldsEndLegend()
+        if (legend) WorldsEndLegend()
     }
 }
 
@@ -640,27 +825,55 @@ internal fun ScoreHomeSummaryPreview() =
     }
 
 // The longest names that fit on one line at 100%, on the narrowest common phone.
+internal val LongNamedPlayers =
+    SixPlayers.zip(listOf("Christopher", "Bartolomeu", "Maximiliano", "Fernanda", "Sebastião", "Ana")) { it, name ->
+        it.copy(player = it.player.copy(name = name))
+    }
+
 @PreviewLightDark
 @Composable
-internal fun ScoreHomeLongNamesPreview() =
-    AtlasTheme {
-        BlankCardImages {
-            val names = listOf("Christopher", "Bartolomeu", "Maximiliano", "Fernanda", "Sebastião", "Ana")
-            ScoreHomeContent(
-                GameSummary(
-                    SixPlayers.zip(names) { it, name -> it.copy(player = it.player.copy(name = name)) },
-                    SampleCatastrophes,
-                    GameStep.Match,
-                    stringResource(R.string.started_today, sampleTime()),
-                ),
-                listOf("Classic"),
-                1f,
-                {},
-                {},
-                {},
-            )
-        }
+internal fun ScoreHomeLongNamesPreview() = ScoreHomeSample(LongNamedPlayers, SampleCatastrophes)
+
+internal val AllSampleCatastrophes = SampleCatastrophes.map { it ?: SampleCatastrophes.first() }
+
+@PreviewLightDark
+@Composable
+internal fun ScoreHomeFullPreview() = ScoreHomeSample(LongNamedPlayers, AllSampleCatastrophes)
+
+@PreviewLightDark
+@Composable
+internal fun ScoreHomeNoPlayersPreview() = ScoreHomeSample(emptyList(), List(CATASTROPHES) { null })
+
+@PreviewLightDark
+@Composable
+internal fun ScoreHomeNotSavedFullPreview() =
+    ScoreHomeSample(LongNamedPlayers, AllSampleCatastrophes) { _, short, modifier ->
+        MessageSticker(stringResource(R.string.game_not_saved), {}, short, modifier)
     }
+
+@Composable
+private fun ScoreHomeSample(
+    players: List<PlayerEntry>,
+    catastrophes: List<NamedCatastrophe?>,
+    message: @Composable (Boolean, Boolean, Modifier) -> Unit = { _, _, _ -> },
+) = AtlasTheme {
+    BlankCardImages {
+        ScoreHomeContent(
+            GameSummary(
+                players,
+                catastrophes,
+                GameStep.Match,
+                stringResource(R.string.started_today, sampleTime()),
+            ),
+            listOf("Classic"),
+            1f,
+            {},
+            {},
+            {},
+            message = message,
+        )
+    }
+}
 
 // Names of more than one word, one of which fits only as wide as they go.
 @PreviewLightDark
