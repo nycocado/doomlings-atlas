@@ -1,19 +1,20 @@
 <resources>
     <string name="interface_language">pt</string>
-    <string name="unofficial_notice">Não oficial, não afiliado à Doomlings LLC nem endossado por ela</string>
+    <string name="unofficial_notice">Não oficial, não afiliado à Doomlings\u00A0LLC nem endossado por ela</string>
     <string name="unofficial_label">Não oficial</string>
-    <string name="unofficial_explanation">O Doomlings Atlas é um app complementar gratuito e de código aberto, feito por um fã. As imagens e os textos das cartas e o nome Doomlings são © Doomlings LLC, usados com permissão.</string>
+    <string name="unofficial_explanation">O Doomlings Atlas é um app complementar gratuito e de código aberto, feito por um fã. As imagens e os textos das cartas e o nome Doomlings são © Doomlings\u00A0LLC, usados com permissão.</string>
     <string name="got_it">Entendi</string>
 
     <string name="about">Sobre</string>
     <string name="version">Versão %1$s</string>
     <string name="update_available">Saiu a versão %1$s</string>
     <string name="update_install">Fazer download e instalar</string>
-    <string name="update_install_size">Fazer download e instalar · %1$s</string>
+    <string name="update_install_size">Fazer download e instalar\u00A0· %1$s</string>
     <string name="update_checking">Conferindo…</string>
     <string name="update_downloading">Baixando…</string>
     <string name="update_progress">Baixando… %1$s\u00A0de\u00A0%2$s</string>
     <string name="update_waiting">Esperando a internet…</string>
+    <string name="update_retrying">Esperando para tentar de novo…</string>
     <string name="update_failed">O download falhou. Tente de novo.</string>
     <string name="update_dismiss">Ocultar a atualização</string>
     <string name="release_notes">Novidades</string>
@@ -154,8 +155,8 @@
     <string name="gene_pool_orange">Gene Pool laranja</string>
     <string name="score_title">Pontuação</string>
     <string name="game_title">Nova contagem</string>
-    <string name="game_today">Partida de hoje · %1$s</string>
-    <string name="game_on_day">Partida de %1$s · %2$s</string>
+    <string name="game_today">Partida de hoje\u00A0· %1$s</string>
+    <string name="game_on_day">Partida de %1$s\u00A0· %2$s</string>
     <string name="started_today">hoje, %1$s</string>
     <string name="started_on_day">%1$s, %2$s</string>
     <string name="score_empty_title">Acabou a partida?\nVamos contar os pontos.</string>
@@ -166,7 +167,7 @@
     <string name="end_game">Terminar e começar outra</string>
     <string name="replace_game_question">Terminar esta partida e começar outra? A que está em andamento será perdida.</string>
     <string name="replace_game">Terminar partida</string>
-    <string name="game_progress">Etapa %1$d de %2$d · %3$s</string>
+    <string name="game_progress">Etapa %1$d de %2$d\u00A0· %3$s</string>
     <string name="no_players_yet">Nenhum jogador ainda</string>
     <string name="game_not_saved">A partida não está sendo salva. Confira o espaço livre do aparelho.</string>
     <string name="close_message">fechar</string>

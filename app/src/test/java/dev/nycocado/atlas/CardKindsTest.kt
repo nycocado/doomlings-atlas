@@ -10,7 +10,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
@@ -117,7 +116,7 @@ class CardKindsTest : AtlasBehaviorTest() {
         launchPastNotice()
 
         text(R.string.kind_gene_pools).performClick()
-        compose.onAllNodes(hasContentDescription(string(R.string.type_gene_pool)))[0].performClick()
+        compose.onNode(described("Blue Gene Pool")).performClick()
 
         compose.onAllNodesWithText(string(R.string.type_gene_pool)).onFirst().assertIsDisplayed()
         assertAccessible()
@@ -129,8 +128,8 @@ class CardKindsTest : AtlasBehaviorTest() {
 
         text(R.string.kind_ages).performClick()
 
-        scrollListTo(hasContentDescription("The Birth of Life"))
-        compose.onNode(hasContentDescription("The Birth of Life")).assertIsDisplayed()
+        scrollListTo(described("The Birth of Life"))
+        compose.onNode(described("The Birth of Life")).assertIsDisplayed()
     }
 
     @Test

@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -119,7 +120,13 @@ internal fun TitleHeader(
                 horizontalArrangement = Arrangement.spacedBy(Space.s4),
             ) {
                 if (onBack != null) {
-                    RoundButton(R.drawable.ic_back, R.string.back, onBack, style = RoundButtonStyle.OnHeader)
+                    RoundButton(
+                        R.drawable.ic_back,
+                        R.string.back,
+                        onBack,
+                        with(collapse) { Modifier.opensForFocus() },
+                        RoundButtonStyle.OnHeader,
+                    )
                 }
                 Column(Modifier.heightIn(min = Sizes.touchTarget), verticalArrangement = Arrangement.Center) {
                     if (eyebrow != null) {
@@ -129,13 +136,14 @@ internal fun TitleHeader(
                                 AtlasTypography.labelSm.copy(
                                     color = theme.onInverseSurfaceVariant,
                                     letterSpacing = 0.12.em,
+                                    lineBreak = LineBreak.Heading,
                                 ),
                         )
                     }
-                    BasicText(
+                    WholeWordsText(
                         title,
-                        Modifier.semantics { heading() },
-                        style = AtlasTypography.headline.copy(color = theme.onInverseSurface),
+                        AtlasTypography.headline.copy(color = theme.onInverseSurface),
+                        Modifier.semantics(mergeDescendants = true) { heading() },
                     )
                 }
             }

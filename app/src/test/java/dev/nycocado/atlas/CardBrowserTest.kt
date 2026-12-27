@@ -12,7 +12,6 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -26,7 +25,9 @@ import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.SavedStateHandle
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.card.Card
+import dev.nycocado.atlas.card.CardLanguage
 import dev.nycocado.atlas.card.CardLibrary
+import dev.nycocado.atlas.card.CardName
 import dev.nycocado.atlas.card.CardRepository
 import dev.nycocado.atlas.card.CardSource
 import dev.nycocado.atlas.card.CardTranslations
@@ -84,7 +85,12 @@ class CardBrowserTest : AtlasBehaviorTest() {
                                 viewModel.browsing(),
                                 onCardClick = tapped::add,
                                 frame = { list ->
-                                    ScreenFrame("Cards", collapse, stays = { SearchField(search) }, content = list)
+                                    ScreenFrame(
+                                        "Cards",
+                                        collapse,
+                                        stays = { SearchField(search, onSearchFocusChange) },
+                                        content = list,
+                                    )
                                 },
                             )
                         }
@@ -98,7 +104,7 @@ class CardBrowserTest : AtlasBehaviorTest() {
     private val search get() = compose.onNode(hasSetTextAction())
     private val title get() = compose.onNode(isHeading() and hasText("Cards"))
     private val list get() = compose.onNode(scrollingList)
-    private val kidneys = hasContentDescription("Kidney, 6 variants, collapsed")
+    private val kidneys = described("Kidney, 6 variants, collapsed")
 
     @Test
     fun aSearchLeavesTheCardsItFindsAndClearingItBringsAllBack() {
@@ -141,8 +147,8 @@ class CardBrowserTest : AtlasBehaviorTest() {
         search.performTextInput("i")
         scrollListTo(kidneys)
         compose.onNode(kidneys).performClick()
-        scrollListTo(hasContentDescription("Kidney, Red, variant 6 of 6"))
-        val last = compose.onNode(hasContentDescription("Kidney, Red, variant 6 of 6"))
+        scrollListTo(described("Kidney, Red, variant 6 of 6"))
+        val last = compose.onNode(described("Kidney, Red, variant 6 of 6"))
         val place = last.getBoundsInRoot()
 
         shown = false
@@ -160,11 +166,11 @@ class CardBrowserTest : AtlasBehaviorTest() {
         scrollListTo(kidneys)
 
         compose.onNode(kidneys).performClick()
-        scrollListTo(hasContentDescription("Kidney, Red, variant 1 of 6"))
+        scrollListTo(described("Kidney, Red, variant 1 of 6"))
         assertEquals(emptyList<Card>(), tapped)
 
-        scrollListTo(hasContentDescription("Kidney, 6 variants, open"))
-        compose.onNode(hasContentDescription("Kidney, 6 variants, open")).performClick()
+        scrollListTo(described("Kidney, 6 variants, open"))
+        compose.onNode(described("Kidney, 6 variants, open")).performClick()
         compose.onNode(kidneys).assertIsDisplayed()
     }
 
@@ -173,11 +179,16 @@ class CardBrowserTest : AtlasBehaviorTest() {
     fun aGroupGoesByTheNameItShows() {
         launchPastNotice().onActivity {
             it.setContent {
-                AtlasTheme { GroupCollapse(GridCell.Collapse("Kidney", 6, shownName = "Rim"), {}) }
+                AtlasTheme {
+                    GroupCollapse(
+                        GridCell.Collapse("Kidney", 6, CardName("Rim", CardLanguage.Portuguese)),
+                        {},
+                    )
+                }
             }
         }
 
-        compose.onNode(hasContentDescription("Rim, 6 variants, open")).assertIsDisplayed()
+        compose.onNode(described("Rim, 6 variants, open")).assertIsDisplayed()
     }
 
     @Test

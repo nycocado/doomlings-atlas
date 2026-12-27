@@ -1,13 +1,11 @@
 package dev.nycocado.atlas
 
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteractionCollection
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.performClick
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
@@ -99,16 +97,16 @@ class CardGroupTest : AtlasBehaviorTest() {
     @Test
     fun talkBackReadsTheStackAndEachVariantInWords() {
         launchPastNotice()
-        scrollListTo(hasContentDescription("Kidney, 6 variants, collapsed"))
-        assertEquals("Open", clickLabel(hasContentDescription("Kidney, 6 variants, collapsed")))
-        compose.onNode(hasContentDescription("Kidney, 6 variants, collapsed")).performClick()
+        scrollListTo(described("Kidney, 6 variants, collapsed"))
+        assertEquals("Open", clickLabel(described("Kidney, 6 variants, collapsed")))
+        compose.onNode(described("Kidney, 6 variants, collapsed")).performClick()
 
-        scrollListTo(hasContentDescription("Kidney, 6 variants, open"))
-        compose.onNode(hasContentDescription("Kidney, 6 variants, open")).assertExists()
+        scrollListTo(described("Kidney, 6 variants, open"))
+        compose.onNode(described("Kidney, 6 variants, open")).assertExists()
         // What TalkBack says a double tap does.
-        assertEquals("Collapse", clickLabel(hasContentDescription("Kidney, 6 variants, open")))
-        scrollListTo(hasContentDescription("Kidney, Red, variant 2 of 6"))
-        compose.onNode(hasContentDescription("Kidney, Red, variant 2 of 6")).assertExists()
+        assertEquals("Collapse", clickLabel(described("Kidney, 6 variants, open")))
+        scrollListTo(described("Kidney, Red, variant 2 of 6"))
+        compose.onNode(described("Kidney, Red, variant 2 of 6")).assertExists()
     }
 
     @Test
@@ -156,23 +154,13 @@ class CardGroupTest : AtlasBehaviorTest() {
         compose.onNode(variant(name, position, count)).assertExists()
     }
 
-    private fun collapsedStack(
-        name: String,
-        count: Int,
-    ) = hasContentDescription(context.resources.getQuantityString(R.plurals.card_group_collapsed, count, name, count))
-
-    private fun openGroup(
-        name: String,
-        count: Int,
-    ) = hasContentDescription(context.resources.getQuantityString(R.plurals.card_group_open, count, name, count))
-
     // A variant is described as the card is, followed by its position in the group.
     private fun variant(
         name: String,
         position: Int,
         count: Int,
-    ) = hasContentDescription("$name,", substring = true) and
-        hasContentDescription(context.getString(R.string.card_variant_position, "", position, count), substring = true)
+    ) = described("$name,", substring = true) and
+        described(context.getString(R.string.card_variant_position, "", position, count), substring = true)
 
     private fun variants(
         name: String,
@@ -180,11 +168,7 @@ class CardGroupTest : AtlasBehaviorTest() {
     ): SemanticsNodeInteractionCollection =
         compose.onAllNodes(
             SemanticsMatcher("is a variant of $name") { node ->
-                val description =
-                    node.config
-                        .getOrNull(SemanticsProperties.ContentDescription)
-                        ?.firstOrNull()
-                        .orEmpty()
+                val description = node.description
                 description.startsWith("$name,") &&
                     (1..count).any {
                         description.endsWith(

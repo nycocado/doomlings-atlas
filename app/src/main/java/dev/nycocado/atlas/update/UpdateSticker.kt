@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
@@ -38,21 +37,23 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.nycocado.atlas.R
+import dev.nycocado.atlas.ui.component.Announcement
+import dev.nycocado.atlas.ui.component.SAYING_MILLIS
 import dev.nycocado.atlas.ui.component.describedButton
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Sizes
@@ -65,8 +66,8 @@ import android.icu.text.NumberFormat as IcuNumberFormat
 // From the border to the button that hides the sticker.
 private val DismissEnd = 2.dp
 
-// Enough for TalkBack to take the text, after what it was already saying.
-private const val SAYING_MILLIS = 5_000L
+// Inside the button, which reaches the sticker's outline and the install button below: clear of both.
+private val DismissRing = FocusRing(Dp.Infinity, sides = -Space.s1)
 
 // How far the error goes up into the row of the title, whose 48dp leave room under the text.
 private val ErrorRise = 6.dp
@@ -123,8 +124,9 @@ private fun Heading(
             BasicText(
                 stringResource(R.string.release_notes),
                 Modifier
-                    .clickable { uriHandler.openReleasePage(context, update.releaseUrl) }
-                    .heightIn(min = Sizes.touchTarget)
+                    .clickable(null, FocusRing.AroundText) {
+                        uriHandler.openReleasePage(context, update.releaseUrl)
+                    }.heightIn(min = Sizes.touchTarget)
                     .wrapContentHeight(),
                 style =
                     AtlasTypography.bodyMd.copy(
@@ -143,7 +145,7 @@ private fun Heading(
     ) { measurables, constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val dismissRoom = if (dismissible) DismissEnd + Sizes.touchTarget + DismissEnd - Space.s4 else 0.dp
-        val beside = loose.copy(maxWidth = constraints.maxWidth - dismissRoom.roundToPx())
+        val beside = loose.copy(maxWidth = (constraints.maxWidth - dismissRoom.roundToPx()).coerceAtLeast(0))
         val title = measurables[0].measure(beside)
         val link = measurables[1].measure(beside)
         val message = measurables.getOrNull(2)?.measure(loose)
@@ -151,7 +153,7 @@ private fun Heading(
         val titleTop = if (oneRow) (link.height - title.height) / 2 else LoneTitleTop.roundToPx()
         val linkTop = if (oneRow) 0 else titleTop + title.height
         val bottom = linkTop + link.height
-        val messageTop = if (oneRow) bottom - ErrorRise.roundToPx() else bottom
+        val messageTop = if (oneRow) (bottom - ErrorRise.roundToPx()).coerceAtLeast(0) else bottom
         layout(constraints.maxWidth, if (message == null) bottom else messageTop + message.height) {
             title.placeRelative(0, titleTop)
             link.placeRelative(if (oneRow) beside.maxWidth - link.width else 0, linkTop)
@@ -172,7 +174,7 @@ private fun DismissButton(
             .describedButton(
                 stringResource(R.string.update_dismiss),
                 remember { MutableInteractionSource() },
-                shape = CircleShape,
+                ring = DismissRing,
                 onClick = onDismiss,
             ),
         Alignment.Center,
@@ -271,8 +273,7 @@ private fun errorText(state: UpdateState): String? =
         else -> null
     }
 
-// What TalkBack reads out as it changes, with no step of the progress: those are only in the button. It is on every screen,
-// always: TalkBack only hears a change in a node that was there before, and the sticker scrolls away or is hidden.
+// What TalkBack reads out as it changes, with no step of the progress: those are only in the button.
 @Composable
 fun UpdateAnnouncement(state: UpdateState) {
     val text =
@@ -282,15 +283,14 @@ fun UpdateAnnouncement(state: UpdateState) {
             }
 
             is UpdateState.Downloading -> {
-                stringResource(if (state.waitingForNetwork) R.string.update_waiting else R.string.update_downloading)
+                waitingText(state) ?: stringResource(R.string.update_downloading)
             }
 
             else -> {
                 errorText(state)
             }
         }
-    // Said once, then taken away: TalkBack would find it on every screen. What was said is saved, so that a turned phone doesn't
-    // say it again.
+    // What was said is saved, so that a turned phone doesn't say it again.
     var said by rememberSaveable { mutableStateOf<String?>(null) }
     var saying by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(text) {
@@ -301,14 +301,16 @@ fun UpdateAnnouncement(state: UpdateState) {
         }
         saying = null
     }
-    // Android leaves a node with no size out of what TalkBack knows.
-    Box(
-        Modifier.safeDrawingPadding().size(1.dp).semantics {
-            liveRegion = LiveRegionMode.Polite
-            saying?.let { contentDescription = it }
-        },
-    )
+    Announcement(saying?.let(::AnnotatedString))
 }
+
+@Composable
+private fun waitingText(download: UpdateState.Downloading): String? =
+    when (download.waiting) {
+        UpdateState.Waiting.Network -> stringResource(R.string.update_waiting)
+        UpdateState.Waiting.Retry -> stringResource(R.string.update_retrying)
+        null -> null
+    }
 
 @Composable
 private fun progressText(
@@ -316,11 +318,8 @@ private fun progressText(
     download: UpdateState.Downloading,
 ): String {
     val total = download.total
+    waitingText(download)?.let { return it }
     return when {
-        download.waitingForNetwork -> {
-            stringResource(R.string.update_waiting)
-        }
-
         total == null -> {
             stringResource(R.string.update_downloading)
         }
@@ -369,7 +368,8 @@ internal fun UpdateStickerPreview() =
                 UpdateState.Idle,
                 UpdateState.Checking,
                 SampleDownload,
-                SampleDownload.copy(waitingForNetwork = true),
+                SampleDownload.copy(waiting = UpdateState.Waiting.Network),
+                SampleDownload.copy(waiting = UpdateState.Waiting.Retry),
                 UpdateState.Failed,
                 UpdateState.Corrupt,
                 UpdateState.NoRoom,

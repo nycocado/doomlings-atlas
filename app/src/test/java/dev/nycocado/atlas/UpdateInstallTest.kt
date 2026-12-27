@@ -6,6 +6,11 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.compose.ui.test.performClick
 import dagger.hilt.android.testing.HiltAndroidTest
+import dev.nycocado.atlas.update.UpdateState
+import dev.nycocado.atlas.update.Updater
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -13,11 +18,18 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import javax.inject.Inject
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 
 // The update from the tap on its button to what opens the installer.
 @HiltAndroidTest
 class UpdateInstallTest : UpdateBehaviorTest() {
+    @Inject
+    lateinit var updater: Updater
+
     @Test
     fun aDownloadThatMatchesTheReleaseIsReadyToInstall() {
         launchWithBanner()
@@ -180,6 +192,35 @@ class UpdateInstallTest : UpdateBehaviorTest() {
         awaitDownload(1)
     }
 
+    @Test
+    fun aFirstTapGoesToTheDownloadWithNothingToCheck() {
+        updater.unseen = Duration.INFINITE
+        launchWithBanner()
+        val states = CopyOnWriteArrayList<UpdateState>()
+        val watching = CoroutineScope(Dispatchers.Unconfined).launch { updater.state.collect { states += it } }
+
+        tapInstall()
+        awaitDownload(0)
+        awaitText(string(R.string.update_downloading))
+        watching.cancel()
+
+        assertFalse("$states", UpdateState.Checking in states)
+    }
+
+    // The button takes taps until there is something to show.
+    @Test
+    fun twoQuickTapsStartOneDownload() {
+        updater.unseen = Duration.INFINITE
+        launchWithBanner()
+        ExplainingDownloadManager.held = CountDownLatch(1)
+
+        repeat(2) { tapInstall() }
+        ExplainingDownloadManager.held!!.countDown()
+
+        awaitDownload(0)
+        assertNoDownload(1)
+    }
+
     // One that Android left stuck would keep the button from ever working again.
     @Test
     fun anUnfinishedDownloadWithNoChangeForADayIsRemovedAtTheStart() {
@@ -314,7 +355,7 @@ class UpdateInstallTest : UpdateBehaviorTest() {
         awaitText("There's no room for the update on this phone.")
         assertTrue(file.exists())
         assertNull(app.nextStartedActivity)
-        roomOnThePhone(blocks = 1_000)
+        roomOnThePhone(blocks = 100_000)
         tapInstall()
 
         assertInstallerOpened()
@@ -329,6 +370,43 @@ class UpdateInstallTest : UpdateBehaviorTest() {
         failDownload(0, DownloadManager.ERROR_INSUFFICIENT_SPACE)
 
         awaitText("There's no room for the update on this phone.")
+    }
+
+    // Download Manager gives other reasons too on a phone with no room at all.
+    @Test
+    fun aDownloadThatFailsOnAFullPhoneSaysSoToo() {
+        launchWithBanner()
+        roomOnThePhone(blocks = 0)
+
+        tapInstall()
+        failDownload(0, DownloadManager.ERROR_FILE_ERROR)
+
+        awaitText("There's no room for the update on this phone.")
+    }
+
+    @Test
+    fun aDownloadThatFailsWithLessRoomThanTheUpdateNeedsSaysSoToo() {
+        assertFailureSays("There's no room for the update on this phone.", freeBlocks = 11_000)
+    }
+
+    @Test
+    fun aDownloadThatFailsWithRoomForTheUpdateJustFailed() {
+        assertFailureSays("The download failed. Try again.", freeBlocks = 12_000)
+    }
+
+    private fun assertFailureSays(
+        message: String,
+        freeBlocks: Int,
+    ) {
+        // 11,500 blocks of 4 KB.
+        FakeLatestRelease.body = releaseJson("1.2.0", sha256 = ABC_SHA256, size = 11_500L * 4_096)
+        launchWithBanner()
+        roomOnThePhone(freeBlocks)
+
+        tapInstall()
+        failDownload(0)
+
+        awaitText(message)
     }
 
     private fun assertNotHandedOver() {

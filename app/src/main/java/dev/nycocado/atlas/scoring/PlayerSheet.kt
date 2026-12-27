@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
@@ -49,11 +50,13 @@ import androidx.compose.ui.unit.em
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.GenePool
 import dev.nycocado.atlas.ui.component.AtlasSheet
+import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.GenePoolChoice
 import dev.nycocado.atlas.ui.component.SheetHandle
 import dev.nycocado.atlas.ui.component.takesFirstFocus
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.PlayerCard
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
@@ -160,11 +163,16 @@ internal fun PlayerForm(
                 stringResource(R.string.remove_player, player.name),
                 Modifier
                     .align(Alignment.CenterHorizontally)
-                    .padding(top = Space.s2)
+                    .padding(start = Space.s3, top = Space.s2, end = Space.s3)
                     .heightIn(min = Sizes.touchTarget)
-                    .clickable(role = Role.Button, onClick = onRemove)
-                    .padding(horizontal = Space.s3, vertical = Space.s3),
-                style = AtlasTypography.labelLg.copy(color = theme.error, textDecoration = TextDecoration.Underline),
+                    .clickable(null, FocusRing.AroundText, role = Role.Button, onClick = onRemove)
+                    .padding(vertical = Space.s3),
+                style =
+                    AtlasTypography.labelLg.copy(
+                        color = theme.error,
+                        textAlign = TextAlign.Center,
+                        textDecoration = TextDecoration.Underline,
+                    ),
             )
         }
     }
@@ -223,17 +231,26 @@ private val SheetPools = PlayerCard.entries.map(::sampleGenePool)
 
 @PreviewLightDark
 @Composable
-internal fun PlayerFormEditPreview() =
+internal fun PlayerFormEditPreview() = PlayerFormEditSample("Bruno")
+
+@PreviewLightDark
+@Composable
+internal fun PlayerFormLongNamePreview() = PlayerFormEditSample("Maximiliana Fernandes")
+
+@Composable
+private fun PlayerFormEditSample(name: String) =
     AtlasTheme {
-        Column(Modifier.background(AtlasTheme.colors.surface)) {
-            SheetHandle(stringResource(R.string.cancel))
-            PlayerForm(
-                SavedPlayer(1, "Bruno", "classic/gene-pools/orange"),
-                SheetPools,
-                mapOf("classic/gene-pools/blue" to "Ana", "classic/gene-pools/pink" to "Carla"),
-                { _, _ -> },
-                {},
-            )
+        BlankCardImages {
+            Column(Modifier.background(AtlasTheme.colors.surface)) {
+                SheetHandle(stringResource(R.string.cancel))
+                PlayerForm(
+                    SavedPlayer(1, name, "classic/gene-pools/orange"),
+                    SheetPools,
+                    mapOf("classic/gene-pools/blue" to "Ana", "classic/gene-pools/pink" to "Carla"),
+                    { _, _ -> },
+                    {},
+                )
+            }
         }
     }
 
@@ -241,8 +258,10 @@ internal fun PlayerFormEditPreview() =
 @Composable
 internal fun PlayerFormNewPreview() =
     AtlasTheme {
-        Column(Modifier.background(AtlasTheme.colors.surface)) {
-            SheetHandle(stringResource(R.string.cancel))
-            PlayerForm(null, SheetPools, mapOf("classic/gene-pools/blue" to "Ana"), { _, _ -> }, {})
+        BlankCardImages {
+            Column(Modifier.background(AtlasTheme.colors.surface)) {
+                SheetHandle(stringResource(R.string.cancel))
+                PlayerForm(null, SheetPools, mapOf("classic/gene-pools/blue" to "Ana"), { _, _ -> }, {})
+            }
         }
     }

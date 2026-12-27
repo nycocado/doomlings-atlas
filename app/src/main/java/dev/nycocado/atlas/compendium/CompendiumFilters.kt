@@ -12,10 +12,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -32,12 +34,13 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,24 +56,33 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.PreviewLightDark
-import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.CardColor
 import dev.nycocado.atlas.card.CardKind
 import dev.nycocado.atlas.card.CardSet
+import dev.nycocado.atlas.ui.component.FadeDepth
 import dev.nycocado.atlas.ui.component.TraitColorOptions
 import dev.nycocado.atlas.ui.component.TraitGlyph
+import dev.nycocado.atlas.ui.component.WholeWordsText
 import dev.nycocado.atlas.ui.component.colorName
+import dev.nycocado.atlas.ui.component.largestFitting
+import dev.nycocado.atlas.ui.component.minLabelSize
 import dev.nycocado.atlas.ui.component.scrollFade
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.FocusRing
+import dev.nycocado.atlas.ui.theme.FocusRingReach
 import dev.nycocado.atlas.ui.theme.MaxWidth
 import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.Stroke
+import dev.nycocado.atlas.ui.theme.focusInView
 import dev.nycocado.atlas.ui.theme.sticker
 import dev.nycocado.atlas.ui.theme.trait
 
@@ -91,18 +103,7 @@ internal fun Filters(
                 enter = fadeIn(Motion.spec()) + expandVertically(Motion.spec()),
                 exit = fadeOut(Motion.spec()) + shrinkVertically(Motion.spec()),
             ) {
-                Row(
-                    Modifier.fillMaxWidth().padding(bottom = Space.s4),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    TraitColorOptions.forEach { color ->
-                        val selected = color in filter.colors
-                        // Narrower than their 64dp only when the row can't fit them, as beside a card on a foldable.
-                        ColorDisc(color, selected, Modifier.weight(1f, fill = false)) {
-                            onFilterChange { it.toggleColor(color) }
-                        }
-                    }
-                }
+                ColorRow(filter.colors) { color -> onFilterChange { it.toggleColor(color) } }
             }
             KindSegments(kinds, filter.kind) { kind -> onFilterChange { it.copy(kind = kind) } }
         }
@@ -117,10 +118,10 @@ internal fun Filters(
                 horizontalArrangement = Arrangement.spacedBy(Space.s2),
                 itemVerticalAlignment = Alignment.Bottom,
             ) {
-                BasicText(
+                WholeWordsText(
                     stringResource(filter.kind.title),
-                    Modifier.semantics { heading() },
-                    style = AtlasTypography.titleLg.copy(color = theme.onSurface),
+                    AtlasTypography.titleLg.copy(color = theme.onSurface),
+                    Modifier.semantics(mergeDescendants = true) { heading() },
                 )
                 AnimatedVisibility(
                     visible = filter.kind == CardKind.Trait && filter.colors.isEmpty(),
@@ -142,24 +143,58 @@ internal fun Filters(
     }
 }
 
-// The smallest a color's name or the search's hint shrinks to fit, fixed in dp: a 10sp minimum grows with the font scale,
-// and at 200% long names (Colorless, Vermelho) don't fit even at that minimum.
-internal val minLabelSize: TextUnit
-    @Composable get() = with(LocalDensity.current) { 10.dp.toSp() }
+@Composable
+private fun ColorRow(
+    chosen: Set<CardColor?>,
+    onToggle: (CardColor?) -> Unit,
+) = BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = Space.s4)) {
+    // Narrower than their 64dp only when the row can't fit them, as beside a card on a foldable.
+    val width = minOf(DiscWidth, maxWidth / TraitColorOptions.size)
+    val labels = labelsThatFit(width - Space.s1)
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+        TraitColorOptions.forEach { color ->
+            ColorDisc(color, color in chosen, labels, Modifier.width(width)) { onToggle(color) }
+        }
+    }
+}
+
+private val DiscWidth = 64.dp
+
+// The one size of all the colors' names: the largest at which the longest fits in width.
+@Composable
+private fun labelsThatFit(width: Dp): TextStyle {
+    val names = TraitColorOptions.map { stringResource(colorName(it)) }
+    val measurer = rememberTextMeasurer(names.size)
+    val room = with(LocalDensity.current) { width.toPx() }
+    val least = minLabelSize
+    val style = AtlasTypography.labelSm
+    return remember(names, measurer, room, least) {
+        val size =
+            largestFitting(style.fontSize, least) { size ->
+                names.all { measurer.measure(it, style.copy(fontSize = size)).size.width <= room }
+            }
+        style.copy(fontSize = size)
+    }
+}
 
 @Composable
 private fun ColorDisc(
     color: CardColor?,
     selected: Boolean,
+    label: TextStyle,
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
     val theme = AtlasTheme.colors
     val name = stringResource(colorName(color))
+    // With no gap, as the next color starts right beside. Around a chosen one it clears the outline that has, even where it then
+    // touches a chosen neighbor's: its own would be cut in three places. MdRadius would cut the ends of the longest name,
+    // "Vermelho" on a narrow phone.
+    val pastTheOutline = rememberUpdatedState(if (selected) 2.dp else 0.dp)
+    val focusRing = FocusRing(16.dp, sides = 3.dp, top = 5.dp, bottom = 8.dp, more = pastTheOutline)
     Column(
         modifier
-            .width(64.dp)
-            .selectable(selected, role = Role.Checkbox, onClick = onClick),
+            .selectable(selected, null, focusRing, role = Role.Checkbox, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -183,16 +218,7 @@ private fun ColorDisc(
                 contentAlignment = Alignment.Center,
             ) { TraitGlyph(color, theme.trait(color).onFill) }
         }
-        BasicText(
-            name,
-            style = AtlasTypography.labelSm.copy(color = theme.onSurface),
-            maxLines = 1,
-            autoSize =
-                TextAutoSize.StepBased(
-                    minFontSize = minLabelSize,
-                    maxFontSize = AtlasTypography.labelSm.fontSize,
-                ),
-        )
+        BasicText(name, style = label.copy(color = theme.onSurface), maxLines = 1, softWrap = false)
     }
 }
 
@@ -230,7 +256,6 @@ private fun KindSegments(
     onSelect: (CardKind) -> Unit,
 ) {
     val theme = AtlasTheme.colors
-    val row = rememberLazyListState()
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
@@ -240,56 +265,84 @@ private fun KindSegments(
         // The row's own state, not a BringIntoViewRequester: that request goes on to the compendium's grid, which would
         // jump each time the filters come back into it. Only the player's pick animates (docs/design.md, Motion).
         var shownKind by remember { mutableStateOf(selected) }
-        LaunchedEffect(selected, kinds, maxWidth) {
+        val start = segmentStart(selected)
+        val row = rememberLazyListState(kinds.indexOf(selected).coerceAtLeast(0), -start)
+        LaunchedEffect(selected, kinds, maxWidth, start) {
             val picked = selected != shownKind
             shownKind = selected
             kinds.indexOf(selected).takeIf { it >= 0 }?.let {
-                if (picked) row.animateScrollToItem(it) else row.scrollToItem(it)
+                if (picked) row.animateScrollToItem(it, -start) else row.scrollToItem(it, -start)
             }
         }
-        LazyRow(
-            Modifier
-                .fillMaxWidth()
-                // A segment scrolled halfway out is cut along the track's rounded end.
-                .clip(CircleShape)
-                .scrollFade(row, Orientation.Horizontal)
-                .selectableGroup(),
-            state = row,
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-        ) {
-            items(kinds, key = { it }) { kind ->
-                val active = kind == selected
-                val textColor by animateColorAsState(
-                    if (active) theme.onPrimary else theme.onSurface,
-                    Motion.spec(),
-                    label = "segment text",
-                )
-                val fill by animateColorAsState(
-                    if (active) theme.primary else Color.Transparent,
-                    Motion.spec(),
-                    label = "segment fill",
-                )
-                Box(
-                    Modifier
-                        // Taller than the selected segment's 40dp, up to the minimum touch target.
-                        .heightIn(min = Sizes.touchTarget)
-                        // Drawn, so it follows the segment's height with large text.
-                        .drawBehind {
-                            val inset = Space.s1.toPx()
-                            val height = size.height - inset * 2
-                            drawRoundRect(fill, Offset(0f, inset), Size(size.width, height), CornerRadius(height / 2))
-                        }.selectable(active, role = Role.RadioButton) { onSelect(kind) }
-                        .padding(horizontal = Space.s4),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BasicText(
-                        stringResource(kind.label),
-                        style = AtlasTypography.labelLg.copy(color = textColor),
-                        maxLines = 1,
+        // The one that takes the focus stops clear of the fade.
+        val clear = FadeDepth - FocusRingReach
+        CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(clear, clear)) {
+            LazyRow(
+                Modifier
+                    .fillMaxWidth()
+                    // A segment scrolled halfway out is cut along the track's rounded end.
+                    .clip(CircleShape)
+                    .scrollFade(row, Orientation.Horizontal)
+                    .selectableGroup(),
+                state = row,
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            ) {
+                items(kinds, key = { it }) { kind ->
+                    val active = kind == selected
+                    val textColor by animateColorAsState(
+                        if (active) theme.onPrimary else theme.onSurface,
+                        Motion.spec(),
+                        label = "segment text",
                     )
+                    val fill by animateColorAsState(
+                        if (active) theme.primary else Color.Transparent,
+                        Motion.spec(),
+                        label = "segment fill",
+                    )
+                    Box(
+                        Modifier
+                            // Taller than the selected segment's 40dp, up to the minimum touch target.
+                            .heightIn(min = Sizes.touchTarget)
+                            // Drawn, so it follows the segment's height with large text.
+                            .drawBehind {
+                                val inset = Space.s1.toPx()
+                                val height = size.height - inset * 2
+                                drawRoundRect(
+                                    fill,
+                                    Offset(0f, inset),
+                                    Size(size.width, height),
+                                    CornerRadius(height / 2),
+                                )
+                            }.selectable(
+                                active,
+                                null,
+                                // On the edge of what is drawn.
+                                FocusRing(Dp.Infinity, sides = 0.dp, top = -Space.s1),
+                                role = Role.RadioButton,
+                            ) { onSelect(kind) }
+                            .padding(horizontal = Space.s4),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText(
+                            stringResource(kind.label),
+                            style = AtlasTypography.labelLg.copy(color = textColor),
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+// How far into the row the chosen segment stops, in pixels: past the fade, with the end of the one before it in view. One
+// too long for that stops nearer the start, so that its own end is out of the fade too, or in the middle.
+@Composable
+private fun BoxWithConstraintsScope.segmentStart(kind: CardKind): Int {
+    val label = rememberTextMeasurer().measure(stringResource(kind.label), AtlasTypography.labelLg, maxLines = 1)
+    return with(LocalDensity.current) {
+        val room = constraints.maxWidth - label.size.width - (Space.s4 * 2).roundToPx()
+        minOf((FadeDepth + Space.s6).roundToPx(), maxOf(room - FadeDepth.roundToPx(), room / 2)).coerceAtLeast(0)
     }
 }
 
@@ -303,7 +356,16 @@ internal fun FiltersGreenPreview() = FiltersSample(CompendiumFilter(colors = set
 
 @PreviewLightDark
 @Composable
+internal fun FiltersTwoColorsPreview() =
+    FiltersSample(CompendiumFilter(colors = setOf(CardColor.Blue, CardColor.Green)))
+
+@PreviewLightDark
+@Composable
 internal fun FiltersAgesPreview() = FiltersSample(CompendiumFilter(kind = CardKind.Age))
+
+@PreviewLightDark
+@Composable
+internal fun FiltersLongTitlePreview() = FiltersSample(CompendiumFilter(kind = CardKind.Catastrophe), SampleSets)
 
 // Only some kinds offered, as with Classic alone.
 @PreviewLightDark
@@ -326,8 +388,8 @@ internal fun ColorDiscPreview() =
             Modifier.background(AtlasTheme.colors.surface).padding(Space.s4),
             horizontalArrangement = Arrangement.spacedBy(Space.s4),
         ) {
-            ColorDisc(CardColor.Blue, selected = false, Modifier) {}
-            ColorDisc(CardColor.Green, selected = true, Modifier) {}
+            ColorDisc(CardColor.Blue, selected = false, AtlasTypography.labelSm, Modifier.width(DiscWidth)) {}
+            ColorDisc(CardColor.Green, selected = true, AtlasTypography.labelSm, Modifier.width(DiscWidth)) {}
         }
     }
 

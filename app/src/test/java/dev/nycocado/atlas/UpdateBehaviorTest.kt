@@ -56,7 +56,7 @@ abstract class UpdateBehaviorTest : AtlasBehaviorTest() {
         // Both are static, so they outlive a test: the permission, and FileProvider's folders, which change with each.
         allowInstalls(false)
         ReflectionHelpers.getStaticField<HashMap<*, *>>(FileProvider::class.java, "sCache").clear()
-        roomOnThePhone(blocks = 1_000)
+        roomOnThePhone(blocks = 100_000)
     }
 
     @After
@@ -66,7 +66,7 @@ abstract class UpdateBehaviorTest : AtlasBehaviorTest() {
     }
 
     // Free blocks of 4 KB where the app keeps its files.
-    protected fun roomOnThePhone(blocks: Int) = ShadowStatFs.registerStats(context.cacheDir, 1_000, blocks, blocks)
+    protected fun roomOnThePhone(blocks: Int) = ShadowStatFs.registerStats(context.cacheDir, 100_000, blocks, blocks)
 
     protected val installedPackage: PackageInfo
         get() = shadowOf(context.packageManager).getInternalMutablePackageInfo(context.packageName)

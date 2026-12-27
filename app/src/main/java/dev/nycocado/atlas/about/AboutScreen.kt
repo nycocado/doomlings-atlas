@@ -1,5 +1,6 @@
 package dev.nycocado.atlas.about
 
+import android.view.accessibility.AccessibilityManager
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -31,11 +32,15 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -44,6 +49,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import androidx.core.content.getSystemService
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nycocado.atlas.R
@@ -53,6 +59,8 @@ import dev.nycocado.atlas.ui.component.atTop
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.CardLgRadius
+import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.MaxWidth
 import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Radius
@@ -100,16 +108,21 @@ fun AboutContent(
     val list = rememberLazyListState(if (scrolledAtStart) 1 else 0)
     val collapse = rememberHeaderCollapse(list, loaded = licenses != null, if (scrolledAtStart) 1f else 0f)
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val inputMode = LocalInputModeManager.current
+    var closedFromText by remember { mutableStateOf<String?>(null) }
+    val closedRow = remember { FocusRequester() }
     val items = remember(licenses, open) { licenses?.items(open).orEmpty() }
     // The list comes back to a place down the licenses. Without them it would be measured short and lose it.
     val restoredPlace = remember(list) { !list.atTop }
     ScreenFrame(stringResource(R.string.about), collapse, onBack = onBack) {
         if (licenses == null && restoredPlace) return@ScreenFrame
         val covered = with(LocalDensity.current) { below.roundToPx() }
-        val toggle = { id: String ->
+        val toggle = { id: String, fromText: Boolean ->
             val wasAtTop = list.atTop
             val opened = open
             open = if (opened == id) null else id
+            if (fromText) closedFromText = id
             licenses?.let { list.keepRowInPlace(id, before = items, after = it.items(open)) }
             scope.launch {
                 // The list is measured with its new items by the end of the frame.
@@ -117,6 +130,12 @@ fun AboutContent(
                 // Too little was left above the row to fill the room the closed header gave. It opens unless that would push
                 // the row out below.
                 if (!wasAtTop && list.atTop && list.showsAbove(id, collapse.given + covered)) collapse.expand()
+                // The text TalkBack was on is gone, and it would go on from the top of the screen: it goes where the focus does,
+                // which no button takes in touch mode.
+                if (fromText && context.getSystemService<AccessibilityManager>()?.isTouchExplorationEnabled == true) {
+                    inputMode.requestInputMode(InputMode.Keyboard)
+                    closedRow.requestFocus()
+                }
             }
         }
         LazyColumn(
@@ -148,9 +167,19 @@ fun AboutContent(
                         .widthIn(max = MaxWidth.content)
                         .fillMaxWidth()
                 when (item) {
-                    is AboutItem.Title -> SectionTitle(item.title, width)
-                    is AboutItem.Row -> LicenseRow(item, { toggle(item.entry.id) }, width)
-                    is AboutItem.Paragraph -> LicenseParagraph(item, { toggle(item.id) }, width)
+                    is AboutItem.Title -> {
+                        SectionTitle(item.title, width)
+                    }
+
+                    is AboutItem.Row -> {
+                        val id = item.entry.id
+                        val row = if (id == closedFromText) width.focusRequester(closedRow) else width
+                        LicenseRow(item, { toggle(id, false) }, row)
+                    }
+
+                    is AboutItem.Paragraph -> {
+                        LicenseParagraph(item, { toggle(item.id, true) }, width)
+                    }
                 }
             }
         }
@@ -251,6 +280,8 @@ private fun LicenseRow(
         } else {
             Modifier
                 .clickable(
+                    null,
+                    FocusRing.inside(CardLgRadius, Stroke.sticker),
                     onClickLabel = stringResource(if (expanded) R.string.hide_license else R.string.show_license),
                     role = Role.Button,
                     onClick = onClick,

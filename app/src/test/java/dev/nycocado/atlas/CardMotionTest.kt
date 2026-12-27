@@ -1,8 +1,6 @@
 package dev.nycocado.atlas
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
@@ -38,12 +36,7 @@ class CardMotionTest : AtlasBehaviorTest() {
 
     // A card in the list is described as "Name, color, points".
     private val isCard =
-        SemanticsMatcher("is a card in the list") { node ->
-            node.config
-                .getOrNull(SemanticsProperties.ContentDescription)
-                .orEmpty()
-                .any { ", " in it }
-        }
+        SemanticsMatcher("is a card in the list") { ", " in it.description }
 
     // A finger dragging the list up a few rows and lifting still, so it doesn't fling.
     private fun dragListUp() {
@@ -61,6 +54,6 @@ class CardMotionTest : AtlasBehaviorTest() {
 
     private fun positions(): Map<String, Offset> =
         compose.onAllNodes(isCard).fetchSemanticsNodes().associate { node ->
-            node.config[SemanticsProperties.ContentDescription].first() to node.positionInRoot
+            node.description to node.positionInRoot
         }
 }
