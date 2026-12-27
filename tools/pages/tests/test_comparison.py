@@ -70,6 +70,12 @@ class Compare(unittest.TestCase):
 
                 self.assertEqual(len(comparison.changes), count)
 
+    def test_two_screens_that_only_differ_in_case_have_files_of_their_own(self):
+        comparison = compare([recolored(f"AboutScreenshot{DAY}"), recolored(f"ABOUTScreenshot{DAY}")])
+
+        files = [file for shot in comparison.shots for file in shot.files]
+        self.assertEqual(len({it.lower() for it in files}), len(files), files)
+
     def test_different_changes_are_not_joined(self):
         comparison = compare([recolored(f"AboutScreenshot{DAY}"), recolored(f"NoticeScreenshot{DAY}", at=OTHER)])
 

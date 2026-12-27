@@ -8,7 +8,7 @@ from pictures import BLUE, DAY, LARGE, NIGHT, RED, changed, full_disk
 from folder import COMPARISON, read_comparison
 from problem import Problem
 from raster import Box
-from update import Commits, compare_page, start_page
+from update import Commits, compare_page, page_folder, start_page
 
 ICON = Box(100, 500, 40, 40)
 
@@ -51,7 +51,7 @@ class Update(unittest.TestCase):
     def test_a_typo_in_the_data_leaves_the_last_comparison_as_it_was(self):
         self.compared(recolored(f"AboutScreenshot{DAY}"))
         before = (self.folder / COMPARISON).read_bytes()
-        (self.folder / "page.json").write_text('{"texts": {},}')
+        (self.folder / "page.json").write_text('{"texts": {},}', encoding="utf-8")
 
         with self.assertRaisesRegex(Problem, "page.json is not valid JSON"):
             self.compared(recolored(f"NoticeScreenshot{DAY}"))
@@ -109,7 +109,7 @@ class Update(unittest.TestCase):
         data = self.data("7-before-after")
         self.assertEqual(data["texts"], {"About": {"title": ""}, change.id: ""})
         data["texts"] = {"About": {"title": "Sobre"}, change.id: "Vermelho."}
-        (self.folder / "page.json").write_text(json.dumps(data))
+        (self.folder / "page.json").write_text(json.dumps(data), encoding="utf-8")
 
         self.compared(recolored(f"AboutScreenshot{DAY}"), recolored(f"NoticeScreenshot{DAY}", BLUE))
 
@@ -159,10 +159,10 @@ class Update(unittest.TestCase):
                 self.assertNotIn("source", data)
                 self.assertNotIn("name", data)
 
-    def test_a_name_that_leaves_the_folder_of_the_pages_is_refused(self):
-        for name in ("../a", "a/b", ".hidden", ""):
+    def test_a_name_that_leaves_the_folder_of_the_pages_or_that_windows_keeps_is_refused(self):
+        for name in ("../a", "a/b", ".hidden", "", "321.", "con", "NUL.old", "com1"):
             with self.subTest(name), self.assertRaisesRegex(Problem, "can't be the name of a page"):
-                self.start("report", name)
+                page_folder(self.pages, name)
 
     def test_a_second_page_of_a_pull_request_has_a_title_of_its_own(self):
         names = {

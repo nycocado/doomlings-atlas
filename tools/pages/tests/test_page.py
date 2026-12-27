@@ -72,7 +72,9 @@ class PageTest(unittest.TestCase):
 
     def built(self):
         self.build()
-        return json.loads((self.folder / "page/data.js").read_text().removeprefix("window.PAGE = ").rstrip(";\n"))
+        return json.loads(
+            (self.folder / "page/data.js").read_text(encoding="utf-8").removeprefix("window.PAGE = ").rstrip(";\n")
+        )
 
     def blocks(self):
         return self.built()["blocks"]
@@ -264,7 +266,7 @@ class ComparisonOnThePage(PageTest):
     def test_a_page_written_by_hand_builds_with_the_empty_texts_that_compare_leaves(self):
         self.page({"type": "text", "text": "By hand."})
         compare_page(self.folder, [self.recolored(f"About{DAY}")], [], Commits("1111111", "2222222"), "en")
-        self.assertIn("texts", json.loads((self.folder / "page.json").read_text()))
+        self.assertIn("texts", json.loads((self.folder / "page.json").read_text(encoding="utf-8")))
 
         self.assertTrue(self.build().leaves_comparison_out)
         self.assertEqual(self.blocks()[0]["text"], "By hand.")
@@ -420,9 +422,15 @@ class Data(PageTest):
 
                 self.assert_problem(f"blocks[0]: {said} is not a tone, only bad, on, off")
 
+    def test_data_saved_with_a_byte_order_mark_is_read(self):
+        self.page({"type": "text", "text": "Emoção"})
+        self.write("page.json", b"\xef\xbb\xbf" + (self.folder / "page.json").read_bytes())
+
+        self.assertEqual(self.blocks()[0]["text"], "Emoção")
+
     def test_a_line_break_written_inside_a_text_is_part_of_it(self):
         self.page({"type": "text", "text": "One BREAK two"})
-        self.write("page.json", (self.folder / "page.json").read_text().replace(" BREAK ", "\n"))
+        self.write("page.json", (self.folder / "page.json").read_text(encoding="utf-8").replace(" BREAK ", "\n"))
 
         self.assertEqual(self.blocks()[0]["text"], "One\ntwo")
 
@@ -432,7 +440,7 @@ class Data(PageTest):
         self.assertEqual(self.build().missing, ["commit", "name", "date", "description"])
 
         self.assertEqual((self.built()["commit"], self.built()["date"]), ("", ""))
-        html = (self.folder / "page/index.html").read_text()
+        html = (self.folder / "page/index.html").read_text(encoding="utf-8")
         self.assertIn("<title></title>", html)
         self.assertIn('<meta name="claude:search" content="">', html)
 
@@ -518,20 +526,22 @@ class Data(PageTest):
         built = self.build()
 
         self.assertEqual(built.missing, [])
-        self.assertEqual((self.folder / "page/drawing/mockup.html").read_text(), "<p>16px</p>")
+        self.assertEqual((self.folder / "page/drawing/mockup.html").read_text(encoding="utf-8"), "<p>16px</p>")
         self.assertIn("drawing/fonts/a.ttf", built.to_publish)
 
     def test_a_path_of_this_machine_in_the_drawing_is_refused(self):
         self.page()
-        self.write("drawing/mockup.html", f"<img src='{HOME}/a.png'>")
+        for home in (HOME, Path.home().as_posix()):
+            with self.subTest(home):
+                self.write("drawing/mockup.html", f"<img src='{home}/a.png'>")
 
-        self.assert_problem("drawing/mockup.html")
+                self.assert_problem("drawing/mockup.html")
 
     def test_type_and_spacing_come_from_the_tokens(self):
         self.page()
         self.build()
 
-        css = (self.folder / "page/tokens.css").read_text()
+        css = (self.folder / "page/tokens.css").read_text(encoding="utf-8")
 
         self.assertIn("--space-4: 16px;", css)
         self.assertIn("--title-lg: 600 22px/28px var(--font-display);", css)
@@ -623,6 +633,52 @@ class Images(PageTest):
         self.page({"type": "gallery", "images": [{"src": ""}]})
 
         self.assert_problem("an image has no file yet")
+
+    def test_a_path_only_windows_reads_as_one_is_refused_everywhere(self):
+        self.write("images/a.png", png(screen()))
+        for path, said in (
+            ("images\\a.png", "write its folders with /"),
+            ("C:/a.png", "goes beside page.json"),
+            ("C:a.png", "goes beside page.json"),
+        ):
+            with self.subTest(path):
+                self.page({"type": "gallery", "images": [{"src": path}]})
+
+                self.assert_problem(said)
+
+    def test_two_images_that_only_differ_in_case_have_the_same_name(self):
+        self.write("About.png", png(screen()))
+        self.write("images/about.png", png(screen((Box(1, 1, 9, 9), RED))))
+        self.page({"type": "gallery", "images": [{"src": "About.png"}, {"src": "images/about.png"}]})
+
+        self.assert_problem("have the same name")
+
+    def test_an_image_whose_name_changes_only_in_case_is_published_under_the_new_one(self):
+        self.write("About.png", png(screen()))
+        self.page({"type": "gallery", "images": [{"src": "About.png"}]})
+        self.build()
+        published(self.folder)
+        (self.folder / "About.png").rename(self.folder / "about.png")
+        self.page({"type": "gallery", "images": [{"src": "about.png"}]})
+
+        built = self.build()
+
+        self.assertEqual([it.name for it in (self.folder / "page/img").iterdir()], ["about.png"])
+        self.assertEqual((built.to_remove, "img/about.png" in built.to_publish), (["img/About.png"], True))
+
+    def test_what_the_system_leaves_in_a_folder_is_no_part_of_the_page(self):
+        self.page()
+        left = (".DS_Store", "Thumbs.db", "desktop.ini")
+        for name in left:
+            self.write(f"drawing/{name}", "left")
+        self.build()
+        for name in left:
+            self.write(f"page/img/{name}", "left")
+        published(self.folder)
+
+        kept = json.loads((self.folder / "published.json").read_text(encoding="utf-8"))
+        self.assertFalse([it for it in kept if it.endswith(left)])
+        self.assertEqual(self.build().to_remove, [])
 
     def test_an_image_outside_the_folder_is_refused(self):
         self.write("a.png", png(screen()))

@@ -12,6 +12,7 @@ from unittest import mock
 import PIL
 from pictures import RED, png, screen
 from PIL import Image
+from write_page import write_page
 
 import pages
 from raster import Box
@@ -145,6 +146,23 @@ class CommandLine(unittest.TestCase):
         done = self.run_it("new", "report", "7")
 
         self.assertEqual((done.returncode, done.stderr), (0, ""))
+
+    def test_a_file_open_in_another_program_is_named(self):
+        self.run_it("new", "report", "7")
+        write_page(self.folder / "pages/7-report")
+        for command in ("build", "published"):
+            self.assertEqual(self.run_it(command, "7-report").stderr, "")
+        file = self.folder / "pages/7-report/published.json"
+
+        with file.open("rb"):
+            done = self.run_it("published", "7-report")
+
+        # Only Windows keeps an open file from being replaced.
+        if os.name == "nt":
+            self.assert_one_line(done, "published.json", "open in another program")
+        else:
+            self.assertEqual((done.returncode, done.stderr), (0, ""))
+        self.assertIn("data.js", json.loads(file.read_text(encoding="utf-8")))
 
     def test_an_older_python_is_said_to_be_too_old(self):
         run = (
