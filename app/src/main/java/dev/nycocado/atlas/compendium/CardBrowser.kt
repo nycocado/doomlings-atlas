@@ -22,6 +22,8 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -31,6 +33,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -263,90 +266,93 @@ private fun CardGrid(
     filters: (@Composable () -> Unit)?,
     nothingFoundNote: (@Composable () -> Unit)?,
     below: Dp,
-) = LazyVerticalGrid(
-    state = grid,
-    columns = CardColumns,
-    // The grid's own clip leaves out the items fading out after a filter.
-    modifier = Modifier.widthIn(max = MaxWidth.wide).fillMaxSize().clipScrollableContainer(Orientation.Vertical),
-    contentPadding =
-        PaddingValues(
-            start = GridSidePadding,
-            end = GridSidePadding,
-            // The banner's item always takes the gap below it.
-            top = (if (filters != null) Space.s4 else Space.s5 - CardMargin) - CellGapDown,
-            bottom = below + Space.s5 - CardMargin,
-        ),
-    horizontalArrangement = Arrangement.spacedBy(CellGapAcross),
-    verticalArrangement = Arrangement.spacedBy(CellGapDown),
 ) {
-    // Always there, empty with no banner: the grid keeps its first visible item in place, so an item of its own arriving
-    // after the list showed would land out of sight.
-    item("banner", span = { GridItemSpan(maxLineSpan) }) {
-        if (banner != null) {
-            Box(
-                Modifier.padding(
-                    start = CardMargin,
-                    end = CardMargin,
-                    top = CellGapDown,
-                    bottom = Space.s4 - CellGapDown,
-                ),
-                propagateMinConstraints = true,
-            ) { banner() }
+    val columns by remember(grid) { derivedStateOf { grid.layoutInfo.maxSpan } }
+    LazyVerticalGrid(
+        state = grid,
+        columns = CardColumns,
+        // The grid's own clip leaves out the items fading out after a filter.
+        modifier = Modifier.widthIn(max = MaxWidth.wide).fillMaxSize().clipScrollableContainer(Orientation.Vertical),
+        contentPadding =
+            PaddingValues(
+                start = GridSidePadding,
+                end = GridSidePadding,
+                // The banner's item always takes the gap below it.
+                top = (if (filters != null) Space.s4 else Space.s5 - CardMargin) - CellGapDown,
+                bottom = below + Space.s5 - CardMargin,
+            ),
+        horizontalArrangement = Arrangement.spacedBy(CellGapAcross),
+        verticalArrangement = Arrangement.spacedBy(CellGapDown),
+    ) {
+        // Always there, empty with no banner: the grid keeps its first visible item in place, so an item of its own arriving
+        // after the list showed would land out of sight.
+        item("banner", span = { GridItemSpan(maxLineSpan) }) {
+            if (banner != null) {
+                Box(
+                    Modifier.padding(
+                        start = CardMargin,
+                        end = CardMargin,
+                        top = CellGapDown,
+                        bottom = Space.s4 - CellGapDown,
+                    ),
+                    propagateMinConstraints = true,
+                ) { banner() }
+            }
         }
-    }
-    if (filters != null) fullWidth("filters") { filters() }
-    if (results != null && results.cells.isEmpty()) {
-        fullWidth("empty") {
-            // The same room above it with and without the filters' own margin.
-            NothingFound(results, if (filters != null) Space.s6 else Space.s5, nothingFoundNote)
+        if (filters != null) fullWidth("filters") { filters() }
+        if (results != null && results.cells.isEmpty()) {
+            fullWidth("empty") {
+                // The same room above it with and without the filters' own margin.
+                NothingFound(results, if (filters != null) Space.s6 else Space.s5, nothingFoundNote)
+            }
         }
-    }
-    items(results?.cells.orEmpty(), key = { it.gridKey }) { cell ->
-        val groupFocus = rememberGroupFocus(open = cell is GridCell.Collapse)
-        val placement = if (slide) Motion.spec<IntOffset>() else null
-        val modifier =
-            Modifier.animateItem(Motion.spec(), placement, Motion.spec()).then(groupFocus.modifier)
-        when (cell) {
-            is GridCell.Single -> {
-                BrowserCard(
-                    cell.card,
-                    cell.shownName,
-                    mark(cell.card),
-                    tiltAt(cell.index),
-                    {
-                        opened.keep(cell.card, groupFocus.here)
-                        onCardClick(cell.card)
-                    },
-                    with(opened) { modifier.refocuses(cell.card) },
-                )
-            }
+        items(results?.cells.orEmpty(), key = { it.gridKey }) { cell ->
+            val cellFocus = rememberCellFocus(groupOpen = cell is GridCell.Collapse, columns)
+            val placement = if (slide) Motion.spec<IntOffset>() else null
+            val modifier =
+                Modifier.animateItem(Motion.spec(), placement, Motion.spec()).then(cellFocus.modifier)
+            when (cell) {
+                is GridCell.Single -> {
+                    BrowserCard(
+                        cell.card,
+                        cell.shownName,
+                        mark(cell.card),
+                        tiltAt(cell.index),
+                        {
+                            opened.keep(cell.card, cellFocus.here)
+                            onCardClick(cell.card)
+                        },
+                        with(opened) { modifier.refocuses(cell.card) },
+                    )
+                }
 
-            is GridCell.Stack -> {
-                GroupStack(
-                    cell,
-                    tiltAt(cell.index),
-                    groupFocus.kept { onGroupToggle(cell.name) },
-                    modifier.padding(CardMargin),
-                )
-            }
+                is GridCell.Stack -> {
+                    GroupStack(
+                        cell,
+                        tiltAt(cell.index),
+                        cellFocus.kept { onGroupToggle(cell.name) },
+                        modifier.padding(CardMargin),
+                    )
+                }
 
-            is GridCell.Collapse -> {
-                GroupCollapse(cell, groupFocus.kept { onGroupToggle(cell.name) }, modifier.padding(CardMargin))
-            }
+                is GridCell.Collapse -> {
+                    GroupCollapse(cell, cellFocus.kept { onGroupToggle(cell.name) }, modifier.padding(CardMargin))
+                }
 
-            is GridCell.Variant -> {
-                BrowserCard(
-                    cell.card,
-                    cell.shownName,
-                    mark(cell.card),
-                    tiltAt(cell.position - 1),
-                    {
-                        opened.keep(cell.card, groupFocus.here)
-                        onCardClick(cell.card)
-                    },
-                    with(opened) { modifier.refocuses(cell.card) },
-                    cell,
-                )
+                is GridCell.Variant -> {
+                    BrowserCard(
+                        cell.card,
+                        cell.shownName,
+                        mark(cell.card),
+                        tiltAt(cell.position - 1),
+                        {
+                            opened.keep(cell.card, cellFocus.here)
+                            onCardClick(cell.card)
+                        },
+                        with(opened) { modifier.refocuses(cell.card) },
+                        cell,
+                    )
+                }
             }
         }
     }
@@ -413,14 +419,16 @@ private fun rememberOpenedCard(
 }
 
 // A card group that opens or closes has another cell drawn in its item, and the focus a keyboard had on the one before goes to
-// it.
-private class GroupFocus {
+// it. In a list that gets other columns, as with a card open beside it, the cell with the focus moves too, and is brought into
+// sight: Compose only does that when the list gets shorter.
+private class CellFocus {
     private val requester = FocusRequester()
+    private val view = BringIntoViewRequester()
     var here = false
         private set
     private var moves = false
 
-    val modifier = Modifier.focusRequester(requester).onFocusChanged { here = it.hasFocus }
+    val modifier = Modifier.focusRequester(requester).bringIntoViewRequester(view).onFocusChanged { here = it.hasFocus }
 
     // Around what opens or closes the group.
     fun kept(onToggle: () -> Unit) =
@@ -433,16 +441,24 @@ private class GroupFocus {
         if (moves) requester.requestFocus()
         moves = false
     }
+
+    suspend fun staysInSight() {
+        if (here) view.bringIntoView()
+    }
 }
 
 @Composable
-private fun rememberGroupFocus(open: Boolean): GroupFocus {
-    val focus = remember { GroupFocus() }
+private fun rememberCellFocus(
+    groupOpen: Boolean,
+    columns: Int,
+): CellFocus {
+    val focus = remember { CellFocus() }
     // Right as the cells change, or the focus would first go to the top of the screen.
-    DisposableEffect(open) {
+    DisposableEffect(groupOpen) {
         focus.arrive()
         onDispose {}
     }
+    LaunchedEffect(columns) { focus.staysInSight() }
     return focus
 }
 

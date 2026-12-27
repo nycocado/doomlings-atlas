@@ -4,6 +4,7 @@ import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedDispatcher
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -21,11 +22,13 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
@@ -283,6 +286,87 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
 
         detailOf("Adorable").assertIsDisplayed()
         card("Adorable").assertIsFocused()
+    }
+
+    // Whole, with its ring, in what the list shows of itself.
+    private fun assertInSight(name: String) {
+        val node = card(name).assertIsFocused().fetchSemanticsNode()
+        val list =
+            generateSequence(
+                node,
+            ) { it.parent }.first { SemanticsProperties.VerticalScrollAxisRange in it.config }
+        val ring = with(node.layoutInfo.density) { FocusRingReach.toPx() } - 1
+        val top = node.positionInRoot.y - ring
+        val bottom = node.positionInRoot.y + node.size.height + ring
+        val shown = list.boundsInRoot
+        assertTrue("$name from $top to $bottom, in $shown", top >= shown.top && bottom <= shown.bottom)
+    }
+
+    private fun placeInTheList(name: String) = card(name).fetchSemanticsNode().positionInRoot.y
+
+    // The list has fewer columns beside the card, so what was down its rows is farther down.
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun aCardDownTheListStaysInSightAsItOpensBesideItAndAsItCloses() {
+        val scenario = launchPastNotice()
+        listOf("Boredom", "Cold Blood", "Echolocation").forEach { name ->
+            scrollListTo(cardNamed(name))
+            card(name).requestFocus()
+            assertInSight(name)
+
+            press(Key.Enter)
+            detailOf(name).assertIsDisplayed()
+            assertInSight(name)
+
+            pressBack(scenario)
+            detailOf(name).assertDoesNotExist()
+            assertInSight(name)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun theCardWalkedToBesideTheOpenOneStaysInSightAsThatOneCloses() {
+        val scenario = launchPastNotice()
+        openWithTheKeyboard("Adorable")
+        repeat(4) { press(Key.DirectionDown) }
+        val walkedTo = focused()!!.substringBefore(",")
+
+        pressBack(scenario)
+
+        assertInSight(walkedTo)
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun theListScrolledAfterACardOpensBesideItStaysWhereThePlayerLeavesIt() {
+        launchPastNotice()
+        openWithTheKeyboard("Boredom")
+        val brought = placeInTheList("Boredom")
+        compose
+            .onAllNodes(scrollingList)
+            .onFirst()
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 300f) }
+        compose.waitForIdle()
+        val left = placeInTheList("Boredom")
+        assertTrue("the list stayed at $brought", left < brought - 100)
+
+        compose.mainClock.advanceTimeBy(1_000)
+
+        assertEquals(left, placeInTheList("Boredom"), 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun aCardOpenedByTouchLeavesTheListWhereItIs() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+        launchPastNotice()
+        val place = placeInTheList("Adorable")
+
+        card("Bark").performClick()
+
+        detailOf("Bark").assertIsDisplayed()
+        assertEquals(place, placeInTheList("Adorable"), 1f)
     }
 
     @Test
