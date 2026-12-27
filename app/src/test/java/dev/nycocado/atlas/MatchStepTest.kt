@@ -2,6 +2,7 @@ package dev.nycocado.atlas
 
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
@@ -65,6 +66,7 @@ import dev.nycocado.atlas.scoring.SixPlayers
 import dev.nycocado.atlas.scoring.SlotChip
 import dev.nycocado.atlas.scoring.sampleGenePool
 import dev.nycocado.atlas.ui.component.TokenName
+import dev.nycocado.atlas.ui.component.sharedNameSize
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.PlayerCard
 import org.junit.After
@@ -529,6 +531,35 @@ class MatchStepTest : ScoreBehaviorTest() {
         assertFalse(layout.cut)
         assertEquals(2, layout.lineCount)
         assertTrue(layout.line > normalLine)
+    }
+
+    @Test
+    fun namesSideBySideInLargeTextShareTheSizeOfTheLongest() {
+        val names = listOf("Ana", "Christopher", "Maria Clara", "Jean-Pierre")
+        launchPastNotice().onActivity {
+            it.setContent {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
+                    AtlasTheme {
+                        val size = sharedNameSize(names, with(LocalDensity.current) { 88.dp.roundToPx() })
+                        Column(Modifier.width(88.dp)) {
+                            names.forEach { name -> TokenName(name, AtlasTheme.colors.onSurface, size = size) }
+                        }
+                    }
+                }
+            }
+        }
+        val layouts = mutableListOf<TextLayoutResult>()
+        names.forEach { name ->
+            // What breaks "Jean-Pierre" is part of its text.
+            compose
+                .onNodeWithText(name.replace("-", "-\u200B"))
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        }
+
+        val ascents = layouts.map { it.getLineBaseline(0) - it.getLineTop(0) }
+        assertEquals(List(names.size) { ascents.min() }, ascents)
+        assertTrue(layouts.none { it.cut })
     }
 
     @Test

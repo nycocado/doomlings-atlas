@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -51,6 +52,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -67,8 +70,10 @@ import dev.nycocado.atlas.ui.component.FrameDock
 import dev.nycocado.atlas.ui.component.PlayerToken
 import dev.nycocado.atlas.ui.component.ScreenFrame
 import dev.nycocado.atlas.ui.component.TokenSize
+import dev.nycocado.atlas.ui.component.namesStayWhole
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.component.scrollFade
+import dev.nycocado.atlas.ui.component.sharedNameSize
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
@@ -329,9 +334,32 @@ private fun Summary(
                 style = AtlasTypography.bodyMd.copy(color = theme.onSurfaceVariant, textAlign = TextAlign.Center),
             )
         } else {
-            // Large text fills each name's room, up to its neighbor's.
-            val apart = if (LocalDensity.current.fontScale > 1f) 2.dp else 0.dp
-            summary.players.chunked(4).forEach { row ->
+            Players(summary.players)
+        }
+        DashedRule(Modifier.padding(vertical = Space.s3))
+        Minis(summary.catastrophes)
+        DashedRule(Modifier.padding(vertical = Space.s3))
+        Progress(summary.step)
+    }
+    ForwardButton(stringResource(R.string.continue_game), onContinue, Modifier.padding(top = Space.s5))
+    QuietButton(stringResource(R.string.end_game), onEnd, Modifier.padding(top = Space.s4))
+}
+
+@Composable
+private fun Players(players: List<PlayerEntry>) =
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val names = players.map { it.player.name }
+        val large = LocalDensity.current.fontScale > 1f
+        val place = constraints.maxWidth / ROW
+
+        @Composable
+        fun room(apart: Dp) = place - with(LocalDensity.current) { apart.roundToPx() } * 2
+        // Large text fills each name's room, up to its neighbor's: they stay as far apart as leaves their words whole.
+        val apart =
+            if (large) NamesApart.firstOrNull { namesStayWhole(names, room(it)) } ?: NamesApart.last() else 0.dp
+        val nameSize = if (large) sharedNameSize(names, room(apart)) else TextUnit.Unspecified
+        Column {
+            players.chunked(ROW).forEach { row ->
                 Row(Modifier.fillMaxWidth().padding(bottom = Space.s1)) {
                     row.forEach { entry ->
                         Box(Modifier.weight(1f).padding(horizontal = apart), Alignment.Center) {
@@ -342,21 +370,20 @@ private fun Summary(
                                 entry.spoken(),
                                 Modifier.fillMaxWidth(),
                                 size = TokenSize.summary,
+                                nameSize = nameSize,
                             )
                         }
                     }
-                    repeat(4 - row.size) { Box(Modifier.weight(1f)) }
+                    repeat(ROW - row.size) { Box(Modifier.weight(1f)) }
                 }
             }
         }
-        DashedRule(Modifier.padding(vertical = Space.s3))
-        Minis(summary.catastrophes)
-        DashedRule(Modifier.padding(vertical = Space.s3))
-        Progress(summary.step)
     }
-    ForwardButton(stringResource(R.string.continue_game), onContinue, Modifier.padding(top = Space.s5))
-    QuietButton(stringResource(R.string.end_game), onEnd, Modifier.padding(top = Space.s4))
-}
+
+private const val ROW = 4
+
+// On each side of a name in large text, from the most to the least.
+private val NamesApart = listOf(4.dp, 2.dp)
 
 private val MiniTilts = listOf(-3f, 2f, -1.5f)
 
@@ -520,7 +547,7 @@ internal fun sampleGenePool(card: PlayerCard) =
 
 // Fixed, as the clock's own way to write a time can change with the Java version that draws the preview.
 @Composable
-internal fun sampleTime() = if (LocalConfiguration.current.locales[0].language == "en") "2:32 PM" else "14:32"
+internal fun sampleTime() = if (LocalConfiguration.current.locales[0].language == "en") "2:32\u00A0PM" else "14:32"
 
 internal val SamplePlayers =
     listOf(

@@ -24,6 +24,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.Card
 import dev.nycocado.atlas.card.CardLanguage
@@ -154,6 +155,17 @@ private fun TextStyle.shrunk(
         copy(fontSize = (size * scale).toSp(), lineHeight = (lineHeight.toPx() * scale).toSp())
     }
 }
+
+// The size for texts that share one: from most down to least, in the steps in which Compose shrinks a single text.
+internal fun largestFitting(
+    most: TextUnit,
+    least: TextUnit,
+    fits: (TextUnit) -> Boolean,
+): TextUnit =
+    generateSequence(most.value) { it - 0.25f }
+        .takeWhile { it > least.value }
+        .map { it.sp }
+        .firstOrNull(fits) ?: least
 
 private val MinLabel = 10.dp
 
