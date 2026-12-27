@@ -62,7 +62,7 @@ Then give these fixes the look review.md asks for, from new agents or by reading
 ## 4. Finish
 
 1. Fill in the PR's Review section, complete Decisions with yours, and point the links in Screens to the last commit.
-2. Wait for CI with `gh pr checks <PR> --watch`. This and any other long run is yours to wait for, never a subagent's, with one command in the background. A failure goes back to the implementer, and its fix through step 3.
+2. Wait for CI with `gh pr checks <PR> --watch`. The waiting is yours, for CI and any other long run, with one command in the background: an implementer waits only for its own Gradle command. A failure goes back to the implementer, and its fix through step 3.
 3. Mark the PR ready with `gh pr ready <PR>`, and add the label `ready-to-merge` ([its rule](../../../docs/agents/issue-tracker.md#project-conventions)).
 4. If the PR has a before and after, have the agent that made it bring it to the last commit (`compare` again, and look at what is new).
 5. Report to the maintainer, opening with what was decided without asking. Then the PR, the link of its before and after, what changes for the player, what the review found, and what only they can check. When that is more than fits in the chat, make it a report with the `pages` skill.

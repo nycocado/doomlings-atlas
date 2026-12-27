@@ -18,7 +18,7 @@ You get a ticket. Read it with its comments and its parent spec, then follow ste
 - **When the base gets new commits,** merge them. Never rebase or amend: the reviews go by ranges of commits, so every change is a new commit on top.
 - **Your files** (logs, scripts, large files, the PR's body) go to `~/.cache/atlas-<ticket>/`, never to `/tmp` or the scratchpad, which other agents share. Delete only paths inside it.
 - **The Gradle daemon** is shared with other agents: never stop it.
-- **The whole Gradle command** of step 5 runs once, when the work is ready to hand over, in the background with its log in your folder. While building, and for a fix after that, run only the tests the change affects: CI does the rest.
+- **The whole Gradle command** of step 5 runs once, when the work is ready to hand over, in the background with its log in your folder. While building, and for a fix after that, run `spotlessApply` and only the tests the change affects: CI does the rest.
 - **What reads as a security problem** goes to the session, never into a commit, the PR or an issue.
 
 ## Report
