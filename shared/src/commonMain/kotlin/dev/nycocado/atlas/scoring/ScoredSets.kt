@@ -13,6 +13,6 @@ val CardLibrary.scoredGenePools: List<GenePool>
 val CardLibrary.scoredCatastrophes: List<Catastrophe>
     get() = cards.orEmpty().filterIsInstance<Catastrophe>().filter { it.set in scoredSets }
 
-// For the Match step's notice, in release order.
+// For what the screens say of them, in release order.
 val CardLibrary.scoredSetNames: List<String>
     get() = setsToChoose.filter { it.id in scoredSets }.map { it.name }

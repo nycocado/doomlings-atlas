@@ -4,6 +4,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -11,14 +12,17 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextLayoutResult
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.card.CardKind
 import dev.nycocado.atlas.compendium.CompendiumContent
 import dev.nycocado.atlas.compendium.CompendiumFilter
 import dev.nycocado.atlas.compendium.SearchResults
 import dev.nycocado.atlas.ui.theme.AtlasTheme
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.robolectric.annotation.Config
 
@@ -64,6 +68,34 @@ class EmptyListTest : AtlasBehaviorTest() {
         // Found in no trait of any color.
         compose.onNode(hasSetTextAction()).performTextReplacement("Ice Age")
         compose.onNodeWithText("No trait matches your search.").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    fun onATabletTheWholeMessageIsOnOneLine() {
+        val filter = CompendiumFilter(CardKind.Catastrophe, "zzz")
+        launchPastNotice().onActivity {
+            it.setContent {
+                AtlasTheme {
+                    CompendiumContent(
+                        filter,
+                        SearchResults(filter, emptyList(), foundWithoutFilters = true),
+                        {},
+                        {},
+                        {},
+                        {},
+                    )
+                }
+            }
+        }
+        val layouts = mutableListOf<TextLayoutResult>()
+
+        compose
+            .onNodeWithText("No catastrophe matches your search. There are matches without the filters.")
+            .assertIsDisplayed()
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+
+        assertEquals(1, layouts.single().lineCount)
     }
 
     // Antlers isn't in the made-up expansion of TestCardRepositoryModule.

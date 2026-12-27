@@ -24,13 +24,19 @@ internal class CardSearchTexts(
     card: Card,
     translations: CardTranslations,
 ) {
-    // The list's order among equal matches.
-    val printedName: String? by lazy(PUBLICATION) { (card as? NamedCard)?.name?.let(::normalize) }
+    private val printedName: String? by lazy(PUBLICATION) { (card as? NamedCard)?.name?.let(::normalize) }
 
     // English, the printed text, and each language the card has a translation in.
     val byLanguage: Map<CardLanguage, Lazy<SearchText>> by lazy(PUBLICATION) {
         translations.languages(card).associateWith { lazy(PUBLICATION) { SearchText(translations.face(card, it)) } }
     }
+
+    // The list's order among equal matches: the printed name where the card has none in the language.
+    fun nameIn(language: CardLanguage): String? =
+        when (language) {
+            CardLanguage.English -> printedName
+            else -> byLanguage[language]?.value?.name?.text ?: printedName
+        }
 
     fun prepare() {
         printedName

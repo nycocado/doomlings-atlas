@@ -21,6 +21,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -31,7 +32,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.core.content.edit
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
@@ -57,6 +62,7 @@ import dev.nycocado.atlas.update.InstallUpdate
 import dev.nycocado.atlas.update.UpdateAnnouncement
 import dev.nycocado.atlas.update.UpdateViewModel
 import kotlinx.serialization.Serializable
+import java.util.UUID
 
 @Serializable
 data object CompendiumKey : NavKey
@@ -172,6 +178,7 @@ fun AtlasApp(flags: FeatureFlags) {
     BackHandler(enabled = backStack.cardBesideList, onBack = backStack::back)
     SharedTransitionLayout(Modifier.takesFirstFocus()) {
         CompositionLocalProvider(LocalDockTransition provides this) {
+            val app = LocalLifecycleOwner.current
             NavDisplay(
                 backStack = backStack.keys,
                 sharedTransitionScope = this,
@@ -250,8 +257,13 @@ fun AtlasApp(flags: FeatureFlags) {
                         }
                         entry<CatastropheKey>(metadata = Push) { key ->
                             StatusBarIcons(dark = false)
-                            CatastrophePickerScreen(hiltViewModel(), key.slot, inUse = { backStack.inUse(key) }) {
-                                backStack.leave(key)
+                            WithOwnViewModels(app) { owner ->
+                                CatastrophePickerScreen(
+                                    hiltViewModel(),
+                                    hiltViewModel(owner),
+                                    key.slot,
+                                    inUse = { backStack.inUse(key) },
+                                ) { backStack.leave(key) }
                             }
                         }
                         entry<AboutKey> {
@@ -264,4 +276,23 @@ fun AtlasApp(flags: FeatureFlags) {
     }
     // Last, so no screen covers it.
     UpdateAnnouncement(updateState)
+}
+
+// Gives a screen an owner for a ViewModel that lives as long as this opening of it, where hiltViewModel() alone gives one
+// that lives as long as the activity. By the entry's own lifecycle, already destroyed as the entry goes, the owner would
+// take the leaving for a rotation and keep the ViewModel. A real rotation while the screen leaves does keep it, so each
+// opening has an id of its own, saved with the entry, and never gets the ViewModel of another.
+@Composable
+private fun WithOwnViewModels(
+    app: LifecycleOwner,
+    content: @Composable (ViewModelStoreOwner) -> Unit,
+) {
+    val entry = LocalLifecycleOwner.current
+    val opening = rememberSaveable { UUID.randomUUID().toString() }
+    key(opening) {
+        CompositionLocalProvider(LocalLifecycleOwner provides app) {
+            val owner = rememberViewModelStoreOwner()
+            CompositionLocalProvider(LocalLifecycleOwner provides entry) { content(owner) }
+        }
+    }
 }

@@ -4,7 +4,6 @@ import dev.nycocado.atlas.card.CardColor
 import dev.nycocado.atlas.card.CardColor.Blue
 import dev.nycocado.atlas.card.CardColor.Green
 import dev.nycocado.atlas.card.CardColor.Red
-import dev.nycocado.atlas.card.CardLibrary
 import dev.nycocado.atlas.card.NamedCard
 import dev.nycocado.atlas.card.Trait
 import kotlin.test.Test
@@ -43,7 +42,7 @@ class GridCellsTest {
     private fun cells(
         open: Set<String>,
         filter: CompendiumFilter = CompendiumFilter(),
-    ) = CardLibrary.of(cards).let { it.groupByName(cards.filterCompendium(filter)).toGridCells(open) }
+    ) = cards.browse(filter).cells(open)
 
     private fun GridCell.describe() =
         when (this) {

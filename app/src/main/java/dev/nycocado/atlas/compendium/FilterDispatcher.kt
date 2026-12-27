@@ -8,7 +8,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import javax.inject.Qualifier
 
-// Where the compendium filters its cards, off the main thread. Provided by a module, so UI tests know when it is busy.
+// Where a card browser filters its cards, off the main thread. Provided by a module, so UI tests know when it is busy.
 @Qualifier
 annotation class FilterDispatcher
 

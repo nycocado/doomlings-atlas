@@ -3,7 +3,6 @@ package dev.nycocado.atlas.compendium
 import dev.nycocado.atlas.card.Card
 import dev.nycocado.atlas.card.CardAssets
 import dev.nycocado.atlas.card.CardColor
-import dev.nycocado.atlas.card.CardLibrary
 import dev.nycocado.atlas.card.NamedCard
 import dev.nycocado.atlas.card.decodeCards
 import kotlin.test.Test
@@ -19,25 +18,24 @@ class CardGroupDataTest {
     private val all = decodeCards(CardAssets.cardsJson)
     private val classic = all.filter { it.set == "classic" }
 
-    private fun entries(
+    private fun cells(
         filter: CompendiumFilter = CompendiumFilter(),
         from: List<Card> = classic,
-    ) = CardLibrary.of(from).groupByName(from.filterCompendium(filter))
+    ) = from.browse(filter).cells(emptySet())
 
-    private fun List<CompendiumEntry>.group(name: String) =
-        filterIsInstance<CompendiumEntry.Group>().single { it.name == name }
+    private fun List<GridCell>.group(name: String) = filterIsInstance<GridCell.Stack>().single { it.name == name }
 
     @Test
     fun classicKidneyFormsAGroupOfSixAndSwarmOfFive() {
-        val entries = entries()
+        val cells = cells()
 
-        assertEquals(6, entries.group("Kidney").variants.size)
-        assertEquals(5, entries.group("Swarm").variants.size)
+        assertEquals(6, cells.group("Kidney").variants.size)
+        assertEquals(5, cells.group("Swarm").variants.size)
     }
 
     @Test
     fun aTraitWithAUniqueNameStaysSingle() {
-        val adorable = entries().filterIsInstance<CompendiumEntry.Single>().single { it.card.name == "Adorable" }
+        val adorable = cells().filterIsInstance<GridCell.Single>().single { it.card.name == "Adorable" }
 
         assertEquals("classic/traits/adorable", adorable.card.id)
     }
@@ -45,9 +43,9 @@ class CardGroupDataTest {
     // Of all the Kidneys, only one of Legends of Enderas is purple.
     @Test
     fun aFilterLeavingOneKidneyShowsItAsASingleCard() {
-        val kidneys = entries(CompendiumFilter(colors = setOf(CardColor.Purple)), all).filter { it.name() == "Kidney" }
+        val kidneys = cells(CompendiumFilter(colors = setOf(CardColor.Purple)), all).filter { it.name() == "Kidney" }
 
-        assertEquals("legends-of-enderas/traits/kidney-2", assertIs<CompendiumEntry.Single>(kidneys.single()).card.id)
+        assertEquals("legends-of-enderas/traits/kidney-2", assertIs<GridCell.Single>(kidneys.single()).card.id)
     }
 
     @Test
@@ -73,25 +71,21 @@ class CardGroupDataTest {
             )
 
         assertEquals(15, expected.size)
-        assertEquals(expected, all.filterCompendium(CompendiumFilter(colors = both)).map { it.id }.toSet())
+        assertEquals(expected, all.found(CompendiumFilter(colors = both)).map { it.id }.toSet())
     }
 
     @Test
     fun aSearchMatchingNoVariantShowsNoGroup() {
-        assertEquals(emptyList(), entries(CompendiumFilter(query = "no card says this")))
+        assertEquals(emptyList(), cells(CompendiumFilter(query = "no card says this")))
     }
 
     @Test
     fun theSameNameFromSeveralSetsFormsOneGroup() {
-        val kidney = entries(from = all).group("Kidney")
+        val kidney = cells(from = all).group("Kidney")
 
         assertEquals(15, kidney.variants.size)
         assertTrue(setOf("classic", "overlush", "legends-of-enderas").all { it in kidney.variants.map { v -> v.set } })
     }
 
-    private fun CompendiumEntry.name() =
-        when (this) {
-            is CompendiumEntry.Single -> card.name
-            is CompendiumEntry.Group -> name
-        }
+    private fun GridCell.name() = if (this is GridCell.Stack) name else (this as GridCell.Single).card.name
 }

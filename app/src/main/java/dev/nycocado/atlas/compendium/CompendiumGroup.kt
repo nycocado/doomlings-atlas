@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -47,14 +46,14 @@ internal fun GroupCollapse(
             R.drawable.ic_back,
             R.string.card_group_collapse,
             onCollapse,
-            description = pluralStringResource(R.plurals.card_group_open, count, cell.name, count),
+            description = pluralStringResource(R.plurals.card_group_open, count, cell.shownName, count),
             onClickLabel = stringResource(R.string.card_group_collapse),
             // The back chevron turned to point up.
             iconRotation = 90f,
         )
         // The button already says all of this.
         BasicText(
-            groupTitle(cell.name, count),
+            groupTitle(cell.shownName, count),
             Modifier.clearAndSetSemantics {},
             style = AtlasTypography.titleMd.copy(color = theme.onSurface, textAlign = TextAlign.Center),
         )
@@ -73,13 +72,13 @@ internal fun GroupStack(
     val colors = first.face().colors
     CardStack(
         first.image,
-        groupTitle(cell.name, cell.variants.size),
+        groupTitle(cell.shownName, cell.variants.size),
         colors,
-        pluralStringResource(R.plurals.card_group_collapsed, cell.variants.size, cell.name, cell.variants.size),
+        pluralStringResource(R.plurals.card_group_collapsed, cell.variants.size, cell.shownName, cell.variants.size),
         tilt,
         onClick,
         stringResource(R.string.card_group_expand),
-        modifier.padding(CardMargin),
+        modifier,
     )
 }
 

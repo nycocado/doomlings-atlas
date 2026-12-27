@@ -1,7 +1,8 @@
 package dev.nycocado.atlas.card
 
 import dev.nycocado.atlas.compendium.CompendiumFilter
-import dev.nycocado.atlas.compendium.filterCompendium
+import dev.nycocado.atlas.compendium.GridCell
+import dev.nycocado.atlas.compendium.browse
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -16,15 +17,18 @@ class CardsInLanguageTest {
             CardTranslations(mapOf(CardLanguage.Portuguese to mapOf("age" to CardText("Gelo", listOf("Compre 1."))))),
         )
 
+    private fun CardsInLanguage.found(query: String) =
+        browse(CompendiumFilter(CardKind.Age, query))?.cells(emptySet())?.map { (it as GridCell.Single).card }
+
     @Test
     fun theSearchReadsTheLoadedCardsAndTranslations() {
-        assertEquals(listOf(card), loaded.filterCompendium(CompendiumFilter(CardKind.Age, "ice")))
-        assertEquals(listOf(card), loaded.filterCompendium(CompendiumFilter(CardKind.Age, "gelo")))
+        assertEquals(listOf(card), loaded.found("ice"))
+        assertEquals(listOf(card), loaded.found("gelo"))
     }
 
     @Test
     fun thereIsNothingToFilterWhileTheCardsLoad() {
-        assertNull(CardsInLanguage(CardLanguage.English).filterCompendium(CompendiumFilter()))
+        assertNull(CardsInLanguage(CardLanguage.English).browse(CompendiumFilter()))
     }
 
     @Test
@@ -47,7 +51,7 @@ class CardsInLanguageTest {
         cards.searchTexts.prepare()
         assertEquals(1, read)
 
-        assertEquals(listOf(card), cards.filterCompendium(CompendiumFilter(CardKind.Age, "gelo")))
+        assertEquals(listOf(card), cards.found("gelo"))
         assertEquals(1, read)
     }
 

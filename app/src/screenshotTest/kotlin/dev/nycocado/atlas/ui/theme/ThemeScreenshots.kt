@@ -38,6 +38,7 @@ import dev.nycocado.atlas.carddetail.TreasureStoryExpandedDetailPreview
 import dev.nycocado.atlas.carddetail.TrinketBlocksPreview
 import dev.nycocado.atlas.carddetail.TrinketDetailPreview
 import dev.nycocado.atlas.cardpane.CardBesideListPreview
+import dev.nycocado.atlas.compendium.CardBrowserPreview
 import dev.nycocado.atlas.compendium.CardGroupCollapsedPreview
 import dev.nycocado.atlas.compendium.CardGroupOpenPreview
 import dev.nycocado.atlas.compendium.CardGroupOpenWidePreview
@@ -60,7 +61,10 @@ import dev.nycocado.atlas.compendium.SearchFieldPreview
 import dev.nycocado.atlas.compendium.SearchFieldTypedPreview
 import dev.nycocado.atlas.compendium.SetsChipPreview
 import dev.nycocado.atlas.compendium.SetsListPreview
+import dev.nycocado.atlas.scoring.CatastrophePickerFullPreview
+import dev.nycocado.atlas.scoring.CatastrophePickerNothingFoundPreview
 import dev.nycocado.atlas.scoring.CatastrophePickerPreview
+import dev.nycocado.atlas.scoring.CatastrophePickerScrolledPreview
 import dev.nycocado.atlas.scoring.ConfirmQuestionPreview
 import dev.nycocado.atlas.scoring.GameMatchPreview
 import dev.nycocado.atlas.scoring.GameNotSavedPreview
@@ -226,9 +230,52 @@ fun PlayerFormNewScreenshot() = NoCreatures { PlayerFormNewPreview() }
 
 @PreviewTest
 @PreviewLightDark
+@Composable
+fun CardBrowserScreenshot() = NoCreatures { CardBrowserPreview() }
+
+@PreviewTest
+@PreviewLightDark
 @SmallWindowPreviews
 @Composable
 fun CatastrophePickerScreenshot() = NoCreatures { CatastrophePickerPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@SmallWindowPreviews
+@Preview(name = "Portuguese", locale = "pt")
+@Preview(name = "Spanish", locale = "es")
+@Composable
+fun CatastrophePickerNothingFoundScreenshot() = NoCreatures { CatastrophePickerNothingFoundPreview() }
+
+@PreviewTest
+@Preview(name = "Light", device = "spec:width=1280dp,height=800dp,dpi=240")
+@Preview(
+    name = "Dark",
+    device = "spec:width=1280dp,height=800dp,dpi=240",
+    uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL,
+)
+@Composable
+fun CatastrophePickerTabletScreenshot() = NoCreatures { CatastrophePickerFullPreview() }
+
+@PreviewTest
+@Preview(name = "Light", device = "spec:width=800dp,height=360dp,dpi=240")
+@Preview(
+    name = "Dark",
+    device = "spec:width=800dp,height=360dp,dpi=240",
+    uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL,
+)
+@Composable
+fun CatastrophePickerSidewaysScreenshot() = NoCreatures { CatastrophePickerFullPreview() }
+
+@PreviewTest
+@Preview(name = "Light", device = "spec:width=800dp,height=360dp,dpi=240")
+@Preview(
+    name = "Dark",
+    device = "spec:width=800dp,height=360dp,dpi=240",
+    uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL,
+)
+@Composable
+fun CatastrophePickerSidewaysScrolledScreenshot() = NoCreatures { CatastrophePickerScrolledPreview() }
 
 @PreviewTest
 @PreviewLightDark

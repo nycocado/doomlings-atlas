@@ -1,7 +1,7 @@
 package dev.nycocado.atlas.card
 
 import dev.nycocado.atlas.compendium.CompendiumFilter
-import dev.nycocado.atlas.compendium.filterCompendium
+import dev.nycocado.atlas.compendium.found
 import dev.nycocado.atlas.compendium.inSetsOf
 import dev.nycocado.atlas.scoring.ScoringRule
 import dev.nycocado.atlas.scoring.WorldsEndRule
@@ -256,7 +256,7 @@ class CardDataIntegrityTest {
 
     @Test
     fun filteringToOverlushShowsItsAgesInAges() {
-        val ages = cards.filterCompendium(CompendiumFilter(CardKind.Age, sets = setOf("overlush")))
+        val ages = cards.found(CompendiumFilter(CardKind.Age, sets = setOf("overlush")))
         assertEquals(28, ages.size)
         assertEquals(setOf("overlush"), ages.map { it.set }.toSet())
     }

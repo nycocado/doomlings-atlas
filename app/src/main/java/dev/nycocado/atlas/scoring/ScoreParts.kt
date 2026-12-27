@@ -24,11 +24,15 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
@@ -46,6 +50,7 @@ import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.Stroke
 import dev.nycocado.atlas.ui.theme.pressSink
 import dev.nycocado.atlas.ui.theme.sinkingSticker
+import kotlin.math.ceil
 
 // A catastrophe as the game shows it: its name and first effect in the card language.
 data class NamedCatastrophe(
@@ -195,8 +200,11 @@ internal fun SectionTitle(
 internal fun InfoLine(
     text: String,
     modifier: Modifier = Modifier,
+    // For one centered on its own: where it wraps, its lines are about as long, and it is only as wide as they are.
+    balanced: Boolean = false,
 ) {
     val theme = AtlasTheme.colors
+    val style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant)
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
         Image(
             painterResource(R.drawable.ic_info_circle),
@@ -204,8 +212,30 @@ internal fun InfoLine(
             Modifier.size(16.dp),
             colorFilter = ColorFilter.tint(theme.onSurfaceVariant),
         )
-        BasicText(text, style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant))
+        if (balanced) BalancedText(text, style) else BasicText(text, style = style)
     }
+}
+
+// Handwritten because text that wraps takes all the width it is given, however short its lines.
+@Composable
+private fun BalancedText(
+    text: String,
+    style: TextStyle,
+) {
+    val lines = remember { arrayOfNulls<TextLayoutResult>(1) }
+    BasicText(
+        text,
+        Modifier.layout { measurable, constraints ->
+            // Measuring lays the text out, which fills in the lines.
+            val placeable = measurable.measure(constraints)
+            val width =
+                lines[0]?.let { (0 until it.lineCount).maxOf { line -> ceil(it.getLineRight(line)).toInt() } }
+                    ?: placeable.width
+            layout(width.coerceIn(constraints.minWidth, placeable.width), placeable.height) { placeable.place(0, 0) }
+        },
+        onTextLayout = { lines[0] = it },
+        style = style.copy(lineBreak = LineBreak.Heading),
+    )
 }
 
 // A dashed rule between the parts of a sticker.

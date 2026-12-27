@@ -28,6 +28,10 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.testing.HiltAndroidTest
+import dev.nycocado.atlas.card.CardKind
+import dev.nycocado.atlas.compendium.CardBrowsing
+import dev.nycocado.atlas.compendium.CompendiumFilter
+import dev.nycocado.atlas.compendium.SearchResults
 import dev.nycocado.atlas.scoring.CatastrophePicker
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import org.junit.Assert.assertFalse
@@ -256,7 +260,19 @@ class SearchFieldTest : ScoreBehaviorTest() {
         val scenario = launchPastNotice()
         assertWhole(R.string.search_placeholder)
         scenario.onActivity {
-            it.setContent { AtlasTheme { CatastrophePicker(0, emptyList(), emptyList(), {}, {}) } }
+            it.setContent {
+                AtlasTheme {
+                    val filter = CompendiumFilter(CardKind.Catastrophe)
+                    CatastrophePicker(
+                        0,
+                        CardBrowsing(filter, SearchResults(filter, emptyList()), {}, {}),
+                        emptyList(),
+                        emptyList(),
+                        {},
+                        {},
+                    )
+                }
+            }
         }
         assertWhole(R.string.search_catastrophe)
     }
