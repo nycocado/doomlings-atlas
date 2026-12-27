@@ -138,7 +138,7 @@ internal fun widest(
 ): Float = rememberTextMeasurer(words.size).widest(words, style)
 
 // In pixels, a pixel more for the rounding of a shrunk text.
-private fun TextMeasurer.widest(
+internal fun TextMeasurer.widest(
     words: List<String>,
     style: TextStyle,
 ): Float = words.maxOf { measure(it, style, maxLines = 1, softWrap = false).size.width } + 1f

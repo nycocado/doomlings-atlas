@@ -66,6 +66,7 @@ import dev.nycocado.atlas.scoring.SixPlayers
 import dev.nycocado.atlas.scoring.SlotChip
 import dev.nycocado.atlas.scoring.sampleGenePool
 import dev.nycocado.atlas.ui.component.TokenName
+import dev.nycocado.atlas.ui.component.roomForNames
 import dev.nycocado.atlas.ui.component.sharedNameSize
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.PlayerCard
@@ -533,33 +534,86 @@ class MatchStepTest : ScoreBehaviorTest() {
         assertTrue(layout.line > normalLine)
     }
 
-    @Test
-    fun namesSideBySideInLargeTextShareTheSizeOfTheLongest() {
-        val names = listOf("Ana", "Christopher", "Maria Clara", "Jean-Pierre")
+    // At 200%, side by side as in the summary on a phone 360dp wide, with 8dp or 4dp between two.
+    private fun drawTogether(names: () -> List<String>) =
         launchPastNotice().onActivity {
             it.setContent {
                 val density = LocalDensity.current
                 CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
                     AtlasTheme {
-                        val size = sharedNameSize(names, with(LocalDensity.current) { 88.dp.roundToPx() })
-                        Column(Modifier.width(88.dp)) {
-                            names.forEach { name -> TokenName(name, AtlasTheme.colors.onSurface, size = size) }
+                        val rooms = with(LocalDensity.current) { listOf(64.dp.roundToPx(), 68.dp.roundToPx()) }
+                        val room = roomForNames(names(), rooms)
+                        val size = sharedNameSize(names(), room)
+                        Column(Modifier.width(with(LocalDensity.current) { room.toDp() })) {
+                            names().forEach { name -> TokenName(name, AtlasTheme.colors.onSurface, size = size) }
                         }
                     }
                 }
             }
         }
-        val layouts = mutableListOf<TextLayoutResult>()
-        names.forEach { name ->
-            // What breaks "Jean-Pierre" is part of its text.
-            compose
-                .onNodeWithText(name.replace("-", "-\u200B"))
-                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-        }
 
-        val ascents = layouts.map { it.getLineBaseline(0) - it.getLineTop(0) }
-        assertEquals(List(names.size) { ascents.min() }, ascents)
+    private fun layoutOf(name: String): TextLayoutResult {
+        val layouts = mutableListOf<TextLayoutResult>()
+        // What breaks a name after its hyphen is part of its text.
+        compose
+            .onNodeWithText(name.replace("-", "-\u200B"))
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        return layouts.single()
+    }
+
+    // Tells the size drawn, on any number of lines.
+    private val TextLayoutResult.ascent get() = getLineBaseline(0) - getLineTop(0)
+
+    @Test
+    fun namesSideBySideInLargeTextShareTheSizeOfTheLongest() {
+        val names = listOf("Ana", "Fernanda", "Maria Clara", "Jean-Pierre")
+        drawTogether { names }
+
+        val layouts = names.map(::layoutOf)
+        assertEquals(1, layouts.map { it.ascent }.distinct().size)
         assertTrue(layouts.none { it.cut })
+    }
+
+    @Test
+    fun aNameThatFitsOnlyWithLessRoomBetweenNamesIsNotCut() {
+        var names by mutableStateOf(listOf("Ana"))
+        drawTogether { names }
+
+        val cut =
+            listOf("José Carlos Silva", "Luis Miguel Santos", "Maria Clara Souza").filter {
+                names = listOf("Ana", it)
+                compose.waitForIdle()
+                layoutOf(it).cut
+            }
+
+        assertEquals(emptyList<String>(), cut)
+    }
+
+    @Test
+    fun aNameCutAtAnySizeLeavesTheOthersTheirs() {
+        val tooLong = "Maximilianenrique".repeat(4)
+        var names by mutableStateOf(listOf("Bia", "Fernanda"))
+        drawTogether { names }
+        val before = layoutOf("Bia").run { ascent to size.width }
+
+        names = listOf("Bia", "Fernanda", tooLong)
+        compose.waitForIdle()
+
+        assertTrue(layoutOf(tooLong).cut)
+        assertEquals(before, layoutOf("Bia").run { ascent to size.width })
+    }
+
+    @Test
+    fun aNameTakesTheNewSizeAsTheOthersChange() {
+        var names by mutableStateOf(listOf("Ana", "Fernanda"))
+        drawTogether { names }
+        val small = layoutOf("Ana").ascent
+
+        names = listOf("Ana", "Bia")
+        compose.waitForIdle()
+
+        assertTrue(layoutOf("Ana").ascent > small)
+        assertEquals(layoutOf("Bia").ascent, layoutOf("Ana").ascent)
     }
 
     @Test

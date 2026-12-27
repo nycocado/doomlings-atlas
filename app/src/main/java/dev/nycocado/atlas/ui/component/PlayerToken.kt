@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +49,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.Hyphens
@@ -293,23 +295,26 @@ internal fun TokenName(
 ) = BoxWithConstraints(modifier.fillMaxWidth()) {
     val setting = nameSetting(name, constraints.maxWidth)
     val alone = size.isUnspecified
-    BasicText(
-        setting.text,
-        Modifier.fillMaxWidth(),
-        // Names that share a size share their lines' height too.
-        style =
-            setting.style.copy(
-                color = color,
-                lineHeight = if (alone) setting.style.lineHeight else SmallShrinking.lineHeight,
-            ),
-        maxLines = setting.lines,
-        overflow = TextOverflow.Ellipsis,
-        autoSize =
-            TextAutoSize.StepBased(
-                minFontSize = setting.least,
-                maxFontSize = if (alone || size > setting.most) setting.most else size,
-            ),
-    )
+    // Afresh for another size: a text whose words don't change keeps the size it was first drawn at.
+    key(size) {
+        BasicText(
+            setting.text,
+            Modifier.fillMaxWidth(),
+            // Names that share a size share their lines' height too.
+            style =
+                setting.style.copy(
+                    color = color,
+                    lineHeight = if (alone) setting.style.lineHeight else SmallShrinking.lineHeight,
+                ),
+            maxLines = setting.lines,
+            overflow = TextOverflow.Ellipsis,
+            autoSize =
+                TextAutoSize.StepBased(
+                    minFontSize = setting.least,
+                    maxFontSize = if (alone || size > setting.most) setting.most else size,
+                ),
+        )
+    }
 }
 
 // How a name goes in its room, and between which sizes.
@@ -319,6 +324,8 @@ private class NameSetting(
     val lines: Int,
     val least: TextUnit,
     val most: TextUnit,
+    // What stays whole on two lines.
+    val pieces: List<String>,
 )
 
 // The name always shows: on one line, shrinking within the type scale. Large text goes on down to labelSm's size at 100%,
@@ -333,7 +340,8 @@ private fun nameSetting(
     val least = leastNameSize
     val oneWord = ' ' !in name && '-' !in name
     val oneLine = widest(listOf(name), if (oneWord) small.copy(fontSize = least) else small) <= room + 1
-    val fits = small.fitting(name.unbroken(), room)
+    val pieces = name.split(' ').flatMap { it.afterHyphens() }
+    val fits = small.fitting(pieces, room)
     val atHyphens = !oneLine && '-' in name && fits.fontSize.value >= least.value
     return NameSetting(
         if (atHyphens) AnnotatedString(name).breakingAfterHyphens() else AnnotatedString(name),
@@ -348,6 +356,7 @@ private fun nameSetting(
             atHyphens -> fits.fontSize
             else -> small.fontSize
         },
+        pieces,
     )
 }
 
@@ -358,17 +367,47 @@ private val leastNameSize: TextUnit
         return if (atNormal < small) atNormal else small
     }
 
-// What stays whole of a name on two lines.
-private fun String.unbroken() = split(' ').flatMap { it.afterHyphens() }
-
-// If the names, each in room pixels, can shrink enough for no word to break.
-@Composable
-internal fun namesStayWhole(
-    names: List<String>,
+private fun TextMeasurer.fits(
+    name: NameSetting,
+    size: TextUnit,
     room: Int,
-): Boolean = widest(names.flatMap { it.unbroken() }, AtlasTypography.labelSm.copy(fontSize = leastNameSize)) <= room + 1
+) = !measure(
+    name.text,
+    name.style.copy(fontSize = size),
+    maxLines = name.lines,
+    constraints = Constraints(maxWidth = room),
+).hasVisualOverflow
 
-// The largest size at which every name fits its room, for names side by side to look alike.
+// If no word needs a hyphen to fit.
+private fun TextMeasurer.keepsWords(
+    name: NameSetting,
+    size: TextUnit,
+    room: Int,
+) = widest(name.pieces, name.style.copy(fontSize = size)) <= room + 1
+
+// The first of the rooms, in pixels, where each name, at its least size, fits as well as in the last, the widest. One cut
+// even there has no say.
+@Composable
+internal fun roomForNames(
+    names: List<String>,
+    rooms: List<Int>,
+): Int {
+    val settings = rooms.map { room -> names.map { nameSetting(it, room) } }
+    val measurer = rememberTextMeasurer()
+    return remember(names, rooms, measurer) {
+        val fit =
+            rooms.zip(settings) { room, inRoom ->
+                inRoom.map {
+                    val fits = measurer.fits(it, it.least, room)
+                    fits to (fits && measurer.keepsWords(it, it.least, room))
+                }
+            }
+        rooms[fit.indexOf(fit.last())]
+    }
+}
+
+// The largest size at which every name fits its room, for names side by side to look alike, with whole the words that are
+// at the least size. One cut even there has no say, and with no other name each has its own size.
 @Composable
 internal fun sharedNameSize(
     names: List<String>,
@@ -377,15 +416,13 @@ internal fun sharedNameSize(
     val settings = names.map { nameSetting(it, room) }
     val measurer = rememberTextMeasurer()
     return remember(names, room, measurer) {
-        largestFitting(settings.minOf { it.most.value }.sp, settings.first().least) { size ->
-            settings.all {
-                !measurer
-                    .measure(
-                        it.text,
-                        it.style.copy(fontSize = size),
-                        maxLines = it.lines,
-                        constraints = Constraints(maxWidth = room),
-                    ).hasVisualOverflow
+        val fitting = settings.filter { measurer.fits(it, it.least, room) }
+        val whole = fitting.filter { measurer.keepsWords(it, it.least, room) }
+        if (fitting.isEmpty()) {
+            TextUnit.Unspecified
+        } else {
+            largestFitting(fitting.minOf { it.most.value }.sp, fitting.first().least) { size ->
+                fitting.all { measurer.fits(it, size, room) } && whole.all { measurer.keepsWords(it, size, room) }
             }
         }
     }

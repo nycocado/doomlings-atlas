@@ -52,7 +52,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -70,8 +69,8 @@ import dev.nycocado.atlas.ui.component.FrameDock
 import dev.nycocado.atlas.ui.component.PlayerToken
 import dev.nycocado.atlas.ui.component.ScreenFrame
 import dev.nycocado.atlas.ui.component.TokenSize
-import dev.nycocado.atlas.ui.component.namesStayWhole
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
+import dev.nycocado.atlas.ui.component.roomForNames
 import dev.nycocado.atlas.ui.component.scrollFade
 import dev.nycocado.atlas.ui.component.sharedNameSize
 import dev.nycocado.atlas.ui.theme.AtlasTheme
@@ -351,13 +350,11 @@ private fun Players(players: List<PlayerEntry>) =
         val names = players.map { it.player.name }
         val large = LocalDensity.current.fontScale > 1f
         val place = constraints.maxWidth / ROW
-
-        @Composable
-        fun room(apart: Dp) = place - with(LocalDensity.current) { apart.roundToPx() } * 2
-        // Large text fills each name's room, up to its neighbor's: they stay as far apart as leaves their words whole.
-        val apart =
-            if (large) NamesApart.firstOrNull { namesStayWhole(names, room(it)) } ?: NamesApart.last() else 0.dp
-        val nameSize = if (large) sharedNameSize(names, room(apart)) else TextUnit.Unspecified
+        val rooms = with(LocalDensity.current) { NamesApart.map { place - it.roundToPx() * 2 } }
+        // Large text fills each name's room, up to its neighbor's: they stay as far apart as leaves them whole.
+        val room = if (large) roomForNames(names, rooms) else place
+        val apart = if (large) NamesApart[rooms.indexOf(room)] else 0.dp
+        val nameSize = if (large) sharedNameSize(names, room) else TextUnit.Unspecified
         Column {
             players.chunked(ROW).forEach { row ->
                 Row(Modifier.fillMaxWidth().padding(bottom = Space.s1)) {
@@ -613,6 +610,29 @@ internal fun ScoreHomeLongNamesPreview() =
             ScoreHomeContent(
                 GameSummary(
                     SixPlayers.zip(names) { it, name -> it.copy(player = it.player.copy(name = name)) },
+                    SampleCatastrophes,
+                    GameStep.Match,
+                    stringResource(R.string.started_today, sampleTime()),
+                ),
+                listOf("Classic"),
+                1f,
+                {},
+                {},
+                {},
+            )
+        }
+    }
+
+// Names of more than one word, one of which fits only as wide as they go.
+@PreviewLightDark
+@Composable
+internal fun ScoreHomeWordyNamesPreview() =
+    AtlasTheme {
+        BlankCardImages {
+            val names = listOf("Ana", "Maria Clara Souza", "Bo Alexandra", "Duda")
+            ScoreHomeContent(
+                GameSummary(
+                    SamplePlayers.zip(names) { it, name -> it.copy(player = it.player.copy(name = name)) },
                     SampleCatastrophes,
                     GameStep.Match,
                     stringResource(R.string.started_today, sampleTime()),
