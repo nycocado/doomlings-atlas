@@ -47,7 +47,7 @@ Two themes: `light` ("Day", default) and `dark` ("Game night"). No Android dynam
 
 - **Fredoka** (`display`) for titles, card names and numbers; **Atkinson Hyperlegible Next** (`sans`) for body, card text and labels. Both are OFL on Google Fonts and ship in the app for offline use.
 - Scale (sp): `display` 36, `headline` 30, `title-lg` 22, `title-md` 16, `numeral-xl` 64, `numeral-lg` 32, `numeral` 28, `body-lg` 18 (card effects, weight 600), `body-md` 15, `body-sm` 13, `label-lg` 15, `label-sm` 12. Test at 200% font scale. There a sentence, a hint or a button's label has lines of about the same length, so that none ends in a word alone.
-- **Words stay whole.** A card's name breaks inside a word only where the word is wider than the line, and then with a hyphen, in the language the name is written in; a word with a hyphen of its own breaks there alone, and shrinks until its parts fit. The app's name and the headers' titles are never hyphenated: they shrink until their widest word fits. What shrinks to fit goes down to 10dp at the least.
+- **Words stay whole.** A card's name breaks inside a word only where the word is wider than the line, and then with a hyphen, in the language the name is written in; a word with a hyphen of its own breaks there, and in its parts only where they are wider than the line too. A name cited in an effect stays on one line, or breaks between its words where it is longer than the line. The app's name and the headers' titles are never hyphenated: they shrink until their widest word fits. What shrinks to fit goes down to 10dp at the least.
 
 ## Shape and Space
 
