@@ -12,10 +12,7 @@ data class PlayerColors(
     val frame: List<Color>,
     // Each block's share of the frame; equal unless the card's colors aren't.
     val shares: List<Float>,
-    val mid: Color,
     val center: Color,
-    // Where the center starts, as a fraction of the radius.
-    val centerFrom: Float,
     val base: Color,
     val onBase: Color,
 )
@@ -36,9 +33,7 @@ enum class PlayerCard(
         PlayerColors(
             listOf(Color(0xFF5065A2), Color(0xFF0AA6D1), Color(0xFF415685)),
             equalShares(3),
-            Color(0xFFA9C8EE),
             Color(0xFF4A6BC4),
-            0.74f,
             Color(0xFF7792D8),
             Color(0xFF140C24),
         ),
@@ -49,10 +44,7 @@ enum class PlayerCard(
         PlayerColors(
             listOf(Color(0xFF2E2B29), Color(0xFFB06F2C), Color(0xFF57514B)),
             listOf(0.5f, 0.2f, 0.3f),
-            Color(0xFF2E2B29),
             Color(0xFFE0A948),
-            // Smaller, so the token still reads black.
-            0.60f,
             Color(0xFF2E2B29),
             Color(0xFFFFFFFF),
         ),
@@ -63,9 +55,7 @@ enum class PlayerCard(
         PlayerColors(
             listOf(Color(0xFF3A9929), Color(0xFFE3C93C), Color(0xFFD8344A), Color(0xFFB42A80), Color(0xFF5B5AA8)),
             equalShares(5),
-            Color(0xFF2C2540),
             Color(0xFFE3C93C),
-            0.74f,
             Color(0xFFFFFFFF),
             Color(0xFF140C24),
         ),
@@ -76,9 +66,7 @@ enum class PlayerCard(
         PlayerColors(
             listOf(Color(0xFF5F4290), Color(0xFFB22075), Color(0xFF80B5BD)),
             equalShares(3),
-            Color(0xFFEC6CB4),
             Color(0xFFFBD3E8),
-            0.74f,
             Color(0xFFEC6CB4),
             Color(0xFF140C24),
         ),
@@ -89,9 +77,7 @@ enum class PlayerCard(
         PlayerColors(
             listOf(Color(0xFF526C4F), Color(0xFFC7B32C), Color(0xFF86AC3C)),
             equalShares(3),
-            Color(0xFF93BF4A),
             Color(0xFFD4E48F),
-            0.74f,
             Color(0xFF93BF4A),
             Color(0xFF140C24),
         ),
@@ -102,9 +88,7 @@ enum class PlayerCard(
         PlayerColors(
             listOf(Color(0xFFC9361A), Color(0xFFE0A92A), Color(0xFFF07A3A)),
             equalShares(3),
-            Color(0xFFF07A3A),
             Color(0xFFF8D26A),
-            0.74f,
             Color(0xFFF07A3A),
             Color(0xFF140C24),
         ),

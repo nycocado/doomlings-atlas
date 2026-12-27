@@ -7,7 +7,7 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Test
 import org.robolectric.annotation.Config
 
-// Classic has 6 Kidneys (assets/doomlings/cards.json).
+// Classic has 6 Kidneys (assets/doomlings/classic/cards.json).
 @HiltAndroidTest
 @Config(qualifiers = "w1280dp-h800dp-xhdpi")
 class CardGroupWideWindowTest : AtlasBehaviorTest() {

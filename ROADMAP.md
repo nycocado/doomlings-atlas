@@ -29,7 +29,7 @@ Everything here comes before assets and code.
 - Card groups: cards that share a name (the Kidneys, the Swarms) stack into one thumb in the compendium and open in place to show their variants.
 - Links between cited cards: a card name cited in a card's effect or World's End, printed or translated, opens that card in the card detail, and back returns to the card that cited it.
 - Unit and data tests: card counts against the rulesheet, text hygiene in every set's data, signed points and cards that share a name, and search edge cases.
-- UI tests with Compose and Robolectric, in CI: navigation on phone and tablet sizes (opening, switching and closing cards, About) and state surviving activity recreation, with Compose's accessibility checks enabled so a touch target, contrast or label problem fails the build.
+- UI tests with Compose and Robolectric, in CI: navigation on phone and tablet sizes (opening, switching and closing cards, About) and state surviving activity recreation, with an accessibility sweep that fails the build when something that can be tapped has no label ([docs/testing.md](docs/testing.md#ui-tests-on-robolectric)).
 - A screenshot test of the compendium with its header half collapsed, since the collapse relies on how `animateBounds` sizes an idle node.
 - Update check: the app looks up the latest GitHub Release on each start and, when a newer version exists, offers to download it, check its digest and hand it to the system installer; skipped in debug builds and when Google Play installed it. It needs the internet and install permissions, so an ADR amends [ADR 0002](docs/adr/0002-offline-without-backend.md) first.
 
@@ -59,7 +59,7 @@ Then, right after the repository goes public, since the free plan offers these o
 - Every card image in WebP.
 - No declaration of the sets a player owns: the set filter covers it.
 
-## 4. Manual Scoring (Planned)
+## 4. Manual Scoring (In Progress)
 
 - Players added by name at the start of the game, each with the Gene Pool card in front of them.
 - Players enter the full final state: each player's trait pile and hand, catastrophes, World's End.
@@ -68,6 +68,13 @@ Then, right after the repository goes public, since the free plan offers these o
 - Card picker reuses the compendium's searchable list.
 - An in-progress game survives the app being killed; no game history.
 - Tests for every card with a special effect, plus real games with hand-checked scores.
+
+Done so far, for the Classic base game ([#268](https://github.com/nycocado/doomlings-atlas/issues/268)):
+
+- The scoring rules in `shared`: compass stars, Drop of Life bonuses and World's End effects, with the ranking and the breakdown of each score.
+- The Score tab with its first step, Match: the players, each with a name and a Gene Pool card, and the three catastrophes. The game in progress survives the app being killed. Release builds show the tab as coming soon.
+
+Still to come: the Piles step ([#273](https://github.com/nycocado/doomlings-atlas/issues/273)), the Result step ([#274](https://github.com/nycocado/doomlings-atlas/issues/274)) and the rules of the expansions.
 
 ## 5. Card Scanner (Planned)
 
