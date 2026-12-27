@@ -42,9 +42,9 @@ Everything the scripts write goes to `tools/recognition/out`, which Git ignores.
 
 ## How to Run
 
-On Linux, Windows and macOS, with Python 3.11 to 3.14: the pinned packages have no build for 3.15.
+On Linux, Windows and macOS, with Python 3.11 to 3.14, except 3.14.1, which the pinned torchvision refuses. The pinned packages have no build for 3.15.
 
-**First, the photos.** All but `convert_models.py` read the synthetic photos in `tools/synth/out`, which aren't in Git. Render some of scenes A and B as [tools/synth](../synth/README.md#how-to-run) says, or point `--data` at a folder that has them. Without any, the scripts stop with "no scene A or B photos".
+**First, the photos.** The trainings and the measurements read the synthetic photos in `tools/synth/out`, which aren't in Git. Render some of scenes A and B as [tools/synth](../synth/README.md#how-to-run) says, or point `--data` at a folder that has them.
 
 **Then the venv,** in `tools/recognition/.venv`. From the root of the repo, with a Python called by its version, since the system's own may be another (`py -3.13` instead of `python3.13` on Windows):
 
@@ -58,7 +58,7 @@ Activate it in each new terminal:
 - **Windows, in PowerShell:** `Set-ExecutionPolicy -Scope Process -Force RemoteSigned`, then `tools\recognition\.venv\Scripts\Activate.ps1`. PowerShell refuses scripts by default, and the first command allows them only until that window closes.
 - **Windows, in the Command Prompt:** `tools\recognition\.venv\Scripts\activate.bat`
 
-The commands of this file are for the root of the repo with the venv active, and are the same on the three systems:
+Unless a section says otherwise, the commands of this file are for the root of the repo with the venv active, and are the same on the three systems:
 
 ```sh
 pip install -r tools/recognition/requirements.txt --extra-index-url https://download.pytorch.org/whl/cu130
