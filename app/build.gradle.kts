@@ -332,8 +332,10 @@ fun versionCodeOf(version: String): Int {
 }
 
 // Lint reads the code KSP and Hilt generate for the unit tests but doesn't wait for it, and crashes on a file half written.
+// By their names' start, for the tasks a new version of theirs adds.
+val writesUnitTestCode = Regex("(ksp|hilt).*DebugUnitTest.*")
 tasks.configureEach {
-    if (name == "lintAnalyzeDebugUnitTest") mustRunAfter("kspDebugUnitTestKotlin", "hiltAggregateDepsDebugUnitTest")
+    if (name == "lintAnalyzeDebugUnitTest") mustRunAfter(tasks.matching { it.name.matches(writesUnitTestCode) })
 }
 
 androidComponents.onVariants { variant ->
