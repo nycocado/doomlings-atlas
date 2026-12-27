@@ -37,26 +37,36 @@ Everything the scripts write goes to `tools/recognition/out`, which Git ignores.
 
 - **Options win:** `--out` says where one run writes, and `--weights`, `--corners`, `--cards`, `--models` and `--measured` where it reads.
 - **In a worktree** `out` is a new, empty folder that goes away with the worktree. A training stops there before it begins, unless `ATLAS_RECOGNITION` or `--out` says where the weights go. The other scripts can write there, and one that doesn't find the weights or the converted models says where it looked. A worktree has no venv and no photos either: run the scripts with the Python of the main checkout's venv, `<main checkout>/tools/recognition/.venv/bin/python` (`.venv\Scripts\python` on Windows, and `.venv-litert` for the [phone models](#models-for-the-phone)), and give `--data <main checkout>/tools/synth/out` to every one that reads the photos, which is all but `convert_models.py`.
-- **Trainings from before #425** are in `~/.cache/atlas-recognition`. With `ATLAS_RECOGNITION` set to that folder, the scripts find them.
+- **Trainings from before #425** are in `~/.cache/atlas-recognition`. With `ATLAS_RECOGNITION` set to that folder, the scripts find them. The weights downloaded then are there too: `HF_HOME` set to its `hf`, `TORCH_HOME` to its `torch` and `EASYOCR_MODULE_PATH` to its `easyocr` avoid downloading them again.
 - **Weights downloaded ready-made** aren't in this folder, since they can be downloaded again: each library keeps its own ([How to Run](#how-to-run)).
 
 ## How to Run
 
-On Linux, Windows and macOS, with Python 3.11 or newer. The venv goes in `tools/recognition/.venv`. From the root of the repo (`python` instead of `python3` on Windows):
+On Linux, Windows and macOS, with Python 3.11 to 3.14: the pinned packages have no build for 3.15.
+
+**First, the photos.** All but `convert_models.py` read the synthetic photos in `tools/synth/out`, which aren't in Git. Render some of scenes A and B as [tools/synth](../synth/README.md#how-to-run) says, or point `--data` at a folder that has them. Without any, the scripts stop with "no scene A or B photos".
+
+**Then the venv,** in `tools/recognition/.venv`. From the root of the repo, with a Python called by its version, since the system's own may be another (`py -3.13` instead of `python3.13` on Windows):
 
 ```sh
-python3 -m venv tools/recognition/.venv
+python3.13 -m venv tools/recognition/.venv
 ```
 
-Activate it in each new terminal, with `. tools/recognition/.venv/bin/activate`, or `tools\recognition\.venv\Scripts\Activate.ps1` in PowerShell on Windows. The commands of this file are for the root of the repo with the venv active, and are the same on the three systems:
+Activate it in each new terminal:
+
+- **Linux and macOS:** `. tools/recognition/.venv/bin/activate`
+- **Windows, in PowerShell:** `Set-ExecutionPolicy -Scope Process -Force RemoteSigned`, then `tools\recognition\.venv\Scripts\Activate.ps1`. PowerShell refuses scripts by default, and the first command allows them only until that window closes.
+- **Windows, in the Command Prompt:** `tools\recognition\.venv\Scripts\activate.bat`
+
+The commands of this file are for the root of the repo with the venv active, and are the same on the three systems:
 
 ```sh
 pip install -r tools/recognition/requirements.txt --extra-index-url https://download.pytorch.org/whl/cu130
 python tools/recognition/zero_shot.py
 ```
 
-- **The index** is for an NVIDIA GPU. To use the processor alone, `/whl/cpu` in its place is a smaller download, and a Mac needs none.
-- **With [uv](https://docs.astral.sh/uv/),** which brings a Python when there is none: `uv venv -p 3.11 tools/recognition/.venv`, and `uv pip install` with the same options.
+- **The index** is for an NVIDIA GPU. To use the processor alone, `/whl/cpu` in its place is a smaller download, and a Mac needs no index: leave the option out.
+- **With [uv](https://docs.astral.sh/uv/),** which brings a Python when there is none: `uv venv -p 3.13 tools/recognition/.venv`, and with the venv active `uv pip install` in place of `pip install`. On a Mac, leave the index out: with it, uv finds no PyTorch.
 - **Downloaded weights** go where each library keeps them, in the home folder: `.cache/huggingface`, `.cache/torch` and `.EasyOCR`. `HF_HOME`, `TORCH_HOME` and `EASYOCR_MODULE_PATH` name other folders.
 - **On Linux, a memory limit** is optional. The recorded runs had one of 6 GB, or what their section says: `systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 python tools/recognition/zero_shot.py`.
 
@@ -72,12 +82,13 @@ PyTorch uses an NVIDIA GPU or the processor, never the GPU of a Mac, of AMD or o
 | --- | --- | --- |
 | Linux, x86_64 | Everything | Every script, on the maintainer's computer with an NVIDIA GPU; the tests, in CI |
 | Windows, x86_64 | All but `convert_models.py` and `phone_check.py` | In CI, on the processor |
-| macOS 15 or newer, Apple processor | All but `phone_check.py` | In CI, on the processor |
+| macOS 15 or newer, Apple processor | All but `phone_check.py` | In CI, on the processor, with macOS 26. The 15 is what the builds of OpenCV and tesserocr ask for |
 
-- **What CI runs:** the tests, and in them short trainings of both models on images they draw, one of them with the command of the corner detector and two processes that load photos.
-- **Not tested on Windows and macOS:** the measurements, a whole training, the ready-made weights, EasyOCR and Tesseract, LiteRT, the conversion on a Mac and an NVIDIA GPU on Windows.
+- **What CI runs:** the tests, and in them short trainings of both models on images they draw, also with two processes that load photos, and once with the command of the corner detector.
+- **Not tested on Windows and macOS:** installing `requirements.txt` and `requirements-phone.txt` (CI installs only `requirements-test.txt`), the measurements, a whole training, the ready-made weights, EasyOCR and Tesseract, LiteRT, the conversion on a Mac and an NVIDIA GPU on Windows.
 - **A Mac with an Intel processor** runs nothing here: the pinned PyTorch has no build for it.
-- **Linux or Windows on an ARM processor** wasn't tried. The conversion has no build for either.
+- **Windows on an ARM processor** can't install it: the pinned torchvision has no build for it.
+- **Linux on an ARM processor** wasn't tried. The packages have builds for it, but not the ones of the conversion.
 - **Windows and macOS** start each process that loads photos anew in every epoch, which takes some seconds and more memory. `--workers` says how many there are.
 
 ## Variations
@@ -305,7 +316,9 @@ python tools/recognition/convert_models.py
 python tools/recognition/converted_models.py
 ```
 
-**The conversion runs on Linux with an x86_64 processor and on a Mac with an Apple processor,** where `litert-converter` has a build. Elsewhere `requirements-phone.txt` leaves its packages out and the script stops with a message. On Windows, run it in WSL. The measurement runs on the three systems, with models converted on another computer: `--models` says where they are.
+**The conversion runs on Linux with an x86_64 processor and on a Mac with an Apple processor,** where `litert-converter` has a build. Elsewhere `requirements-phone.txt` leaves its packages out and the script stops with a message. On Windows, run it in WSL. The measurement runs on the three systems, with models converted on another computer. It also needs the two `best.pt` they were converted from. Copy the whole output folder and set `ATLAS_RECOGNITION` to the copy, or give `--models`, `--corners` and `--cards`.
+
+The recorded runs had a memory limit of 6 GB and could use swap: `-p MemoryMax=6G` alone, on Linux.
 
 **Conversion** (`convert_models.py`, 25 s): writes `corners.tflite`, `cards.tflite` and `models.json`.
 
@@ -353,7 +366,7 @@ python tools/recognition/phone_check.py --phone <number>   # on the phone, by it
 
 ## Lint and Tests
 
-CI runs the tests on Linux, Windows and macOS. They need only the packages of `requirements-test.txt` and no photos or weights: they draw their own cards. One reads the card data, to see that every set is in one of the [groups](#trained-recognition) the trainings leave out, and that each group has about a third of the cards, so CI runs them when a set's `cards.json` changes too. The tests of `phone_check.py` run only on Linux. CI also checks the scripts with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. From `tools/recognition`:
+CI runs the tests on Linux, Windows and macOS. They need only the packages of `requirements-test.txt` and no photos or weights: they draw their own cards. One reads the card data, to see that every set is in one of the [groups](#trained-recognition) the trainings leave out, and that each group has about a third of the cards, so CI runs them when a set's `cards.json` changes too. What `phone_check.py` does with a phone is tested only on Linux; its options and its message for other systems, on all three. CI also checks the scripts with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. From `tools/recognition`:
 
 ```sh
 pip install -r requirements-lint.txt -r requirements-test.txt --extra-index-url https://download.pytorch.org/whl/cpu
