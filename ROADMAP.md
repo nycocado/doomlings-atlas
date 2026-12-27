@@ -86,10 +86,11 @@ Done so far:
 
 - The training data: synthetic phone photos with exact labels rendered by [tools/synth](tools/synth/README.md) ([ADR 0014](docs/adr/0014-synthetic-training-data-from-blender.md)).
 - The recognition tests without training, in [tools/recognition](tools/recognition/README.md): off-the-shelf image models, the printed name, the points circle and the frame color, alone and combined, and corner detection.
+- A corner detector trained on the synthetic photos, which beats the untrained SAM 2 there ([results](tools/recognition/README.md#from-photo-to-card-1)).
 
 Steps ahead, each settled before the next starts ([#300](https://github.com/nycocado/doomlings-atlas/issues/300)):
 
-1. Trained models against the untrained ones, on synthetic photos: a corner detector, and card recognition measured on sets it never saw.
+1. Trained models against the untrained ones, on synthetic photos. The corner detector is done; card recognition, measured on sets it never saw, comes next.
 2. ADR on recognition: pipeline, models, on-device runtime and licenses.
 3. Compendium search by image.
 4. A release with it, before any test on real cards: players' reports tell whether it works.

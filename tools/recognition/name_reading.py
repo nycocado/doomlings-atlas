@@ -134,13 +134,14 @@ def name_areas(read, cards):
     return areas
 
 
+def read_areas(read, rgb, areas):
+    """The text fragments of each card type's name area on a straightened card."""
+    return {t: [text for text, _ in read(zs.crop(rgb, box))] for t, box in areas.items()}
+
+
 def read_names(read, data, queries, areas, scale=1):
     """Per query, the text fragments of each card type's name area: the type of a photographed card is unknown."""
-    readings = []
-    for q in queries:
-        rgb = zs.query_photo(data, q, scale)
-        readings.append({t: [text for text, _ in read(zs.crop(rgb, box))] for t, box in areas.items()})
-    return readings
+    return [read_areas(read, zs.query_photo(data, q, scale), areas) for q in queries]
 
 
 def name_similarities(readings, cards):
