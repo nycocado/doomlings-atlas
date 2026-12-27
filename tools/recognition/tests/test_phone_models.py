@@ -300,14 +300,14 @@ class OnAPlace(unittest.TestCase):
 
     CARD = [[20.0, 20.0], [83.0, 20.0], [83.0, 108.0], [20.0, 108.0]]
 
-    def try_place(self, answers, place="gpu", bits=32, drops_at=None):
+    def try_place(self, answers, place="gpu", bits=32, drops_at=None, state=None):
         """answers: what each model answers per image, or None if it fails."""
 
         self.asked = []
 
         class Phone:
             def state(_):
-                return {"screen": "Awake"}
+                return state() if state else {"screen": "Awake"}
 
             def run(_, model, place, threads, images, work, options):
                 self.asked.append(options)
@@ -348,6 +348,14 @@ class OnAPlace(unittest.TestCase):
         self.assertEqual(len(logs), 3)
         self.assertIn("no total", r["cards.tflite"]["runs"][0]["memory at the end (PSS), MB"])
         self.assertEqual(r["cards.tflite"]["runs"][0]["before"], {"screen": "Awake"})
+
+    def test_a_state_that_cannot_be_read_costs_no_answers(self):
+        gone = mock.Mock(side_effect=RuntimeError("the phone went away"))
+        r, _ = self.try_place({"corners.tflite": self.maps(), "cards.tflite": [0, 2]}, state=gone)
+        self.assertEqual(r["cards.tflite"]["right"], 1)
+        self.assertEqual(r["each photo, ms"], 20)
+        run = r["corners.tflite"]["runs"][0]
+        self.assertEqual((run["before"], run["after"]), ("unknown", "unknown"))
 
     def test_in_parts_it_is_the_same(self):
         answers = {"corners.tflite": self.maps(), "cards.tflite": [0, 2]}
@@ -395,6 +403,15 @@ class OnAPlace(unittest.TestCase):
             self.assertEqual(r["corners.tflite"]["photos with a card found"], 1)
             self.assertIn(why, r["cards.tflite"]["failed"])
             self.assertNotIn("each photo, ms", r)
+
+
+class Output(unittest.TestCase):
+    def test_a_folder_with_answers_of_another_run_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "answers-gpu-corners.tflite-1-1.bin").touch()
+            asked = ["phone_check.py", "--phone", "123", "--out", folder, "--build", folder]
+            with mock.patch.object(sys, "argv", asked), mock.patch.object(pc, "download", side_effect=AssertionError):
+                self.assertIn("another run", stopped(pc.main))
 
 
 class Downloads(unittest.TestCase):

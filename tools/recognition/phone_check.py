@@ -61,8 +61,8 @@ PROGRAM = "run_model"
 FOLDER = "/data/local/tmp/atlas-recognition-check-"
 STOPS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 COMPUTER = "LiteRT, cpu"
-# How many images each run of the program takes. The first phone measured dropped its USB connection twice, about 10 s
-# into one long run.
+# How many images each run of the program takes. The first phone measured dropped its USB connection twice, about 12 s
+# after one long run started.
 PART = 50
 # How many seconds a phone that went away has to come back, before its folder is left there.
 WAIT = 30
@@ -303,8 +303,15 @@ def try_place(phone, place, a, photos, queries, cards, computer, size, r, save):
     options = [f"precision={PRECISION[bits]}"] if place == "gpu" else []
     r["computes in"] = f"{bits} bits"
 
+    def state():
+        # Not worth losing the answers of a run that finished.
+        try:
+            return phone.state()
+        except RuntimeError:
+            return "unknown"
+
     def run(model, images, into):
-        before = phone.state()
+        before = state()
         parts, answers, look = [], [], len(into) + 1
         try:
             for i in range(0, len(images), PART):
@@ -320,7 +327,7 @@ def try_place(phone, place, a, photos, queries, cards, computer, size, r, save):
             # What the parts before a failure gave stays in the report.
             if parts:
                 into.append(read_said(parts) | {"before": before})
-        into[-1]["after"] = phone.state()
+        into[-1]["after"] = state()
         answers = np.concatenate(answers).reshape(len(images), -1)
         if bad := int((~np.isfinite(answers)).any(1).sum()):
             raise RuntimeError(f"{bad} of {len(images)} answers aren't numbers")
@@ -391,6 +398,8 @@ def main():
     report = a.out / "report.json"
     if not a.prepare and report.exists() and "chip" in ps.read_json(report)["where"]:
         sys.exit(f"{report} is what a phone gave: give another --out")
+    if a.phone and any(a.out.glob("answers*")):
+        sys.exit(f"{a.out} has the answers of another run: give another --out")
     a.build.mkdir(parents=True, exist_ok=True)
     download(a.build)
     program = build(a.build, a.here)
