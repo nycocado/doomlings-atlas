@@ -60,6 +60,16 @@ class Compare(unittest.TestCase):
 
         self.assertEqual(len(comparison.changes), 2)
 
+    def test_a_change_at_almost_the_same_place_in_both_themes_is_one(self):
+        # Taller in the dark, where there is another change too, so neither the look nor the order says they are one.
+        for height, count in ((79, 2), (80, 3)):
+            with self.subTest(height):
+                dark = changed(f"AboutScreenshot{NIGHT}", (OTHER, BLUE), (Box(100, 500, 40, height), BLUE))
+
+                comparison = compare([recolored(f"AboutScreenshot{DAY}"), dark])
+
+                self.assertEqual(len(comparison.changes), count)
+
     def test_different_changes_are_not_joined(self):
         comparison = compare([recolored(f"AboutScreenshot{DAY}"), recolored(f"NoticeScreenshot{DAY}", at=OTHER)])
 
