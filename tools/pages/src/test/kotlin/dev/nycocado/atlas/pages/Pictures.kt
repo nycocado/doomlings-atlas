@@ -1,5 +1,6 @@
 package dev.nycocado.atlas.pages
 
+import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.util.Base64
 import javax.imageio.ImageIO
@@ -45,6 +46,21 @@ fun Raster.copyTo(
 }
 
 fun Raster.png() = ByteArrayOutputStream().also { ImageIO.write(toImage(), "png", it) }.toByteArray()
+
+/** The Exif of a photo, as the camera of a phone writes it: how to turn it when it is shown (0x0112), one short. */
+fun exif(orientation: Int): ByteArray {
+    val tiff =
+        byteArrayOf(0x4D, 0x4D, 0, 42, 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, orientation.toByte(), 0, 0)
+    return "Exif".toByteArray() + ByteArray(2) + tiff + ByteArray(4)
+}
+
+fun photo(orientation: Int): ByteArray {
+    val picture = BufferedImage(60, 30, BufferedImage.TYPE_INT_RGB)
+    val jpeg = ByteArrayOutputStream().also { ImageIO.write(picture, "jpg", it) }.toByteArray()
+    val exif = exif(orientation)
+    val marker = byteArrayOf(0xFF.toByte(), 0xE1.toByte(), 0, (exif.size + 2).toByte())
+    return jpeg.copyOf(2) + marker + exif + jpeg.drop(2)
+}
 
 fun version(
     beforePath: String?,

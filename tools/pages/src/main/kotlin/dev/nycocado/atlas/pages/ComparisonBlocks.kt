@@ -64,6 +64,9 @@ class Texts(
         }
 
     fun unused() = texts.keys - used
+
+    /** The names of the texts with words in them, and not only the empty ones `compare` leaves. */
+    fun written() = texts.filterValues { text -> strings(text).any(String::isNotBlank) }.keys
 }
 
 private fun text(value: String) = JsonPrimitive(value)

@@ -25,7 +25,7 @@ Nothing of a page goes into the repo.
 - **The before and after of a PR:** `compare <PR>`, open or merged, makes `<PR>-before-after`. It compares the saved images of the screenshot tests and lists every change, then starts `page.json` with an empty text for each.
 - **A mockup or a report:** `new mockup <ticket>` or `new report <ticket>`. For a mockup, look at the ticket's Approved mockup first (below). A page about no ticket takes a name in its place, and `"source": {}`; a name that starts with a date, such as `2026-12-25-audit`, is not taken for a ticket.
 - **A second page of the same kind:** put something after the number. `new mockup 321-2` makes `321-2-mockup`, still a page of #321.
-- **Anything else:** start from the closest of the three. A kind is only a starting set of blocks: any page combines any of them ([BLOCKS.md](BLOCKS.md)), including a comparison inside a report. A page written by hand may leave out the comparison in its folder: take out its `texts` too.
+- **Anything else:** start from the closest of the three. A kind is only a starting set of blocks: any page combines any of them ([BLOCKS.md](BLOCKS.md)), including a comparison inside a report. A page written by hand may leave out the comparison in its folder: `build` says so, and stops only at a text already written for it.
 
 If the page is already there, go on with it when it is the one you were asked for: it is published at the same address.
 

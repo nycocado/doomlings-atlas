@@ -53,7 +53,7 @@ Items are numbered 1, 2, 3 through the page, and the points inside them 1a, 1b. 
 
 An `item` with `"card": true` sits on a card, as findings do. `facts` is a list of `["Name", "text"]`, or `["Name", ["one", "two"]]` for a list under the name. `beside` holds blocks that stand beside the item's text on a wide window (code, a diagram); `blocks` come under it.
 
-Images are PNG, JPEG or WebP files beside `page.json`, in any subfolder but `images/` and `look/`, which `compare` empties. `drawing/` is published whole ([prototype](../prototype/UI.md#3-capture-it)).
+Images are PNG, JPEG or WebP files, saved upright, beside `page.json`, in any subfolder but `images/` and `look/`, which `compare` empties. `drawing/` is published whole ([prototype](../prototype/UI.md#3-capture-it)).
 
 ## Points
 

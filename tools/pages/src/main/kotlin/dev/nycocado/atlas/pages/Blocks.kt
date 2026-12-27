@@ -109,6 +109,7 @@ private fun checkBlocks(
         checkBlocks(block["beside"], "$place.beside")
         if (type == "table") checkRows(block, place)
         if (type == "code") checkCode(block, place)
+        block["facts"]?.let { checkFacts(it, "$place.facts") }
         block["points"]?.let { checkPoints(it, "$place.points") }
     }
 }
@@ -167,6 +168,21 @@ private fun checkKeys(
             )
         }
         keys.lists[key]?.let { checkList(value, it, place) }
+    }
+}
+
+private fun checkFacts(
+    facts: JsonElement,
+    at: String,
+) {
+    if (facts !is JsonArray) throw Problem("$at: a list goes here")
+
+    fun isText(json: JsonElement?) = json is JsonPrimitive && json.isString
+    facts.forEachIndexed { index, fact ->
+        val text = (fact as? JsonArray)?.takeIf { it.size == 2 && isText(it[0]) }?.get(1)
+        if (!isText(text) && (text as? JsonArray)?.takeIf { it.isNotEmpty() }?.all(::isText) != true) {
+            throw Problem("$at[$index]: a fact is [\"Name\", \"text\"] or [\"Name\", [\"one\", \"two\"]], not $fact")
+        }
     }
 }
 
