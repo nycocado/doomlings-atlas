@@ -37,6 +37,7 @@ import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import javax.inject.Inject
@@ -110,11 +111,49 @@ class CardKindsTest : AtlasBehaviorTest() {
 
         kind = CardKind.Catastrophe
         assertEquals(72.dp, left(R.string.kind_catastrophes))
-        assertTrue("${bounds(R.string.kind_ages)}", bounds(R.string.kind_ages).right > 20.dp)
 
         // The last one stops where the row does.
         kind = CardKind.Merchant
         assertEquals((390 - 24).dp.value, bounds(R.string.kind_merchants).right.value, 0.5f)
+    }
+
+    // On a list 320dp wide, where 72dp from its edge would put the end of the kind in the fade.
+    @Test
+    fun aKindTooLongForThatStopsWithItsOwnEndClearOfTheMargin() {
+        RuntimeEnvironment.setFontScale(2f)
+        showFilters(CompendiumFilter(kind = CardKind.MeaningOfLife), 280) { CardKind.entries }
+
+        val kind = bounds(R.string.kind_meanings_of_life)
+        assertTrue("$kind", kind.left > 20.dp && kind.left < 72.dp && kind.right <= 300.dp)
+    }
+
+    // 411dp wide, where Classic's four kinds move the row less than Catastrophes asks for.
+    @Test
+    fun theSlideToAPickEasesIntoTheEndOfTheRow() {
+        var kind by mutableStateOf(CardKind.Trait)
+        showFilters({ CompendiumFilter(kind = kind) }, { 371 }) {
+            listOf(CardKind.Trait, CardKind.Age, CardKind.Catastrophe, CardKind.GenePool)
+        }
+        val row = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange))
+        val range = { row.fetchSemanticsNode().config[SemanticsProperties.HorizontalScrollAxisRange] }
+
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { kind = CardKind.Catastrophe }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(200)
+        val late = range().value()
+        compose.mainClock.advanceTimeBy(200)
+
+        assertTrue("$late of ${range().maxValue()}", late > 0f && late < range().maxValue())
+        assertEquals(range().maxValue(), range().value())
+    }
+
+    // As when an update takes away every set the player had chosen.
+    @Test
+    fun withNoKindToOfferTheRestOfTheFiltersShows() {
+        showFilters(CompendiumFilter(), 350) { emptyList() }
+
+        text(R.string.all_traits).assertIsDisplayed()
     }
 
     @Test

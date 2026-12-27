@@ -271,7 +271,8 @@ private fun KindSegments(
         LaunchedEffect(row, selected) {
             if (selected != shownKind) {
                 shownKind = selected
-                row.animateScrollTo(stop, Motion.spec())
+                // Past its end it would hit it at speed.
+                row.animateScrollTo(stop.coerceAtMost(row.maxValue), Motion.spec())
             }
         }
         val least = minOf(maxWidth, MaxWidth.content)
@@ -382,6 +383,8 @@ private fun BoxWithConstraintsScope.segmentStop(
                     maxLines = 1,
                 ).size.width
         }
+    // None when an update takes away every set the player had chosen.
+    if (kinds.isEmpty()) return 0
     val chosen = kinds.indexOf(selected).coerceAtLeast(0)
     return with(LocalDensity.current) {
         val sides = Space.s4.roundToPx() * 2

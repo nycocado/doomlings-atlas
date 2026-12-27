@@ -1209,7 +1209,7 @@ fun WholeWordsTextScreenshot() = WholeWordsTextPreview()
 @Composable
 fun DiscNumberScreenshot() = DiscNumberPreview()
 
-// The width of the compendium's filters on phones 360 and 411dp wide.
+// As wide as a whole phone, with the list's margins.
 @PreviewTest
 @Preview(name = "Portuguese", widthDp = 360, fontScale = 2f, locale = "pt")
 @Preview(name = "Spanish", widthDp = 411, fontScale = 2f, locale = "es")
