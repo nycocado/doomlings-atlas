@@ -7,11 +7,13 @@ They make the pages agents show the maintainer: they compare the saved images of
 Python 3.12 or newer with Pillow, which reads and writes the images, and NumPy, which compares them, in a venv in `~/.cache` that every worktree shares:
 
 ```sh
-python3 -m venv ~/.cache/atlas-pages-tool/venv
+python3 -m venv --clear ~/.cache/atlas-pages-tool/venv
 ~/.cache/atlas-pages-tool/venv/bin/pip install -r tools/pages/requirements.txt
 ```
 
 `pages` uses that venv, or `python3` when there is none. It never installs anything: without the packages, it says how to.
+
+Both commands also repair an install that failed halfway, and the second one alone is to run again after a version in `requirements.txt` changes. Those versions, and the one in `requirements-lint.txt`, are changed by hand: Dependabot doesn't watch them.
 
 ## Layout
 
@@ -21,6 +23,7 @@ python3 -m venv ~/.cache/atlas-pages-tool/venv
 | `repo.py`                                     | The saved images and the files of any commit, through `git` and `gh`                      |
 | `raster.py`, `difference.py`, `comparison.py` | An image as numbers, the differences between two, and which of them are one change        |
 | `update.py`, `folder.py`, `report.py`         | What `new` and `compare` leave in the folder of a page, and what `compare` prints         |
+| `files.py`                                    | Writing a file whole or not at all, for the texts and what a page is compared with        |
 | `crops.py`                                    | The crop around a change and the sheets of `look/`                                        |
 | `data.py`, `starters.py`, `words.py`          | `page.json`: its check, how it starts, and the words the commands write in each language  |
 | `page.py`, `comparison_blocks.py`             | The finished page, and the blocks a comparison becomes on it                              |
