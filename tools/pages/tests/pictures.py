@@ -2,7 +2,9 @@
 
 import base64
 import io
+import os
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 from unittest import mock
 
@@ -82,6 +84,11 @@ def changed(name, *drawn):
     return version(f"dir/{name}", f"dir/{name}", screen(), screen(*drawn))
 
 
+def without_git(env):
+    """[env] without what git tells a hook, which would send every git command of a test to the real repository."""
+    return {name: it for name, it in env.items() if not name.upper().startswith("GIT_")}
+
+
 def full_disk(name):
     """A disk with no room left for the whole of a file whose name starts with [name]."""
 
@@ -95,6 +102,31 @@ def full_disk(name):
         return writing
 
     return mock.patch.multiple(Path, write_bytes=cut(Path.write_bytes), write_text=cut(Path.write_text))
+
+
+@contextmanager
+def stopped_at(count):
+    """Stops the program at its write number [count], with half of a file written, and gives the list of its writes."""
+    writes = []
+
+    def stopping(write, half=None):
+        def writing(*arguments, **options):
+            writes.append(arguments)
+            if len(writes) == count:
+                if half:
+                    half(*arguments)
+                raise KeyboardInterrupt
+            return write(*arguments, **options)
+
+        return writing
+
+    write = Path.write_bytes
+    with (
+        mock.patch.object(Path, "write_bytes", stopping(write, lambda file, it: write(file, it[: len(it) // 2]))),
+        mock.patch.object(Image.Image, "save", stopping(Image.Image.save)),
+        mock.patch("os.replace", stopping(os.replace)),
+    ):
+        yield writes
 
 
 def new(name):
