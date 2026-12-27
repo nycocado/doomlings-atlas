@@ -167,11 +167,12 @@ class Program(unittest.TestCase):
         self.assertIsNone(many[3])
 
 
+# As on a phone, what it started goes on if adb itself is killed.
 FAKE_ADB = """#!/bin/sh
 echo "$*" >> {root}/asked
 shift 2
 case $1 in
-  shell) shift; case "$*" in *{fails}*) echo no phone; exit 1;; esac; exec sh -c "$*";;
+  shell) shift; case "$*" in *{fails}*) echo no phone; exit 1;; esac; setsid sh -c "$*" & wait $!;;
   *) cp "$2" "$3";;
 esac
 """
@@ -244,6 +245,7 @@ class ThePhone(unittest.TestCase):
             phone.run("m", "gpu", 4, np.zeros(1, np.uint8), self.root)
         self.assertIn("line 1\n", str(failed.exception))
         self.assertIn("line 2000\n", str(failed.exception))
+        self.assertIn("failed with 3", str(failed.exception))
 
     def test_a_stopped_script_stops_its_program_and_deletes_the_folder(self):
         for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
@@ -314,6 +316,7 @@ class OnAPlace(unittest.TestCase):
             r, _ = self.try_place({"corners.tflite": corners, "cards.tflite": [0, 2]})
             self.assertIn("the computer", r["cards.tflite"]["corners from"])
             self.assertEqual(r["cards.tflite"]["photos with another first card"], [])
+            self.assertNotIn("each photo, ms", r)
         self.assertEqual(r["corners.tflite"]["photos with a card found"], 0)
 
     def test_without_the_image_model_the_detector_stays_in_the_report(self):

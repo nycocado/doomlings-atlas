@@ -126,7 +126,7 @@ class Phone:
             start_new_session=True,
         )
         if done.returncode:
-            raise RuntimeError(f"adb {command[0]} failed: {done.stdout}{done.stderr}")
+            raise RuntimeError(f"adb {command[0]} failed with {done.returncode}: {done.stdout}{done.stderr}")
         return done.stdout
 
     def __enter__(self):
@@ -206,7 +206,7 @@ class Here:
         command = [self.files[PROGRAM], self.files[model], place, str(threads), given, answers]
         done = subprocess.run(command, capture_output=True, text=True)
         if done.returncode:
-            raise RuntimeError(done.stdout + done.stderr)
+            raise RuntimeError(f"{PROGRAM} failed with {done.returncode}: {done.stdout}{done.stderr}")
         return done.stdout, done.stderr, np.fromfile(answers, np.float32)
 
 
@@ -308,7 +308,8 @@ def try_place(phone, place, a, photos, queries, cards, computer, size, r, save):
         }
     except RuntimeError as e:
         images["failed"] = str(e)
-    if "failed" not in corners and "failed" not in images:
+    # A whole photo has both looks, which a detector that found no card never got to.
+    if len(looks) == 2 and images["corners from"] == "the phone" and "failed" not in images:
         r["each photo, ms"] = whole_photo(looks, embedded[0])
     save()
 

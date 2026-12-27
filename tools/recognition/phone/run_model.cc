@@ -97,6 +97,8 @@ int main(int argc, char** argv) {
     fprintf(stderr, "run_model <model> <cpu|gpu> <threads> <images> <answers>\n");
     return 2;
   }
+  // Each line goes out at once, so a crash of the GPU's driver doesn't take the times with it.
+  setvbuf(stdout, nullptr, _IOLBF, 0);
   const std::string place = argv[2];
   const std::string folder = std::string(argv[0]).substr(0, std::string(argv[0]).rfind('/'));
 
@@ -169,5 +171,7 @@ int main(int argc, char** argv) {
   fclose(in);
   Require(fclose(out) == 0, argv[5]);
   PrintMemory();
-  return 0;
+  // Ends without the cleanup of the libraries, where a driver may crash after everything was done.
+  fflush(stdout);
+  _exit(0);
 }
