@@ -21,7 +21,11 @@ internal object CardColumns : GridCells {
         spacing: Int,
     ): List<Int> {
         val fit = (availableSize + spacing) / (CellMinWidth.roundToPx() + spacing)
-        return with(GridCells.Fixed(fit.coerceAtLeast(2))) { calculateCrossAxisCellSizes(availableSize, spacing) }
+        val sizes = with(GridCells.Fixed(fit.coerceAtLeast(2))) { calculateCrossAxisCellSizes(availableSize, spacing) }
+        // Compose gives the pixels left over to the first columns. In large text each card places its glyphs by its own
+        // width, and a pixel can put those of one row in different places. As wide as the first, so that no name loses room:
+        // the last gap gives the pixels.
+        return if (fontScale > 1f) sizes.map { sizes.first() } else sizes
     }
 }
 
