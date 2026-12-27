@@ -1,10 +1,14 @@
 package dev.nycocado.atlas
 
 import android.view.MotionEvent
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Test
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
 
 @HiltAndroidTest
@@ -60,5 +64,25 @@ class NoticeTest : AtlasBehaviorTest() {
 
         text(R.string.search_placeholder).assertIsDisplayed()
         text(R.string.got_it).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port-xhdpi")
+    fun largeTextOnASmallPhoneKeepsItsButtonInReach() = acceptsAtTheLargestText()
+
+    @Test
+    @Config(qualifiers = "w640dp-h360dp-land-xhdpi")
+    fun largeTextOnAPhoneOnItsSideKeepsItsButtonInReach() = acceptsAtTheLargestText()
+
+    private fun acceptsAtTheLargestText() {
+        RuntimeEnvironment.setFontScale(2f)
+        launch()
+
+        // Whole, not squeezed into what the text leaves.
+        text(R.string.got_it).assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        text(R.string.got_it).performClick()
+
+        text(R.string.got_it).assertDoesNotExist()
+        text(R.string.search_placeholder).assertIsDisplayed()
     }
 }

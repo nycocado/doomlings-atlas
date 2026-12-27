@@ -1,7 +1,5 @@
 package dev.nycocado.atlas.compendium
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clipScrollableContainer
 import androidx.compose.foundation.gestures.Orientation
@@ -51,7 +49,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nycocado.atlas.R
@@ -72,6 +69,7 @@ import dev.nycocado.atlas.ui.component.shownName
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
+import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.update.AppUpdate
@@ -84,8 +82,6 @@ import kotlinx.coroutines.launch
 private val RailWidth = Space.s5 + Sizes.dock + Space.s4
 
 internal val RailMinWidth = 600.dp
-
-private val MoveSpec = tween<IntOffset>(350, easing = FastOutSlowInEasing)
 
 @Composable
 fun CompendiumScreen(
@@ -251,7 +247,7 @@ fun CompendiumContent(
                             }
                         }
                         items(cells.orEmpty(), key = { it.gridKey }) { cell ->
-                            val modifier = Modifier.animateItem(placementSpec = MoveSpec)
+                            val modifier = Modifier.animateItem(Motion.spec(), Motion.spec(), Motion.spec())
                             when (cell) {
                                 is GridCell.Single -> {
                                     CompendiumCard(
@@ -351,7 +347,7 @@ private fun LazyGridScope.fullWidth(
     Box(
         Modifier
             .fillMaxWidth()
-            .animateItem(placementSpec = null)
+            .animateItem(Motion.spec(), placementSpec = null, Motion.spec())
             .padding(start = CardMargin, end = CardMargin, bottom = CardMargin),
     ) {
         content()

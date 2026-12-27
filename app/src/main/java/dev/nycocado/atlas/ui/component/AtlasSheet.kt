@@ -1,5 +1,6 @@
 package dev.nycocado.atlas.ui.component
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
@@ -8,17 +9,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.ZeroCornerSize
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.nycocado.atlas.ui.theme.AtlasTheme
+import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Space
 
@@ -33,17 +39,33 @@ fun AtlasSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val theme = AtlasTheme.colors
-    // AtlasTheme provides no MaterialTheme (ADR 0006), so everything the sheet would take from it is passed here.
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = state,
-        shape = Radius.lg.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize),
-        containerColor = theme.surface,
-        contentColor = theme.onSurface,
-        scrimColor = theme.inverseSurface.copy(alpha = 0.5f),
-        dragHandle = { SheetHandle(closeLabel) },
-        content = content,
-    )
+    val indication = LocalIndication.current
+    val selection = LocalTextSelectionColors.current
+    // AtlasTheme provides no MaterialTheme (ADR 0006), so everything the sheet would take from it is passed here. Its
+    // motion has no parameter: only the theme gives it, and the theme brings Material's ripple and selection colors.
+    MaterialTheme(motionScheme = SheetMotion) {
+        CompositionLocalProvider(LocalIndication provides indication, LocalTextSelectionColors provides selection) {
+            ModalBottomSheet(
+                onDismissRequest = onDismiss,
+                sheetState = state,
+                shape = Radius.lg.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize),
+                containerColor = theme.surface,
+                contentColor = theme.onSurface,
+                scrimColor = theme.inverseSurface.copy(alpha = 0.5f),
+                dragHandle = { SheetHandle(closeLabel) },
+                content = content,
+            )
+        }
+    }
+}
+
+// The app's motion for closing and for the scrim. The spring stays Material's own, as it opens the sheet and settles it
+// when a drag is let go: an easing would drop the finger's speed, and a softer spring keeps the sheet's window over the
+// list, taking its taps, after the sheet is out of sight.
+private object SheetMotion : MotionScheme by MotionScheme.standard() {
+    override fun <T> defaultEffectsSpec() = Motion.spec<T>()
+
+    override fun <T> fastEffectsSpec() = Motion.spec<T>()
 }
 
 @Composable

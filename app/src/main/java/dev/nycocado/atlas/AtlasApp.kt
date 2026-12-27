@@ -46,6 +46,7 @@ import dev.nycocado.atlas.scoring.GameScreen
 import dev.nycocado.atlas.scoring.ScoreHomeScreen
 import dev.nycocado.atlas.ui.component.DockTab
 import dev.nycocado.atlas.ui.component.LocalDockTransition
+import dev.nycocado.atlas.ui.component.takesFirstFocus
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.StatusBarIcons
@@ -76,11 +77,15 @@ data class CatastropheKey(
 // The list's share of the window when a card opens beside it.
 private const val LIST_PANE_SHARE = 0.5f
 
-// Between the dock's tabs the screens crossfade, as the dock and its highlight stay.
+// How screens change unless their entry says otherwise. The library's own fade takes 700ms, and the screen leaving takes
+// every tap until it ends.
+private fun crossfade() = fadeIn(Motion.spec()) togetherWith fadeOut(Motion.spec())
+
+// Between the dock's tabs the back gesture crossfades too, as the dock and its highlight stay.
 private val TabSwitch =
-    NavDisplay.transitionSpec { fadeIn(Motion.spec()) togetherWith fadeOut(Motion.spec()) } +
-        NavDisplay.popTransitionSpec { fadeIn(Motion.spec()) togetherWith fadeOut(Motion.spec()) } +
-        NavDisplay.predictivePopTransitionSpec { fadeIn(Motion.spec()) togetherWith fadeOut(Motion.spec()) }
+    NavDisplay.predictivePopTransitionSpec {
+        fadeIn(Motion.underFinger()) togetherWith fadeOut(Motion.underFinger())
+    }
 
 // A flow slides in over the screen it starts from, which drifts a little the other way, and slides back out.
 private val Push =
@@ -95,9 +100,9 @@ private val Push =
                 slideOutHorizontally(Motion.spec()) { it }
         } +
         NavDisplay.predictivePopTransitionSpec {
-            slideInHorizontally(Motion.spec()) { -it / 4 } +
-                fadeIn(Motion.spec(), initialAlpha = 0.6f) togetherWith
-                slideOutHorizontally(Motion.spec()) { it }
+            slideInHorizontally(Motion.underFinger()) { -it / 4 } +
+                fadeIn(Motion.underFinger(), initialAlpha = 0.6f) togetherWith
+                slideOutHorizontally(Motion.underFinger()) { it }
         }
 
 // A screen fading out keeps its back button, which can fire again after the screen left: it must not take the screen
@@ -172,7 +177,7 @@ fun AtlasApp(flags: FeatureFlags) {
     BackHandler(enabled = layout.besideCard && backStack.lastOrNull() is CardKey, onBack = {
         (backStack.lastOrNull() as? CardKey)?.let(cardPane::close)
     })
-    SharedTransitionLayout {
+    SharedTransitionLayout(Modifier.takesFirstFocus()) {
         CompositionLocalProvider(LocalDockTransition provides this) {
             NavDisplay(
                 backStack = backStack,
@@ -180,6 +185,10 @@ fun AtlasApp(flags: FeatureFlags) {
                 // Shows wherever the panes leave room, like around the fold.
                 modifier = Modifier.background(AtlasTheme.colors.surface),
                 onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+                transitionSpec = { crossfade() },
+                popTransitionSpec = { crossfade() },
+                // The predictive one stays the library's: the finger drives it, and the app's easing barely moves the screen
+                // in the first part of a swipe.
                 sceneStrategies = listOf(listDetail),
                 entryProvider =
                     entryProvider {
@@ -212,8 +221,8 @@ fun AtlasApp(flags: FeatureFlags) {
                             metadata =
                                 ListDetailSceneStrategy.detailPane() +
                                     ListDetailSceneStrategy.paneAnimation(
-                                        enterTransition = fadeIn(),
-                                        exitTransition = fadeOut(),
+                                        enterTransition = fadeIn(Motion.spec()),
+                                        exitTransition = fadeOut(Motion.spec()),
                                         boundsAnimationSpec = snap(),
                                     ),
                         ) { key ->
@@ -228,6 +237,8 @@ fun AtlasApp(flags: FeatureFlags) {
                                 dockHighlight.value,
                                 dockRail,
                                 onCardsClick = { backStack.leave(ScoreKey) },
+                                // Tapped while this screen leaves for the cards, the tab comes back.
+                                onScoreClick = { if (ScoreKey !in backStack) backStack.open(ScoreKey) },
                                 onOpenGame = { backStack.open(GameKey) },
                             )
                         }

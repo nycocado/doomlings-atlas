@@ -8,11 +8,9 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -111,6 +109,7 @@ import dev.nycocado.atlas.ui.component.shownName
 import dev.nycocado.atlas.ui.component.signed
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Sizes
@@ -395,14 +394,11 @@ private fun PointsBadge(
     }
 }
 
-// Switching the card language is the player's own action, so it animates, with the duration and easing of the cards
-// moving in the compendium list. Compose scales it to zero when Android's animations are removed.
-internal const val LANGUAGE_CHANGE_MILLIS = 350
-
+// Switching the card language is the player's own action, so it animates. Compose scales it to zero when Android's
+// animations are removed.
 internal val LanguageChange: AnimatedContentTransitionScope<*>.() -> ContentTransform = {
-    fadeIn(tween(LANGUAGE_CHANGE_MILLIS, easing = FastOutSlowInEasing)) togetherWith
-        fadeOut(tween(LANGUAGE_CHANGE_MILLIS, easing = FastOutSlowInEasing)) using
-        SizeTransform(clip = false) { _, _ -> tween(LANGUAGE_CHANGE_MILLIS, easing = FastOutSlowInEasing) }
+    fadeIn(Motion.spec()) togetherWith fadeOut(Motion.spec()) using
+        SizeTransform(clip = false) { _, _ -> Motion.spec() }
 }
 
 // A string in the card language, not the interface's: the labels follow the card they sit beside. AppCompatDelegate and

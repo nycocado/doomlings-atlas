@@ -1,8 +1,6 @@
 package dev.nycocado.atlas.carddetail
 
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,6 +39,7 @@ import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.CardLanguage
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
+import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Space
 
 // Each option names its language in itself, so it needs no string resource.
@@ -64,7 +63,7 @@ internal fun LanguageSelector(
     // nothing slides when the card opens.
     val position by animateFloatAsState(
         languages.indexOf(selected).toFloat(),
-        tween(LANGUAGE_CHANGE_MILLIS, easing = FastOutSlowInEasing),
+        Motion.spec(),
         label = "language highlight",
     )
     val gap = Space.s1

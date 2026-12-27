@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -44,14 +44,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -59,7 +55,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewLightDark
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import dev.nycocado.atlas.R
@@ -69,9 +64,11 @@ import dev.nycocado.atlas.card.CardSet
 import dev.nycocado.atlas.ui.component.TraitColorOptions
 import dev.nycocado.atlas.ui.component.TraitGlyph
 import dev.nycocado.atlas.ui.component.colorName
+import dev.nycocado.atlas.ui.component.scrollFade
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.MaxWidth
+import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.Stroke
@@ -100,8 +97,8 @@ internal fun Filters(
         Column(Modifier.widthIn(max = MaxWidth.content).align(Alignment.CenterHorizontally)) {
             AnimatedVisibility(
                 visible = filter.kind == CardKind.Trait,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically(),
+                enter = fadeIn(Motion.spec()) + expandVertically(Motion.spec()),
+                exit = fadeOut(Motion.spec()) + shrinkVertically(Motion.spec()),
             ) {
                 Row(
                     Modifier.fillMaxWidth().padding(bottom = Space.s4),
@@ -136,8 +133,8 @@ internal fun Filters(
                 )
                 AnimatedVisibility(
                     visible = filter.kind == CardKind.Trait && filter.colors.isEmpty(),
-                    enter = fadeIn(),
-                    exit = fadeOut(),
+                    enter = fadeIn(Motion.spec()),
+                    exit = fadeOut(Motion.spec()),
                 ) {
                     BasicText(
                         stringResource(R.string.color_hint),
@@ -153,36 +150,6 @@ internal fun Filters(
         }
     }
 }
-
-private val scrollFadeWidth = 24.dp
-
-// Compose has no fading edge, unlike the View system. Erases the content rather than painting the track's color over
-// it, and reads the state while drawing, where the row's first layout has already settled it.
-private fun Modifier.scrollFade(state: LazyListState): Modifier =
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-        drawContent()
-        val width = scrollFadeWidth.toPx()
-        val ltr = layoutDirection == LayoutDirection.Ltr
-        if (if (ltr) state.canScrollBackward else state.canScrollForward) {
-            drawRect(
-                Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), endX = width),
-                size = Size(width, size.height),
-                blendMode = BlendMode.DstOut,
-            )
-        }
-        if (if (ltr) state.canScrollForward else state.canScrollBackward) {
-            drawRect(
-                Brush.horizontalGradient(
-                    listOf(Color.Transparent, Color.Black),
-                    startX = size.width - width,
-                    endX = size.width,
-                ),
-                topLeft = Offset(size.width - width, 0f),
-                size = Size(width, size.height),
-                blendMode = BlendMode.DstOut,
-            )
-        }
-    }
 
 // The smallest a color's name shrinks to fit, fixed in dp: a 10sp minimum grows with the font scale, and at 200% long
 // names (Colorless, Vermelho) don't fit even at that minimum.
@@ -294,7 +261,7 @@ private fun KindSegments(
                 .fillMaxWidth()
                 // A segment scrolled halfway out is cut along the track's rounded end.
                 .clip(CircleShape)
-                .scrollFade(row)
+                .scrollFade(row, Orientation.Horizontal)
                 .selectableGroup(),
             state = row,
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
@@ -303,10 +270,12 @@ private fun KindSegments(
                 val active = kind == selected
                 val textColor by animateColorAsState(
                     if (active) theme.onPrimary else theme.onSurface,
+                    Motion.spec(),
                     label = "segment text",
                 )
                 val fill by animateColorAsState(
                     if (active) theme.primary else Color.Transparent,
+                    Motion.spec(),
                     label = "segment fill",
                 )
                 Box(
