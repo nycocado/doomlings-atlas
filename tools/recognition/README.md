@@ -184,7 +184,7 @@ systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
 Before the first epoch it opens every photo, and stops with the names of the damaged ones. It writes to `--out` (default `~/.cache/atlas-recognition/training/corners`, never in the repo): `best.pt`, the epoch that did best, `last.pt`, and `log.jsonl`, one line per epoch.
 
 - **To train again from the same seed:** the same command, photos and `--seed` (default 338), with another `--out`. The split, the order and every view depend only on the seed, whatever `--workers` is. On the CPU the network comes out the same. On the GPU the script asks PyTorch for repeatable operations, and warns about any that isn't.
-- **After an interruption:** the same command with `--resume`. It goes on from the last whole epoch and ends as it would have, and refuses other settings, other photos, or a network with other starting weights or another batch norm eps. `photo_to_card.py` refuses the weights of such a network too.
+- **After an interruption:** the same command with `--resume`. It goes on from the last whole epoch and ends as it would have, and refuses other settings, other photos, other labelled corners, or a network with other starting weights or another batch norm eps. `photo_to_card.py` refuses the weights of such a network too.
 - **For a quick try:** `--photos 32 --size 256 --epochs 12`, with another `--out`.
 
 ## From Photo to Card
@@ -203,7 +203,7 @@ systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 \
   ~/.cache/atlas-recognition/venv/bin/python tools/recognition/photo_to_card.py
 ```
 
-Options: `--data`, `--out` (default `tools/recognition/out/photo-to-card`), `--detectors sam2 trained`, `--weights` (default the `best.pt` of the training), `--images`, `--batch` and `--reuse` (take the detections and signals an earlier run saved in `--out` and read only the missing ones; refused if they came from other photos, weights, corners, card data or card images; run without it after changing a detector or a signal) and `--every` (every n-th pair of photos, one of each half, for a quick try).
+Options: `--data`, `--out` (default `tools/recognition/out/photo-to-card`), `--detectors sam2 trained`, `--weights` (default the `best.pt` of the training), `--images`, `--batch` and `--reuse` (take the detections and signals an earlier run saved in `--out` and read only the missing ones; refused if they came from other photos, weights, corners, card data or card images; run without it after changing a detector or a signal; the labels are read again on every run) and `--every` (every n-th pair of photos, one of each half, for a quick try).
 
 ## Lint and Tests
 

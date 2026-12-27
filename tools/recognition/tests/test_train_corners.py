@@ -112,6 +112,28 @@ class Training(unittest.TestCase):
             self.train("a", resume=True)
         self.assertIn("photos", str(stopped.exception))
 
+    def test_going_on_after_the_labelled_corners_changed_is_refused(self):
+        for photo in (self.fit[3], self.held_out[1]):
+            with self.subTest(photo["image"]):
+                self.train(photo["image"], stop_after=1)
+                before = photo["cards"]
+                photo["cards"] = [(np.array(before[0]) + [0.5, 0]).tolist()]
+                with self.assertRaises(SystemExit) as stopped:
+                    self.train(photo["image"], resume=True)
+                self.assertIn("labelled corners", str(stopped.exception))
+                self.assertIn(photo["image"], str(stopped.exception))
+                photo["cards"] = before
+                self.assertEqual(len(self.train(photo["image"], resume=True)), SETTINGS["epochs"])
+
+    def test_going_on_without_knowing_the_labelled_corners_is_refused(self):
+        self.train("a", stop_after=1)
+        saved = torch.load(self.root / "a" / "last.pt", weights_only=True)
+        saved.pop("labels")
+        torch.save(saved, self.root / "a" / "last.pt")
+        with self.assertRaises(SystemExit) as stopped:
+            self.train("a", resume=True)
+        self.assertIn("labelled corners", str(stopped.exception))
+
     def test_weights_of_another_network_are_refused(self):
         def forget(key):
             return lambda settings: settings.pop(key)

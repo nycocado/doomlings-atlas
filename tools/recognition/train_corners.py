@@ -5,6 +5,7 @@ does best there is kept. Weights and log go to the output folder, which holds no
 """
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -148,7 +149,7 @@ def save(path, content):
     os.replace(f"{path}.part", path)
 
 
-def start(out, settings, photos, resume):
+def start(out, settings, photos, labels, resume):
     """The state saved in the output folder, or None for a new training. Refuses to mix two trainings."""
     last = f"{out}/last.pt"
     if not os.path.exists(last):
@@ -160,6 +161,10 @@ def start(out, settings, photos, resume):
         sys.exit(f"{out} was trained without the same {', '.join(other)}: {state['settings']}")
     if state["photos"] != photos:
         sys.exit(f"{out} was trained on other photos")
+    if "labels" not in state:
+        sys.exit(f"{out} doesn't say which labelled corners it was trained on: train it again")
+    if other := [i for i, digest in labels.items() if state["labels"].get(i) != digest]:
+        sys.exit(f"{out} was trained on other labelled corners in {len(other)} photos, such as {other[0]}")
     return state
 
 
@@ -170,7 +175,8 @@ def train(fit, held_out, settings, out, device, workers, resume=False, pretraine
     settings = {**settings, **tc.NETWORK}
     sides = {"training": fit, "held out": held_out}
     photos = {side: {p["image"]: p["sha256"] for p in side_photos} for side, side_photos in sides.items()}
-    state = start(out, settings, photos, resume)
+    labels = {p["image"]: hashlib.sha256(json.dumps(p["cards"]).encode()).hexdigest() for p in fit + held_out}
+    state = start(out, settings, photos, labels, resume)
     seed, size, batch = settings["seed"], settings["size"], settings["batch"]
     torch.manual_seed(seed)
     net = tc.CornerNet(pretrained and state is None).to(device)
@@ -223,7 +229,7 @@ def train(fit, held_out, settings, out, device, workers, resume=False, pretraine
         row |= {"seconds training": round(trained, 1), "seconds": round(time.perf_counter() - t0, 1)}
         history.append(row)
         print(row, flush=True)
-        weights = {"net": net.state_dict(), "epoch": epoch, "settings": settings, "photos": photos}
+        weights = {"net": net.state_dict(), "epoch": epoch, "settings": settings, "photos": photos, "labels": labels}
         if best() == epoch:
             save(f"{out}/best.pt", weights)
         save(f"{out}/last.pt", {**weights, "optimizer": optimizer.state_dict(), "history": history})
