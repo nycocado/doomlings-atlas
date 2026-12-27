@@ -12,6 +12,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # dependency-review.yml expects the graph under this workflow's and job's names.
   graph:
     runs-on: ubuntu-latest
     permissions:

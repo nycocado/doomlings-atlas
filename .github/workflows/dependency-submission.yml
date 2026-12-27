@@ -9,10 +9,14 @@ on:
 permissions: {}
 
 jobs:
-  submit:
+  graph:
     runs-on: ubuntu-latest
     permissions:
-      contents: write # the dependency submission API
+      contents: read # the checkout; the build and its plugins need no more
+    env:
+      # GitHub replaces a graph only by one of the same correlator, by default the workflow's and job's names. This is
+      # the one main's graph has had since before this job was split: with another, the old graph would stay beside it.
+      GITHUB_DEPENDENCY_GRAPH_JOB_CORRELATOR: dependency_submission-submit
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -22,3 +26,18 @@ jobs:
           distribution: temurin
           java-version: 25
       - uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          dependency-graph: generate-and-upload
+          artifact-retention-days: 1
+
+  # Its own job, without a checkout or a build: it only sends the graph of the job above.
+  submit:
+    needs: graph
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the dependency submission API
+    steps:
+      - uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          dependency-graph: download-and-submit # outside workflow_run, the artifact of this same run
+          cache-disabled: true # no Gradle runs here

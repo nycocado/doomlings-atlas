@@ -1,0 +1,111 @@
+name: Update the release PR
+
+# Makes the changelog of the newest main and opens, updates or closes the release PR with it. Called by release-pr.yml,
+# which explains when.
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  changelog:
+    name: Version and changelog
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read # the run that should have tagged the newest version
+      contents: read # the commits and tags
+    outputs:
+      commit: ${{ steps.commit.outputs.commit }}
+      version: ${{ steps.cliff.outputs.version }}
+    steps:
+      # The newest main, not this run's commit: this run can be the older of two and still be the last to start.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0 # git-cliff reads the commits since the previous tag
+          persist-credentials: false
+      - id: commit
+        run: echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      # Before git-cliff, which would offer again a version that is in the changelog but has no tag.
+      - name: Check the newest version in the changelog has its tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/check-released.sh
+      # Without the token: git-cliff comes from PyPI.
+      - id: cliff
+        run: |
+          cliff() { pipx run --spec git-cliff==2.14.2 git-cliff "$@"; }
+          version=$(cliff --bumped-version)
+          if git rev-parse -q --verify "refs/tags/$version" > /dev/null; then
+            echo "Nothing to release since $version"
+          else
+            cliff --bump --output CHANGELOG.md
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.cliff.outputs.version != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: changelog
+          path: CHANGELOG.md
+
+  # Its own job: only GitHub's actions and the commands below run with the write permission, and what the job above
+  # hands over is only data to them.
+  pull-request:
+    name: Release PR
+    needs: changelog
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the release branch
+      pull-requests: write # the release PR
+    env:
+      RELEASE_BRANCH: release/next # also in release-pr.yml
+      VERSION: ${{ needs.changelog.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - if: env.VERSION != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: changelog
+          path: ${{ runner.temp }}/changelog # out of the checkout: only CHANGELOG.md is taken from it
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ needs.changelog.outputs.commit }}
+        run: |
+          # The release PR may have been merged while this ran, and pushing now would open it again.
+          newest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$newest" != "$COMMIT" ] || [ "$newest" != "$(git rev-parse HEAD)" ]; then
+            echo "main moved to $newest while this ran: a newer run updates the release PR. If that PR was merged meanwhile, the run of the commit that merged it tags the version"
+            exit 0
+          fi
+          number=$(gh pr list --head "$RELEASE_BRANCH" --author app/github-actions --state open \
+            --json number --jq '.[0].number')
+          if [ -z "$VERSION" ]; then
+            if [ -n "$number" ]; then gh pr close "$number" --comment "Nothing left to release."; fi
+            exit 0
+          fi
+          if ! [[ $VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The next version is not in the form vX.Y.Z"
+            exit 1
+          fi
+          changelog=$RUNNER_TEMP/changelog/CHANGELOG.md
+          # The merge tags the version of the newest heading.
+          if [ -L "$changelog" ] || [ "$(grep -m 1 '^## ' "$changelog" | cut -d ' ' -f 2)" != "${VERSION#v}" ]; then
+            echo "::error::The newest version of the new CHANGELOG.md is not $VERSION"
+            exit 1
+          fi
+          cp "$changelog" CHANGELOG.md
+          title="docs: release $VERSION"
+          body="Merging this tags $VERSION and starts release.yml, which opens its draft Release (docs/development.md#releases). Updated on every push to main."
+          git switch -C "$RELEASE_BRANCH"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "$title" -- CHANGELOG.md
+          gh auth setup-git
+          git push --force origin "$RELEASE_BRANCH"
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --title "$title" --body "$body"
+          else
+            gh pr create --head "$RELEASE_BRANCH" --base main --title "$title" --body "$body"
+          fi
