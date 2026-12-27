@@ -24,8 +24,8 @@ jobs:
     steps:
       # Only the PR this workflow opens counts, not one from a fork's branch of the same name. The version is the
       # newest heading of the merged CHANGELOG.md, not the PR title's. GitHub can link a commit to its PR seconds
-      # after the push; the subject check follows the release PR's title below plus the squash's " (#N)". With an
-      # edited title this asks once, and the check in the pull-request job catches a release it missed.
+      # after the push; the subject check follows the release PR's title in release-pr-update.yml plus the squash's
+      # " (#N)". With an edited title this asks once, and check-released.sh, there too, catches a release it missed.
       - id: find
         env:
           GH_TOKEN: ${{ github.token }}
@@ -45,6 +45,7 @@ jobs:
             # Read before it is parsed: in a pipe, a failed request would pass as a changelog without versions.
             changelog=$(gh api "repos/$GITHUB_REPOSITORY/contents/CHANGELOG.md?ref=$GITHUB_SHA" \
               -H "Accept: application/vnd.github.raw")
+            # release-pr-update.yml checks the version with the same expression.
             version=$(sed -n 's/^## \([0-9]*\.[0-9]*\.[0-9]*\) .*/v\1/p' <<< "$changelog" | head -1)
             echo "version=$version" >> "$GITHUB_OUTPUT"
           elif [ "$attempts" -gt 1 ]; then

@@ -31,7 +31,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: .github/scripts/check-released.sh
-      # Without the token: git-cliff comes from PyPI.
+      # Without the token: git-cliff comes from PyPI. release.yml makes the notes with the same version: change both.
       - id: cliff
         run: |
           cliff() { pipx run --spec git-cliff==2.14.2 git-cliff "$@"; }
@@ -47,6 +47,7 @@ jobs:
         with:
           name: changelog
           path: CHANGELOG.md
+          overwrite: true # a rerun of all the jobs leaves one changelog, the new one
 
   # Its own job: only GitHub's actions and the commands below run with the write permission, and what the job above
   # hands over is only data to them.
@@ -91,8 +92,9 @@ jobs:
             exit 1
           fi
           changelog=$RUNNER_TEMP/changelog/CHANGELOG.md
-          # The merge tags the version of the newest heading.
-          if [ -L "$changelog" ] || [ "$(grep -m 1 '^## ' "$changelog" | cut -d ' ' -f 2)" != "${VERSION#v}" ]; then
+          # Read as release-pr.yml reads it to tag the merge: keep the two the same.
+          newest_version=$(sed -n 's/^## \([0-9]*\.[0-9]*\.[0-9]*\) .*/v\1/p' "$changelog" | head -1)
+          if [ -L "$changelog" ] || [ "$newest_version" != "$VERSION" ]; then
             echo "::error::The newest version of the new CHANGELOG.md is not $VERSION"
             exit 1
           fi
