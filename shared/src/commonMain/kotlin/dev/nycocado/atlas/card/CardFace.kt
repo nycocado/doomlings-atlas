@@ -9,10 +9,13 @@ data class CardFace(
     val faceValue: Int?,
     // The card detail's blocks in order; none when the card has no story, text, flavor or Gene Pool.
     val blocks: List<CardBlock>,
-    // What the compendium search matches: the name, if any, and the text of every effect, without tokens, ink or small
-    // marks.
-    val searchable: List<String>,
+    // The words of each effect in order, without tokens, ink or small marks.
+    val effects: List<String>,
 ) {
+    // What the compendium search matches.
+    val searchable: List<String>
+        get() = listOfNotNull(name) + effects + facts.filterIsInstance<CardFact.Subspecies>().map { it.name }
+
     // Empty for cards without color; null stands for colorless.
     val colors: List<CardColor?> get() = facts.filterIsInstance<CardFact.Color>().map { it.color }
 }
@@ -277,7 +280,7 @@ private fun NamedCard.face(
         },
         trait?.points,
         blocks,
-        listOf(name) + effects.map { plainText(it.text) },
+        effects.map { plainText(it.text) },
     )
 }
 

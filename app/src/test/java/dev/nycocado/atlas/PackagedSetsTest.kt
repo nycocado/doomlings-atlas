@@ -6,6 +6,7 @@ import dev.nycocado.atlas.card.CardLanguage
 import dev.nycocado.atlas.card.CardRepository
 import dev.nycocado.atlas.card.NamedCard
 import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -53,6 +54,22 @@ class PackagedSetsTest {
                 named.filter { translations.translatedFace(it, language) == null }.map { it.id },
             )
         }
+    }
+
+    // With the type first the decoder reads each card once, instead of once to find it and again for the rest.
+    @Test
+    fun everyPackagedCardStartsWithItsType() {
+        val cards =
+            JSONArray(
+                context.assets
+                    .open("cards/cards.json")
+                    .bufferedReader()
+                    .use { it.readText() },
+            )
+
+        val firstKeys = (0 until cards.length()).map { cards.getJSONObject(it).keys().next() }
+
+        assertEquals(setOf("type"), firstKeys.toSet())
     }
 
     @Test

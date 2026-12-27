@@ -42,7 +42,7 @@ Not an ADR:
 | [0005](0005-scoring-rules-in-card-data.md)           | Scoring Rules in Card Data                    | accepted   |
 | [0006](0006-own-design-system.md)                    | Own Design System on Compose Foundation       | accepted   |
 | [0007](0007-card-language-apart-from-interface.md)   | Card Language Apart from Interface Language   | amended    |
-| [0008](0008-card-language-defaults-to-the-device.md) | Card Language Defaults to the Device Language | accepted   |
+| [0008](0008-card-language-defaults-to-the-device.md) | Card Language Defaults to the Device Language | amended    |
 | [0009](0009-card-text-as-a-list-of-effects.md)       | Card Text as a List of Effects                | amended    |
 | [0010](0010-ink-marks-in-effect-text.md)             | Ink Marks in Effect Text                      | amended    |
 | [0011](0011-yellow-ink-and-effect-ink.md)            | Yellow Ink and an Effect's Ink                | accepted   |
@@ -50,3 +50,4 @@ Not an ADR:
 | [0013](0013-small-type-in-effect-text.md)            | Small Type in Effect Text                     | accepted   |
 | [0014](0014-synthetic-training-data-from-blender.md) | Synthetic Training Data from Blender          | accepted   |
 | [0015](0015-scanner-photos-sent-by-players.md)       | Scanner Photos Sent by Players                | proposed   |
+| [0016](0016-search-in-every-translation.md)          | Search in Every Translation                   | accepted   |

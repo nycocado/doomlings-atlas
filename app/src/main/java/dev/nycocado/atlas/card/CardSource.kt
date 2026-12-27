@@ -9,6 +9,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.nycocado.atlas.APP_PREFS
 import dev.nycocado.atlas.CARD_LANGUAGE
+import dev.nycocado.atlas.compendium.SearchTexts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,14 +18,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import javax.inject.Singleton
+import kotlin.concurrent.thread
 
 // The one source of the cards as the player reads them, for every screen: the data is decoded once per process and
 // arrives whole, never the cards without their translations.
 class CardSource(
     repository: CardRepository,
     private val context: Context,
+    prepareSearch: (SearchTexts) -> Unit = ::prepareInBackground,
 ) {
     private val prefs = context.getSharedPreferences(APP_PREFS, Context.MODE_PRIVATE)
     private val mutableCards = MutableStateFlow(CardsInLanguage(currentLanguage()))
@@ -35,7 +39,8 @@ class CardSource(
             val library = async { repository.library() }
             val translations = repository.translations()
             val loaded = library.await()
-            mutableCards.update { it.copy(library = loaded, translations = translations) }
+            val shown = mutableCards.updateAndGet { CardsInLanguage(it.language, loaded, translations) }
+            prepareSearch(shown.searchTexts)
         }
     }
 
@@ -56,6 +61,12 @@ class CardSource(
         prefs.edit { putString(CARD_LANGUAGE, language.code) }
         mutableCards.update { it.copy(language = language) }
     }
+}
+
+// A thread of its own, as a coroutine dispatcher has no priority: the lowest, so that it gives way to the drawing of the
+// list, which doesn't wait for it.
+private fun prepareInBackground(texts: SearchTexts) {
+    thread(name = "search-texts", isDaemon = true, priority = Thread.MIN_PRIORITY) { texts.prepare() }
 }
 
 private fun cardLanguageOf(code: String?) = CardLanguage.entries.find { it.code == code }

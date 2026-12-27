@@ -42,7 +42,7 @@ class CardKindsTest : AtlasBehaviorTest() {
     private fun viewModel(
         saved: SavedStateHandle,
         cards: CardRepository = repository,
-    ) = CompendiumViewModel(CardSource(cards, context), saved)
+    ) = CompendiumViewModel(CardSource(cards, context), CountingFilterDispatcher, saved)
 
     // Classic has no Merchants, as after an update that took a kind away. The key comes from a ViewModel, not from here.
     @Test

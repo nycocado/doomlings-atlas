@@ -73,6 +73,7 @@ abstract class AtlasBehaviorTest {
     @Before
     fun inject() {
         hilt.inject()
+        compose.registerIdlingResource(CountingFilterDispatcher)
     }
 
     private val scenarios = mutableListOf<ActivityScenario<MainActivity>>()

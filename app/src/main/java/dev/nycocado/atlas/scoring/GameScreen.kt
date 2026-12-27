@@ -90,7 +90,7 @@ import kotlinx.serialization.Serializable
 // Catastrophes go by their name and text in the card language, as in the compendium.
 internal fun Catastrophe.named(cards: CardsInLanguage): NamedCatastrophe {
     val face = cards.face(this)
-    return NamedCatastrophe(id, face.name ?: name, image, face.searchable.getOrNull(1))
+    return NamedCatastrophe(id, face.name ?: name, image, face.effects.firstOrNull())
 }
 
 // The flow pushed over the Score tab: the game's steps, Match first.

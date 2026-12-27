@@ -267,7 +267,15 @@ abstract class PackageCards : DefaultTask() {
         val empty = sets.get() - cards.map { it["set"] }.toSet()
         check(empty.isEmpty()) { "Enabled sets with no cards: ${empty.joinToString()}" }
 
-        val json = temporaryDir.resolve("cards.json").apply { writeText(JsonOutput.toJson(cards)) }
+        // The type first: the decoder picks a card's class by it, and reads the card twice when it comes later.
+        val typeFirst = cards.map { mapOf("type" to it["type"]) + it }
+        val json = temporaryDir.resolve("cards.json").apply { writeText(JsonOutput.toJson(typeFirst)) }
+        val images = cards.map { it["image"] as String }
+        // A Gene Pool card's creature, cut out for the player token, where the set has one.
+        val creatures =
+            cards
+                .filter { it["type"] == "gene-pool" }
+                .map { (it["image"] as String).replace("gene-pools/", "gene-pools/creatures/") }
         val setData =
             temporaryDir.resolve("sets.json").apply {
                 writeText(JsonOutput.toJson(folders.map { JsonSlurper().parse(it.resolve("set.json")) }))
@@ -293,15 +301,8 @@ abstract class PackageCards : DefaultTask() {
             from(json)
             from(setData)
             from(translations)
-            from(source) { include(cards.map { it["image"] as String }) }
-            // A Gene Pool card's creature, cut out for the player token, where the set has one.
-            from(source) {
-                include(
-                    cards
-                        .filter { it["type"] == "gene-pool" }
-                        .map { (it["image"] as String).replace("gene-pools/", "gene-pools/creatures/") },
-                )
-            }
+            // One include for both: an empty one, as in a build with no Gene Pool, would copy the whole folder.
+            from(source) { include(images + creatures) }
             into(output.dir("cards"))
         }
     }

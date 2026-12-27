@@ -180,6 +180,12 @@ class CompendiumFilterTest {
         assertEquals(names(CompendiumFilter()), names(CompendiumFilter(query = "   ")))
     }
 
+    // A keyboard can type an accent before its letter, and the search drops accents.
+    @Test
+    fun searchOfOnlyAnAccentListsEverything() {
+        assertEquals(names(CompendiumFilter()), names(CompendiumFilter(query = "\u0301")))
+    }
+
     @Test
     fun searchesSymbolsInTheEffect() {
         val cards =
@@ -356,9 +362,31 @@ class CompendiumFilterTest {
     }
 
     @Test
-    fun searchIgnoresTranslationsInOtherLanguages() {
-        assertEquals(emptyList(), found("roube", CardLanguage.English))
-        assertEquals(emptyList(), found("roube", CardLanguage.Spanish))
+    fun searchFindsTranslationsInOtherLanguages() {
+        assertEquals(listOf("Venomous"), found("roube", CardLanguage.English))
+        assertEquals(listOf("Venomous"), found("roube", CardLanguage.Spanish))
+        assertEquals(listOf("Venomous"), found("venenoso", CardLanguage.English))
+        assertEquals(listOf("Venomous"), found("roubr", CardLanguage.English))
+    }
+
+    @Test
+    fun cardsFoundOnlyInAnotherLanguageComeAfterAllTheOthers() {
+        val cards = listOf(trait("Aaa"), trait("Bbb"), trait("Ccc", effect = "A legal move."), trait("Ddd"))
+        val translations =
+            CardTranslations(
+                mapOf(
+                    CardLanguage.Portuguese to decodeTranslations("""{"Aaa": {"name": "Legal"}}"""),
+                    CardLanguage.Spanish to
+                        decodeTranslations("""{"Bbb": {"name": "Muy legal"}, "Ddd": {"name": "Legal"}}"""),
+                ),
+            )
+
+        fun found(language: CardLanguage) =
+            cards.filterCompendium(CompendiumFilter(query = "legal"), translations, language).map { it.name }
+
+        assertEquals(listOf("Ccc", "Aaa", "Ddd", "Bbb"), found(CardLanguage.English))
+        assertEquals(listOf("Aaa", "Ccc", "Ddd", "Bbb"), found(CardLanguage.Portuguese))
+        assertEquals(listOf("Ddd", "Bbb", "Ccc", "Aaa"), found(CardLanguage.Spanish))
     }
 
     @Test
@@ -420,6 +448,54 @@ class CompendiumFilterTest {
         assertEquals(listOf("Cold-blooded"), found(cards, "cold blooded"))
         assertEquals(listOf("Cold-blooded"), found(cards, "cold bloded"))
         assertEquals(emptyList(), found(cards, "+"))
+    }
+
+    @Test
+    fun aSubspeciesIsSearchedBelowTheNames() {
+        val cards =
+            listOf(
+                trait("Aaa").copy(subspecies = listOf("Dinoling")),
+                trait("Bbb", effect = "Draw a card for each Dinoling."),
+                trait("Proud Dinoling"),
+            )
+        assertEquals(listOf("Proud Dinoling", "Aaa", "Bbb"), found(cards, "dinoling"))
+        assertEquals(cards.map { it.name }.toSet(), found(cards, "dinolng").toSet())
+    }
+
+    @Test
+    fun aNameTypedJoinedRanksAsTheNameItself() {
+        val cards = listOf(trait("Tar Snap-Trap"), trait("Snap-Trap"), trait("Snap-Trapper"))
+        val inOrder = listOf("Snap-Trap", "Snap-Trapper", "Tar Snap-Trap")
+        assertEquals(inOrder, found(cards, "snaptrap"))
+        assertEquals(listOf("Snap-Trap", "Snap-Trapper"), found(cards, "snap-trap").take(2))
+    }
+
+    @Test
+    fun aNameIsLookedForJoinedFromFourCharacters() {
+        val cards = listOf(trait("A.B.C. Four"))
+        assertEquals(listOf("A.B.C. Four"), found(cards, "abcf"))
+        assertEquals(emptyList(), found(cards, "abc"))
+        assertEquals(emptyList(), found(cards, "a-bc"))
+    }
+
+    @Test
+    fun aNameTypedJoinedStartsWhereAWordOfTheNameDoes() {
+        val cards = listOf(trait("Old Hand-Wing"))
+        assertEquals(listOf("Old Hand-Wing"), found(cards, "handwi"))
+        assertEquals(emptyList(), found(cards, "ndwi"))
+        assertEquals(emptyList(), found(cards, "andwing"))
+    }
+
+    @Test
+    fun anAmpersandIsNotSkippedInAJoinedName() {
+        val cards = listOf(trait("Fortune & Glory"))
+        assertEquals(listOf("Fortune & Glory"), found(cards, "fortune&glory"))
+        assertEquals(emptyList(), found(cards, "fortuneglory"))
+    }
+
+    @Test
+    fun aJoinedNameIsNotLookedForInTheEffect() {
+        assertEquals(emptyList(), found(listOf(trait("Aaa", effect = "Draw two cards.")), "twocards"))
     }
 
     @Test
@@ -485,6 +561,5 @@ class CompendiumFilterTest {
     fun typosIgnoreCaseAndAccentsInTheTranslation() {
         assertEquals(listOf("Venomous"), found("ROÚBR", CardLanguage.Portuguese))
         assertEquals(listOf("Venomous"), found("VENÉNOOS", CardLanguage.Portuguese))
-        assertEquals(emptyList(), found("roubr", CardLanguage.English))
     }
 }
