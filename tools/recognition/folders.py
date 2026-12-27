@@ -39,7 +39,7 @@ def in_worktree():
     """Whether this checkout is a Git worktree, told without Git, which may not be installed. There .git is a file that
     names a folder in the repository's worktrees. In a submodule it is a file too, but names one in modules."""
     try:
-        said = (CHECKOUT / ".git").read_text(encoding="utf-8")
+        said = (CHECKOUT / ".git").read_text(encoding="utf-8", errors="replace")
     except OSError:  # A folder, as in any other checkout, or nothing.
         return False
     return Path(said.removeprefix("gitdir:").strip()).parent.name == "worktrees"
@@ -60,9 +60,14 @@ def of_training(script, given):
 def refuse_missing(path, script, option, instead=""):
     """Stops the script if a file that another one makes isn't there. option: the one that says where it is. instead:
     what else to say of how to do without it."""
-    path = Path(os.path.abspath(path))
-    if not path.exists():
+    if not Path(path).exists():
+        path = Path(os.path.abspath(path))
         sys.exit(
             f"{path.name} isn't in {path.parent}: {script} makes it{instead}. If it is somewhere else, set {VARIABLE} "
             f"to the folder with everything the scripts wrote, or give {option}"
         )
+
+
+def refuse_missing_weights(path, script, option, instead=""):
+    """The same for the weights of a training, which isn't done again while the folder of a finished one is there."""
+    refuse_missing(path, script, option, f", after deleting or moving that folder if its training is finished{instead}")

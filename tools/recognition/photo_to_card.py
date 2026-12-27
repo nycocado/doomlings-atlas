@@ -322,12 +322,7 @@ def arguments():
 def main():
     a = arguments()
     if "trained" in a.detectors:
-        folders.refuse_missing(
-            a.weights,
-            tc.SCRIPT,
-            "--weights",
-            ", after deleting the folder of the training if that is finished, or leave trained out of --detectors",
-        )
+        folders.refuse_missing_weights(a.weights, tc.SCRIPT, "--weights", ", or leave trained out of --detectors")
     device = "cuda" if torch.cuda.is_available() else "cpu"
     os.makedirs(a.out, exist_ok=True)
     cards = zs.load_cards()

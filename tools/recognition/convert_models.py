@@ -95,8 +95,8 @@ def add_weights(ap):
 
 
 def refuse_missing_weights(a):
-    folders.refuse_missing(a.corners, tc.SCRIPT, "--corners")
-    folders.refuse_missing(a.cards, tr.SCRIPT, "--cards")
+    folders.refuse_missing_weights(a.corners, tc.SCRIPT, "--corners")
+    folders.refuse_missing_weights(a.cards, tr.SCRIPT, "--cards")
 
 
 def arguments():

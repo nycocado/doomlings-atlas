@@ -6,7 +6,7 @@ The later steps have sections of their own below. Only the two tests of trained 
 
 ## The Assets
 
-The straightened crops and the failure contact sheets show card art, © Doomlings LLC and used with permission by Doomlings Atlas only ([Doomlings Assets](../../CONTRIBUTING.md#doomlings-assets)). What the scripts write never goes into git or anywhere public: it shows card art, or was trained on it. The card art is read in place from `assets/doomlings/`, never copied, and the ready-made model weights are downloaded into `~/.cache`, never committed.
+The straightened crops and the failure contact sheets show card art, © Doomlings LLC and used with permission by Doomlings Atlas only ([Doomlings Assets](../../CONTRIBUTING.md#doomlings-assets)). What the scripts write shows card art or was trained on it, so it never goes into git or anywhere public. The one exception is `models.json`, a text file ([Models for the Phone](#models-for-the-phone)). The card art is read in place from `assets/doomlings/`, never copied, and the ready-made model weights are downloaded into `~/.cache`, never committed.
 
 ## What It Measures
 
@@ -36,7 +36,7 @@ Everything the scripts write goes to `tools/recognition/out`, which Git ignores.
 | `litert/phone-build`, `litert/phone`, `litert/here` | `phone_check.py`: what it downloads and builds, and the measurements with `--phone` and with `--here` |
 
 - **Options win:** `--out` says where one run writes, and `--weights`, `--corners`, `--cards`, `--models` and `--measured` where it reads.
-- **In a worktree** `out` is a new, empty folder that goes away with the worktree. A training stops there before it begins, unless `ATLAS_RECOGNITION` or `--out` says where the weights go. The other scripts run, and one that doesn't find the weights or the converted models says where it looked.
+- **In a worktree** `out` is a new, empty folder that goes away with the worktree. A training stops there before it begins, unless `ATLAS_RECOGNITION` or `--out` says where the weights go. The other scripts can write there, and one that doesn't find the weights or the converted models says where it looked. A worktree has no venv and no photos either: run the scripts with the Python of the main checkout's venv, `<main checkout>/tools/recognition/.venv/bin/python` (`.venv-litert` for the [phone models](#models-for-the-phone)), and give `--data <main checkout>/tools/synth/out` to every one that reads the photos, which is all but `convert_models.py`.
 - **Trainings from before #425** are in `~/.cache/atlas-recognition`. With `ATLAS_RECOGNITION` set to that folder, the scripts find them.
 - **Weights downloaded ready-made** aren't in this folder: the variables in the commands below keep them in `~/.cache`, since they can be downloaded again.
 
@@ -299,8 +299,6 @@ systemd-run --user --scope -p MemoryMax=6G \
 systemd-run --user --scope -p MemoryMax=6G \
   tools/recognition/.venv-litert/bin/python tools/recognition/converted_models.py
 ```
-
-Outside the main checkout, such as in a worktree, `converted_models.py` and `phone_check.py` also need `--data <main checkout>/tools/synth/out`.
 
 **Conversion** (`convert_models.py`, 25 s): writes `corners.tflite`, `cards.tflite` and `models.json`.
 

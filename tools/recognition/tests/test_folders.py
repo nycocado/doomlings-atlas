@@ -31,6 +31,8 @@ COMMANDS = {
 }
 TRAININGS = (("train_corners",), ("trained_recognition", "--extra", "more"))
 CARDS = "training/cards/step1-every-set/best.pt"
+# While its folder is there, a finished training isn't done again.
+AGAIN = "after deleting or moving that folder if its training is finished"
 
 
 class Folders(unittest.TestCase):
@@ -173,6 +175,11 @@ class TrainingElsewhere(Folders):
         self.git_file("../repo/.git/worktrees/some-ticket")
         self.assertIn("worktree", self.stopped("train_corners", run="arguments"))
 
+    def test_a_worktree_with_a_path_that_is_not_utf_8_is_one_too(self):
+        (self.checkout / ".git").rmdir()
+        (self.checkout / ".git").write_bytes(b"gitdir: /caf\xe9/.git/worktrees/some-ticket\n")
+        self.assertIn("worktree", self.stopped("train_corners", run="arguments"))
+
 
 class Missing(Folders):
     """A script that reads what another one writes, when it isn't there."""
@@ -187,23 +194,29 @@ class Missing(Folders):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("{}")
 
-    def says(self, path, by, option, script, *given):
+    def says(self, path, by, option, script, *given, more=()):
         said = self.stopped(script, *given)
         path = self.tmp / "mine" / path
-        for word in (path.name, str(path.parent), by, option, "ATLAS_RECOGNITION"):
+        for word in (path.name, str(path.parent), by, option, "ATLAS_RECOGNITION", *more):
             self.assertIn(word, said)
 
     def test_the_weights_of_the_detector_from_photo_to_card(self):
-        self.says("training/corners/best.pt", "train_corners.py", "--weights", "photo_to_card")
+        self.says(
+            "training/corners/best.pt",
+            "train_corners.py",
+            "--weights",
+            "photo_to_card",
+            more=[AGAIN, "leave trained out"],
+        )
 
     def test_the_weights_of_both_trainings(self):
         for command in (("convert_models",), ("converted_models",), ("phone_check", "--here")):
             with self.subTest(command):
-                self.says("training/corners/best.pt", "train_corners.py", "--corners", *command)
+                self.says("training/corners/best.pt", "train_corners.py", "--corners", *command, more=[AGAIN])
         self.made("training/corners/best.pt")
         for command in (("convert_models",), ("converted_models",), ("phone_check", "--here")):
             with self.subTest(command):
-                self.says(CARDS, "trained_recognition.py", "--cards", *command)
+                self.says(CARDS, "trained_recognition.py", "--cards", *command, more=[AGAIN])
         self.assertFalse((self.tmp / "mine" / "litert").exists())
 
     def test_the_converted_models(self):
@@ -223,6 +236,11 @@ class Missing(Folders):
             for name in ("corners-litert-cpu.json", "images-litert-cpu.npz"):
                 self.says(f"litert/measured/{name}", "converted_models.py", "--measured", "phone_check", "--here")
                 self.made(f"litert/measured/{name}")
+
+    def test_a_file_behind_a_link_is_not_missing(self):
+        self.made("far/deep/other", "far/best.pt")
+        (self.tmp / "link").symlink_to(self.tmp / "mine/far/deep", target_is_directory=True)
+        folders.refuse_missing(self.tmp / "link/../best.pt", "train_corners.py", "--weights")
 
     def test_only_building_the_program_needs_none_of_them(self):
         import phone_check
