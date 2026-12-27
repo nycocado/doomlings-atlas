@@ -93,10 +93,10 @@ class LoadPhoto(PhotoSet):
             self.load()
 
     def test_a_photo_cut_short_is_named(self):
-        # OpenCV opens it, with gray in place of the rest.
+        # OpenCV doesn't open it, and says nothing, so the second look of Windows never gets it.
         whole = self.path("a_1000").read_bytes()
         self.path("a_1000").write_bytes(whole[:-20])
-        with self.refused("a_1000.jpg", "damaged"):
+        with self.refused("a_1000.jpg", "damaged", "it is no photo"):
             self.load()
 
     def test_a_photo_damaged_in_the_middle_is_named(self):
@@ -127,7 +127,6 @@ class LoadPhoto(PhotoSet):
 
         with mock.patch.object(ps, "WINDOWS", True), mock.patch.object(cv2, "imdecode", in_silence):
             self.test_a_good_photo_is_rgb()
-            self.test_a_photo_cut_short_is_named()
             self.test_a_photo_damaged_in_the_middle_is_named()
 
     def test_a_file_that_is_no_photo_is_named(self):

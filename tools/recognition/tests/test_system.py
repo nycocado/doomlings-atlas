@@ -75,6 +75,19 @@ class Written(unittest.TestCase):
         said = subprocess.run([sys.executable, "-c", code], cwd=TOOL, capture_output=True)
         self.assertIn(b"no photos in caf\\udce9", said.stderr)
 
+    def test_a_path_that_is_not_utf_8_does_not_stop_a_script(self):
+        code = "import system; system.say_in_utf8(); print('weights in caf\\udce9'); print('done')"
+        # The handler of a normal locale, and the one of the C locale, which gives back the byte of the path.
+        for handler, path in (("strict", b"caf\\udce9"), ("surrogateescape", b"caf\xe9")):
+            with self.subTest(handler):
+                said = subprocess.run(
+                    [sys.executable, "-c", code],
+                    cwd=TOOL,
+                    env={**os.environ, "PYTHONIOENCODING": f"utf-8:{handler}"},
+                    capture_output=True,
+                )
+                self.assertEqual(said.stdout.splitlines(), [b"weights in " + path, b"done"], said.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

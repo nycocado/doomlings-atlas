@@ -30,9 +30,9 @@ def loading(workers):
 
 def say_in_utf8():
     """Windows writes to a pipe or a file in the encoding of its language. The handler of errors has to be given again, or
-    a path that isn't UTF-8 would leave a message empty."""
+    it becomes strict, which stops the script at a path that isn't UTF-8 or leaves its last message empty."""
     for it in (sys.stdout, sys.stderr):
-        it.reconfigure(encoding="utf-8", errors=it.errors)
+        it.reconfigure(encoding="utf-8", errors="backslashreplace" if it.errors == "strict" else it.errors)
 
 
 def write_text(path, text):
