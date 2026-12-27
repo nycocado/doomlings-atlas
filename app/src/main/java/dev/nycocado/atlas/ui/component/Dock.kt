@@ -37,6 +37,9 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceIn
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.lerp
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
@@ -76,17 +79,49 @@ private fun Modifier.sharedDock(): Modifier {
     }
 }
 
-// The rail (vertical) shows icons only; labels go to semantics. highlight is where the highlight sits, as the position
-// of a tab (0 on Cards, 1 on Score), between them while it slides. onScoreClick is null while the Score tab is disabled.
+// How a rail spends the room it has, from the header to what is below the rail. What is missing comes from the margin
+// outside it first, which is what the rail leaves of the room, then from the gaps and then from its own padding. The items
+// never give anything.
+private class RailFit(
+    room: Dp,
+    private val items: Int,
+) {
+    private val spare = room - RailLeast * 2 - Sizes.touchTarget * items
+
+    val gap = ((spare - Space.s2 * 2) / (items - 1).coerceAtLeast(1)).coerceIn(0.dp, Space.s3)
+    val padding = ((spare - gap * (items - 1)) / 2).coerceIn(RailLeast, Space.s2)
+
+    val fits get() = spare >= RailLeast * 2
+}
+
+// Around the items inside the rail, and around the rail.
+private val RailLeast = Space.s1
+
+// highlight is where the highlight sits, as the position of a tab (0 on Cards, 1 on Score), between them while it slides.
+// onScoreClick is null while the Score tab is disabled.
 @Composable
 fun Dock(
     highlight: Float,
     onCardsClick: () -> Unit,
     onScoreClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    vertical: Boolean = false,
+    // The height there is for the dock as a rail, its margins included; null for a bar. The rail shows icons only: labels
+    // go to semantics. Where not all of them fit, what is coming soon leaves it.
+    railRoom: Dp? = null,
 ) {
     val theme = AtlasTheme.colors
+    val all =
+        Destination.entries.map {
+            it to
+                when (it) {
+                    Destination.Cards -> onCardsClick
+                    Destination.Score -> onScoreClick
+                    else -> null
+                }
+        }
+    val vertical = railRoom != null
+    val shown = if (railRoom == null || RailFit(railRoom, all.size).fits) all else all.filter { it.second != null }
+    val fit = railRoom?.let { RailFit(it, shown.size) }
     Box(
         modifier
             .sharedDock()
@@ -101,22 +136,14 @@ fun Dock(
     ) {
         DockItems(
             highlight,
-            vertical,
-            if (vertical) {
-                Modifier.padding(
-                    vertical = Space.s2,
-                )
+            fit?.gap,
+            if (fit != null) {
+                Modifier.padding(vertical = fit.padding)
             } else {
                 Modifier.fillMaxWidth().padding(horizontal = Space.s2)
             },
         ) {
-            Destination.entries.forEach { destination ->
-                val onClick =
-                    when (destination) {
-                        Destination.Cards -> onCardsClick
-                        Destination.Score -> onScoreClick
-                        else -> null
-                    }
+            shown.forEach { (destination, onClick) ->
                 DockItem(destination, (1 - abs(highlight - destination.ordinal)).coerceIn(0f, 1f), vertical, onClick)
             }
         }
@@ -128,10 +155,12 @@ fun Dock(
 @Composable
 private fun DockItems(
     highlight: Float,
-    vertical: Boolean,
+    // Between the items of a rail; null for a bar.
+    railGap: Dp?,
     modifier: Modifier,
     items: @Composable () -> Unit,
 ) {
+    val vertical = railGap != null
     val color = AtlasTheme.colors.highlight
     Layout(
         content = {
@@ -141,7 +170,7 @@ private fun DockItems(
         modifier = modifier,
     ) { measurables, constraints ->
         val placeables = measurables.drop(1).map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
-        val gap = Space.s3.roundToPx()
+        val gap = railGap?.roundToPx() ?: 0
         val width =
             if (vertical) {
                 placeables.maxOf { it.width }
@@ -302,8 +331,8 @@ internal fun DockPreview() =
                 Dock(0.5f, {}, {})
                 Dock(1f, {}, {})
             }
-            Dock(0f, {}, {}, vertical = true)
-            Dock(1f, {}, {}, vertical = true)
+            Dock(0f, {}, {}, railRoom = Dp.Infinity)
+            Dock(1f, {}, {}, railRoom = Dp.Infinity)
         }
     }
 
@@ -317,6 +346,6 @@ internal fun DockScoreDisabledPreview() =
             horizontalArrangement = Arrangement.spacedBy(Space.s4),
         ) {
             Dock(0f, {}, null, Modifier.weight(1f))
-            Dock(0f, {}, null, vertical = true)
+            Dock(0f, {}, null, railRoom = Dp.Infinity)
         }
     }

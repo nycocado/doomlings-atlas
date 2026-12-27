@@ -5,14 +5,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -25,8 +29,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.Motion
@@ -54,7 +60,7 @@ fun AtlasSheet(
                 onDismissRequest = onDismiss,
                 // However tall, it stops under the status bar: what is behind the icons is always the darkened header of
                 // the screen below, so they stay light.
-                modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars),
+                modifier = Modifier.windowInsetsPadding(WindowInsets.androidBars.only(WindowInsetsSides.Top)),
                 sheetState = state,
                 shape = Radius.lg.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize),
                 containerColor = theme.surface,
@@ -66,10 +72,21 @@ fun AtlasSheet(
                         isAppearanceLightStatusBars = false,
                         isAppearanceLightNavigationBars = theme.onSurface.luminance() < 0.5f,
                     ),
+                contentWindowInsets = { BottomSheetDefaults.modalWindowInsets.union(barsOverTheSides()) },
                 content = content,
             )
         }
     }
+}
+
+// How much Android's bars at the sides cover of a sheet, which is centered and no wider than Material's limit.
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun barsOverTheSides(): WindowInsets {
+    val window = LocalWindowInfo.current.containerDpSize.width
+    val aside = ((window - BottomSheetDefaults.SheetMaxWidth) / 2).coerceAtLeast(0.dp)
+    val sides = WindowInsets.androidBars.only(WindowInsetsSides.Horizontal)
+    return sides.exclude(WindowInsets(left = aside, right = aside))
 }
 
 // The app's motion for closing and for the scrim. The spring stays Material's own, as it opens the sheet and settles it

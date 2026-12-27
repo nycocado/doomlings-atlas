@@ -47,4 +47,5 @@ object Sizes {
     val icon = 22.dp
     val pointsBadge = 68.dp
     val dock = 64.dp
+    val searchField = 52.dp
 }

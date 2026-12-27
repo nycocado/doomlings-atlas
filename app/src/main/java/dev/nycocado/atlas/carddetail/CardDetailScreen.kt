@@ -27,16 +27,16 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
@@ -114,6 +114,7 @@ import dev.nycocado.atlas.cardpane.ListDetailLayout
 import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.RoundButton
 import dev.nycocado.atlas.ui.component.UnofficialFooter
+import dev.nycocado.atlas.ui.component.androidBars
 import dev.nycocado.atlas.ui.component.pointsText
 import dev.nycocado.atlas.ui.component.shownName
 import dev.nycocado.atlas.ui.component.signed
@@ -225,13 +226,13 @@ fun CardDetailContent(
             Box {
                 Panel(card.image, tilt, fills, dots, onBack)
                 face.faceValue?.let {
-                    PointsBadge(it, Modifier.align(Alignment.BottomEnd).offset(x = (-64).dp, y = 30.dp))
+                    PointsBadge(it, Modifier.align(Alignment.BottomEnd).clearOfSides().offset(x = (-64).dp, y = 30.dp))
                 }
             }
             // Keyed by the card, so opening another card starts the animations fresh instead of animating from the last.
             key(card.id) {
                 Column(
-                    Modifier.padding(start = Space.s5, end = Space.s5, top = 22.dp),
+                    Modifier.clearOfSides().padding(start = Space.s5, end = Space.s5, top = 22.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Column {
@@ -292,13 +293,18 @@ fun CardDetailContent(
                 onAboutClick,
                 Modifier
                     .align(Alignment.CenterHorizontally)
-                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .clearOfSides()
+                    .windowInsetsPadding(WindowInsets.androidBars.only(WindowInsetsSides.Bottom))
                     .padding(horizontal = Space.s2, vertical = Space.s4),
             )
         }
         if (layout.cardOwnsStatusBar) StatusBarStrip(scroll, fills) { panelPassed }
     }
 }
+
+// What a player reads or taps, while the panel and the page go on to the window's edges.
+@Composable
+private fun Modifier.clearOfSides() = windowInsetsPadding(WindowInsets.androidBars.only(WindowInsetsSides.Horizontal))
 
 private val CardWidth = 228.dp
 
@@ -316,7 +322,7 @@ private fun StatusBarStrip(
 ) {
     val page = AtlasTheme.colors.surface
     Spacer(
-        Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).drawBehind {
+        Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.androidBars).drawBehind {
             if (scroll.value == 0) return@drawBehind
             if (panelPassed()) return@drawBehind drawRect(page)
             // The panel's size and place before any scroll, past the screen's sides and top.
@@ -331,10 +337,12 @@ private fun StatusBarStrip(
 
 // How far down the page the status bar reaches. Beside the list, the page starts above the screen by the sheet's outline.
 @Composable
-private fun statusBarEdge(layout: ListDetailLayout) =
-    with(LocalDensity.current) {
-        WindowInsets.statusBars.getTop(this) + if (layout.cardOwnsStatusBar) 0 else Stroke.sticker.roundToPx()
+private fun statusBarEdge(layout: ListDetailLayout): Int {
+    val bars = WindowInsets.androidBars
+    return with(LocalDensity.current) {
+        bars.getTop(this) + if (layout.cardOwnsStatusBar) 0 else Stroke.sticker.roundToPx()
     }
+}
 
 // A keyboard's focus going back up the page brings its control, with the focus ring around it, below the
 // status bar's strip and not behind it.
@@ -393,7 +401,8 @@ private fun Panel(
                 }
             }.border(Stroke.strong, theme.outline, PanelShape)
             .padding(top = Stroke.strong, start = Stroke.strong, end = Stroke.strong)
-            .windowInsetsPadding(WindowInsets.statusBars)
+            .clearOfSides()
+            .windowInsetsPadding(WindowInsets.androidBars.only(WindowInsetsSides.Top))
             .height(PanelHeight),
     ) {
         val scope = rememberCoroutineScope()

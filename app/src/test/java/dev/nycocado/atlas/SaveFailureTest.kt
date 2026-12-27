@@ -135,6 +135,22 @@ class SaveFailureTest : ScoreBehaviorTest() {
         message.assertDoesNotExist()
     }
 
+    // With no button at the bottom, as the match step has, for it to sit on.
+    @Test
+    fun onAnotherStepTheMessageIsClearOfAndroidsBar() {
+        showBars(NavigationBarSide.Below)
+        openScore()
+        startGame()
+        blockedSave.mkdirs()
+
+        button(R.string.step_piles).performClick()
+        compose.waitForIdle()
+
+        button(R.string.step_piles).assertIsSelected()
+        message.assertIsDisplayed()
+        assertClearOfBars()
+    }
+
     // Its fade cuts off whatever is drawn outside its bounds, which on this step was all of it.
     @Test
     fun theMessageIsDrawnInItsPlaceAlsoOnItsWayOut() {

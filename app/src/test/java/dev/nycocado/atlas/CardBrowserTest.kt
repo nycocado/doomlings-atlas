@@ -36,14 +36,14 @@ import dev.nycocado.atlas.compendium.GridCell
 import dev.nycocado.atlas.compendium.GroupCollapse
 import dev.nycocado.atlas.compendium.SearchField
 import dev.nycocado.atlas.compendium.browsing
-import dev.nycocado.atlas.ui.component.TitleHeader
+import dev.nycocado.atlas.ui.component.ScreenFrame
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import kotlinx.coroutines.CompletableDeferred
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-// The card browser alone, in a screen that only gives it a header, over a few traits of
+// The card browser alone, in a screen that only gives it a frame, over a few traits of
 // assets/doomlings/classic/cards.json: single cards, and Kidney, which has 6 variants.
 @HiltAndroidTest
 class CardBrowserTest : AtlasBehaviorTest() {
@@ -83,7 +83,9 @@ class CardBrowserTest : AtlasBehaviorTest() {
                             CardBrowser(
                                 viewModel.browsing(),
                                 onCardClick = tapped::add,
-                                header = { TitleHeader("Cards", collapse = collapse) { SearchField(search) } },
+                                frame = { list ->
+                                    ScreenFrame("Cards", collapse, stays = { SearchField(search) }, content = list)
+                                },
                             )
                         }
                     } else {

@@ -18,6 +18,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -100,7 +102,17 @@ class AboutTest : AtlasBehaviorTest() {
     // Tall enough for the row with the list at its top and the header closed, and not with it open.
     @Test
     @Config(qualifiers = "w411dp-h575dp-port-notnight-xxhdpi")
-    fun openingAnotherLicenseFromTheBottomOfAShortScreenKeepsItsRowInSight() {
+    fun openingAnotherLicenseFromTheBottomOfAShortScreenKeepsItsRowInSight() = keepsItsRowInSight(covered = 0.dp)
+
+    // Tall enough for the row with the header open too, but for Android's bar.
+    @Test
+    @Config(qualifiers = "w411dp-h692dp-port-notnight-xxhdpi")
+    fun openingAnotherLicenseFromTheBottomOfAShortScreenKeepsItsRowAboveAndroidsBar() {
+        showBars(NavigationBarSide.Below)
+        keepsItsRowInSight(covered = 48.dp)
+    }
+
+    private fun keepsItsRowInSight(covered: Dp) {
         openAbout()
         compose.onNode(app).performClick()
         scrollListTo(font)
@@ -121,7 +133,8 @@ class AboutTest : AtlasBehaviorTest() {
         assertEquals("the list's place", 0f, listPlace())
         val row = compose.onNode(font).fetchSemanticsNode()
         val bottom = row.positionInRoot.y + row.size.height
-        assertTrue("$bottom of ${listBottom()}", bottom <= listBottom())
+        val end = listBottom() - with(compose.density) { covered.toPx() }
+        assertTrue("$bottom of $end", bottom <= end)
     }
 
     // The header stays as the player left it when the list was at its top already.

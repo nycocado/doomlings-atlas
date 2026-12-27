@@ -4,23 +4,19 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -37,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -61,11 +56,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.cardImage
-import dev.nycocado.atlas.compendium.RailMinWidth
 import dev.nycocado.atlas.ui.component.BlankCardImages
-import dev.nycocado.atlas.ui.component.Dock
+import dev.nycocado.atlas.ui.component.FrameDock
 import dev.nycocado.atlas.ui.component.PlayerToken
-import dev.nycocado.atlas.ui.component.TitleHeader
+import dev.nycocado.atlas.ui.component.ScreenFrame
 import dev.nycocado.atlas.ui.component.TokenSize
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.theme.AtlasTheme
@@ -136,7 +130,7 @@ fun ScoreHomeScreen(
         },
         onContinue = onOpenGame,
         loading = cards.loading,
-        rail = dockRail,
+        dockRail = dockRail,
         inUse = inUse,
         message = { covered, modifier -> GameNotSaved(viewModel, covered, modifier) },
     )
@@ -156,81 +150,50 @@ fun ScoreHomeContent(
     // The cards are loading: nothing shows until they can name the game's cards.
     loading: Boolean = false,
     confirmingAtStart: Boolean = false,
-    // null decides by the screen's own width, as the compendium does alone.
-    rail: Boolean? = null,
+    // null decides by the screen's own width.
+    dockRail: Boolean? = null,
     inUse: () -> Boolean = { true },
     // Over the page, clear of the dock with the modifier it gets.
     message: @Composable (covered: Boolean, modifier: Modifier) -> Unit = { _, _ -> },
 ) {
-    val theme = AtlasTheme.colors
     var confirming by rememberSaveable { mutableStateOf(confirmingAtStart) }
     val scroll = rememberScrollState()
     var messageRoom by remember { mutableIntStateOf(0) }
     val collapse = rememberHeaderCollapse(scroll, loaded = !loading)
-    BoxWithConstraints(Modifier.fillMaxSize().background(theme.surface)) {
-        val rail = rail ?: (maxWidth >= RailMinWidth)
-        val dock: @Composable (Modifier) -> Unit = {
-            Dock(dockHighlight, onCardsClick, onScoreClick, it, vertical = rail)
-        }
-        Column(Modifier.fillMaxSize().nestedScroll(collapse)) {
-            TitleHeader(stringResource(R.string.score_title), collapse = collapse)
-            Row(Modifier.weight(1f)) {
-                if (rail) {
-                    Box(
-                        Modifier
-                            .fillMaxHeight()
-                            .windowInsetsPadding(WindowInsets.navigationBars)
-                            .padding(start = Space.s5, end = Space.s4, top = Space.s4, bottom = Space.s4),
-                        Alignment.Center,
-                    ) { dock(Modifier) }
-                }
-                Box(Modifier.weight(1f).fillMaxHeight()) {
-                    // No page while loading: an empty one would cut the place its scroll comes back to.
-                    if (!loading) {
-                        Column(
-                            Modifier
-                                .fillMaxSize()
-                                .verticalScroll(scroll)
-                                // The invitation keeps its button down by the dock, and scrolls only when it doesn't fit.
-                                .then(
-                                    with(collapse) {
-                                        Modifier.page(if (summary == null) Alignment.Bottom else Alignment.Top)
-                                    },
-                                ).wrapContentWidth()
-                                .widthIn(max = MaxWidth.compact)
-                                .fillMaxWidth()
-                                // The bottom gap and the dock's own make the compendium's.
-                                .padding(start = Space.s5, end = Space.s5, top = Space.s4, bottom = Space.s3),
-                        ) {
-                            if (summary == null) {
-                                Invitation(scoredSetNames, onNewGame)
-                            } else {
-                                Summary(summary, onContinue) { if (inUse()) confirming = true }
-                            }
-                            // The page's end scrolls clear of the message while it shows.
-                            Spacer(Modifier.layout { _, _ -> layout(0, messageRoom) {} })
-                        }
-                    }
-                    Box(Modifier.align(Alignment.BottomCenter).onSizeChanged { messageRoom = it.height }) {
-                        message(
-                            confirming,
-                            if (rail) {
-                                Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = Space.s4)
-                            } else {
-                                Modifier
+    ScreenFrame(
+        stringResource(R.string.score_title),
+        collapse,
+        dock = FrameDock(dockHighlight, onCardsClick, onScoreClick, dockRail),
+    ) {
+        Box {
+            // No page while loading: an empty one would cut the place its scroll comes back to.
+            if (!loading) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(scroll)
+                        // The invitation keeps its button down by the dock, and scrolls only when it doesn't fit.
+                        .then(
+                            with(collapse) {
+                                Modifier.page(if (summary == null) Alignment.Bottom else Alignment.Top)
                             },
-                        )
+                        ).wrapContentWidth()
+                        .widthIn(max = MaxWidth.compact)
+                        .fillMaxWidth()
+                        // The bottom gap and the dock's own make the compendium's.
+                        .padding(start = Space.s5, end = Space.s5, top = Space.s4, bottom = Space.s3),
+                ) {
+                    if (summary == null) {
+                        Invitation(scoredSetNames, onNewGame)
+                    } else {
+                        Summary(summary, onContinue) { if (inUse()) confirming = true }
                     }
+                    // The page's end scrolls clear of the message while it shows.
+                    Spacer(Modifier.layout { _, _ -> layout(0, messageRoom) {} })
                 }
             }
-            if (!rail) {
-                Box(Modifier.fillMaxWidth(), Alignment.Center) {
-                    dock(
-                        Modifier
-                            .windowInsetsPadding(WindowInsets.navigationBars)
-                            .padding(start = Space.s4, end = Space.s4, top = Space.s3, bottom = Space.s4),
-                    )
-                }
+            Box(Modifier.align(Alignment.BottomCenter).onSizeChanged { messageRoom = it.height }) {
+                message(confirming, if (rail) Modifier.padding(bottom = Space.s4) else Modifier)
             }
         }
     }

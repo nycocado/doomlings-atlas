@@ -3,9 +3,10 @@ package dev.nycocado.atlas.cardpane
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.runtime.Composable
@@ -17,6 +18,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.offset
 import dev.nycocado.atlas.carddetail.CardDetailSample
+import dev.nycocado.atlas.ui.component.androidBars
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
@@ -32,11 +34,13 @@ private val SheetShape = Radius.lg.copy(topStart = ZeroCornerSize, topEnd = Zero
 @Composable
 internal fun Modifier.sheet(): Modifier {
     val theme = AtlasTheme.colors
-    val statusBar = WindowInsets.statusBars
+    val bars = WindowInsets.androidBars
     return drawWithContent {
         drawContent()
-        drawRect(theme.inverseSurface, size = Size(size.width, statusBar.getTop(this).toFloat()))
-    }.windowInsetsPadding(WindowInsets.navigationBars)
+        drawRect(theme.inverseSurface, size = Size(size.width, bars.getTop(this).toFloat()))
+    }.windowInsetsPadding(bars.only(WindowInsetsSides.End + WindowInsetsSides.Bottom))
+        // At the other side of the window is the list.
+        .consumeWindowInsets(bars.only(WindowInsetsSides.Start))
         .padding(start = Space.s3, end = Space.s4, bottom = Space.s4)
         .layout { measurable, constraints ->
             val bleed = Stroke.sticker.roundToPx()
