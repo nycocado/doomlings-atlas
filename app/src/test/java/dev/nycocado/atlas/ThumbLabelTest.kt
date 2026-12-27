@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
@@ -34,6 +36,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 // Where a card of the grid has its name: beside the glyphs of its colors, or below them.
 @HiltAndroidTest
@@ -41,6 +44,7 @@ class ThumbLabelTest : AtlasBehaviorTest() {
     private var window by mutableStateOf(411.dp)
     private var name by mutableStateOf(SHORT)
     private var colors by mutableStateOf(listOf<CardColor?>(CardColor.Red))
+    private var cards by mutableStateOf(1)
 
     private fun launchAtScale(scale: Float) {
         RuntimeEnvironment.setFontScale(scale)
@@ -53,7 +57,7 @@ class ThumbLabelTest : AtlasBehaviorTest() {
                         contentPadding = PaddingValues(horizontal = GridSidePadding),
                         horizontalArrangement = Arrangement.spacedBy(CellGapAcross),
                     ) {
-                        item {
+                        items(cards) {
                             ThumbLabel(
                                 tagged(name, CardLanguage.English),
                                 colors,
@@ -88,7 +92,7 @@ class ThumbLabelTest : AtlasBehaviorTest() {
     }
 
     private fun assertNamesBelowIn(windows: List<Dp> = emptyList()) =
-        listOf(320.dp, 360.dp, 411.dp).forEach {
+        listOf(320.dp, 360.dp, 393.dp, 411.dp).forEach {
             window = it
             val below = Names.flatMap { name -> FewColors.map { colors -> isBelow(name, colors) } }.distinct()
             assertEquals("names below their glyphs in $it", listOf(it in windows), below)
@@ -117,12 +121,38 @@ class ThumbLabelTest : AtlasBehaviorTest() {
     }
 
     @Test
+    fun atAlmostTheLargestASmallPhoneHasEveryNameBelow() {
+        launchAtScale(1.8f)
+
+        assertNamesBelowIn(listOf(320.dp, 360.dp))
+    }
+
+    @Test
     fun atTheLargestANarrowPhoneHasEveryNameBelow() {
         launchAtScale(2f)
 
-        assertNamesBelowIn(listOf(320.dp, 360.dp))
+        assertNamesBelowIn(listOf(320.dp, 360.dp, 393.dp))
         window = 360.dp
         assertEquals(listOf(true), Names.map { isBelow(it, CardColor.entries) }.distinct())
+    }
+
+    // Widths a pixel or two from the limit, that don't divide into whole columns.
+    @Test
+    @Config(qualifiers = "w700dp-h900dp-xhdpi")
+    fun aRowHasAllItsNamesInTheSamePlace() {
+        cards = 8
+        mapOf(1.5f to listOf(348, 512), 1.8f to listOf(380, 560), 2f to listOf(401, 592)).forEach { (scale, widths) ->
+            launchAtScale(scale)
+            widths.flatMap { width -> (-4..4).map { (width + it / 2f).dp } }.forEach {
+                window = it
+                val labels = compose.onAllNodesWithTag("label").fetchSemanticsNodes()
+                val names = compose.onAllNodesWithText(SHORT).fetchSemanticsNodes()
+                val besides = labels.zip(names) { label, name -> name.positionInRoot.x - label.positionInRoot.x }
+                assertEquals(cards, besides.size)
+                assertEquals("$it at $scale: $besides", 1, besides.distinct().size)
+            }
+            closeScreens()
+        }
     }
 
     @Test
