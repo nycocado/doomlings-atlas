@@ -18,6 +18,7 @@ import torch
 import folders
 import name_reading as nr
 import photo_set as ps
+import system
 import zero_shot as zs
 
 # The points circle on every trait (tools/synth/LABELS.md): center in card UV, radius in card widths.
@@ -431,11 +432,10 @@ def main():
     print(md)
     readings = [{"points": p, "color": c} for p, c in zip(points_read, color_read)]
     ps.save_results(f"{a.out}/readings.json", hashes, readings)
-    with open(f"{a.out}/report.json", "w") as f:
-        json.dump(result, f, indent=1)
-    with open(f"{a.out}/report.md", "w") as f:
-        f.write(md)
+    system.write_text(f"{a.out}/report.json", json.dumps(result, indent=1))
+    system.write_text(f"{a.out}/report.md", md)
 
 
 if __name__ == "__main__":
+    system.say_in_utf8()
     main()

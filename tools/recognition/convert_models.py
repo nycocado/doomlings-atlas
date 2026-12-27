@@ -10,6 +10,7 @@ import functools
 import hashlib
 import importlib.metadata
 import json
+import platform
 import sys
 from pathlib import Path
 
@@ -20,6 +21,7 @@ import folders
 import litert_run as lr
 import name_reading as nr
 import phone_models as pm
+import system
 import train_corners as tco
 import train_recognition as tr
 import trained_corners as tc
@@ -35,6 +37,19 @@ NOTICE = (
     "Trained on images of the Doomlings cards, (c) Doomlings LLC, used with permission by Doomlings Atlas only. Under "
     "the notice of the Doomlings assets (assets/doomlings/NOTICE.md), not GPL-3.0."
 )
+
+
+# What litert-converter 0.7.0 has a build for.
+RUNS_ON = (("Linux", "x86_64"), ("Darwin", "arm64"))
+
+
+def refuse_other_systems():
+    here = (platform.system(), platform.machine())
+    if here not in RUNS_ON:
+        sys.exit(
+            "convert_models.py runs only on Linux with an x86_64 processor and on a Mac with an Apple processor, and "
+            f"this is {' '.join(here)}: litert-converter has no build for it. On Windows, run it in WSL"
+        )
 
 
 def sha256(path):
@@ -112,6 +127,7 @@ def arguments():
 
 
 def main():
+    refuse_other_systems()
     a = arguments()
     refuse_missing_weights(a)
     a.out.mkdir(parents=True, exist_ok=True)
@@ -154,9 +170,10 @@ def main():
         }
     versions = {n: importlib.metadata.version(n) for n in LIBRARIES}
     content = {"notice": NOTICE, "models": models, "converted with": versions}
-    (a.out / lr.SOURCE).write_text(json.dumps(content, indent=1) + "\n")
+    system.write_text(a.out / lr.SOURCE, json.dumps(content, indent=1) + "\n")
     print(json.dumps(content, indent=1))
 
 
 if __name__ == "__main__":
+    system.say_in_utf8()
     main()

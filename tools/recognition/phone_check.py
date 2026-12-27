@@ -9,6 +9,7 @@ to try the script on this computer, or --prepare to stop before any phone is nee
 import argparse
 import json
 import os
+import platform
 import re
 import secrets
 import shutil
@@ -32,6 +33,7 @@ import litert_run as lr
 import name_reading as nr
 import photo_set as ps
 import photo_to_card as pp
+import system
 import trained_corners as tc
 import training_photos as tp
 import zero_shot as zs
@@ -60,7 +62,8 @@ SOURCE = Path(__file__).parent / "phone" / "run_model.cc"
 PROGRAM = "run_model"
 # Each run adds a name of its own, so it can delete its folder without ever deleting another one.
 FOLDER = "/data/local/tmp/atlas-recognition-check-"
-STOPS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+# Windows has no SIGHUP, and has to get as far as refuse_other_systems.
+STOPS = tuple(getattr(signal, s) for s in ("SIGINT", "SIGTERM", "SIGHUP") if hasattr(signal, s))
 COMPUTER = "LiteRT, cpu"
 # How many images each run of the program takes. The first phone measured dropped its USB connection twice, about 12 s
 # after one long run started.
@@ -70,6 +73,11 @@ WAIT = 30
 # What the GPU computes in, as litert/c/litert_common.h numbers it. LiteRT's own default is 16 bits, which gave other
 # cards on the first phone measured.
 PRECISION = {16: 1, 32: 2}
+
+
+def refuse_other_systems():
+    if (here := platform.system()) != "Linux":
+        sys.exit(f"phone_check.py runs only on Linux, and this is {'macOS' if here == 'Darwin' else here}")
 
 
 def download(folder):
@@ -97,7 +105,7 @@ def build(folder, here):
     with zipfile.ZipFile(folder / "sdk.zip") as z:
         z.extractall(include)
     # CMake would write it from a template, to leave the GPU or the NPU out. Nothing is left out.
-    config.write_text("")
+    system.write_text(config, "")
     out.mkdir()
     if here:
         import ai_edge_litert
@@ -131,7 +139,7 @@ class Phone:
         done = subprocess.run(
             [SDK / "platform-tools" / "adb", "-s", self.number, *command],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
             errors="replace",
             start_new_session=True,
         )
@@ -240,7 +248,7 @@ class Here:
         given, answers = work / "images.bin", work / "answers.bin"
         images.tofile(given)
         command = [self.files[PROGRAM], self.files[model], place, str(threads), given, answers, *options]
-        done = subprocess.run(command, capture_output=True, text=True)
+        done = subprocess.run(command, capture_output=True, encoding="utf-8")
         if done.returncode:
             raise RuntimeError(f"{PROGRAM} failed with {done.returncode}: {done.stdout}{done.stderr}")
         return done.stdout, done.stderr, np.fromfile(answers, np.float32)
@@ -321,8 +329,8 @@ def try_place(phone, place, a, photos, queries, cards, computer, size, r, save):
                 answers.append(got)
                 # Whole, as the phone may not be at hand again. The log says how LiteRT reached the GPU.
                 name = f"{place}-{model}-{look}-{len(parts)}"
-                (a.out / f"said-{name}.txt").write_text(said)
-                (a.out / f"log-{name}.txt").write_text(log)
+                system.write_text(a.out / f"said-{name}.txt", said)
+                system.write_text(a.out / f"log-{name}.txt", log)
                 got.tofile(a.out / f"answers-{name}.bin")
         finally:
             # What the parts before a failure gave stays in the report.
@@ -402,6 +410,7 @@ def arguments():
 
 
 def main():
+    refuse_other_systems()
     a = arguments()
     report = a.out / "report.json"
     if not a.prepare and report.exists() and "chip" in ps.read_json(report)["where"]:
@@ -444,15 +453,16 @@ def main():
 
         def save():
             part = a.out / "report.json.part"
-            part.write_text(json.dumps(result, indent=1))
+            system.write_text(part, json.dumps(result, indent=1))
             part.replace(report)
 
         # The GPU first, while the phone is cool.
         for place in [a.place] if a.place else reversed(lr.PLACES):
             r = result["places"][place] = {}
             try_place(phone, place, a, photos, picked, cards, computer, size, r, save)
-    print(report.read_text())
+    print(report.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
+    system.say_in_utf8()
     main()

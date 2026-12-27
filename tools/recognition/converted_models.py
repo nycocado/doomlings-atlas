@@ -24,6 +24,7 @@ import name_reading as nr
 import photo_set as ps
 import photo_to_card as pp
 import recognition_photos as rp
+import system
 import train_recognition as tr
 import trained_corners as tc
 import trained_recognition as trec
@@ -287,9 +288,10 @@ def main():
         result["against the trained models"][side] = {**c, "answer": verdict(c["top-1"])}
     md = markdown(result)
     print(md)
-    (a.out / "report.json").write_text(json.dumps(result, indent=1))
-    (a.out / "report.md").write_text(md)
+    system.write_text(a.out / "report.json", json.dumps(result, indent=1))
+    system.write_text(a.out / "report.md", md)
 
 
 if __name__ == "__main__":
+    system.say_in_utf8()
     main()

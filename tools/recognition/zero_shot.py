@@ -20,6 +20,7 @@ from PIL import Image
 
 import folders
 import photo_set as ps
+import system
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 ASSETS = os.path.join(ROOT, "assets", "doomlings")
@@ -374,7 +375,7 @@ def contact_sheet(data, queries_by_image, cards, failures, path, n=12):
         images = (query_photo(data, q), card_art(cards[f["pred"]]), card_art(cards[f["true"]]))
         tiles.append(np.hstack([cv2.resize(x, (ART_W // 2, ART_H // 2)) for x in images]))
     if tiles:
-        cv2.imwrite(path, cv2.cvtColor(np.vstack(tiles), cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 80])
+        system.write_jpeg(path, cv2.cvtColor(np.vstack(tiles), cv2.COLOR_RGB2BGR), 80)
 
 
 def arguments():
@@ -426,11 +427,10 @@ def main():
         torch.cuda.empty_cache()
     md = markdown(result)
     print(md)
-    with open(f"{a.out}/report.json", "w") as f:
-        json.dump(result, f, indent=1)
-    with open(f"{a.out}/report.md", "w") as f:
-        f.write(md)
+    system.write_text(f"{a.out}/report.json", json.dumps(result, indent=1))
+    system.write_text(f"{a.out}/report.md", md)
 
 
 if __name__ == "__main__":
+    system.say_in_utf8()
     main()
