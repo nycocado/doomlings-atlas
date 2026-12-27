@@ -7,7 +7,6 @@ on:
   pull_request:
     paths:
       - tools/recognition/**
-      # A test reads it: every set must be in one of the groups the trainings leave out, each with about a third of the cards.
       - assets/doomlings/*/cards.json
       - .github/workflows/recognition.yml
   workflow_dispatch:
