@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,13 +49,20 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.isUnspecified
+import androidx.compose.ui.unit.sp
 import coil3.compose.rememberAsyncImagePainter
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
@@ -243,6 +251,8 @@ fun PlayerToken(
     onClick: (() -> Unit)? = null,
     // What a tap does, for TalkBack.
     onClickLabel: String? = null,
+    // The size of its name, when it shares one with others.
+    nameSize: TextUnit = TextUnit.Unspecified,
 ) {
     val theme = AtlasTheme.colors
     val interactions = remember { MutableInteractionSource() }
@@ -271,7 +281,7 @@ fun PlayerToken(
         verticalArrangement = Arrangement.spacedBy(Space.s2),
     ) {
         PlayerDisc(genePoolId, genePoolImage, size, ringed = editing)
-        TokenName(name, theme.onSurface)
+        TokenName(name, theme.onSurface, size = nameSize)
     }
 }
 
@@ -280,42 +290,142 @@ internal fun TokenName(
     name: String,
     color: Color,
     modifier: Modifier = Modifier,
+    // The size it shares with other names, from sharedNameSize; its own when unspecified.
+    size: TextUnit = TextUnit.Unspecified,
 ) = BoxWithConstraints(modifier.fillMaxWidth()) {
-    // The name always shows: on one line, shrinking within the type scale. Large text goes on down to labelSm's size at
-    // 100%, for a single word to stay on its line, and for the rest to fit whole in two lines, where a word breaks with a
-    // hyphen, never bare. A name with a hyphen of its own breaks only there, if its parts fit.
+    val setting = nameSetting(name, constraints.maxWidth)
+    val alone = size.isUnspecified
+    // Afresh for another size: a text whose words don't change keeps the size it was first drawn at.
+    key(size) {
+        BasicText(
+            setting.text,
+            Modifier.fillMaxWidth(),
+            // Names that share a size share their lines' height too.
+            style =
+                setting.style.copy(
+                    color = color,
+                    lineHeight = if (alone) setting.style.lineHeight else SmallShrinking.lineHeight,
+                ),
+            maxLines = setting.lines,
+            overflow = TextOverflow.Ellipsis,
+            autoSize =
+                TextAutoSize.StepBased(
+                    minFontSize = setting.least,
+                    maxFontSize = if (alone || size > setting.most) setting.most else size,
+                ),
+        )
+    }
+}
+
+// How a name goes in its room, and between which sizes.
+private class NameSetting(
+    val text: AnnotatedString,
+    val style: TextStyle,
+    val lines: Int,
+    val least: TextUnit,
+    val most: TextUnit,
+    // What stays whole on two lines.
+    val pieces: List<String>,
+)
+
+// The name always shows: on one line, shrinking within the type scale. Large text goes on down to labelSm's size at 100%,
+// for a single word to stay on its line, and for the rest to fit whole in two lines, where a word breaks with a hyphen,
+// never bare. A name with a hyphen of its own breaks only there, if its parts fit.
+@Composable
+private fun nameSetting(
+    name: String,
+    room: Int,
+): NameSetting {
     val small = AtlasTypography.labelSm
-    val atNormal =
-        with(LocalDensity.current) {
-            small.fontSize.value.dp
-                .toSp()
-        }
-    val least = if (atNormal < small.fontSize) atNormal else small.fontSize
+    val least = leastNameSize
     val oneWord = ' ' !in name && '-' !in name
-    val oneLine =
-        widest(listOf(name), if (oneWord) small.copy(fontSize = least) else small) <= constraints.maxWidth + 1
-    val parts = name.split(' ').flatMap { it.afterHyphens() }
-    val fits = small.fitting(parts, constraints.maxWidth)
+    val oneLine = widest(listOf(name), if (oneWord) small.copy(fontSize = least) else small) <= room + 1
+    val pieces = name.split(' ').flatMap { it.afterHyphens() }
+    val fits = small.fitting(pieces, room)
     val atHyphens = !oneLine && '-' in name && fits.fontSize.value >= least.value
-    val sizes =
-        if (oneLine) {
-            TextAutoSize.StepBased(minFontSize = least, maxFontSize = AtlasTypography.labelLg.fontSize)
-        } else {
-            TextAutoSize.StepBased(minFontSize = least, maxFontSize = if (atHyphens) fits.fontSize else small.fontSize)
-        }
-    BasicText(
+    return NameSetting(
         if (atHyphens) AnnotatedString(name).breakingAfterHyphens() else AnnotatedString(name),
-        Modifier.fillMaxWidth(),
-        style =
-            (if (oneLine) AtlasTypography.labelLg else SmallShrinking).copy(
-                color = color,
-                textAlign = TextAlign.Center,
-                hyphens = if (atHyphens) Hyphens.None else Hyphens.Auto,
-            ),
-        maxLines = if (oneLine) 1 else 2,
-        overflow = TextOverflow.Ellipsis,
-        autoSize = sizes,
+        (if (oneLine) AtlasTypography.labelLg else SmallShrinking).copy(
+            textAlign = TextAlign.Center,
+            hyphens = if (atHyphens) Hyphens.None else Hyphens.Auto,
+        ),
+        if (oneLine) 1 else 2,
+        least,
+        when {
+            oneLine -> AtlasTypography.labelLg.fontSize
+            atHyphens -> fits.fontSize
+            else -> small.fontSize
+        },
+        pieces,
     )
+}
+
+private val leastNameSize: TextUnit
+    @Composable get() {
+        val small = AtlasTypography.labelSm.fontSize
+        val atNormal = with(LocalDensity.current) { small.value.dp.toSp() }
+        return if (atNormal < small) atNormal else small
+    }
+
+private fun TextMeasurer.fits(
+    name: NameSetting,
+    size: TextUnit,
+    room: Int,
+) = !measure(
+    name.text,
+    name.style.copy(fontSize = size),
+    maxLines = name.lines,
+    constraints = Constraints(maxWidth = room),
+).hasVisualOverflow
+
+// If no word needs a hyphen to fit.
+private fun TextMeasurer.keepsWords(
+    name: NameSetting,
+    size: TextUnit,
+    room: Int,
+) = widest(name.pieces, name.style.copy(fontSize = size)) <= room + 1
+
+// The first of the rooms, in pixels, where each name, at its least size, fits as well as in the last, the widest. One cut
+// even there has no say.
+@Composable
+internal fun roomForNames(
+    names: List<String>,
+    rooms: List<Int>,
+): Int {
+    val settings = rooms.map { room -> names.map { nameSetting(it, room) } }
+    val measurer = rememberTextMeasurer()
+    return remember(names, rooms, measurer) {
+        val fit =
+            rooms.zip(settings) { room, inRoom ->
+                inRoom.map {
+                    val fits = measurer.fits(it, it.least, room)
+                    fits to (fits && measurer.keepsWords(it, it.least, room))
+                }
+            }
+        rooms[fit.indexOf(fit.last())]
+    }
+}
+
+// The largest size at which every name fits its room, for names side by side to look alike, with whole the words that are
+// at the least size. One cut even there has no say, and with no other name each has its own size.
+@Composable
+internal fun sharedNameSize(
+    names: List<String>,
+    room: Int,
+): TextUnit {
+    val settings = names.map { nameSetting(it, room) }
+    val measurer = rememberTextMeasurer()
+    return remember(names, room, measurer) {
+        val fitting = settings.filter { measurer.fits(it, it.least, room) }
+        val whole = fitting.filter { measurer.keepsWords(it, it.least, room) }
+        if (fitting.isEmpty()) {
+            TextUnit.Unspecified
+        } else {
+            largestFitting(fitting.minOf { it.most.value }.sp, fitting.first().least) { size ->
+                fitting.all { measurer.fits(it, size, room) } && whole.all { measurer.keepsWords(it, size, room) }
+            }
+        }
+    }
 }
 
 // labelSm, with lines that shrink along with the text.

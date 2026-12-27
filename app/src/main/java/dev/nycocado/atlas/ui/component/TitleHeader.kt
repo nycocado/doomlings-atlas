@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -135,6 +136,7 @@ internal fun TitleHeader(
                                 AtlasTypography.labelSm.copy(
                                     color = theme.onInverseSurfaceVariant,
                                     letterSpacing = 0.12.em,
+                                    lineBreak = LineBreak.Heading,
                                 ),
                         )
                     }

@@ -61,12 +61,13 @@ internal fun GameStep.label() =
 // The game's three steps, centered and joined by short lines; each one can be opened at any time. They stay when the
 // header collapses: they are the way between the steps, and the flow's back stays one gesture away. A step before the
 // current one is shown done. Where the row can't fit them, the lines between them give way first, and then (large text)
-// a step wraps with its line.
+// a step wraps, and the line to it stays at the end of the row above.
 @Composable
 internal fun StepsRow(
     current: GameStep,
     onStep: (GameStep) -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
     val labels =
         GameStep.entries.map {
@@ -74,15 +75,22 @@ internal fun StepsRow(
             val label = AtlasTypography.bodyMd.copy(fontWeight = FontWeight.Bold)
             measurer.measure(stringResource(it.label()), label, maxLines = 1).size.width
         }
-    val stepsWidth =
-        with(LocalDensity.current) { labels.sum().toDp() } + (StepDisc + Space.s2 + Space.s1 * 2) * labels.size
-    // Between two steps: a line and its margins.
-    val roomy = (maxWidth - Space.s5 * 2 - stepsWidth) / (labels.size - 1)
-    val tight = (maxWidth - Space.s3 * 2 - stepsWidth) / (labels.size - 1)
-    val whole = roomy >= FullLink + Space.s2 * 2 || tight < ShortestLink + Space.s1 * 2
+    val links = labels.size - 1
+
+    // For each line between two steps, with this many steps on the first row: all, or all but the last, which wraps.
+    fun lineRoom(
+        steps: Int,
+        side: Dp,
+        margin: Dp,
+    ): Dp {
+        val width = with(density) { labels.take(steps).sum().toDp() } + (StepDisc + Space.s2 + Space.s1 * 2) * steps
+        return (maxWidth - side * 2 - width) / links - margin * 2
+    }
+    val steps = listOf(labels.size, links).firstOrNull { lineRoom(it, Space.s3, Space.s1) >= ShortestLink }
+    val whole = steps == null || lineRoom(steps, Space.s5, Space.s2) >= FullLink
     val side = if (whole) Space.s5 else Space.s3
     val margin = if (whole) Space.s2 else Space.s1
-    val link = if (whole) FullLink else minOf(tight - margin * 2, FullLink)
+    val link = if (whole) FullLink else minOf(lineRoom(steps, side, margin), FullLink)
     FlowRow(
         Modifier.fillMaxWidth().padding(start = side, end = side, bottom = Space.s2),
         horizontalArrangement = Arrangement.Center,
@@ -90,7 +98,8 @@ internal fun StepsRow(
     ) {
         GameStep.entries.forEach { step ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (step.ordinal > 0) {
+                StepItem(step, current) { onStep(step) }
+                if (step != GameStep.entries.last()) {
                     Box(
                         Modifier
                             .padding(horizontal = margin)
@@ -98,7 +107,6 @@ internal fun StepsRow(
                             .background(AtlasTheme.colors.onInverseSurfaceVariant.copy(alpha = 0.7f), CircleShape),
                     )
                 }
-                StepItem(step, current) { onStep(step) }
             }
         }
     }

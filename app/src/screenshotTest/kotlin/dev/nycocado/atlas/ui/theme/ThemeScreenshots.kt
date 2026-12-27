@@ -69,6 +69,7 @@ import dev.nycocado.atlas.compendium.CompendiumPreview
 import dev.nycocado.atlas.compendium.CompendiumUpdatePreview
 import dev.nycocado.atlas.compendium.FiltersAgesPreview
 import dev.nycocado.atlas.compendium.FiltersGreenPreview
+import dev.nycocado.atlas.compendium.FiltersLongTitlePreview
 import dev.nycocado.atlas.compendium.FiltersPreview
 import dev.nycocado.atlas.compendium.FiltersSetsChosenPreview
 import dev.nycocado.atlas.compendium.HeaderHalfCollapsedPreview
@@ -101,6 +102,7 @@ import dev.nycocado.atlas.scoring.ScoreHomeLastStepPreview
 import dev.nycocado.atlas.scoring.ScoreHomeLongNamesPreview
 import dev.nycocado.atlas.scoring.ScoreHomeNotSavedPreview
 import dev.nycocado.atlas.scoring.ScoreHomeSummaryPreview
+import dev.nycocado.atlas.scoring.ScoreHomeWordyNamesPreview
 import dev.nycocado.atlas.scoring.ScorePartsPreview
 import dev.nycocado.atlas.scoring.StepsHeaderPreview
 import dev.nycocado.atlas.ui.component.CardStackPreview
@@ -1206,3 +1208,29 @@ fun WholeWordsTextScreenshot() = WholeWordsTextPreview()
 @Preview(name = "FontScale200", fontScale = 2f)
 @Composable
 fun DiscNumberScreenshot() = DiscNumberPreview()
+
+// The width of the compendium's filters on phones 360 and 411dp wide.
+@PreviewTest
+@Preview(name = "Portuguese", widthDp = 352, fontScale = 2f, locale = "pt")
+@Preview(name = "Spanish", widthDp = 403, fontScale = 2f, locale = "es")
+@Composable
+fun FiltersLongTitleScreenshot() = FiltersLongTitlePreview()
+
+@PreviewTest
+@Preview(name = "Portuguese", device = "spec:width=360dp,height=640dp,dpi=240", locale = "pt")
+@Preview(name = "Spanish", device = "spec:width=360dp,height=640dp,dpi=240", locale = "es")
+@Preview(name = "Spanish320dp", device = "spec:width=320dp,height=640dp,dpi=240", locale = "es")
+@Composable
+fun NoticeNarrowScreenshot() = NoticePreview()
+
+// Where the line over its title wraps.
+@PreviewTest
+@Preview(name = "Portuguese", device = "spec:width=360dp,height=640dp,dpi=240", locale = "pt")
+@Preview(name = "Spanish320dp", device = "spec:width=320dp,height=640dp,dpi=240", locale = "es")
+@Composable
+fun CatastrophePickerNarrowTranslatedScreenshot() = CatastrophePickerPreview()
+
+@PreviewTest
+@Preview(name = "FontScale200", device = "spec:width=360dp,height=1400dp,dpi=240", fontScale = 2f)
+@Composable
+fun ScoreHomeWordyNamesScreenshot() = ScoreHomeWordyNamesPreview()

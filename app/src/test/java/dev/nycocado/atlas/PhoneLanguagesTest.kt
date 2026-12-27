@@ -22,7 +22,7 @@ import java.time.ZoneId
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
-private const val EGYPTIAN = "29/11/2026, 2:32 PM"
+private const val EGYPTIAN = "29/11/2026, 2:32\u00A0PM"
 
 private val GameStart =
     Instant.fromEpochMilliseconds(
@@ -91,7 +91,7 @@ class PhoneLanguagesTest : AtlasBehaviorTest() {
 
     @Test
     fun arabicWithEnglishSecondIsThatEnglish() =
-        launchIn("ar-EG,en-US").assertWritesEnglish("11/29/26, 2:32 PM", "en-US")
+        launchIn("ar-EG,en-US").assertWritesEnglish("11/29/26, 2:32\u00A0PM", "en-US")
 
     @Test
     fun hebrewAndPersianAreEnglishThroughout() {
@@ -122,7 +122,8 @@ class PhoneLanguagesTest : AtlasBehaviorTest() {
     // English.
     @Test
     @Config(sdk = [26, 36])
-    fun taiwaneseChineseAloneIsEnglishThroughout() = launchIn("zh-Hant-TW").assertWritesEnglish("2026/11/29, 2:32 PM")
+    fun taiwaneseChineseAloneIsEnglishThroughout() =
+        launchIn("zh-Hant-TW").assertWritesEnglish("2026/11/29, 2:32\u00A0PM")
 
     @Test
     @Config(sdk = [26, 36])
