@@ -84,8 +84,8 @@ class PhoneLanguagesTest : AtlasBehaviorTest() {
     private fun ActivityScenario<MainActivity>.assertWritesBrazilianPortuguese() =
         assertWrites("pt-BR", "1 ponto", "2 pontos", "Coleções: 1", "29/11/2026, 14:32")
 
-    // The shade over the list, which TalkBack finds and a tap closes. Its words are the library's, for which a sheet is a
-    // spreadsheet in Brazil and a sheet of paper in Portugal.
+    // The shade over the list, which TalkBack finds and a tap closes. The library's words for it are right in Portugal, and in
+    // Brazil they close a spreadsheet.
     private fun assertTheShadeOfASheetSays(words: String) {
         compose.onNode(hasClickAction() and hasText(string(R.string.sets_filter))).performClick()
         compose.onNodeWithContentDescription(words).assertExists().assertHasClickAction()
@@ -100,7 +100,7 @@ class PhoneLanguagesTest : AtlasBehaviorTest() {
     @Test
     fun aSheetIsClosedInEuropeanPortuguese() {
         launchIn("pt-PT")
-        assertTheShadeOfASheetSays("Fechar")
+        assertTheShadeOfASheetSays("Fechar folha")
     }
 
     @Test
