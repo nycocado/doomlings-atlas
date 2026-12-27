@@ -153,7 +153,7 @@ The first test of trained models (#338): a small network trained on the syntheti
 - **Main card:** the one nearest the middle, as in the photos it learns from.
 - **Orientation:** a card upside down counts as right in training, since the way from photo to card tries both.
 - **Starting weights:** `timm/mobilenetv3_large_100.ra_in1k` at a pinned revision, whose model card states Apache-2.0, compatible with GPL-3.0. They fill torchvision's MobileNetV3-Large (code under BSD-3-Clause) exactly, once its batch norms use timm's eps, and then the whole network gives the same output as timm's own. torchvision's `IMAGENET1K_V2` weights were ruled out, since they state no license.
-- **What they were trained on:** ImageNet-1k, which is given out for non-commercial research and education only. timm's README says it isn't clear what that means for weights, and to assume the terms of ImageNet apply to the ones its author trained, like these. The ADR of #300 has to weigh that before the app ships a detector that started from them.
+- **What they were trained on:** ImageNet-1k, which is given out for non-commercial research and education only. timm's README says it isn't clear what that means for weights, and to assume the terms of ImageNet apply to the ones its author trained, like these. [ADR 0017](../../docs/adr/0017-card-recognition-by-image-with-trained-models.md) accepts that as a risk.
 
 **Photos to train on** (`training_photos.py`):
 
@@ -276,7 +276,7 @@ ruff check . && ruff format --check .   # ruff format . applies the format
 
 ## Results
 
-These are identification numbers on synthetic photos, with perfect labelled corners except in [Corner Error and Corner Detection](#corner-error-and-corner-detection-1) and [From Photo to Card](#from-photo-to-card-1), not a claim about how well the scanner works: that is measured on real photos only ([ADR 0014](../../docs/adr/0014-synthetic-training-data-from-blender.md)). What they mean for the pipeline is for the recognition ADR (#300) to conclude.
+These are identification numbers on synthetic photos, with perfect labelled corners except in [Corner Error and Corner Detection](#corner-error-and-corner-detection-1), [From Photo to Card](#from-photo-to-card-1) and [Both Trainings Together](#both-trainings-together), not a claim about how well the scanner works: that is measured on real photos only ([ADR 0014](../../docs/adr/0014-synthetic-training-data-from-blender.md)). What they mean for the app is in [ADR 0017](../../docs/adr/0017-card-recognition-by-image-with-trained-models.md).
 
 1,754 queries (1,008 A, 746 B), on the photos rendered for #342. The older numbers, on photos with the defects of #341, are in this file's history.
 
@@ -845,3 +845,43 @@ Three one-off comparisons for the ADR, from the similarities and signals the run
 The small model that saw every set already gave the name no weight, so for it the last column can only be zero. Only the large model without the set gains more than chance explains from the other signals together. The name, the one signal that needs a text reader, adds at most 0.2 points, which may be chance in every row.
 
 **What does the small model without the set still get wrong,** with all signals? 9 photos, and 6 of them are cards that exist in nearly the same drawing: a Swarm of Classic taken for another one (3), the Age Spring Nightflower Island of the Nightflower Island set taken for the Age Nightflower Island of Mokoko Village (2), which print different names, and Honor of Mokoko Village taken for Honor of the Nightflower Island set (1). The other 3 are Ethereal taken for Collective, Migratory for Mitosis, and Tiny Shells for Fall Nightflower Island. 5 are in scene A and 4 in scene B, none with flash.
+
+### Both Trainings Together
+
+What the app would do from the photo to the card, with both trained models: the detector of #338 finds the corners, and the image models of #339 compare the card both ways up. A one-off measurement on 2026-12-27 for [ADR 0017](../../docs/adr/0017-card-recognition-by-image-with-trained-models.md), from the detections, signals and weights the two runs saved. No script here repeats it. Its rows with untrained image models and all signals give the numbers of [From Photo to Card](#from-photo-to-card-1) again.
+
+Each cell is top-1 / top-5 on the check half, 877 photos:
+
+| Detector | Image model | image alone | image, points and color | all signals |
+| --- | --- | --- | --- | --- |
+| `sam2` | small, untrained | 53.8% / 69.3% | 65.7% / 82.9% | 91.2% / 94.9% |
+| `sam2` | small, trained with the photo's set | 96.9% / 97.3% | 97.1% / 97.7% | 97.1% / 97.7% |
+| `sam2` | small, trained without it | 96.0% / 97.1% | 96.2% / 97.3% | 96.6% / 97.4% |
+| `sam2` | large, untrained | 74.9% / 84.7% | 80.4% / 90.2% | 93.0% / 95.9% |
+| `sam2` | large, trained with the photo's set | 96.6% / 97.4% | 96.6% / 97.4% | 96.7% / 97.4% |
+| `sam2` | large, trained without it | 96.1% / 97.1% | 96.4% / 97.4% | 96.6% / 97.5% |
+| trained | small, untrained | 59.3% / 72.3% | 71.7% / 87.2% | 94.1% / 97.1% |
+| trained | small, trained with the photo's set | 98.9% / 99.3% | 98.9% / 99.5% | 98.9% / 99.5% |
+| trained | small, trained without it | 98.1% / 99.0% | 98.2% / 99.2% | 98.7% / 99.3% |
+| trained | large, untrained | 78.4% / 87.6% | 85.9% / 94.0% | 94.9% / 97.7% |
+| trained | large, trained with the photo's set | 98.6% / 99.4% | 98.7% / 99.5% | 98.7% / 99.4% |
+| trained | large, trained without it | 98.1% / 99.3% | 98.4% / 99.4% | 99.0% / 99.5% |
+
+The weights of the combined score are the ones chosen in [Trained Recognition](#trained-recognition-1), and 0.2 for the points and 0.1 for the color without the name.
+
+- **Against today's models:** the small trained model with the image alone and the trained detector get 7.6 points more [5.8, 9.6] than the small untrained one with `sam2` and all signals, and 5.8 more [4.2, 7.5] than the large one. On sets the model never saw, 6.8 [5.0, 8.8] and 5.0 [3.4, 6.7].
+- **The trained detector still helps a trained model:** with the small one and the image alone, 1.9 points [0.9, 3.0] more than `sam2`, and 2.1 [1.0, 3.1] on sets it never saw.
+- **Small or large, with the image alone:** no clear difference, +0.2 [-0.3, +0.8] for the small one and 0.0 [-0.9, +0.9] on sets they never saw.
+- **The other signals** change nothing for the small model on sets it saw. On sets it never saw they give 0.7 points [0.1, 1.4], 0.6 of them from the name.
+- **Cards covered by another one,** 77 photos: 96.1% with the small trained model, the image alone and the trained detector, and 90.9% on sets it never saw.
+
+**How sure the app can be,** with the trained detector and the image alone. The points are chosen on the tuning half. Each cell is the share of the check half that opens directly (photos) / how many of them are wrong:
+
+| Wrong at most | small, trained with the set | small, trained without it | large, trained with the set |
+| --- | --- | --- | --- |
+| 0.5% | 98.1% (860) / 2 | 97.0% (851) / 4 | 98.2% (861) / 4 |
+| 1% | 99.0% (868) / 6 | 98.1% (860) / 8 | 99.4% (872) / 9 |
+
+At 0.5%, the first card has to be at least 0.0806 ahead of the second with the small model that saw every set.
+
+Limits: those of [From Photo to Card](#from-photo-to-card-1) and [Trained Recognition](#trained-recognition-1) hold here too. The photos have only the mild blur, noise and compression of `phone_cam.py`, so nothing here says how the models do on a clearly bad photo.
