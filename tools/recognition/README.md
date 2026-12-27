@@ -263,9 +263,70 @@ First it opens every photo and card image, and stops with the names of the damag
 - **Time:** 103 minutes in all on an RTX 4060 Laptop, 82 of them for the 8 trainings.
 - **For a quick try:** `--photos 64 --epochs 2 --every 40`, with another `--out`.
 
+## Models for the Phone
+
+The two models [ADR 0017](../../docs/adr/0017-card-recognition-by-image-with-trained-models.md) chose, the trained corner detector and the small trained image model, converted to LiteRT files in 16 bits, and measured against the trained ones on the computer and on one phone (#419). The conversion needs a venv of its own, so the one of the recorded results stays as it was:
+
+```sh
+uv venv -p 3.11 ~/.cache/atlas-recognition/venv-litert
+VIRTUAL_ENV=~/.cache/atlas-recognition/venv-litert uv pip install -r tools/recognition/requirements-phone.txt
+export HF_HOME=~/.cache/atlas-recognition/hf
+systemd-run --user --scope -p MemoryMax=6G \
+  ~/.cache/atlas-recognition/venv-litert/bin/python tools/recognition/convert_models.py
+systemd-run --user --scope -p MemoryMax=6G \
+  ~/.cache/atlas-recognition/venv-litert/bin/python tools/recognition/converted_models.py
+```
+
+Outside the main checkout, such as in a worktree, `converted_models.py` and `phone_check.py` also need `--data <main checkout>/tools/synth/out`.
+
+**Conversion** (`convert_models.py`, 25 s): writes `corners.tflite`, `cards.tflite` and `models.json` to `--out` (default `~/.cache/atlas-recognition/litert`, never in the repo).
+
+- **`models.json`** is the text file the repository will keep. It has the SHA-256 of each model and says which weights it comes from, with their settings and how many photos they saw, which versions converted them, and that they are under the notice of the Doomlings assets.
+- **Where the models live:** in a GitHub release of their own, not in Git ([#347](https://github.com/nycocado/doomlings-atlas/issues/347)). It isn't in place yet: they exist only on the maintainer's computer, and no script here publishes or downloads them.
+- **Input:** both take RGB from 0 to 255, 512 × 512 for the detector and 224 × 308 for the image model, one image at a time.
+- **Output:** the 4 maps of the corners, and the 384 values of the class token, which have to be normalized before they are compared.
+- **What differs from the trained networks** (`phone_models.py`), with the same weights:
+  - The place of each patch is worked out for our image size and kept. As transformers computes it, LiteRT's GPU engine refuses the model.
+  - GELU is written out by its tanh formula. The ready-made operation also ran whole here, but the [published conversion](https://huggingface.co/litert-community/DINOv2-ViT-S14-LiteRT) says it isn't checked on Mali GPUs.
+  - The batch norms of the detector go into the convolutions before them.
+- **What the published conversion also changes and ours doesn't:** the attention, which already has no array of 5 dimensions in the version of transformers used here, and the layer norm. It divides by 64 before squaring, so that large values fit in 16 bits. The values of our model are small, and there the division loses them: in 16 bits it left the embeddings 0.993 alike on average (cosine), and 0.9998 without it, on 43 images, none of the check half, on the computer's graphics card. On the GPU of a phone, in 16 bits, no answer with it was a number.
+- **Check:** it stops if an answer of a converted model is less than 0.999 alike to the trained one's on 16 card images.
+
+**Measurement** (`converted_models.py`): the way of [From Photo to Card](#from-photo-to-card) with the image alone, three times: with PyTorch, with LiteRT on the processor and with LiteRT on the graphics card.
+
+- **What each one tests:** on the processor, LiteRT keeps the weights in 16 bits and **computes in 32**, so that run tests the conversion and the weights, and nothing about a phone's GPU. On the graphics card it computes in 16 bits, with the GPU engine LiteRT also has on phones, but through WebGPU instead of OpenCL and on another GPU. It doesn't stand for a phone: the first one measured [gave other answers in 16 bits](#models-for-the-phone-1).
+- **Card images:** their embeddings come from the converted model too, on the processor. The run on the graphics card compares with those same ones, as an app that ships them would.
+- **Yes or no:** a no if the converted models put the right card first less often than PyTorch by more than chance, with the whole 95% interval below zero.
+- **Margin:** chosen again on the tuning half with the rule of ADR 0017, and measured on the check half.
+- **Refused:** weights that saw a photo of the check half, or any measured photo for the image model, and converted files that `models.json` doesn't tie to those weights.
+- **Options:** `--corners`, `--cards` (the weights), `--models`, `--data`, `--out`, `--without-gpu` and `--every` (every n-th pair of photos, for a quick try, in a folder of its own inside `--out`). The first run takes about 8 minutes. The next one takes what it saved in `--out`, and measures again what came from other photos, models or card images.
+
+**On a phone** (`phone_check.py`): the same way on some photos of the check half (`--photos`, 100), on the GPU and then on the processor alone. It says how far the corners are from the computer's, which photos have another first card, the time and memory of each model, and the battery's temperature and whether the screen was on before and after each one.
+
+```sh
+run() { systemd-run --user --scope -p MemoryMax=6G ~/.cache/atlas-recognition/venv-litert/bin/python "$@"; }
+run tools/recognition/phone_check.py --prepare          # downloads LiteRT for Android and builds the program
+run tools/recognition/phone_check.py --here             # tries all of it on this computer
+run tools/recognition/phone_check.py --phone <number>   # on the phone, by its number in adb devices
+```
+
+- **The GPU computes in 32 bits,** unless `--bits 16` asks for LiteRT's own default. The report says which. The processor always computes in 32.
+- **`--place gpu` or `--place cpu`** runs only one of them, which helps with a phone that warms up. The script doesn't watch the temperature while it runs.
+- **Ask the owner of the phone first.** Every `adb` command names the phone.
+- **Nothing is installed.** A small program (`phone/run_model.cc`), the two libraries of LiteRT, the models and the images go to a folder of the run's own, `/data/local/tmp/atlas-recognition-check-<random>`.
+- **The folder goes away at the end,** also after an error, Ctrl-C, SIGTERM or SIGHUP, and the program is stopped first. If the phone went away, the script tries again for 30 s, and then prints the command that deletes it. SIGKILL can't be covered: after one, look for the folder with `adb -s <number> shell ls /data/local/tmp`.
+- **The images go in parts of 50,** each in a run of the program that loads the model again, so a phone that goes away doesn't take the finished parts with it: their answers stay in `--out`, and their times in the report. The script doesn't go on from there. The later parts aren't run, what comes next fails too unless the phone is back, and the finished answers aren't compared with the computer's.
+- **Each model has a result of its own,** saved in `report.json` as soon as it is there, with the whole reason if it fails. If the detector gives nothing on the GPU, the image model is still tried there, with the computer's corners, and the report says so.
+- **Time of a photo:** the median time of the detector's first look, plus the one of its second look, plus twice the one of the image model, for both ways up. Each time counts handing over the image, running and reading the answer. Left out: the first image of each part, which has a number of its own (the median, like the load), loading the models, decoding the photo, cutting the views, straightening the card and comparing it with the 902 card images.
+- **Memory, in two numbers that aren't alike:** the highest resident memory of the process (VmHWM), which leaves out what the GPU's driver holds, and what Android counts for it at the end (PSS), which isn't its highest and has the GPU's memory only if the driver reports it. The first is the highest of all parts, the second comes from the first part only.
+- **How it reached the GPU,** OpenCL or OpenGL, is in LiteRT's log, kept in `--out` with everything the program said.
+- **Its report is never overwritten:** `--phone` and `--here` write to folders of their own, and the script stops if `--out` has the report of a phone. `--phone` also stops if it has the answers of any run.
+- **It needs** the Android NDK (27.1.12297006) and `converted_models.py`'s output.
+- **Limits:** a program run from a shell isn't an app, and Android may give an app other processor cores. The load time is without the cache of compiled GPU programs that an app can keep. `phone/run_model.cc` takes any other option of LiteRT's GPU engine as text, which is how that cache was tried.
+
 ## Lint and Tests
 
-CI runs the tests, which need only the packages of `requirements-test.txt` and no photos or weights: they draw their own cards. It also checks the scripts with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. From `tools/recognition`:
+CI runs the tests, which need only the packages of `requirements-test.txt` and no photos or weights: they draw their own cards. One reads the card data, to see that every set is in one of the [groups](#trained-recognition) the trainings leave out, and that each group has about a third of the cards, so CI runs them when a set's `cards.json` changes too. It also checks the scripts with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. From `tools/recognition`:
 
 ```sh
 pip install -r requirements-lint.txt -r requirements-test.txt \
@@ -848,7 +909,7 @@ The small model that saw every set already gave the name no weight, so for it th
 
 ### Both Trainings Together
 
-What the app would do from the photo to the card, with both trained models: the detector of #338 finds the corners, and the image models of #339 compare the card both ways up. A one-off measurement on 2026-12-27 for [ADR 0017](../../docs/adr/0017-card-recognition-by-image-with-trained-models.md), from the detections, signals and weights the two runs saved. No script here repeats it. Its rows with untrained image models and all signals give the numbers of [From Photo to Card](#from-photo-to-card-1) again.
+What the app would do from the photo to the card, with both trained models: the detector of #338 finds the corners, and the image models of #339 compare the card both ways up. A one-off measurement on 2026-12-27 for [ADR 0017](../../docs/adr/0017-card-recognition-by-image-with-trained-models.md), from the detections, signals and weights the two runs saved. Of its rows, a script here repeats only the one ADR 0017 chose, the small trained model with the image alone and the trained detector ([Models for the Phone](#models-for-the-phone)). Its rows with untrained image models and all signals give the numbers of [From Photo to Card](#from-photo-to-card-1) again.
 
 Each cell is top-1 / top-5 on the check half, 877 photos:
 
@@ -889,3 +950,86 @@ At 0.5%, the first card has to be at least 0.0806 ahead of the second with the s
 **Time:** on an RTX 4060 Laptop, over 50 photos, the detector and the small model take 31 ms per photo together, and EasyOCR 330 ms more, since it reads the 8 name areas both ways up. This says nothing about the time on a phone.
 
 Limits: those of [From Photo to Card](#from-photo-to-card-1) and [Trained Recognition](#trained-recognition-1) hold here too. The photos have only the mild blur, noise and compression of `phone_cam.py`, so nothing here says how the models do on a clearly bad photo.
+
+### Models for the Phone
+
+`converted_models.py` on 2026-12-27, with the two models ADR 0017 chose, and then `phone_check.py` [on a phone](#on-a-phone).
+
+#### On the Computer
+
+`corners.tflite` takes 6.1 MB and `cards.tflite` 44.0 MB. PyTorch gives again the numbers of [Both Trainings Together](#both-trainings-together), photo by photo.
+
+On the check half, 877 photos:
+
+| | PyTorch, 32 bits | LiteRT, processor (computes in 32 bits) | LiteRT, graphics card (computes in 16 bits) |
+| --- | --- | --- | --- |
+| top-1 | 98.9% (867) | 98.7% (866) | 98.9% (867) |
+| top-5 | 99.3% (871) | 99.3% (871) | 99.3% (871) |
+| top-1 minus PyTorch, 95% interval | | -0.1 points [-0.3, 0.0] | 0.0 [0.0, 0.0] |
+| photos with another first card | | 1 | 0 |
+| worst corner more than 2% of the card's width from PyTorch's | | 2 photos | 6 photos |
+| margin for 0.5% wrong, from the tuning half | 0.0806 | 0.0801 | 0.0758 |
+| open directly with it / wrong | 860 / 2 | 859 / 1 | 861 / 2 |
+| open directly with 0.0806 / wrong | 860 / 2 | 859 / 1 | 860 / 2 |
+
+- **Yes,** computing in 32 bits: it isn't worse than PyTorch by more than chance, and [a phone](#on-a-phone) gave the same first cards on its processor (100 photos) and on its GPU (the 94 photos it finished). In 16 bits the graphics card isn't worse either, but it didn't predict the phone's GPU, where 16 bits gave other cards.
+- **The margin stays at 0.08.** On the processor, the one chosen again opens the same 859 photos as 0.0806. On the graphics card, one more.
+- **The photo that changed,** `b_1323.jpg`, is a Swarm that becomes another Swarm of the same set, with nearly the same drawing. PyTorch was already unsure of it, 0.005 ahead. It is among the first 5 on both sides.
+- **The corners** differ by 0.02% of the card's width on the median photo on the processor, and 0.07% on the graphics card. The table below has every photo where the worst corner moved more than 2%. The first card stays right in all of them, at least 0.226 ahead of the second.
+  | Photo | Ran on | From PyTorch's | PyTorch's from the label | This one's from the label |
+  | --- | --- | --- | --- | --- |
+  | `a_1283` | processor | 0.730 | 0.388 | 0.299 |
+  | `b_1111` | processor | 0.052 | 0.029 | 0.027 |
+  | `b_1725` | graphics card | 0.284 | 0.302 | 0.152 |
+  | `b_1081` | graphics card | 0.235 | 0.120 | 0.118 |
+  | `b_1345` | graphics card | 0.099 | 0.228 | 0.284 |
+  | `b_1621` | graphics card | 0.075 | 0.136 | 0.067 |
+  | `a_1701` | graphics card | 0.053 | 0.080 | 0.029 |
+  | `a_1159` | graphics card | 0.020 | 0.118 | 0.101 |
+
+  Each number is the worst corner, as a share of the card's width. PyTorch's own corner was already more than 2% off in all of them.
+- **On a GPU:** both models ran whole on the one of this computer (RTX 4060 Laptop, through WebGPU), 854 and 205 operations. LiteRT's older check of what a GPU accepts found nothing against either file, but it also passed the version that this engine refused, so it proves little.
+
+#### On a Phone
+
+A Xiaomi 12 (Snapdragon 8 Gen 1, SM8450, Android 15). Its GPU ran both models whole, through OpenCL.
+
+**The whole way on 100 photos of the check half,** against LiteRT on the computer's processor, which has 99 right:
+
+| | Processor, 4 threads (32 bits) | GPU in 16 bits | GPU in 32 bits |
+| --- | --- | --- | --- |
+| right | 99 of 100 | 84 of 100 | 94 of 94 |
+| right on the computer, same photos | 99 | 99 | 94 |
+| photos with another first card | 0 | 16 | 0 |
+| worst corner, median photo / highest, share of the card's width | 0.00000 / 0.00003 | 0.008 / 0.720 | 0.00001 / 0.00005 |
+| worst corner more than 2% away | 0 photos | 8 photos | 0 photos |
+| each photo | 483 ms | 88 ms | about 150 ms, a sum |
+| detector: each look, first and second | 56 and 57 ms | 13 and 12 ms | 20 to 21 ms |
+| image model: each image | 185 ms | 32 ms | 54 ms * |
+| load, detector / image model | 0.1 s / 0.2 s | 2.6 to 3.0 s / 2.6 s | 2.0 to 2.3 s / 2.4 s * |
+| highest resident memory, detector / image model | 115 / 190 MB | 144 / 288 MB | 134 / 334 MB * |
+| PSS at the end, detector / image model | 98 / 170 MB | 89 / 165 MB | 85 / 206 MB * |
+
+\* From the runs on 30 photos below.
+
+**Why 94 photos:** the USB connection dropped in both runs in 32 bits, about 12 s after the image model started. The phone didn't restart and the program's log shows no error, though how it ended was lost. It didn't happen in the shorter runs nor in the 41 s on the processor. Why isn't known. The detector had already done the 100 photos, both times. In the second run the image model had written 189 of its 200 answers, both ways up of 94 photos. They were pulled from the phone and compared by hand, not by the report of `phone_check.py`: at least 0.9999999 alike to the computer's processor on the same images (cosine), and the same first card in all 94. What the program had said of its times was lost. Since then the script sends the images in parts, which hasn't run on a phone.
+
+**Why the GPU got other cards:** each model alone, on 30 of those photos, with the corners and views of the computer, so an error of the detector doesn't reach the image model. The 30 were **picked because of the failures**: the 16 photos with another first card above, and 14 without. So the cards right among them are not an accuracy.
+
+| On the GPU | 16 bits | 32 bits |
+| --- | --- | --- |
+| image model: alike to the computer's (cosine), mean / worst of 60 images | 0.591 / 0.282 | 1.000 / 1.000 |
+| image model: photos of the 30 with another first card | 14 | 0 |
+| detector, first look: worst corner, median / highest of 30 | 0.016 / 0.486 | 0.000 / 0.000 |
+| detector, second look: worst corner, median / highest of 30 | 0.005 / 0.073 | 0.000 / 0.000 |
+| each look / each image | 10 / 32 ms | 21 / 54 ms |
+| load, detector / image model | 2.7 / 2.6 s | 2.0 / 2.4 s |
+| highest resident memory, detector / image model | 143 / 286 MB | 134 / 334 MB |
+
+- **The 16 bits are the cause, in both models.** In 32 bits the same GPU, with the same files, gave the computer's answers. The weights can stay in 16 bits.
+- **Why 16 bits fail there isn't known.** The layer norm of the published conversion doesn't repair it: with it, none of the 60 answers was a number.
+- **A photo in 32 bits takes about 150 ms.** That is a sum, two looks of 20 ms and two images of 54 ms, from different runs. In the runs of the saved programs below, an image took 58 ms.
+- **Saved GPU programs:** with LiteRT's program cache, in 32 bits, the image model loaded in 2.7 s the first time and 0.6 s the second, with the same answers. The cache takes 88 MB on the phone, and the detector's 12 MB. It also costs memory: the image model's highest resident memory was 502 MB on the load that writes the cache and 395 MB on the next, against 334 MB without it. The second load of the detector wasn't measured.
+- **Limits:** one phone. Its screen was locked about twice during the runs on the 30 photos, and it isn't known in which, so the times of those runs and of the saved programs may be affected.
+
+These are the same synthetic photos as before, so nothing here says how the models do on real cards.

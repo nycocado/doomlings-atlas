@@ -7,6 +7,7 @@ on:
   pull_request:
     paths:
       - tools/recognition/**
+      - assets/doomlings/*/cards.json
       - .github/workflows/recognition.yml
   workflow_dispatch:
 
