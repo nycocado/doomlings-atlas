@@ -31,6 +31,7 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
@@ -515,11 +516,7 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
         val scenario = launchPastNotice()
         scrollListTo(cardNamed("Cold Blood"))
         card("Cold Blood").performClick()
-        compose
-            .onAllNodes(scrollingList)
-            .onFirst()
-            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 3_000f) }
-        compose.waitForIdle()
+        scrollTheListBy(3_000f)
         val (left, place) = firstInTheList()
 
         compose.mainClock.advanceTimeBy(1_000)
@@ -527,6 +524,118 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
 
         pressBack(scenario)
         compose.onNode(described(left)).assertIsDisplayed()
+    }
+
+    private fun scrollTheListBy(pixels: Float) {
+        compose
+            .onAllNodes(scrollingList)
+            .onFirst()
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, pixels) }
+        compose.waitForIdle()
+    }
+
+    private fun lastInTheList(): String {
+        val end =
+            compose
+                .onAllNodes(scrollingList)
+                .onFirst()
+                .fetchSemanticsNode()
+                .boundsInRoot.bottom
+        return compose
+            .onAllNodes(hasAnyAncestor(scrollingList) and hasClickAction())
+            .fetchSemanticsNodes()
+            .filter { ", " in it.description && "variant" !in it.description && it.boundsInRoot.center.y < end - 10 }
+            .filter { it.positionInRoot.y + it.size.height / 2 < end - 10 }
+            .maxBy { it.positionInRoot.y * 10 + it.positionInRoot.x }
+            .description
+            .substringBefore(',')
+    }
+
+    // Places where Compose's grid failed as something scrolled it while it got other columns.
+    @Test
+    @Config(qualifiers = "w960dp-h800dp-xhdpi")
+    fun theListGetsOtherColumnsWithItsLastCardOpenedAndClosedWhereverItIs() {
+        for (keyboard in listOf(false, true)) {
+            for (place in listOf(1_560f, 3_900f, 5_070f, 6_240f)) {
+                InstrumentationRegistry.getInstrumentation().setInTouchMode(!keyboard)
+                val scenario = launchPastNotice()
+                scrollTheListBy(place)
+                val name = lastInTheList()
+                val before = firstInTheList()
+
+                if (keyboard) openWithTheKeyboard(name) else card(name).performClick()
+                detailOf(name).assertIsDisplayed()
+                assertShown(name)
+                pressBack(scenario)
+                if (keyboard) assertInSight(name) else assertEquals(name, before, firstInTheList())
+
+                scenario.close()
+                process.restart()
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun theListScrolledBesideACardStaysThereAsItIsMadeAgain() {
+        touch()
+        listOf(-300f, 150f, 260f).forEach { by ->
+            val scenario = launchPastNotice()
+            scrollListTo(cardNamed("Cold Blood"))
+            card("Cold Blood").performClick()
+            scrollTheListBy(by)
+            val place = firstInTheList()
+
+            scenario.recreate()
+            assertEquals("recreated after $by", place, firstInTheList())
+            button(R.string.dock_score).performClick()
+            button(R.string.dock_cards).performClick()
+            assertEquals("back from Score after $by", place, firstInTheList())
+
+            pressBack(scenario)
+            compose.onNode(described(place.first)).assertIsDisplayed()
+            scenario.close()
+            process.restart()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun theListGoesBackAlsoWhenItWasMadeAgainBesideTheCard() {
+        touch()
+        val scenario = launchPastNotice()
+        scrollListTo(cardNamed("Cold Blood"))
+        val before = firstInTheList()
+        card("Cold Blood").performClick()
+
+        scenario.recreate()
+        pressBack(scenario)
+
+        assertEquals(before, firstInTheList())
+    }
+
+    @Test
+    @Config(qualifiers = "w1000dp-h800dp-xhdpi")
+    fun theListGoesBackFromACardClosedRightAfterItOpened() {
+        touch()
+        listOf(16L, 64L, 120L, 200L, 300L).forEach { millis ->
+            val scenario = launchPastNotice()
+            scrollListTo(cardNamed("Cold Blood"))
+            val before = firstInTheList()
+            val last = card(lastInTheList())
+
+            compose.mainClock.autoAdvance = false
+            last.performClick()
+            compose.mainClock.advanceTimeBy(millis)
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            compose.mainClock.advanceTimeByFrame()
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+
+            assertEquals("closed after $millis ms", before, firstInTheList())
+            scenario.close()
+            process.restart()
+        }
     }
 
     @Test
@@ -567,6 +676,24 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
         press(Key.DirectionLeft)
 
         assertInSight("Boredom")
+    }
+
+    // Age of Dracula cites Vampirism (assets/doomlings/classic/cards.json).
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun theLeftArrowGoesFromACitedCardToTheCardOpenedFromTheList() {
+        launchPastNotice()
+        text(R.string.kind_ages).performClick()
+        val age = compose.onNode(described("Age of Dracula"))
+        age.requestFocus()
+        press(Key.Enter)
+        compose.onNode(hasText("Vampirism", substring = true)).performFirstLinkClick()
+        detailOf("Vampirism").assertIsDisplayed()
+
+        text(R.string.unofficial_notice).requestFocus()
+        press(Key.DirectionLeft)
+
+        age.assertIsFocused()
     }
 
     // Only the list: a filter took the card out of it.
