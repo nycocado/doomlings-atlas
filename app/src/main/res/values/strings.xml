@@ -1,5 +1,7 @@
 <resources>
     <!-- Game terms stay as printed on the cards (docs/design.md), so they are not translated. -->
+    <!-- Not shown: the language of this file, which says what language the texts Android found are in (MainActivity). -->
+    <string name="interface_language">en</string>
     <string name="app_name" translatable="false">Doomlings Atlas</string>
     <string name="unofficial_notice">Unofficial, not affiliated with or endorsed by Doomlings LLC</string>
     <string name="unofficial_label">Unofficial</string>
