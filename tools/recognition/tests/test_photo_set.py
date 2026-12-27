@@ -1,5 +1,6 @@
 import contextlib
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -111,7 +112,20 @@ class LoadPhoto(PhotoSet):
                     self.load()
 
     def test_the_second_look_of_windows_says_the_same(self):
-        with mock.patch.object(ps, "WINDOWS", True):
+        read = cv2.imdecode
+
+        def in_silence(*given):
+            """As on Windows, where OpenCV says nothing of a damaged photo."""
+            stderr, nowhere = os.dup(2), os.open(os.devnull, os.O_WRONLY)
+            os.dup2(nowhere, 2)
+            try:
+                return read(*given)
+            finally:
+                os.dup2(stderr, 2)
+                os.close(stderr)
+                os.close(nowhere)
+
+        with mock.patch.object(ps, "WINDOWS", True), mock.patch.object(cv2, "imdecode", in_silence):
             self.test_a_good_photo_is_rgb()
             self.test_a_photo_cut_short_is_named()
             self.test_a_photo_damaged_in_the_middle_is_named()

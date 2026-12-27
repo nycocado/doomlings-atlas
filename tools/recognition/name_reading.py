@@ -47,7 +47,7 @@ READERS = ("easyocr", "tesseract")
 
 def tessdata():
     """The folder of Tesseract's English data. Only some Linux systems keep it where the default says."""
-    folder = os.environ.get("TESSDATA_PREFIX", "/usr/share/tesseract/tessdata")
+    folder = os.environ.get("TESSDATA_PREFIX") or "/usr/share/tesseract/tessdata"
     if not Path(folder, "eng.traineddata").exists():
         sys.exit(f"Tesseract's English data, eng.traineddata, isn't in {folder}: set TESSDATA_PREFIX to its folder")
     return folder

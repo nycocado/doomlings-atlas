@@ -70,6 +70,11 @@ class Written(unittest.TestCase):
         )
         self.assertEqual(said.stdout.strip(), "☃".encode())
 
+    def test_a_path_that_is_not_utf_8_does_not_silence_a_script(self):
+        code = "import sys, system; system.say_in_utf8(); sys.exit('no photos in caf\\udce9')"
+        said = subprocess.run([sys.executable, "-c", code], cwd=TOOL, capture_output=True)
+        self.assertIn(b"no photos in caf\\udce9", said.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -220,6 +220,9 @@ class Missing(Folders):
         said = self.stopped("name_reading", "--readers", "tesseract")
         for word in ("eng.traineddata", str(self.tmp), "TESSDATA_PREFIX"):
             self.assertIn(word, said)
+        os.environ["TESSDATA_PREFIX"] = ""
+        with mock.patch.object(Path, "exists", return_value=False):
+            self.assertIn("/usr/share/tesseract/tessdata", self.stopped("name_reading", "--readers", "tesseract"))
 
     def test_the_weights_of_both_trainings(self):
         for command in (("convert_models",), ("converted_models",), ("phone_check", "--here")):
