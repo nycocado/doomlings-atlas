@@ -14,6 +14,7 @@ import os
 import numpy as np
 import torch
 
+import folders
 import name_reading as nr
 import photo_set as ps
 import points_color as pc
@@ -265,17 +266,21 @@ def markdown(result):
     return "\n".join(lines)
 
 
-def main():
+def arguments():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument(
         "--data", default=os.path.join(zs.ROOT, "tools", "synth", "out"), help="tools/synth's output folder"
     )
-    ap.add_argument("--out", default=os.path.join(zs.ROOT, "tools", "recognition", "out", "combined"))
+    ap.add_argument("--out", default=folders.of("combined_signals"))
     ap.add_argument("--images", nargs="+", choices=nr.IMAGE_SETUPS, default=list(nr.IMAGE_SETUPS), help="image setups")
     ap.add_argument("--readings", help="a readings-<reader>.json of name_reading.py, instead of running EasyOCR")
     ap.add_argument("--min-visible", type=float, default=0.5, help="skip main cards less visible than this")
     ap.add_argument("--batch", type=int, default=64)
-    a = ap.parse_args()
+    return ap.parse_args()
+
+
+def main():
+    a = arguments()
     device = "cuda" if torch.cuda.is_available() else "cpu"
     os.makedirs(a.out, exist_ok=True)
     cards = zs.load_cards()

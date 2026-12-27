@@ -27,6 +27,7 @@ import torch
 import convert_models as cm
 import converted_models as conv
 import corner_detection as cd
+import folders
 import litert_run as lr
 import name_reading as nr
 import photo_set as ps
@@ -379,27 +380,38 @@ def stop(number, _):
     sys.exit(128 + number)
 
 
-def main():
+def arguments():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     where = ap.add_mutually_exclusive_group(required=True)
     where.add_argument("--phone", help="the number adb devices gives the phone; its owner has to agree first")
     where.add_argument("--here", action="store_true", help="try the script on this computer")
     where.add_argument("--prepare", action="store_true", help="only download and build")
-    conv.add_weights(ap)
-    ap.add_argument("--measured", type=Path, default=Path(cm.OUT, "measured"), help="converted_models.py's output")
-    ap.add_argument("--build", type=Path, default=Path(cm.OUT, "phone-build"), help="downloads and the program")
+    conv.add_models(ap)
+    ap.add_argument(
+        "--measured", type=Path, default=folders.of("converted_models"), help="converted_models.py's output"
+    )
+    ap.add_argument("--build", type=Path, default=folders.of("phone_check --prepare"), help="downloads and the program")
     ap.add_argument("--out", type=Path, help="a new folder for each measurement (default: phone or here)")
     ap.add_argument("--photos", type=int, default=100, help="how many photos of the check half")
     ap.add_argument("--place", choices=lr.PLACES, help="only the GPU or only the processor (default: both)")
     ap.add_argument("--bits", type=int, choices=PRECISION, default=32, help="what the GPU computes in")
     ap.add_argument("--threads", type=int, default=4, help="processor threads")
     a = ap.parse_args()
-    a.out = a.out or Path(cm.OUT, "here" if a.here else "phone")
+    a.out = a.out or Path(folders.of("phone_check --here" if a.here else "phone_check"))
+    return a
+
+
+def main():
+    a = arguments()
     report = a.out / "report.json"
     if not a.prepare and report.exists() and "chip" in ps.read_json(report)["where"]:
         sys.exit(f"{report} is what a phone gave: give another --out")
     if a.phone and any(a.out.glob("answers*")):
         sys.exit(f"{a.out} has the answers of another run: give another --out")
+    if not a.prepare:
+        models = conv.models_of(a)
+        for path in (conv.corners_file(a.measured, COMPUTER), conv.images_file(a.measured, COMPUTER)):
+            folders.refuse_missing(path, "converted_models.py", "--measured")
     a.build.mkdir(parents=True, exist_ok=True)
     download(a.build)
     program = build(a.build, a.here)
@@ -409,7 +421,6 @@ def main():
     a.out.mkdir(parents=True, exist_ok=True)
     cards = zs.load_cards()
     queries, _ = ps.load_queries(a.data, tp.MIN_VISIBLE)
-    models = lr.sources(a.models, {"corners.tflite": a.corners, "cards.tflite": a.cards})
     conv.refuse_seen(a.corners, a.cards, a.data, queries, cards)
     found = conv.saved_corners(a.measured, COMPUTER, a.data, queries, models["corners.tflite"]["sha256"])
     hashes = ps.photo_hashes(a.data, queries)

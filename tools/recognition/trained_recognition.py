@@ -23,6 +23,7 @@ import torch
 from torch.utils.data import DataLoader
 
 import combined_signals as cs
+import folders
 import name_reading as nr
 import photo_set as ps
 import photo_to_card as pp
@@ -33,7 +34,6 @@ import train_recognition as tr
 import training_photos as tp
 import zero_shot as zs
 
-OUT = os.path.expanduser("~/.cache/atlas-recognition/training/cards")
 # What one training is, besides its setup and the group it leaves out (see Trained Recognition in README.md).
 TEMPERATURE, BLOCKS = 0.05, 4
 # The weights tried for each signal. A trained model spreads its similarities more, so they go beyond the ones of
@@ -259,7 +259,7 @@ def markdown(result):
     return "\n".join(lines)
 
 
-def main():
+def arguments():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument(
         "--data",
@@ -267,7 +267,7 @@ def main():
         help="tools/synth's output folder, with the photos that measure: none of them teaches",
     )
     ap.add_argument("--extra", nargs="+", required=True, help="folders like it, whose photos are only for training")
-    ap.add_argument("--out", default=OUT, help="where the weights, the logs and the report go")
+    ap.add_argument("--out", help="where the weights, the logs and the report go")
     ap.add_argument("--images", nargs="+", choices=nr.IMAGE_SETUPS, default=list(nr.IMAGE_SETUPS), help="image setups")
     ap.add_argument("--seed", type=int, default=339)
     ap.add_argument("--epochs", type=int, default=30)
@@ -279,6 +279,12 @@ def main():
     ap.add_argument("--photos", type=int, help="take only this many photos to train on, for a quick try")
     ap.add_argument("--every", type=int, default=1, help="measure only every n-th pair of photos, for a quick try")
     a = ap.parse_args()
+    a.out = folders.of_training("trained_recognition", a.out)
+    return a
+
+
+def main():
+    a = arguments()
     # The matrix products of CUDA repeat only with this set before the first one.
     os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
     device = "cuda" if torch.cuda.is_available() else "cpu"

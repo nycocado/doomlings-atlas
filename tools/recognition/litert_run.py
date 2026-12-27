@@ -77,9 +77,6 @@ def sources(folder, weights):
     models = ps.read_json(Path(folder, SOURCE)).get("models", {})
     for name, path in weights.items():
         converted = Path(folder, name)
-        for file in (converted, path):
-            if not Path(file).exists():
-                sys.exit(f"{file} is missing")
         if name not in models or hashlib.sha256(converted.read_bytes()).hexdigest() != models[name]["sha256"]:
             sys.exit(f"{converted} isn't the file {SOURCE} describes: run convert_models.py again")
         if hashlib.sha256(Path(path).read_bytes()).hexdigest() != models[name]["weights"]["sha256"]:

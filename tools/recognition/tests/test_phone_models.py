@@ -114,7 +114,6 @@ class Converting(unittest.TestCase):
             self.assertIn("doesn't come from", stopped(lr.sources, folder, {"a.tflite": others}))
             model.write_text("another")
             self.assertIn("isn't the file", stopped(lr.sources, folder, {"a.tflite": weights}))
-            self.assertIn("is missing", stopped(lr.sources, folder, {"a.tflite": Path(folder, "none.pt")}))
 
 
 class Measuring(unittest.TestCase):
