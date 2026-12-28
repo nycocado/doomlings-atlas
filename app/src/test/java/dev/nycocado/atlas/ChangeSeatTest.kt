@@ -18,6 +18,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeWithVelocity
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -1070,30 +1072,176 @@ class ChangeSeatTest : WideScoreTest() {
         }
     }
 
-    @Test
-    fun theMessageThatTheGameIsntSavedDoesntAnswerAnotherFinger() {
-        openGame(PHONE, 5)
+    private val message get() = text(R.string.game_not_saved)
+
+    // By going to another step and back, which leaves the page at its top.
+    private fun failASave() {
         blockedSave.mkdirs()
-        drag(fernanda, seat(bartolomeu))
+        button(R.string.step_piles).performClick()
+        button(R.string.step_match).performClick()
+        compose.waitForIdle()
+        message.assertIsDisplayed()
+    }
+
+    // Held where they are, by a finger that doesn't move.
+    private fun lift(name: String) {
+        touch { down(seat(name)) }
+        hold()
+        text(R.string.drop_on_new_seat).assertExists()
+    }
+
+    // Where the other players are, and the header's end.
+    private fun placesWithout(held: String) = names.take(5).filter { it != held }.map { place(token(it)).top } + pageTop
+
+    @Test
+    fun aHeldPlayerShowsWholeWhereTheMessageWas() {
+        listOf(SIDEWAYS to 1f, "w360dp-h800dp-xhdpi" to 2f).forEach { (size, scale) ->
+            openGame(size, 5, fontScale = scale)
+            // By a drop, which leaves the whole table in view.
+            blockedSave.mkdirs()
+            lift(fernanda)
+            compose.waitForIdle()
+            val to = seat(sebastiao)
+            touch { moveTo(to) }
+            touch { up() }
+            compose.waitForIdle()
+            val there = with(compose.density) { middle(message) * density }
+            lift(fernanda)
+            val alone = discInTheClear(fernanda)
+
+            touch { moveTo(there) }
+            compose.waitForIdle()
+
+            message.assertDoesNotExist()
+            assertEquals(size, 0f, disc(fernanda).covered(alone))
+            touch { cancel() }
+            startOver()
+        }
+    }
+
+    // Where the table doesn't fit whole.
+    @Test
+    fun theTableComesIntoViewAsWithoutTheMessageAndStaysAsItComesBack() {
+        listOf(SIDEWAYS to 1f, "w360dp-h800dp-xhdpi" to 2f, "w411dp-h480dp-xhdpi" to 1f).forEach { (size, scale) ->
+            val (without, with) =
+                listOf(false, true).map { fails ->
+                    openGame(size, 5, fontScale = scale)
+                    if (fails) failASave()
+                    // Out from behind the message.
+                    scrollBy(with(compose.density) { 60.dp.toPx() })
+                    compose.waitForIdle()
+                    lift(fernanda)
+                    compose.waitForIdle()
+                    val places = placesWithout(fernanda)
+                    compose.mainClock.autoAdvance = false
+                    touch { cancel() }
+                    screen()
+                    val back =
+                        List(80) {
+                            compose.mainClock.advanceTimeByFrame()
+                            placesWithout(fernanda)
+                        }
+                    if (fails) message.assertIsDisplayed()
+                    compose.mainClock.autoAdvance = true
+                    compose.waitForIdle()
+                    assertEquals(size, listOf(places), back.distinct())
+                    startOver()
+                    places
+                }
+            assertEquals(size, without, with)
+        }
+    }
+
+    @Test
+    fun theMessageIsToldAgainFromTheStartOnceNobodyIsHeld() {
+        openGame(PHONE, 5)
+        failASave()
+        compose.mainClock.advanceTimeBy(8_000)
+
+        lift(fernanda)
+        compose.mainClock.advanceTimeBy(12_000)
+        message.assertDoesNotExist()
         touch { up() }
         compose.waitForIdle()
-        val message = text(R.string.game_not_saved)
-        val at = with(compose.density) { middle(message.assertIsDisplayed()) * density }
 
-        drag(fernanda, seat(christopher))
+        compose.mainClock.advanceTimeBy(8_000)
+        message.assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(4_000)
+        message.assertDoesNotExist()
+    }
+
+    @Test
+    fun theMessageOnItsWayOutDoesntAnswerAnotherFinger() {
+        openGame(PHONE, 5)
+        failASave()
+        val at = with(compose.density) { middle(message) * density }
+        val from = seat(fernanda)
+        compose.mainClock.autoAdvance = false
+        touch { down(from) }
+        val drop = compose.onAllNodesWithText(string(R.string.drop_on_new_seat))
+        while (drop.fetchSemanticsNodes().isEmpty()) compose.mainClock.advanceTimeByFrame()
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        message.assertExists()
+
         touch {
             down(1, at)
             advanceEventTime(50)
             up(1)
         }
+        compose.mainClock.autoAdvance = true
         compose.waitForIdle()
-        message.assertIsDisplayed()
-
         touch { cancel() }
         compose.waitForIdle()
+
+        message.assertIsDisplayed()
         message.performClick()
         compose.waitForIdle()
         message.assertDoesNotExist()
+    }
+
+    // In windows whose page only scrolls for the message to have its room, and at the end of that room.
+    @Test
+    fun nothingMovesAsTheMessageLeavesAndComesBackUnderAStillFinger() {
+        listOf(
+            "w411dp-h1460dp-xhdpi" to 2f,
+            "w840dp-h700dp-xhdpi" to 1f,
+            "w840dp-h740dp-xhdpi" to 1f,
+        ).forEach { (size, scale) ->
+            openGame(size, 5, fontScale = scale)
+            failASave()
+            repeat(6) {
+                touch {
+                    val from = Offset(12f, height * 0.6f)
+                    swipeWithVelocity(from, from.copy(y = height * 0.3f), endVelocity = 20f, durationMillis = 400)
+                }
+                compose.waitForIdle()
+            }
+            val before = placesWithout(fernanda)
+            val at = seat(fernanda)
+            compose.mainClock.autoAdvance = false
+            touch { down(at) }
+            val held =
+                List(120) {
+                    compose.mainClock.advanceTimeByFrame()
+                    placesWithout(fernanda)
+                }
+            text(R.string.drop_on_new_seat).assertExists()
+            message.assertDoesNotExist()
+            // The finger is only seen to leave once something else runs.
+            touch { up() }
+            screen()
+            val back =
+                List(60) {
+                    compose.mainClock.advanceTimeByFrame()
+                    placesWithout(fernanda)
+                }
+            message.assertIsDisplayed()
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+
+            assertEquals(size, listOf(before), (held + back).distinct())
+            startOver()
+        }
     }
 
     // What is drawn from the top of the window to the page, where the header ends.

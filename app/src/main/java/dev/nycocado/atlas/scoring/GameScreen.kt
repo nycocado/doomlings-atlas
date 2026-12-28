@@ -190,10 +190,7 @@ fun GameScreen(
         ),
         loading = cards.loading,
         inUse = inUse,
-        message = { covered, short, modifier ->
-            // Not to another finger while a player is held, as nothing on the screen does.
-            GameNotSaved(viewModel, covered, short, modifier) { seats.held == null }
-        },
+        message = { covered, short, modifier -> GameNotSaved(viewModel, covered, short, modifier) },
         seats = seats,
     )
 }
@@ -303,6 +300,14 @@ fun GameContent(
     val screenReader by rememberTouchExploration()
     val buttonRoom = remember { mutableIntStateOf(0) }
     var messageRoom by remember { mutableIntStateOf(0) }
+    // While a player is held the message leaves, but its room stays, for nothing to move under the finger. And until they are
+    // surely in their seat, by when the message is back.
+    var roomStays by remember { mutableStateOf(false) }
+    val holding = seats.held != null
+    LaunchedEffect(holding) {
+        if (!holding) delay(Motion.MILLIS * 2L)
+        roomStays = holding
+    }
     var pageHeight by remember { mutableIntStateOf(0) }
     // The height of who played's title, with what is above it.
     val titleRoom = remember { mutableIntStateOf(0) }
@@ -419,12 +424,17 @@ fun GameContent(
                             val lift = if (overButton) buttonRoom.intValue + Space.s2.roundToPx() else 0
                             IntOffset(0, -lift)
                         }.then(if (inColumn) Modifier.overFirstColumn(MatchColumns) else Modifier)
-                        .onSizeChanged { messageRoom = it.height },
+                        .onSizeChanged { messageRoom = it.height }
+                        .layout { measurable, constraints ->
+                            val placeable = measurable.measure(constraints)
+                            val height = maxOf(placeable.height, if (roomStays) messageRoom else 0)
+                            layout(placeable.width, height) { placeable.place(0, height - placeable.height) }
+                        },
                 ) {
                     // As wide as the list while a screen reader is on: what is past the list's end would be read beside it.
                     val asTheList = short || (step == GameStep.Match && screenReader)
                     message(
-                        sheetShows,
+                        sheetShows || holding,
                         short,
                         Modifier
                             .padding(bottom = if (overButton) 0.dp else below + Space.s4)
@@ -545,14 +555,18 @@ private fun Match(
             if (choosing) Box(Modifier.onlyItsRoom()) { buildPiles() }
         }
     }
-    // Kept clear at the end of the one column, and above what: endsAbove of MatchList.
-    val room: Density.() -> Int = {
-        if (buttonEndsPage) maxOf(below.roundToPx(), messageRoom()) else buttonRoom.intValue + messageRoom()
+    // What covers the end of the one column, with this much of the message.
+    val covers: Density.(message: Int) -> Int = {
+        if (buttonEndsPage) maxOf(below.roundToPx(), it) else buttonRoom.intValue + it
     }
+    // Kept clear there, and above what: endsAbove of MatchList.
+    val room: Density.() -> Int = { covers(messageRoom()) }
     val endsAbove: Density.() -> Int = {
         // To the message's own edge, below its room's by its shadow: a gap would show what is past the list's end.
         if (screenReader) (messageRoom() - Shadow.sticker.roundToPx()).coerceAtLeast(0) else 0
     }
+    // While a player is held the message leaves, and only its room stays.
+    val messageOver: Density.() -> Int = { if (seats.held != null) endsAbove() else messageRoom() }
     val pageHeight = remember { mutableIntStateOf(0) }
     val tableSize = remember { mutableStateOf(IntSize.Zero) }
     val tablePlace = remember { BringIntoViewRequester() }
@@ -568,7 +582,7 @@ private fun Match(
 
         fun missing() =
             with(density) {
-                val covered = if (twoColumns) maxOf(below.roundToPx(), messageRoom()) else room()
+                val covered = if (twoColumns) maxOf(below.roundToPx(), messageOver()) else covers(messageOver())
                 tableSize.value.height + FocusRingReach.roundToPx() * 2 + covered - pageHeight.intValue
             }
         // Goes on to its end though the player lets go, or gives up, meanwhile.
@@ -614,6 +628,7 @@ private fun Match(
                         titleRoom,
                         columnEnd,
                         messageRoom,
+                        messageOver,
                         end = endButton.takeIf { buttonEndsPage },
                     )
                 } else {
@@ -626,6 +641,7 @@ private fun Match(
                         collapse,
                         titleRoom,
                         room,
+                        { covers(messageOver()) },
                         endsAbove,
                         end = { if (buttonEndsPage) Box(Modifier.padding(top = Space.s5)) { endButton() } },
                     )
@@ -699,6 +715,8 @@ private fun WideMatch(
     titleRoom: MutableIntState,
     columnEnd: MutableIntState,
     messageRoom: Density.() -> Int,
+    // How much of that room has the message in it.
+    messageOver: Density.() -> Int,
     // The button, where the second column ends with it; null where the column leaves it its place.
     end: (@Composable () -> Unit)?,
 ) {
@@ -707,7 +725,7 @@ private fun WideMatch(
     val growth = remember { mutableFloatStateOf(0f) }
     // What takes the focus stops above the button in one column, and above the message in the other.
     val covered = {
-        with(density) { maxOf(bottom() - Space.s4.roundToPx(), if (inSecond) buttonRoom.intValue else messageRoom()) }
+        with(density) { maxOf(bottom() - Space.s4.roundToPx(), if (inSecond) buttonRoom.intValue else messageOver()) }
     }
     CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(covered)) {
         Box(
@@ -758,7 +776,9 @@ private fun MatchList(
     titleRoom: MutableIntState,
     // Kept clear at the end.
     room: Density.() -> Int,
-    // How much of that room the list ends above instead of running under it, for TalkBack: it has the list bring what it
+    // How much of that room is covered.
+    covered: Density.() -> Int,
+    // How much of it the list ends above instead of running under it, for TalkBack: it has the list bring what it
     // reads into its bounds, which would leave a player behind the message.
     endsAbove: Density.() -> Int,
     end: @Composable () -> Unit,
@@ -766,7 +786,7 @@ private fun MatchList(
     val density = LocalDensity.current
     // endsAbove, but never more than half of the page: written before what is in the list is measured.
     val ended = remember { mutableIntStateOf(0) }
-    val left = { with(density) { room() - ended.intValue } }
+    val left = { with(density) { covered() - ended.intValue } }
     // What takes the focus stops above whatever covers the list's end: the button, the message or Android's bar.
     CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(left)) {
         Column(
@@ -788,7 +808,7 @@ private fun MatchList(
             table(Space.s3) { 0f }
             Catastrophes(match, changingSeat, Space.s2, onPickCatastrophe)
             end()
-            Spacer(Modifier.layout { _, _ -> layout(0, left()) {} })
+            Spacer(Modifier.layout { _, _ -> layout(0, room() - ended.intValue) {} })
         }
     }
 }
