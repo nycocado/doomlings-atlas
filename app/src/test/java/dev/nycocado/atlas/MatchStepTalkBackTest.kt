@@ -1,5 +1,6 @@
 package dev.nycocado.atlas
 
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -215,29 +216,36 @@ class MatchStepTalkBackTest : WideScoreTest() {
             }
         }
 
-    // What is wholly past the end of the list would be read out of its turn, and TalkBack skips what is before it.
+    // Going back, TalkBack brings what it reads to the top of the list and then turns a whole page, which leaves it right
+    // past the end. Read there, beside the message, it would have TalkBack turn another page and skip one.
     @Test
-    fun withTheMessageThereNothingPastItsTopIsRead() {
+    fun goingBackAPageWithTheMessageThereLeavesNothingToReadPastTheList() {
         turnTalkBackOn()
-        listOf(shortTablet, tablet, sideways, "w411dp-h891dp-xhdpi").forEach { size ->
+        val failures = mutableListOf<String>()
+        listOf(shortTablet, tablet, sideways, "w411dp-h891dp-xhdpi", "w360dp-h640dp-xhdpi").forEach { size ->
             listOf(1f, 2f).forEach { scale ->
-                openGame("pt-$size", fontScale = scale)
-                failToSave()
-                // Each place of the page, as what is at the edge changes.
-                repeat(8) {
-                    val order = talkBackOrder()
-                    val end = place(message).top
-                    val past =
-                        names.filter { name ->
-                            place(token(name)).top >= end &&
-                                order.any { it.startsWith("$name, ") }
-                        }
-                    assertTrue("$size $scale: $past past $end", past.isEmpty())
-                    scrollBy(60f)
+                (1..3).forEach { number ->
+                    openGame("pt-$size", fontScale = scale)
+                    failToSave()
+                    scrollToTheEnd()
+                    val node = slot(number)
+                    scrollBy(with(compose.density) { (place(node).top - pageTop).toPx() })
+                    val list = compose.onNode(scrollingList)
+                    val id = list.fetchSemanticsNode().id
+                    val provider = (list.fetchSemanticsNode().root as ViewRootForTest).view.accessibilityNodeProvider
+                    compose.runOnUiThread {
+                        provider.performAction(id, AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD, null)
+                    }
+                    compose.waitForIdle()
+
+                    val past = place(node).top >= place(list).bottom - 1.dp
+                    val name = context.getString(R.string.catastrophe_slot, number)
+                    if (past && talkBackOrder().any { it.startsWith(name) }) failures += "$size $scale $name"
+                    startOver()
                 }
-                startOver()
             }
         }
+        assertTrue("$failures", failures.isEmpty())
     }
 
     @Test

@@ -320,12 +320,14 @@ fun GameContent(
                         }.then(if (inColumn) Modifier.overFirstColumn(MatchColumns) else Modifier)
                         .onSizeChanged { messageRoom = it.height },
                 ) {
+                    // As wide as the list while a screen reader is on: what is past the list's end would be read beside it.
+                    val asTheList = short || (step == GameStep.Match && screenReader)
                     message(
                         sheetShows,
                         short,
                         Modifier
                             .padding(bottom = if (overButton) 0.dp else below + Space.s4)
-                            .then(if (inColumn) Modifier.inItsColumn() else Modifier.acrossThePage(short)),
+                            .then(if (inColumn) Modifier.inItsColumn() else Modifier.acrossThePage(asTheList)),
                     )
                 }
             }
@@ -450,7 +452,8 @@ private fun Match(
                             buttonRoom.intValue + messageRoom()
                         }
                     },
-                    { if (screenReader) messageRoom() else 0 },
+                    // To the message's own edge, below its room's by its shadow: a gap would show what is past the list's end.
+                    { if (screenReader) (messageRoom() - Shadow.sticker.roundToPx()).coerceAtLeast(0) else 0 },
                     onEditing,
                     end = { if (buttonEndsPage) Box(Modifier.padding(top = Space.s5)) { button() } },
                 )
