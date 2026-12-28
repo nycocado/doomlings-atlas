@@ -1,5 +1,6 @@
 package dev.nycocado.atlas
 
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
@@ -11,6 +12,7 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.roundToInt
 
 // TalkBack only stops at what is in the window, and scrolls once nothing after it is there: the Match step is one column
 // while it is on, and the table is read from top to bottom.
@@ -70,30 +72,40 @@ class MatchStepTalkBackTest : WideScoreTest() {
 
     // The order
 
-    // Those at the table, as TalkBack reads them.
+    // The players, the free seat and the words inside the table, as TalkBack reads them.
     private fun readAtTheTable(): List<String> {
-        val seat = string(R.string.add_player_label)
+        val others =
+            listOf(
+                R.string.add_player_label,
+                R.string.next_to_the_left,
+                R.string.start_with_anyone,
+            ).map(::string)
         return talkBackOrder().mapNotNull { said ->
-            names.find { said.startsWith("$it, ") || said == it }
-                ?: seat.takeIf { it == said }
+            names.find { said == it || said.startsWith("$it, ") } ?: said.takeIf { it in others }
         }
     }
 
+    // The words are in sight while the players over them aren't: read before them, they would hide them on the way back.
     @Test
     fun theTableIsReadFromTopToBottomAndLeftToRightWithAnyNumberOfPlayers() {
         turnTalkBackOn()
         listOf("w411dp-h891dp-xhdpi", tablet).forEach { size ->
             (0..6).forEach { players ->
                 openGame(size, players)
-                val seats: List<Pair<String, SemanticsNodeInteraction>> =
+                val words = if (players == 0) R.string.start_with_anyone else R.string.next_to_the_left
+                val all: List<Pair<String, SemanticsNodeInteraction>> =
                     names.take(players).map { it to token(it) } +
+                        (string(words) to text(words)) +
                         if (players < 6) listOf(string(R.string.add_player_label) to add) else emptyList()
-                // Two at the same height are a rounded pixel apart at most.
                 val expected =
-                    seats
+                    all
                         .map { (name, node) -> name to place(node) }
+                        // By their middles, which are the seats' own. In pixels, two at one height can be 1 apart.
                         .sortedWith(
-                            compareBy({ (_, place) -> (place.top.value / 4).toInt() }, { (_, place) -> place.left }),
+                            compareBy(
+                                { (_, place) -> ((place.top + place.bottom).value / 2 / 4).roundToInt() },
+                                { (_, place) -> place.left },
+                            ),
                         ).map { it.first }
 
                 assertEquals("$size, $players players", expected, readAtTheTable())
@@ -108,10 +120,11 @@ class MatchStepTalkBackTest : WideScoreTest() {
         openGame("w411dp-h891dp-xhdpi")
 
         val (christopher, bartolomeu, maximiliano, fernanda, sebastiao, ana) = names
-        assertEquals(listOf(fernanda, maximiliano, sebastiao, bartolomeu, ana, christopher), readAtTheTable())
-        val order = talkBackOrder()
-        val words = order.indexOf(string(R.string.next_to_the_left))
-        assertTrue("$order", words in 0 until order.indexOfFirst { it.startsWith(fernanda) })
+        val words = string(R.string.next_to_the_left)
+        assertEquals(
+            listOf(fernanda, maximiliano, sebastiao, words, bartolomeu, ana, christopher),
+            readAtTheTable(),
+        )
     }
 
     private operator fun <T> List<T>.component6() = this[5]
@@ -162,12 +175,48 @@ class MatchStepTalkBackTest : WideScoreTest() {
             scrollToTheEnd()
 
             assertOneColumn()
-            assertNear(foot() - 16.dp, place(build).bottom)
+            // Over Android's bar. The page itself ends above the button.
+            assertNear(800.dp - NavigationBarSide.Below.thickness.dp - 16.dp, place(build).bottom)
             assertTrue(place(message).bottom < place(build).top)
             assertTrue(place(sets).bottom <= place(message).top)
             build.assertInTheMiddle()
             message.assertInTheMiddle()
             assertClearOfBars()
+            startOver()
+        }
+
+    // From half past the end of what scrolls: what TalkBack asks for as it moves to something not wholly in sight.
+    private fun SemanticsNodeInteraction.bringIntoSight() {
+        val middle = place(this).run { (top + bottom) / 2 }
+        scrollBy(with(compose.density) { (middle - pageEnd).toPx() })
+        val node = fetchSemanticsNode()
+        val provider = (node.root as ViewRootForTest).view.accessibilityNodeProvider
+        compose.runOnUiThread { provider.performAction(node.id, android.R.id.accessibilityActionShowOnScreen, null) }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun whatIsReadScrollsClearOfTheButtonAndOfTheMessage() =
+        listOf("pt-w411dp-h891dp-xhdpi", "pt-$sideways", "pt-$shortTablet").forEach { size ->
+            turnTalkBackOn()
+            openGame(size, bar = NavigationBarSide.Gestures, fontScale = 2f)
+            val short = size.endsWith(sideways)
+            // Without the message and then with it.
+            listOf(false, true).forEach { told ->
+                if (told) failToSave()
+                (names.map(::token) + (1..3).map(::slot)).forEach {
+                    it.bringIntoSight()
+
+                    val end =
+                        when {
+                            told -> place(message).top
+                            short -> 411.dp - NavigationBarSide.Gestures.thickness.dp
+                            else -> place(build).top
+                        }
+                    assertTrue("$size $told: ${place(it)}, $pageTop to $end", place(it).bottom <= end)
+                    assertTrue("$size $told: ${place(it)}, $pageTop to $end", place(it).top >= pageTop - 1.dp)
+                }
+            }
             startOver()
         }
 }

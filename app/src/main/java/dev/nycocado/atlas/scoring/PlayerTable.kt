@@ -160,9 +160,15 @@ internal fun PlayerTable(
     val inside = fitsInTheTable(words)
     Column(modifier.fillMaxWidth()) {
         if (!inside) Words(words, Modifier.fillMaxWidth().padding(bottom = Space.s3))
-        Seats(players, editing, onPlayer, onAdd, growth) {
+        Seats(players, editing, onPlayer, onAdd, growth) { count ->
             if (inside) {
-                Words(words, Modifier.fillMaxWidth(WordsWidth / TableSize).semantics { traversalIndex = -1f })
+                Words(
+                    words,
+                    Modifier.fillMaxWidth(WordsWidth / TableSize).semantics {
+                        traversalIndex =
+                            wordsOrder(count)
+                    },
+                )
             }
         }
     }
@@ -198,7 +204,8 @@ private fun Seats(
     onPlayer: (id: Int) -> Unit,
     onAdd: () -> Unit,
     growth: () -> Float,
-    words: @Composable () -> Unit,
+    // With how many seats are around them.
+    words: @Composable (count: Int) -> Unit,
 ) {
     val sitters =
         players.map { Sitter(it.player.id, it) } +
@@ -231,7 +238,7 @@ private fun Seats(
     val shape by animateFloatAsState(count.toFloat(), Motion.spec())
     Layout(
         {
-            Table(seats.take(count)) { words() }
+            Table(seats.take(count)) { words(count) }
             everyone.forEachIndexed { i, sitter ->
                 key(sitter.key) {
                     val here = i < count
@@ -391,8 +398,11 @@ private fun readingOrder(
 ): Float {
     val height = minOf(seat, count - seat)
     val right = seat > count - seat
-    return (count - height * 2 + if (right) 1 else 0).toFloat()
+    return -height + if (right) 0.2f else 0f
 }
+
+// The words inside the table are at half the height of the seat across from the first, between those beside the table.
+private fun wordsOrder(count: Int) = -count / 4f + 0.1f
 
 // Pointing left, which is clockwise at the bottom of the table.
 private fun DrawScope.arrowhead(

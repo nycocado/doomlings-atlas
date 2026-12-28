@@ -220,6 +220,7 @@ fun GameContent(
     val screenReader by rememberTouchExploration()
     val buttonRoom = remember { mutableIntStateOf(0) }
     var messageRoom by remember { mutableIntStateOf(0) }
+    var pageHeight by remember { mutableIntStateOf(0) }
     // The height of who played's title, with what is above it.
     val titleRoom = remember { mutableIntStateOf(0) }
     // Another step opens with the header whole. The same one, back from the picker or a rotation, stays as it was.
@@ -247,7 +248,7 @@ fun GameContent(
         // beside the players it would go on to it, past those out of sight.
         val twoColumns = wide && !screenReader
         if (match != null && !loading) {
-            Box {
+            Box(Modifier.onSizeChanged { pageHeight = it.height }) {
                 AnimatedContent(
                     step,
                     transitionSpec = {
@@ -271,6 +272,7 @@ fun GameContent(
                                 below,
                                 short,
                                 twoColumns,
+                                screenReader,
                                 buttonRoom,
                                 titleRoom,
                                 // Over the button, lifted from it too.
@@ -297,7 +299,7 @@ fun GameContent(
                 // and has it back when the message leaves, also with the phone turned.
                 LaunchedEffect(overPlayers, overButton) {
                     snapshotFlow { messageRoom > 0 }.collect { shows ->
-                        val left = scroll.viewportSize - messageRoom - if (overButton) buttonRoom.intValue else 0
+                        val left = pageHeight - messageRoom - if (overButton) buttonRoom.intValue else 0
                         if (!shows) {
                             collapse.takesRoomBack()
                         } else if (overPlayers && left < titleRoom.intValue) {
@@ -390,6 +392,7 @@ private fun Match(
     below: Dp,
     short: Boolean,
     twoColumns: Boolean,
+    screenReader: Boolean,
     // The height of the button over the list's end, written here: 0 in a short window, where it is the end of the list.
     buttonRoom: MutableIntState,
     titleRoom: MutableIntState,
@@ -438,6 +441,7 @@ private fun Match(
                     collapse,
                     titleRoom,
                     { if (short) maxOf(below.roundToPx(), messageRoom()) else buttonRoom.intValue + messageRoom() },
+                    screenReader,
                     onEditing,
                     end = { if (short) Box(Modifier.padding(top = Space.s5)) { button() } },
                 )
@@ -558,16 +562,23 @@ private fun MatchList(
     titleRoom: MutableIntState,
     // Kept clear at the end.
     room: Density.() -> Int,
+    // The list ends above that room instead of running under it: TalkBack has it bring what it reads into its own bounds,
+    // which would leave a player behind the button.
+    endsAbove: Boolean,
     onEditing: (Editing) -> Unit,
     end: @Composable () -> Unit,
 ) {
     // What takes the focus stops above the button.
-    val covered = with(LocalDensity.current) { room().toDp() }
+    val covered = with(LocalDensity.current) { if (endsAbove) 0.dp else room().toDp() }
     CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(covered)) {
         Column(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(scroll)
+                .layout { measurable, constraints ->
+                    val height = constraints.maxHeight - if (endsAbove) room() else 0
+                    val list = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+                    layout(list.width, constraints.maxHeight) { list.place(0, 0) }
+                }.verticalScroll(scroll)
                 .then(with(collapse) { Modifier.page() })
                 .wrapContentWidth()
                 .widthIn(max = MaxWidth.content)
@@ -579,7 +590,7 @@ private fun MatchList(
             CatastrophesTitle(Modifier.padding(top = Space.s2, bottom = Space.s3))
             Catastrophes(match, onPickCatastrophe)
             end()
-            Spacer(Modifier.layout { _, _ -> layout(0, room()) {} })
+            if (!endsAbove) Spacer(Modifier.layout { _, _ -> layout(0, room()) {} })
         }
     }
 }
