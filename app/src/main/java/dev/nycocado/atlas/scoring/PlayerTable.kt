@@ -493,7 +493,9 @@ private fun Seats(
                 val rest = corner(seat.turn.value, it.width).run { copy(y = y.coerceAtLeast(0f)) }
                 val at =
                     if (i == from) {
-                        seats.heldAt.also { seat.letGoAt = it }
+                        // Read here, the table's place has the players placed again as it changes.
+                        val table = coordinates?.positionInRoot()
+                        (if (table != null) seats.heldAt(table) else seats.heldAt).also { seat.letGoAt = it }
                     } else {
                         lerp(seat.letGoAt, rest, seat.back.value)
                     }

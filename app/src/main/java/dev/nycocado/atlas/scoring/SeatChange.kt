@@ -45,7 +45,9 @@ class SeatChange(
     private var gone = Offset.Zero
     private var slop = 0f
     private var moves = false
-    private var root = Offset.Zero
+
+    // Where the table is in the window, null until its first layout.
+    private var root: Offset? = null
 
     // Where each player's token rests, written as the table is laid out.
     internal var seats = emptyList<Rect>()
@@ -95,9 +97,13 @@ class SeatChange(
         if (moves) over = seatAt(at)
     }
 
+    // The same for a table that is now there: tableAt only hears of it once the frame's layout is over, a frame late for the
+    // player to stay under the finger.
+    internal fun heldAt(table: Offset) = heldAt + (root ?: table) - table
+
     // The page scrolls, or its header closes, under a finger that stays where it is.
     internal fun tableAt(at: Offset) {
-        val by = at - root
+        val by = at - (root ?: at)
         root = at
         if (held != null && by != Offset.Zero) goesTo(finger - by)
     }

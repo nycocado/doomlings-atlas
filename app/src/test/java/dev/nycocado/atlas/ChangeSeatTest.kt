@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.TouchInjectionScope
@@ -802,6 +803,39 @@ class ChangeSeatTest : WideScoreTest() {
                 compose.waitForIdle()
 
                 assertEquals("$name at $size", five, saved().map { it.name })
+                startOver()
+            }
+        }
+    }
+
+    // Frame by frame, also with Android's animations off, when the page and the header go all the way in one.
+    @Test
+    fun aHeldPlayerStaysUnderAStillFingerAsThePageMoves() {
+        listOf(SIDEWAYS, "w411dp-h480dp-xhdpi").forEach { size ->
+            listOf(0f, 1f).forEach { scale ->
+                animations.scaleFactor = scale
+                openGame(size, 5)
+                // As each frame leaves it: a node looked for between two waits for what is only laid out in the next one.
+                val (player, other) = listOf(fernanda, bartolomeu).map { token(it).fetchSemanticsNode().layoutInfo }
+
+                fun at() = player.coordinates.positionInRoot() to other.coordinates.positionInRoot()
+                val (before, table) = at()
+                val finger = seat(fernanda)
+                compose.mainClock.autoAdvance = false
+                touch { down(finger) }
+
+                val frames =
+                    List(100) {
+                        compose.mainClock.advanceTimeByFrame()
+                        at()
+                    }
+
+                text(R.string.drop_on_new_seat).assertExists()
+                val off = frames.map { (place, _) -> (place - before).getDistance() }
+                assertEquals("$size, animations at $scale: $off", 0f, off.max(), 1f)
+                assertTrue(frames.last().second.y < table.y - 100)
+                compose.mainClock.autoAdvance = true
+                touch { cancel() }
                 startOver()
             }
         }
