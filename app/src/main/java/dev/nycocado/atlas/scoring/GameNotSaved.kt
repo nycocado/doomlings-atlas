@@ -65,12 +65,10 @@ private const val MESSAGE_MILLIS = 10_000L
 @Composable
 internal fun GameNotSaved(
     viewModel: GameViewModel,
-    // Under a sheet or a question.
+    // Under a sheet or a question, or out of the way of a player who is held.
     covered: Boolean,
     short: Boolean,
     modifier: Modifier = Modifier,
-    // Whether a tap closes it now.
-    answers: () -> Boolean = { true },
 ) {
     val untold by viewModel.saveFailureUntold.collectAsStateWithLifecycle()
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
@@ -103,7 +101,8 @@ internal fun GameNotSaved(
     ) {
         MessageSticker(
             stringResource(R.string.game_not_saved),
-            { if (answers()) viewModel.saveFailureTold() },
+            // Not on its way out, which another finger still reaches while a player is held.
+            { if (showing) viewModel.saveFailureTold() },
             short,
             modifier.padding(bottom = Shadow.sticker),
         )

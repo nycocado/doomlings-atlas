@@ -9,6 +9,7 @@ import android.os.Parcel
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityManager
 import androidx.annotation.StringRes
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.ViewRootForTest
@@ -87,9 +88,16 @@ abstract class AtlasBehaviorTest {
     @get:Rule(order = 0)
     val hilt = HiltAndroidRule(this)
 
+    // Android's own setting, for a test to turn the animations off: at 0 they end in their first frame.
+    protected class Animations : MotionDurationScale {
+        override var scaleFactor = 1f
+    }
+
+    protected val animations = Animations()
+
     // Empty, so a test can launch the activity more than once.
     @get:Rule(order = 1)
-    val compose = createEmptyComposeRule()
+    val compose = createEmptyComposeRule(animations)
 
     @Inject
     lateinit var process: TestProcess
