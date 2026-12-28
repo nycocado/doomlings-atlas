@@ -29,14 +29,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -108,8 +107,7 @@ fun PlayerDisc(
     val theme = AtlasTheme.colors
     val colors = PlayerCard.of(genePoolId)?.colors?.takeIf { genePoolImage != null }
     val painter = genePoolImage?.let { rememberAsyncImagePainter(creatureImage(it)) }
-    // Given to each thing drawn: a faded layer would cut the creature and the shadow where they leave the disc, on Android 8
-    // even with CompositingStrategy.ModulateAlpha.
+    // Given to each thing drawn: a faded layer would cut the creature and the shadow where they leave the disc.
     val shown = if (dimmed) DIMMED else 1f
     Box(
         modifier
@@ -230,8 +228,10 @@ private fun DrawScope.drawShadow(
 ) {
     val at = center + Offset(offset, offset)
     if (dimmed) {
+        // As a shape: on Android 8 clipping the disc away cuts the shadow at the disc's box too.
+        val shadow = Path().apply { addOval(Rect(at, radius)) }
         val disc = Path().apply { addOval(Rect(center, radius)) }
-        clipPath(disc, ClipOp.Difference) { drawCircle(color, radius, at) }
+        drawPath(Path.combine(PathOperation.Difference, shadow, disc), color)
     } else {
         drawCircle(color, radius, at)
     }

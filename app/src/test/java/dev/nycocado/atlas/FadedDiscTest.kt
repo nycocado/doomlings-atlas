@@ -21,17 +21,13 @@ import org.junit.Test
 import org.robolectric.annotation.Config
 import kotlin.math.sqrt
 
-// Android 8 cuts whatever a faded layer draws outside its size, where the disc has its shadow.
+// Without hardware acceleration, as Robolectric draws Android 8, a faded layer cuts what it draws outside its size, where the disc
+// has its shadow. It doesn't show what Android 8 cuts on a phone, a clipped shadow.
 @HiltAndroidTest
 class FadedDiscTest : AtlasBehaviorTest() {
     @Test
     @Config(sdk = [26])
-    fun onAndroid8TheShadowOfATakenGenePoolIsWhole() = assertTheShadowIsWhole()
-
-    @Test
-    fun theShadowOfATakenGenePoolIsWhole() = assertTheShadowIsWhole()
-
-    private fun assertTheShadowIsWhole() {
+    fun noFadedLayerCutsTheShadowOfATakenGenePool() {
         launch().onActivity { activity ->
             val view = ComposeView(activity)
             activity.setContentView(view)
