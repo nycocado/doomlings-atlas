@@ -186,6 +186,8 @@ internal fun PlayerTable(
     seats: SeatChange = remember { SeatChange() },
     // Whether a player held by a finger may be lifted now.
     canLift: () -> Boolean = { true },
+    // Whether the page the table is in stays, or is on its way out.
+    stays: () -> Boolean = { true },
     onMove: (id: Int, seat: Int) -> Unit = { _, _ -> },
 ) {
     val words =
@@ -216,7 +218,7 @@ internal fun PlayerTable(
                 Words(words, Modifier.fillMaxWidth())
             }
         }
-        Seats(players, editing, onPlayer, onAdd, growth, seats, canLift, onMove) { count ->
+        Seats(players, editing, onPlayer, onAdd, growth, seats, canLift, stays, onMove) { count ->
             if (inside) {
                 Words(
                     words,
@@ -269,6 +271,7 @@ private fun Seats(
     growth: () -> Float,
     seats: SeatChange,
     canLift: () -> Boolean,
+    stays: () -> Boolean,
     onMove: (id: Int, seat: Int) -> Unit,
     // With how many seats are around them.
     words: @Composable (count: Int) -> Unit,
@@ -357,8 +360,9 @@ private fun Seats(
                     val isHeld = held == sitter.key
                     Box(
                         Modifier
-                            // The held player, until they are in their seat.
-                            .overTheScreen { isHeld || seat.back.value < 1f }
+                            // The held player, until they are in their seat. What is drawn there doesn't fade or leave with
+                            // the page.
+                            .overTheScreen { stays() && (isHeld || seat.back.value < 1f) }
                             .graphicsLayer {
                                 alpha = seat.presence.value
                                 val scale = if (here) lerp(0.6f, 1f, seat.presence.value) else 1f

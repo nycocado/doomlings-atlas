@@ -66,6 +66,7 @@ import dev.nycocado.atlas.ui.component.takesFirstFocus
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.StatusBarIcons
+import dev.nycocado.atlas.ui.theme.screenStays
 import dev.nycocado.atlas.update.InstallUpdate
 import dev.nycocado.atlas.update.UpdateAnnouncement
 import dev.nycocado.atlas.update.UpdateViewModel
@@ -279,6 +280,7 @@ fun AtlasApp(flags: FeatureFlags) {
                                 onBack = { backStack.leave(GameKey) },
                                 onPickCatastrophe = { backStack.open(GameKey, CatastropheKey(it)) },
                                 inUse = { backStack.inUse(GameKey) },
+                                screenStays = screenStays(),
                             )
                         }
                         entry<CatastropheKey>(metadata = Push) { key ->

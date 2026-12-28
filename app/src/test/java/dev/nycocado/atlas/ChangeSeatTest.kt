@@ -15,6 +15,8 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
@@ -889,10 +891,13 @@ class ChangeSeatTest : WideScoreTest() {
             .toPixelMap()
 
     // The colors of a player's disc, in a grid that leaves out its edge.
-    private fun disc(name: String): List<Color> {
+    private fun disc(
+        name: String,
+        token: SemanticsNodeInteraction = token(name),
+    ): List<Color> {
         val screen = screen()
         return with(compose.density) {
-            val bounds = place(token(name))
+            val bounds = place(token)
             val center = Offset(((bounds.left + bounds.right) / 2).toPx(), (bounds.top + 36.dp).toPx())
             val steps = (-8..8).map { it * 4.dp.toPx() }
             steps
@@ -1015,5 +1020,74 @@ class ChangeSeatTest : WideScoreTest() {
             assertEquals("$size: $covered", 0f, covered.max(), 0.1f)
             startOver()
         }
+    }
+
+    // Over the button, the one let go is in front of it only while their screen and step stay.
+    @Test
+    fun aPlayerLetGoLeavesWithTheirStepOrScreen() {
+        listOf<Pair<String, (ActivityScenario<MainActivity>) -> Unit>>(
+            "picker" to { slot(1).performClick() },
+            "step" to { button(R.string.step_piles).performClick() },
+            "header's back" to { button(R.string.back).performClick() },
+            "back" to { pressBack(it) },
+        ).forEach { (way, leave) ->
+            val scenario = openGame(PHONE, 5)
+            val button = overTheButton()
+            drag(fernanda, seat(bartolomeu))
+            val alone = discInTheClear(fernanda)
+            touch { moveTo(button) }
+            compose.waitForIdle()
+            compose.mainClock.autoAdvance = false
+            touch { up() }
+            // The screen only knows of it in the frame after this one.
+            repeat(2) {
+                compose.mainClock.advanceTimeByFrame()
+                assertEquals(way, 0f, disc(fernanda).covered(alone), 0.1f)
+            }
+            // Of the two in the tree as the Score tab comes back.
+            val token = compose.onNode(hasClickAction() and hasContentDescription("$fernanda, ", substring = true))
+            val before = place(token)
+
+            leave(scenario)
+
+            val left =
+                List(3) {
+                    compose.mainClock.advanceTimeByFrame()
+                    place(token) to disc(fernanda, token).covered(alone)
+                }
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            // On their way as before, and behind the button.
+            assertNear(before.top, left.first().first.top, 4.dp)
+            assertNear(before.left, left.first().first.left, 4.dp)
+            assertTrue("$way: $left", left.last().second > 0.7f)
+            startOver()
+        }
+    }
+
+    @Test
+    fun theMessageThatTheGameIsntSavedDoesntAnswerAnotherFinger() {
+        openGame(PHONE, 5)
+        blockedSave.mkdirs()
+        drag(fernanda, seat(bartolomeu))
+        touch { up() }
+        compose.waitForIdle()
+        val message = text(R.string.game_not_saved)
+        val at = with(compose.density) { middle(message.assertIsDisplayed()) * density }
+
+        drag(fernanda, seat(christopher))
+        touch {
+            down(1, at)
+            advanceEventTime(50)
+            up(1)
+        }
+        compose.waitForIdle()
+        message.assertIsDisplayed()
+
+        touch { cancel() }
+        compose.waitForIdle()
+        message.performClick()
+        compose.waitForIdle()
+        message.assertDoesNotExist()
     }
 }

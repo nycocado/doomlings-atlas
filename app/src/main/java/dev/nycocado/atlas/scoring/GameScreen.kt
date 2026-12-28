@@ -151,6 +151,8 @@ fun GameScreen(
     onPickCatastrophe: (slot: Int) -> Unit,
     // A screen that is leaving opens no sheet and changes no step.
     inUse: () -> Boolean,
+    // False from the moment it starts to leave, also while the back gesture is held.
+    screenStays: Boolean = true,
 ) {
     val game by viewModel.game.collectAsStateWithLifecycle()
     val cards by viewModel.cards.collectAsStateWithLifecycle()
@@ -158,6 +160,7 @@ fun GameScreen(
     val context = LocalContext.current
     val now = nowOnResume()
     val current = game
+    val seats = rememberSaveable(saver = SeatChange.Saver) { SeatChange() }
     LeaveWithoutGame(current, onBack)
     GameContent(
         current?.step ?: GameStep.Match,
@@ -185,7 +188,12 @@ fun GameScreen(
         ),
         loading = cards.loading,
         inUse = inUse,
-        message = { covered, short, modifier -> GameNotSaved(viewModel, covered, short, modifier) },
+        message = { covered, short, modifier ->
+            // Not to another finger while a player is held, as nothing on the screen does.
+            GameNotSaved(viewModel, covered, short, modifier) { seats.held == null }
+        },
+        seats = seats,
+        screenStays = screenStays,
     )
 }
 
@@ -226,6 +234,8 @@ fun GameContent(
     scroll: ScrollState = rememberScrollState(),
     collapsedAtStart: Float = 0f,
     seats: SeatChange = rememberSaveable(saver = SeatChange.Saver) { SeatChange() },
+    // As the screen's.
+    screenStays: Boolean = true,
 ) {
     // null with the sheet closed.
     var editing by rememberSerializable { mutableStateOf<Editing?>(null) }
@@ -349,6 +359,7 @@ fun GameContent(
                                 match,
                                 seats,
                                 { stays() && opensMore() },
+                                { stays() && screenStays },
                                 move,
                                 { if (answers()) giveUp() },
                                 { if (stays() && opensMore()) actions.pickCatastrophe(it) },
@@ -495,6 +506,8 @@ private fun Match(
     match: MatchState,
     seats: SeatChange,
     canLift: () -> Boolean,
+    // The step, and the screen it is in.
+    stays: () -> Boolean,
     onMove: (id: Int, seat: Int) -> Unit,
     onGiveUp: () -> Unit,
     onPickCatastrophe: (slot: Int) -> Unit,
@@ -576,6 +589,7 @@ private fun Match(
             onEditing,
             seats,
             canLift,
+            stays,
             onMove,
             Modifier.bringIntoViewRequester(tablePlace).onSizeChanged { tableSize.value = it },
             atLeastBottom,
@@ -788,6 +802,7 @@ private fun ColumnScope.WhoPlayed(
     onEditing: (Editing) -> Unit,
     seats: SeatChange,
     canLift: () -> Boolean,
+    stays: () -> Boolean,
     onMove: (id: Int, seat: Int) -> Unit,
     // Of the table, inside its margins.
     modifier: Modifier,
@@ -804,6 +819,7 @@ private fun ColumnScope.WhoPlayed(
         tableGrowth,
         seats,
         canLift,
+        stays,
         onMove,
     )
     AnimatedVisibility(

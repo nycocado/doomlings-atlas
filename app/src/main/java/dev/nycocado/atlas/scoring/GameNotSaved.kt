@@ -69,6 +69,8 @@ internal fun GameNotSaved(
     covered: Boolean,
     short: Boolean,
     modifier: Modifier = Modifier,
+    // Whether a tap closes it now.
+    answers: () -> Boolean = { true },
 ) {
     val untold by viewModel.saveFailureUntold.collectAsStateWithLifecycle()
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
@@ -101,7 +103,7 @@ internal fun GameNotSaved(
     ) {
         MessageSticker(
             stringResource(R.string.game_not_saved),
-            viewModel::saveFailureTold,
+            { if (answers()) viewModel.saveFailureTold() },
             short,
             modifier.padding(bottom = Shadow.sticker),
         )
