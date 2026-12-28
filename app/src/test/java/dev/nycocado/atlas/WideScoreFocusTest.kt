@@ -154,21 +154,6 @@ class WideScoreFocusTest : WideScoreTest() {
         message.assertIsDisplayed()
     }
 
-    // What is below the window isn't in the order until the page scrolls.
-    private fun List<String>.placeOf(what: List<String>) =
-        what.map { name -> indexOfFirst { name in it } }.filter { it >= 0 }
-
-    private fun assertInThisOrder(
-        order: List<String>,
-        vararg parts: List<String>,
-    ) {
-        val places = parts.map { order.placeOf(it) }
-        assertTrue("$order", places.none { it.isEmpty() })
-        places.zipWithNext().forEach { (part, next) -> assertTrue("$order", part.max() < next.min()) }
-    }
-
-    private val slots get() = (1..3).map { context.getString(R.string.catastrophe_slot, it) }
-
     // Everything Compose gives TalkBack, in its order or not.
     private fun given(): List<String> {
         val nodes =

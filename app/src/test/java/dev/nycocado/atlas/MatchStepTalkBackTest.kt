@@ -7,7 +7,6 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
@@ -147,42 +146,42 @@ class MatchStepTalkBackTest : WideScoreTest() {
     }
 
     @Test
-    fun onAPhoneOnItsSideTheButtonEndsThePageClearOfTheMessage() =
-        listOf(1f, 2f).forEach { scale ->
-            turnTalkBackOn()
-            openGame("pt-$sideways", bar = NavigationBarSide.Right, fontScale = scale)
-            failToSave()
+    fun theButtonEndsThePageClearOfTheMessage() =
+        listOf(sideways, tablet, "w411dp-h891dp-xhdpi").forEach { size ->
+            listOf(1f, 2f).forEach { scale ->
+                turnTalkBackOn()
+                openGame("pt-$size", fontScale = scale)
+                // The page begins at the top, with the 16dp of one column and the title's own 4.
+                assertNear(pageTop + 20.dp, place(text(R.string.who_played)).top)
+                scrollToTheEnd()
+                assertTrue(place(build).top >= place(sets).bottom)
+                assertNear(foot() - 16.dp, place(build).bottom)
+                failToSave()
 
-            scrollToTheEnd()
+                scrollToTheEnd()
 
-            assertOneColumn()
-            assertTrue(place(build).top >= place(sets).bottom)
-            assertTrue(place(build).bottom <= place(message).top)
-            build.assertInTheMiddle()
-            message.assertInTheMiddle()
-            assertClearOfBars()
-            startOver()
+                assertOneColumn()
+                assertTrue(place(build).top >= place(sets).bottom)
+                assertTrue(place(build).bottom <= place(message).top)
+                build.assertInTheMiddle()
+                message.assertInTheMiddle()
+                assertClearOfBars()
+                startOver()
+            }
         }
 
+    // In Portuguese the message is the tallest.
     @Test
-    fun onATabletTheButtonStaysAtTheFootWithTheMessageOverIt() =
-        listOf(1f, 2f).forEach { scale ->
+    fun inLargeTextTheMessageLeavesThePageItsEndInTheSmallestWindows() =
+        listOf("w320dp-h480dp-xhdpi", "w360dp-h640dp-xhdpi", "w411dp-h891dp-xhdpi").forEach { size ->
             turnTalkBackOn()
-            openGame("pt-$tablet", fontScale = scale)
-            // The page begins at the top, with the 16dp of one column and the title's own 4.
-            assertNear(pageTop + 20.dp, place(text(R.string.who_played)).top)
+            openGame("pt-$size", fontScale = 2f)
             failToSave()
 
             scrollToTheEnd()
 
-            assertOneColumn()
-            // Over Android's bar. The page itself ends above the button.
-            assertNear(800.dp - NavigationBarSide.Below.thickness.dp - 16.dp, place(build).bottom)
-            assertTrue(place(message).bottom < place(build).top)
-            assertTrue(place(sets).bottom <= place(message).top)
-            build.assertInTheMiddle()
-            message.assertInTheMiddle()
-            assertClearOfBars()
+            assertTrue("$size: ${place(build)}, ${place(message)}", place(build).bottom <= place(message).top)
+            assertTrue(size, scrollRange.value() == scrollRange.maxValue())
             startOver()
         }
 
@@ -198,40 +197,73 @@ class MatchStepTalkBackTest : WideScoreTest() {
         compose.waitForIdle()
     }
 
-    private fun assertScrollsIntoSight(
-        case: String,
-        node: SemanticsNodeInteraction,
-        end: () -> Dp,
-    ) {
-        node.bringIntoSight()
-        val place = place(node)
-        assertTrue("$case: $place, $pageTop to ${end()}", place.bottom <= end() + 1.dp && place.top >= pageTop - 1.dp)
-    }
-
-    private val upright = "pt-w411dp-h891dp-xhdpi"
-    private val low = "pt-$shortTablet"
-
     @Test
-    fun whatIsReadScrollsClearOfTheButton() =
-        listOf(upright, low).forEach { size ->
-            turnTalkBackOn()
-            openGame(size, fontScale = 2f)
-            (names.map(::token) + (1..3).map(::slot)).forEach { node ->
-                assertScrollsIntoSight(size, node) { place(build).top }
-            }
-            startOver()
-        }
-
-    @Test
-    fun whatIsReadScrollsClearOfTheMessage() =
-        listOf(upright, low, "pt-$sideways").forEach { size ->
+    fun theFirstPlayerAndTheSecondCatastropheScrollClearOfTheMessage() =
+        listOf("w411dp-h891dp-xhdpi", shortTablet, sideways).forEach { size ->
             // The first player is at the bottom of the table.
             listOf(token(names[0]), slot(2)).forEach { node ->
                 turnTalkBackOn()
-                openGame(size, fontScale = 2f)
+                openGame("pt-$size", fontScale = 2f)
                 failToSave()
-                assertScrollsIntoSight(size, node) { place(message).top }
+
+                node.bringIntoSight()
+
+                val place = place(node)
+                val end = place(message).top
+                assertTrue("$size: $place, $pageTop to $end", place.bottom <= end + 1.dp && place.top >= pageTop - 1.dp)
                 startOver()
             }
         }
+
+    // What is wholly past the end of the list would be read out of its turn, and TalkBack skips what is before it.
+    @Test
+    fun withTheMessageThereNothingPastItsTopIsRead() {
+        turnTalkBackOn()
+        listOf(shortTablet, tablet, sideways, "w411dp-h891dp-xhdpi").forEach { size ->
+            listOf(1f, 2f).forEach { scale ->
+                openGame("pt-$size", fontScale = scale)
+                failToSave()
+                // Each place of the page, as what is at the edge changes.
+                repeat(8) {
+                    val order = talkBackOrder()
+                    val end = place(message).top
+                    val past =
+                        names.filter { name ->
+                            place(token(name)).top >= end &&
+                                order.any { it.startsWith("$name, ") }
+                        }
+                    assertTrue("$size $scale: $past past $end", past.isEmpty())
+                    scrollBy(60f)
+                }
+                startOver()
+            }
+        }
+    }
+
+    @Test
+    fun theStepIsReadFromTheBackButtonToTheOneThatBuildsThePiles() {
+        turnTalkBackOn()
+        listOf(sideways, tablet).forEach { size ->
+            openGame(size)
+
+            assertInThisOrder(
+                talkBackOrder(),
+                listOf(string(R.string.back)),
+                listOf(string(R.string.game_title)),
+                listOf(string(R.string.step_match)),
+                listOf(string(R.string.step_result)),
+                listOf(string(R.string.who_played)),
+                names,
+            )
+            // Then what each stretch of the page has, as it scrolls.
+            val title = listOf(string(R.string.catastrophes_in_order))
+            scrollBy(with(compose.density) { (place(this@MatchStepTalkBackTest.title).bottom - pageEnd).toPx() })
+            assertInThisOrder(talkBackOrder(), names, title)
+            scrollBy(with(compose.density) { (place(this@MatchStepTalkBackTest.title).top - pageTop).toPx() })
+            assertInThisOrder(talkBackOrder(), title, slots)
+            scrollToTheEnd()
+            assertInThisOrder(talkBackOrder(), slots, listOf(string(R.string.build_piles)))
+            startOver()
+        }
+    }
 }

@@ -247,6 +247,9 @@ fun GameContent(
         // TalkBack only stops at what is in the window, and scrolls once nothing after it is there: with a second column
         // beside the players it would go on to it, past those out of sight.
         val twoColumns = wide && !screenReader
+        // Instead of staying at the foot of the page: there it would cover the players, and have the room they need.
+        val buttonEndsPage = short || screenReader
+        val buttonOverList = !buttonEndsPage && !twoColumns
         if (match != null && !loading) {
             Box(Modifier.onSizeChanged { pageHeight = it.height }) {
                 AnimatedContent(
@@ -270,14 +273,14 @@ fun GameContent(
                                 scroll,
                                 collapse,
                                 below,
-                                short,
+                                buttonEndsPage,
                                 twoColumns,
                                 screenReader,
                                 buttonRoom,
                                 titleRoom,
                                 // Over the button, lifted from it too.
                                 {
-                                    val lift = if (messageRoom > 0 && !short && !twoColumns) Space.s2.roundToPx() else 0
+                                    val lift = if (messageRoom > 0 && buttonOverList) Space.s2.roundToPx() else 0
                                     messageRoom + lift
                                 },
                                 { if (stays() && opensMore()) editing = it },
@@ -293,7 +296,7 @@ fun GameContent(
                 }
                 // Its columns leave the button clear of it, at the foot of the first.
                 val inColumn = step == GameStep.Match && twoColumns
-                val overButton = step == GameStep.Match && !short && !twoColumns
+                val overButton = step == GameStep.Match && buttonOverList
                 val overPlayers = step == GameStep.Match && !short
                 // Large text on a small phone leaves the message no room but over the title: the header gives it its own,
                 // and has it back when the message leaves, also with the phone turned.
@@ -380,7 +383,6 @@ private val MatchColumns = ColumnWidths { room -> room / 2 to room / 2 }
 
 // Around the button over the list's end, for the list to fade out behind its shadow too.
 private val ButtonSides = Space.s2
-private val ButtonGap = Space.s3
 
 @Composable
 private fun Match(
@@ -391,10 +393,10 @@ private fun Match(
     collapse: HeaderCollapse,
     // As the frame's.
     below: Dp,
-    short: Boolean,
+    buttonEndsPage: Boolean,
     twoColumns: Boolean,
     screenReader: Boolean,
-    // The height of the button over the list's end, written here: 0 in a short window, where it is the end of the list.
+    // The height of the button over the list's end, written here: 0 where it is the end of the list.
     buttonRoom: MutableIntState,
     titleRoom: MutableIntState,
     // The height of the message over the button, 0 while none shows.
@@ -431,7 +433,7 @@ private fun Match(
                     columnEnd,
                     messageRoom,
                     onEditing,
-                    end = button.takeIf { short },
+                    end = button.takeIf { buttonEndsPage },
                 )
             } else {
                 MatchList(
@@ -441,22 +443,21 @@ private fun Match(
                     scroll,
                     collapse,
                     titleRoom,
-                    { if (short) maxOf(below.roundToPx(), messageRoom()) else buttonRoom.intValue + messageRoom() },
                     {
-                        when {
-                            !screenReader -> 0
-                            short -> messageRoom()
-                            messageRoom() > 0 -> buttonRoom.intValue + messageRoom()
-                            else -> buttonRoom.intValue - ButtonGap.roundToPx()
+                        if (buttonEndsPage) {
+                            maxOf(below.roundToPx(), messageRoom())
+                        } else {
+                            buttonRoom.intValue + messageRoom()
                         }
                     },
+                    { if (screenReader) messageRoom() else 0 },
                     onEditing,
-                    end = { if (short) Box(Modifier.padding(top = Space.s5)) { button() } },
+                    end = { if (buttonEndsPage) Box(Modifier.padding(top = Space.s5)) { button() } },
                 )
             }
             // Sticky at the bottom, the list fading out behind it.
             Box(
-                if (short) {
+                if (buttonEndsPage) {
                     Modifier
                 } else {
                     // After both columns, though it is beside the first.
@@ -471,10 +472,10 @@ private fun Match(
                         }
                     ).fillMaxWidth()
                         .background(Brush.verticalGradient(0f to Color.Transparent, 0.3f to theme.surface))
-                        .padding(start = sides, end = sides, top = ButtonGap, bottom = below + Space.s4)
+                        .padding(start = sides, end = sides, top = Space.s3, bottom = below + Space.s4)
                 },
                 Alignment.Center,
-            ) { if (!short) button() }
+            ) { if (!buttonEndsPage) button() }
         },
         Modifier.fillMaxSize(),
     ) { (list, atTheBottom), constraints ->
@@ -548,7 +549,7 @@ private fun WideMatch(
                             // The button's own height, without what is around it.
                             Spacer(
                                 Modifier.layout { _, _ ->
-                                    val around = ButtonGap.roundToPx() + bottom()
+                                    val around = Space.s3.roundToPx() + bottom()
                                     layout(0, (buttonRoom.intValue - around).coerceAtLeast(0)) {}
                                 },
                             )
@@ -571,20 +572,23 @@ private fun MatchList(
     // Kept clear at the end.
     room: Density.() -> Int,
     // How much of that room the list ends above instead of running under it, for TalkBack: it has the list bring what it
-    // reads into its bounds, which would leave a player behind the button. Only as far as something covers: in a bare
-    // strip below the list Compose still gives TalkBack what is past its end, and going back skips what is before it.
+    // reads into its bounds, which would leave a player behind the message.
     endsAbove: Density.() -> Int,
     onEditing: (Editing) -> Unit,
     end: @Composable () -> Unit,
 ) {
+    val density = LocalDensity.current
+    // endsAbove, but never more than half of the page: written before what is in the list is measured.
+    val ended = remember { mutableIntStateOf(0) }
+    val left = { with(density) { room() - ended.intValue } }
     // What takes the focus stops above the button.
-    val covered = with(LocalDensity.current) { (room() - endsAbove()).toDp() }
-    CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(covered)) {
+    CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(left)) {
         Column(
             Modifier
                 .fillMaxSize()
                 .layout { measurable, constraints ->
-                    val height = constraints.maxHeight - endsAbove()
+                    ended.intValue = endsAbove().coerceAtMost(constraints.maxHeight / 2)
+                    val height = constraints.maxHeight - ended.intValue
                     val list = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
                     layout(list.width, constraints.maxHeight) { list.place(0, 0) }
                 }.verticalScroll(scroll)
@@ -599,7 +603,7 @@ private fun MatchList(
             CatastrophesTitle(Modifier.padding(top = Space.s2, bottom = Space.s3))
             Catastrophes(match, onPickCatastrophe)
             end()
-            Spacer(Modifier.layout { _, _ -> layout(0, room() - endsAbove()) {} })
+            Spacer(Modifier.layout { _, _ -> layout(0, left()) {} })
         }
     }
 }

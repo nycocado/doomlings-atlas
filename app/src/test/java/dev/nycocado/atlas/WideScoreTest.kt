@@ -23,6 +23,7 @@ import androidx.test.core.app.ActivityScenario
 import dev.nycocado.atlas.scoring.GameStore
 import dev.nycocado.atlas.scoring.SavedGame
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.robolectric.RuntimeEnvironment
 import kotlin.time.Clock
 
@@ -178,4 +179,19 @@ abstract class WideScoreTest : ScoreBehaviorTest() {
         val first = (next.keys - next.values.toSet()).single()
         return generateSequence(first) { next[it] }.mapNotNull { all[it]?.spoken() }.toList()
     }
+
+    // What is below the window isn't in the order until the page scrolls.
+    private fun List<String>.placeOf(what: List<String>) =
+        what.map { name -> indexOfFirst { name in it } }.filter { it >= 0 }
+
+    protected fun assertInThisOrder(
+        order: List<String>,
+        vararg parts: List<String>,
+    ) {
+        val places = parts.map { order.placeOf(it) }
+        assertTrue("$order", places.none { it.isEmpty() })
+        places.zipWithNext().forEach { (part, next) -> assertTrue("$order", part.max() < next.min()) }
+    }
+
+    protected val slots get() = (1..3).map { context.getString(R.string.catastrophe_slot, it) }
 }
