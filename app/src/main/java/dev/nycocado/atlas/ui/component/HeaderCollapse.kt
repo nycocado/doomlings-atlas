@@ -91,7 +91,7 @@ internal class HeaderCollapse(
     // The one animation of the header, which a drag stops.
     private var moving: Job? = null
 
-    // Where it takes the header, for one saved halfway to come back there.
+    // Where it takes the header, for one saved halfway to come back there. One under a finger comes back at its end.
     private var goal: Float? = null
 
     // The height each part that collapses gives to the content, written as the header is laid out, before the content.
@@ -118,7 +118,7 @@ internal class HeaderCollapse(
         // With the layout it was in, so a rotation out of the rail layout still counts as leaving it.
         fun saver(distance: Float) =
             listSaver<HeaderCollapse, Any?>(
-                { listOf(it.goal ?: it.collapsed, it.rail, it.gaveRoom, it.titleStays) },
+                { listOf(it.goal ?: it.end ?: it.collapsed, it.rail, it.gaveRoom, it.titleStays) },
                 {
                     HeaderCollapse(
                         distance,
@@ -203,6 +203,7 @@ internal class HeaderCollapse(
 
     // The same, for the player to have back by scrolling.
     suspend fun close() {
+        gaveRoom = false
         if (!staysOpen && collapsed < 1f) moveTo(1f)
     }
 

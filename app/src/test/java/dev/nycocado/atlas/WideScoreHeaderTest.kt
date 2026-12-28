@@ -336,4 +336,34 @@ class WideScoreHeaderTest : WideScoreTest() {
 
         heading(R.string.score_title).assertIsNotDisplayed()
     }
+
+    // The activity made again with a finger still on the page: the drag has no end that would take the header to one.
+    @Test
+    fun aHeaderUnderAFingerComesBackOpenOrClosed() {
+        val page = { compose.onNode(scrollingList) }
+        listOf<Pair<String, () -> ActivityScenario<MainActivity>>>(
+            "game" to { openGame("w411dp-h891dp-xhdpi") },
+            "game at 200%" to { openGame("w411dp-h891dp-xhdpi", fontScale = 2f) },
+            "compendium" to { launchPastNotice() },
+        ).forEach { (screen, open) ->
+            fun after(drag: Dp): Dp {
+                val scenario = open()
+                compose.waitForIdle()
+                page().performTouchInput {
+                    down(center)
+                    repeat(10) { moveBy(Offset(0f, -(drag.toPx() + viewConfiguration.touchSlop) / 10)) }
+                }
+                compose.waitForIdle()
+                scenario.recreate()
+                compose.waitForIdle()
+                return pageTop.also { startOver() }
+            }
+            val open = after(0.dp)
+            val closed = after(300.dp)
+            assertTrue("$screen: $closed, $open", closed < open)
+
+            assertNear(open, after(30.dp))
+            assertNear(closed, after(70.dp))
+        }
+    }
 }

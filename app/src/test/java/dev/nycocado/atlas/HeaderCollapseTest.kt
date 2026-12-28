@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -34,9 +35,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import dagger.hilt.android.testing.HiltAndroidTest
+import dev.nycocado.atlas.ui.component.HeaderCollapse
 import dev.nycocado.atlas.ui.component.TitleHeader
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.theme.AtlasTheme
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
@@ -62,6 +65,20 @@ class HeaderCollapseTest : AtlasBehaviorTest() {
                 leftOfTheFling = available.y
                 return Velocity.Zero
             }
+        }
+
+    // As the message that the game isn't saved leaves, over the table of a player who changes seat.
+    @Test
+    fun aHeaderClosedForThePlayerStaysClosedAsWhatHadItsRoomLeaves() =
+        runBlocking(NextFrame()) {
+            val collapse = HeaderCollapse()
+            collapse.givesRoom()
+            assertEquals(1f, collapse.fraction())
+
+            collapse.close()
+            collapse.takesRoomBack()
+
+            assertEquals(1f, collapse.fraction())
         }
 
     @Test
@@ -340,6 +357,16 @@ class HeaderCollapseTest : AtlasBehaviorTest() {
 
     @Composable
     private fun End() = BasicText("End", Modifier.height(EndHeight))
+}
+
+// Each frame as soon as it is asked for.
+private class NextFrame : MonotonicFrameClock {
+    private var now = 0L
+
+    override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R {
+        now += 16_000_000
+        return onFrame(now)
+    }
 }
 
 private val EndHeight: Dp = 20.dp
