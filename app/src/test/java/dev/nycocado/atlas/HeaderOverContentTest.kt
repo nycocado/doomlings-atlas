@@ -44,7 +44,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 private const val UPRIGHT = "w411dp-h891dp-port-xxhdpi"
-private const val SIDEWAYS = "w891dp-h411dp-land-xxhdpi"
+
+// Under 840dp, where the title leaves too.
+private const val SIDEWAYS = "w800dp-h360dp-land-xxhdpi"
 
 // The header of each screen follows its content as the content changes under it.
 @HiltAndroidTest

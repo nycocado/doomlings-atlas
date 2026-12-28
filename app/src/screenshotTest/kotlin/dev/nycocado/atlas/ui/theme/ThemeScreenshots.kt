@@ -142,7 +142,7 @@ annotation class ShortWindowPreviews
 
 // Android's bars without what they show, which a preview has no place for: its parent view answers for the window.
 @Composable
-private fun UnderBars(
+internal fun UnderBars(
     status: Dp,
     navigation: Dp,
     // Android's three buttons, on a phone turned to that side.
