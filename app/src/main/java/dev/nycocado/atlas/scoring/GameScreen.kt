@@ -380,6 +380,7 @@ private val MatchColumns = ColumnWidths { room -> room / 2 to room / 2 }
 
 // Around the button over the list's end, for the list to fade out behind its shadow too.
 private val ButtonSides = Space.s2
+private val ButtonGap = Space.s3
 
 @Composable
 private fun Match(
@@ -441,7 +442,14 @@ private fun Match(
                     collapse,
                     titleRoom,
                     { if (short) maxOf(below.roundToPx(), messageRoom()) else buttonRoom.intValue + messageRoom() },
-                    screenReader,
+                    {
+                        when {
+                            !screenReader -> 0
+                            short -> messageRoom()
+                            messageRoom() > 0 -> buttonRoom.intValue + messageRoom()
+                            else -> buttonRoom.intValue - ButtonGap.roundToPx()
+                        }
+                    },
                     onEditing,
                     end = { if (short) Box(Modifier.padding(top = Space.s5)) { button() } },
                 )
@@ -463,7 +471,7 @@ private fun Match(
                         }
                     ).fillMaxWidth()
                         .background(Brush.verticalGradient(0f to Color.Transparent, 0.3f to theme.surface))
-                        .padding(start = sides, end = sides, top = Space.s3, bottom = below + Space.s4)
+                        .padding(start = sides, end = sides, top = ButtonGap, bottom = below + Space.s4)
                 },
                 Alignment.Center,
             ) { if (!short) button() }
@@ -540,7 +548,7 @@ private fun WideMatch(
                             // The button's own height, without what is around it.
                             Spacer(
                                 Modifier.layout { _, _ ->
-                                    val around = Space.s3.roundToPx() + bottom()
+                                    val around = ButtonGap.roundToPx() + bottom()
                                     layout(0, (buttonRoom.intValue - around).coerceAtLeast(0)) {}
                                 },
                             )
@@ -562,20 +570,21 @@ private fun MatchList(
     titleRoom: MutableIntState,
     // Kept clear at the end.
     room: Density.() -> Int,
-    // The list ends above that room instead of running under it: TalkBack has it bring what it reads into its own bounds,
-    // which would leave a player behind the button.
-    endsAbove: Boolean,
+    // How much of that room the list ends above instead of running under it, for TalkBack: it has the list bring what it
+    // reads into its bounds, which would leave a player behind the button. Only as far as something covers: in a bare
+    // strip below the list Compose still gives TalkBack what is past its end, and going back skips what is before it.
+    endsAbove: Density.() -> Int,
     onEditing: (Editing) -> Unit,
     end: @Composable () -> Unit,
 ) {
     // What takes the focus stops above the button.
-    val covered = with(LocalDensity.current) { if (endsAbove) 0.dp else room().toDp() }
+    val covered = with(LocalDensity.current) { (room() - endsAbove()).toDp() }
     CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(covered)) {
         Column(
             Modifier
                 .fillMaxSize()
                 .layout { measurable, constraints ->
-                    val height = constraints.maxHeight - if (endsAbove) room() else 0
+                    val height = constraints.maxHeight - endsAbove()
                     val list = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
                     layout(list.width, constraints.maxHeight) { list.place(0, 0) }
                 }.verticalScroll(scroll)
@@ -590,7 +599,7 @@ private fun MatchList(
             CatastrophesTitle(Modifier.padding(top = Space.s2, bottom = Space.s3))
             Catastrophes(match, onPickCatastrophe)
             end()
-            if (!endsAbove) Spacer(Modifier.layout { _, _ -> layout(0, room()) {} })
+            Spacer(Modifier.layout { _, _ -> layout(0, room() - endsAbove()) {} })
         }
     }
 }

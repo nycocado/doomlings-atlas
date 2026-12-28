@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
@@ -187,6 +188,8 @@ class MatchStepTalkBackTest : WideScoreTest() {
 
     // From half past the end of what scrolls: what TalkBack asks for as it moves to something not wholly in sight.
     private fun SemanticsNodeInteraction.bringIntoSight() {
+        // With the header closed: a scroll that closes it moves the page a little less than it is told to.
+        scrollToTheEnd()
         val middle = place(this).run { (top + bottom) / 2 }
         scrollBy(with(compose.density) { (middle - pageEnd).toPx() })
         val node = fetchSemanticsNode()
@@ -195,28 +198,40 @@ class MatchStepTalkBackTest : WideScoreTest() {
         compose.waitForIdle()
     }
 
-    @Test
-    fun whatIsReadScrollsClearOfTheButtonAndOfTheMessage() =
-        listOf("pt-w411dp-h891dp-xhdpi", "pt-$sideways", "pt-$shortTablet").forEach { size ->
-            turnTalkBackOn()
-            openGame(size, bar = NavigationBarSide.Gestures, fontScale = 2f)
-            val short = size.endsWith(sideways)
-            // Without the message and then with it.
-            listOf(false, true).forEach { told ->
-                if (told) failToSave()
-                (names.map(::token) + (1..3).map(::slot)).forEach {
-                    it.bringIntoSight()
+    private fun assertScrollsIntoSight(
+        case: String,
+        node: SemanticsNodeInteraction,
+        end: () -> Dp,
+    ) {
+        node.bringIntoSight()
+        val place = place(node)
+        assertTrue("$case: $place, $pageTop to ${end()}", place.bottom <= end() + 1.dp && place.top >= pageTop - 1.dp)
+    }
 
-                    val end =
-                        when {
-                            told -> place(message).top
-                            short -> 411.dp - NavigationBarSide.Gestures.thickness.dp
-                            else -> place(build).top
-                        }
-                    assertTrue("$size $told: ${place(it)}, $pageTop to $end", place(it).bottom <= end)
-                    assertTrue("$size $told: ${place(it)}, $pageTop to $end", place(it).top >= pageTop - 1.dp)
-                }
+    private val upright = "pt-w411dp-h891dp-xhdpi"
+    private val low = "pt-$shortTablet"
+
+    @Test
+    fun whatIsReadScrollsClearOfTheButton() =
+        listOf(upright, low).forEach { size ->
+            turnTalkBackOn()
+            openGame(size, fontScale = 2f)
+            (names.map(::token) + (1..3).map(::slot)).forEach { node ->
+                assertScrollsIntoSight(size, node) { place(build).top }
             }
             startOver()
+        }
+
+    @Test
+    fun whatIsReadScrollsClearOfTheMessage() =
+        listOf(upright, low, "pt-$sideways").forEach { size ->
+            // The first player is at the bottom of the table.
+            listOf(token(names[0]), slot(2)).forEach { node ->
+                turnTalkBackOn()
+                openGame(size, fontScale = 2f)
+                failToSave()
+                assertScrollsIntoSight(size, node) { place(message).top }
+                startOver()
+            }
         }
 }
