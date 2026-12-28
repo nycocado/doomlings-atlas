@@ -584,7 +584,7 @@ private fun MatchList(
     // endsAbove, but never more than half of the page: written before what is in the list is measured.
     val ended = remember { mutableIntStateOf(0) }
     val left = { with(density) { room() - ended.intValue } }
-    // What takes the focus stops above the button.
+    // What takes the focus stops above whatever covers the list's end: the button, the message or Android's bar.
     CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(left)) {
         Column(
             Modifier

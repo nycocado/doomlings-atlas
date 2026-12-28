@@ -148,15 +148,20 @@ class MatchStepTalkBackTest : WideScoreTest() {
 
     @Test
     fun theButtonEndsThePageClearOfTheMessage() =
-        listOf(sideways, tablet, "w411dp-h891dp-xhdpi").forEach { size ->
+        listOf(
+            sideways to NavigationBarSide.Below,
+            sideways to NavigationBarSide.Right,
+            tablet to NavigationBarSide.Below,
+            "w411dp-h891dp-xhdpi" to NavigationBarSide.Below,
+        ).forEach { (size, bar) ->
             listOf(1f, 2f).forEach { scale ->
                 turnTalkBackOn()
-                openGame("pt-$size", fontScale = scale)
+                openGame("pt-$size", bar = bar, fontScale = scale)
                 // The page begins at the top, with the 16dp of one column and the title's own 4.
                 assertNear(pageTop + 20.dp, place(text(R.string.who_played)).top)
                 scrollToTheEnd()
                 assertTrue(place(build).top >= place(sets).bottom)
-                assertNear(foot() - 16.dp, place(build).bottom)
+                assertNear(foot(bar) - 16.dp, place(build).bottom)
                 failToSave()
 
                 scrollToTheEnd()
