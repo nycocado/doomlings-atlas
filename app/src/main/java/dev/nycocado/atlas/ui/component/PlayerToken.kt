@@ -33,7 +33,6 @@ import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -109,15 +108,15 @@ fun PlayerDisc(
     val theme = AtlasTheme.colors
     val colors = PlayerCard.of(genePoolId)?.colors?.takeIf { genePoolImage != null }
     val painter = genePoolImage?.let { rememberAsyncImagePainter(creatureImage(it)) }
+    // Given to each thing drawn: a faded layer would cut the creature and the shadow where they leave the disc, on Android 8
+    // even with CompositingStrategy.ModulateAlpha.
+    val shown = if (dimmed) DIMMED else 1f
     Box(
         modifier
             .size(size)
-            // Faded draw by draw: an offscreen layer would clip the creature where it leaves the disc.
             .graphicsLayer {
-                alpha = if (dimmed) 0.35f else 1f
                 scaleX = lerp(1f, LIFTED, lift())
                 scaleY = scaleX
-                compositingStrategy = CompositingStrategy.ModulateAlpha
             }.drawBehind {
                 val stroke = Stroke.sticker.toPx()
                 val shadow = lerp(Shadow.sticker, Shadow.stickerLg, lift()).toPx()
@@ -128,16 +127,16 @@ fun PlayerDisc(
                     drawCircle(theme.outline, radius + ring * 2)
                     drawCircle(theme.surface, radius + ring)
                 } else {
-                    drawShadow(theme.outline, radius, shadow, dimmed)
+                    drawShadow(theme.outline.copy(alpha = shown), radius, shadow, dimmed)
                 }
                 if (colors == null) {
-                    drawCircle(theme.surfaceSticker, radius)
+                    drawCircle(theme.surfaceSticker, radius, alpha = shown)
                 } else if (dimmed) {
                     drawFadedDisc(colors, radius - stroke / 2, radius - stroke)
                 } else {
                     drawDisc(colors, radius - stroke / 2)
                 }
-                drawCircle(theme.outline, radius - stroke / 2, style = StrokeStyle(stroke))
+                drawCircle(theme.outline, radius - stroke / 2, alpha = shown, style = StrokeStyle(stroke))
             },
     ) {
         if (colors != null && painter != null) {
@@ -159,6 +158,7 @@ fun PlayerDisc(
                                 }
                             }
                         },
+                alpha = shown,
                 colorFilter = if (dimmed) Grayed else null,
             )
         }
@@ -168,6 +168,8 @@ fun PlayerDisc(
 private const val CREATURE = 1.04f
 
 private const val LIFTED = 1.12f
+
+private const val DIMMED = 0.35f
 
 // Ink at 35%, the creature's shadow on its disc in both themes.
 private val CreatureShade = Color(0x5923173B)
@@ -205,10 +207,11 @@ private fun DrawScope.drawFadedDisc(
             useCenter = false,
             topLeft = center - Offset(middle, middle),
             size = Size(middle * 2, middle * 2),
+            alpha = DIMMED,
             style = StrokeStyle(edge - from),
         )
     }
-    drawCircle(colors.center.grayed(), from)
+    drawCircle(colors.center.grayed(), from, alpha = DIMMED)
 }
 
 private inline fun PlayerColors.forEachBlock(draw: (color: Color, start: Float, sweep: Float) -> Unit) {
