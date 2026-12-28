@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -30,12 +31,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeWithVelocity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.ui.component.TitleHeader
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 // The header alone, over content of a known height: a grid, a list, and a page that scrolls whole.
@@ -47,6 +50,19 @@ class HeaderCollapseTest : AtlasBehaviorTest() {
 
     // Opens the header, as new results do.
     private var open by mutableStateOf(false)
+
+    // The velocity the header left, null before a fling ends.
+    private var leftOfTheFling: Float? = null
+    private val aroundTheHeader =
+        object : NestedScrollConnection {
+            override suspend fun onPostFling(
+                consumed: Velocity,
+                available: Velocity,
+            ): Velocity {
+                leftOfTheFling = available.y
+                return Velocity.Zero
+            }
+        }
 
     @Test
     fun overAGridThatFitsTheHeaderStaysOpen() = staysOpenOverContentThatFits { Grid() }
@@ -139,9 +155,48 @@ class HeaderCollapseTest : AtlasBehaviorTest() {
     @Test
     fun atTheEndOfALongListTheHeaderClosesWhole() = closesWholeAtTheEnd { List() }
 
-    // Less is left to scroll than closing it takes, and the room it gives on the way brings the end nearer still.
     private fun closesWholeAtTheEnd(screen: @Composable () -> Unit) {
         show(screen)
+        openNearTheEnd()
+
+        dragUp()
+
+        end.assertIsDisplayed()
+        title.assertIsNotDisplayed()
+    }
+
+    // The page would bounce with it once the header has closed.
+    @Test
+    fun closingAtTheEndTheHeaderTakesWhatIsLeftOfTheFling() {
+        show { Grid() }
+        openNearTheEnd()
+
+        flingUp()
+
+        title.assertIsNotDisplayed()
+        assertEquals(0f, leftOfTheFling)
+    }
+
+    @Test
+    fun openingOverContentThatFitsTheHeaderLeavesTheFlingToThePage() {
+        show { Grid() }
+        content = room * 3
+        dragUp()
+        title.assertIsNotDisplayed()
+        compose.mainClock.autoAdvance = false
+        content = room
+        compose.mainClock.advanceTimeUntil { title.isDisplayed() }
+
+        flingUp()
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        title.assertIsDisplayed()
+        assertNotEquals(0f, leftOfTheFling)
+    }
+
+    // Less is left to scroll than closing it takes, and the room it gives on the way brings the end nearer still.
+    private fun openNearTheEnd() {
         content = room * 3
         repeat(6) { dragUp() }
         end.assertIsDisplayed()
@@ -149,11 +204,6 @@ class HeaderCollapseTest : AtlasBehaviorTest() {
         title.assertIsDisplayed()
         content = room * 3 - 40.dp
         end.assertIsNotDisplayed()
-
-        dragUp()
-
-        end.assertIsDisplayed()
-        title.assertIsNotDisplayed()
     }
 
     @Test
@@ -215,6 +265,13 @@ class HeaderCollapseTest : AtlasBehaviorTest() {
 
     private fun dragDown() = drag { height -> height / 2 }
 
+    private fun flingUp() {
+        compose.onNode(scrollingList).performTouchInput {
+            swipeWithVelocity(center, center - Offset(0f, height / 4f), endVelocity = 2_000f, durationMillis = 100)
+        }
+        compose.waitForIdle()
+    }
+
     // Lifting still, so nothing flings.
     private fun drag(by: (Float) -> Float) {
         compose.onNode(scrollingList).performTouchInput {
@@ -224,7 +281,9 @@ class HeaderCollapseTest : AtlasBehaviorTest() {
     }
 
     private fun show(screen: @Composable () -> Unit) {
-        launchPastNotice().onActivity { it.setContent { AtlasTheme(content = screen) } }
+        launchPastNotice().onActivity {
+            it.setContent { AtlasTheme { Box(Modifier.nestedScroll(aroundTheHeader)) { screen() } } }
+        }
         compose.waitForIdle()
     }
 

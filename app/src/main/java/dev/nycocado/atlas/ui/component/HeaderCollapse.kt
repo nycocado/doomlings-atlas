@@ -282,8 +282,12 @@ internal class HeaderCollapse(
         consumed: Velocity,
         available: Velocity,
     ): Velocity {
-        end?.let { moveTo(it) }
-        return Velocity.Zero
+        val end = end ?: return Velocity.Zero
+        // The page bounces with what is left of the fling only once this returns: at its end, that would be a second bounce,
+        // after the header has closed.
+        val taken = if (end == 1f && !canScrollForward) available else Velocity.Zero
+        moveTo(end)
+        return taken
     }
 
     // For a scroll that something other than the player stops, which has no end of its fling. At once, as the screen may be
