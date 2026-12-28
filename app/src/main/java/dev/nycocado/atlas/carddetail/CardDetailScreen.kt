@@ -23,7 +23,6 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -33,7 +32,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -112,9 +110,9 @@ import dev.nycocado.atlas.cardpane.ListDetailLayout
 import dev.nycocado.atlas.ui.component.BackButton
 import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.NameText
-import dev.nycocado.atlas.ui.component.UnofficialFooter
 import dev.nycocado.atlas.ui.component.androidBars
 import dev.nycocado.atlas.ui.component.pointsText
+import dev.nycocado.atlas.ui.component.scrollsPastItsControls
 import dev.nycocado.atlas.ui.component.shownName
 import dev.nycocado.atlas.ui.component.signed
 import dev.nycocado.atlas.ui.component.spokenName
@@ -148,7 +146,6 @@ fun CardDetailScreen(
     layout: ListDetailLayout,
     library: CardLibrary,
     onBack: () -> Unit,
-    onAboutClick: () -> Unit,
     onCardClick: (String) -> Unit,
     // What the left arrow goes to.
     atLeft: FocusRequester? = null,
@@ -181,7 +178,6 @@ fun CardDetailScreen(
             tilt = tilt,
             scroll = scroll,
             onBack = onBack,
-            onAboutClick = onAboutClick,
             layout = layout,
             translations = translations,
             languages = languages,
@@ -200,7 +196,6 @@ fun CardDetailContent(
     card: Card,
     tilt: Float,
     onBack: () -> Unit,
-    onAboutClick: () -> Unit,
     layout: ListDetailLayout = ListDetailLayout.Single,
     translations: CardTranslations = CardTranslations(),
     languages: List<CardLanguage> = listOf(CardLanguage.English),
@@ -226,13 +221,14 @@ fun CardDetailContent(
     val panelPassed by remember(scroll, panelHeight) { derivedStateOf { scroll.value >= panelHeight } }
     CardStatusBarIcons(layout, (if (panelPassed) theme.onSurface else onPanel).luminance() < 0.5f, stays)
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(theme.surface)) {
-        // At least screen-tall, so the notice sits at the bottom of short cards and right after long ones.
+    Box(Modifier.fillMaxSize().background(theme.surface)) {
         Column(
             Modifier
                 .endsUnderStatusBar(statusBarEdge(layout), scroll)
+                .scrollsPastItsControls(scroll)
                 .verticalScroll(scroll)
-                .heightIn(min = maxHeight),
+                .windowInsetsPadding(WindowInsets.androidBars.only(WindowInsetsSides.Bottom))
+                .padding(bottom = Space.s5),
         ) {
             Box {
                 Panel(card.image, tilt, fills, dots, onBack, atLeft)
@@ -300,15 +296,6 @@ fun CardDetailContent(
                     }
                 }
             }
-            Spacer(Modifier.weight(1f))
-            UnofficialFooter(
-                onAboutClick,
-                Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .clearOfSides()
-                    .windowInsetsPadding(WindowInsets.androidBars.only(WindowInsetsSides.Bottom))
-                    .padding(horizontal = Space.s2, vertical = Space.s4),
-            )
         }
         if (layout.cardOwnsStatusBar) StatusBarStrip(scroll, fills) { panelPassed }
     }
@@ -553,7 +540,6 @@ internal fun CardDetailSample(
         card,
         tilt = -3f,
         onBack = {},
-        onAboutClick = {},
         layout = layout,
         initialStoryExpanded = initialStoryExpanded,
         scroll = rememberScrollState(with(LocalDensity.current) { scrolledBy.roundToPx() }),
@@ -610,7 +596,6 @@ internal fun TranslatedTraitSample() =
             LongNameTrait,
             tilt = -3f,
             onBack = {},
-            onAboutClick = {},
             translations =
                 CardTranslations(
                     mapOf(
@@ -661,7 +646,6 @@ internal fun TranslatedCatastropheDetailPreview() =
                 catastrophe,
                 tilt = -3f,
                 onBack = {},
-                onAboutClick = {},
                 translations =
                     CardTranslations(
                         mapOf(
@@ -694,7 +678,6 @@ internal fun CatastropheDetailPreview() =
                 AiTakeover,
                 tilt = -3f,
                 onBack = {},
-                onAboutClick = {},
             )
         }
     }
@@ -720,7 +703,6 @@ internal fun CitedCardDetailPreview() =
                 ),
                 tilt = -3f,
                 onBack = {},
-                onAboutClick = {},
                 library =
                     CardLibrary.decode(
                         """[{"id": "classic/traits/vampirism", "type": "trait", "set": "classic", "name": "Vampirism",
@@ -916,6 +898,11 @@ internal fun TreasureDetailPreview() = AtlasTheme { CardDetailSample(card = Arde
 @Composable
 internal fun TreasureStoryExpandedDetailPreview() =
     AtlasTheme { CardDetailSample(card = ArdentGrip, initialStoryExpanded = true) }
+
+// Scrolled as far as it goes, in a window it doesn't fit.
+@PreviewLightDark
+@Composable
+internal fun CardDetailEndPreview() = AtlasTheme { CardDetailSample(card = LongNameTrait, scrolledBy = 4000.dp) }
 
 // Past its panel, which only a long card scrolls.
 @PreviewLightDark

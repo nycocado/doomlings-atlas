@@ -3,7 +3,6 @@ package dev.nycocado.atlas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeWithVelocity
@@ -22,7 +21,7 @@ class CardMotionTest : AtlasBehaviorTest() {
         val scenario = launchPastNotice()
         card("Adorable").performClick()
         pressBack(scenario)
-        compose.waitUntilDoesNotExist(hasText(string(R.string.unofficial_notice)))
+        compose.waitUntilDoesNotExist(cardPage)
         compose.waitForIdle()
 
         compose.mainClock.autoAdvance = false

@@ -18,7 +18,6 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.navigation3.runtime.NavKey
-import dev.nycocado.atlas.AboutKey
 import dev.nycocado.atlas.BackStack
 import dev.nycocado.atlas.CompendiumKey
 import dev.nycocado.atlas.card.CardLanguage
@@ -100,7 +99,6 @@ class CardPane internal constructor(
                             layout,
                             library,
                             onBack = { backStack.leave(key) },
-                            onAboutClick = { backStack.open(key, AboutKey) },
                             // On top of this one, which back returns to.
                             onCardClick = { backStack.open(key, CardKey(it, key.depth + 1, Random.nextInt())) },
                             atLeft = list.takeIf { layout.sideBySide },

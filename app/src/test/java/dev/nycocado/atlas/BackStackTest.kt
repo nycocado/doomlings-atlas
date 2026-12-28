@@ -76,6 +76,16 @@ class BackStackTest {
         }
 
     @Test
+    fun aboutOpensFromTheListOverTheCardsBesideIt() =
+        wide(card, cited).run {
+            open(CompendiumKey, AboutKey)
+            open(CompendiumKey, AboutKey)
+            assertOver(card, cited, AboutKey)
+            leave(AboutKey)
+            assertOver(card, cited)
+        }
+
+    @Test
     fun aCiterIsNotInUseUnderItsCitedCardBesideTheList() =
         wide(card, cited).run {
             assertFalse(inUse(card))

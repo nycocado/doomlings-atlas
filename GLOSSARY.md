@@ -82,7 +82,7 @@ Each is explained by the rulesheet of its set, in [`assets/doomlings/rules`](ass
 - **Rail layout**: the compendium when it is 600dp wide or more, by its own width, not the window's: the header in one row, which doesn't collapse, and the dock as the rail beside the list.
 - **Stacked layout**: the compendium when narrower: the header stacked, title above the search, and the dock as a bar below the list. _Avoid_: phone layout, for this.
 - **Navigation bar**: Android's system bar at the bottom of the screen, or at a side on a phone on its side with three-button navigation, never the app's.
-- **List-detail layout**: what the window and the open card decide together: list and card side by side or not, whether a card sits beside the list, and what follows (About on the list, the compendium centered, who sets the status bar icons, the scene's panes and animation). Decided once; the screens read it.
+- **List-detail layout**: what the window and the open card decide together: list and card side by side or not, whether a card sits beside the list, and what follows (the compendium centered, who sets the status bar icons, the scene's panes and animation). Decided once; the screens read it.
 - **Wide window**: 840dp wide or more (tablets, unfolded foldables, phones on their side), where the list and a card can share the screen.
 - **Sticker**: the look of every control and card: thick outline, hard shadow, rounded corners ([docs/design.md](docs/design.md)).
 - **Sunset band**: the four color blocks under a header.

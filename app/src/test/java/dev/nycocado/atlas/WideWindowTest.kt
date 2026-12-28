@@ -4,12 +4,17 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import dagger.hilt.android.testing.HiltAndroidTest
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.robolectric.annotation.Config
 
@@ -27,6 +32,8 @@ class WideWindowTest : AtlasBehaviorTest() {
         detailOf("Adorable").assertIsDisplayed()
         card("Appealing").assertIsDisplayed()
         text(R.string.search_placeholder).assertIsDisplayed()
+        button(R.string.about).assertIsDisplayed()
+        text(R.string.unofficial_notice).assertDoesNotExist()
         assertAccessible()
     }
 
@@ -40,7 +47,7 @@ class WideWindowTest : AtlasBehaviorTest() {
         detailOf("Appealing").assertIsDisplayed()
         detailOf("Adorable").assertDoesNotExist()
         pressBack(scenario)
-        text(R.string.unofficial_notice).assertDoesNotExist()
+        compose.onNode(cardPage).assertDoesNotExist()
         text(R.string.search_placeholder).assertIsDisplayed()
         button(R.string.about).assertIsDisplayed()
     }
@@ -51,26 +58,61 @@ class WideWindowTest : AtlasBehaviorTest() {
         card("Adorable").performClick()
         pressBack(scenario)
         // The card's pane fades out.
-        compose.waitUntilDoesNotExist(hasText(string(R.string.unofficial_notice)))
+        compose.waitUntilDoesNotExist(cardPage)
 
         text(R.string.search_placeholder).assertIsDisplayed()
-        text(R.string.unofficial_notice).assertDoesNotExist()
         button(R.string.about).assertIsDisplayed()
     }
 
     @Test
-    fun aboutOpensFromTheCardBesideTheListAndBackReturns() {
+    fun aboutOpensFromTheListBesideACardAndBackReturnsToBoth() {
         val scenario = launchPastNotice()
         card("Adorable").performClick()
+        // Down the list, far from the open card.
+        val list = compose.onNode(scrollingList and !cardPage)
+        list.performScrollToNode(cardNamed("Woody Stems"))
+        val before = card("Woody Stems").getBoundsInRoot()
 
-        button(R.string.about).assertDoesNotExist()
-        text(R.string.unofficial_notice).performClick()
+        listOf({ pressBack(scenario) }, { button(R.string.back).performClick() }).forEach { goBack ->
+            button(R.string.about).performClick()
+            text(R.string.about).assertIsDisplayed()
+            compose.onNode(cardPage).assertDoesNotExist()
+            assertAccessible()
+            goBack()
 
-        text(R.string.about).assertIsDisplayed()
-        assertAccessible()
+            detailOf("Adorable").assertIsDisplayed()
+            assertEquals(before, card("Woody Stems").assertIsDisplayed().getBoundsInRoot())
+            button(R.string.about).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun aboutOpenedBesideACardLeavesTheSearchAsItWas() {
+        val scenario = launchPastNotice()
+        card("Adorable").performClick()
+        searchField.performTextInput("Woody")
+        card("Woody Stems").assertIsDisplayed()
+
+        button(R.string.about).performClick()
         pressBack(scenario)
+
+        searchField.assertTextContains("Woody").assertIsNotFocused()
+        card("Woody Stems").assertIsDisplayed()
         detailOf("Adorable").assertIsDisplayed()
-        text(R.string.search_placeholder).assertIsDisplayed()
+    }
+
+    @Test
+    fun aboutOverACardBesideTheListIsThereAfterAndroidClosesTheApp() {
+        val scenario = launchPastNotice()
+        card("Adorable").performClick()
+        button(R.string.about).performClick()
+
+        val restored = killAndRestore(scenario)
+        text(R.string.about).assertIsDisplayed()
+        pressBack { restored.dispatchKeyEvent(it) }
+
+        detailOf("Adorable").assertIsDisplayed()
+        card("Appealing").assertIsDisplayed()
     }
 
     @Test
@@ -107,7 +149,7 @@ class WideWindowTest : AtlasBehaviorTest() {
         card("Adorable").performClick()
 
         pressBack(scenario)
-        compose.waitUntilDoesNotExist(hasText(string(R.string.unofficial_notice)))
+        compose.waitUntilDoesNotExist(cardPage)
 
         focused.assertCountEquals(0)
     }

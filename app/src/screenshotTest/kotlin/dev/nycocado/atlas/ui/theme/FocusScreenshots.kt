@@ -256,11 +256,6 @@ fun StoryFocusedScreenshot() = Tabbed(2) { TreasureStoryExpandedDetailPreview() 
 @PreviewTest
 @PreviewLightDark
 @Composable
-fun FooterFocusedScreenshot() = Tabbed(3) { CitedCardDetailPreview() }
-
-@PreviewTest
-@PreviewLightDark
-@Composable
 fun SetsChipFocusedScreenshot() = Tabbed(1) { SetsChipPreview() }
 
 @PreviewTest

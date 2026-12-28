@@ -205,7 +205,7 @@ class SearchFieldTest : ScoreBehaviorTest() {
             val clear = button(R.string.clear_search)
             clear.requestFocus().assertIsFocused()
 
-            text(R.string.unofficial_notice).performMouseInput {
+            compose.onNode(pointsBadge).performMouseInput {
                 moveTo(center)
                 scroll(1f)
             }

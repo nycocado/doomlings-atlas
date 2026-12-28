@@ -48,7 +48,7 @@ abstract class ClearOfBarsTest(
         card("Adorable").performClick()
 
         assertClearOfBars()
-        text(R.string.unofficial_notice).performScrollTo()
+        scrollCardToItsEnd()
         assertClearOfBars()
     }
 

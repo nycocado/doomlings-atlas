@@ -95,7 +95,7 @@ class LeavingScreenTest : ScoreBehaviorTest() {
 
         quickly({ button(R.string.dock_score).performClick() }, { card("Adorable").press() })
 
-        text(R.string.unofficial_notice).assertDoesNotExist()
+        compose.onNode(cardPage).assertDoesNotExist()
         newGame.assertIsDisplayed()
         pressBack(scenario)
         card("Adorable").assertIsDisplayed()
@@ -287,7 +287,7 @@ class LeavingScreenTest : ScoreBehaviorTest() {
 
         quickly({ card("Woody Stems").press() }, { dock(R.string.dock_cards).press() })
 
-        text(R.string.unofficial_notice).assertDoesNotExist()
+        compose.onNode(cardPage).assertDoesNotExist()
         card("Woody Stems").assertIsDisplayed()
     }
 
