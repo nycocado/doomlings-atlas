@@ -102,7 +102,6 @@ class SpokenNamesTest : ScoreBehaviorTest() {
         )
     }
 
-    // The picker's names are in the card language, where the card has a translation.
     @Test
     @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
     fun theCatastrophesOfAGameAreReadInTheirLanguageAmongAllOfItToo() {
@@ -114,6 +113,7 @@ class SpokenNamesTest : ScoreBehaviorTest() {
         assertEquals(mapOf("Era Glacial" to "pt"), spoken(game).languages())
     }
 
+    // The picker's names are in the card language, where the card has a translation.
     @Test
     fun theCatastrophesOfAGameAreReadInTheirLanguage() {
         useCardLanguage("pt")

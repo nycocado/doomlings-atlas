@@ -301,8 +301,11 @@ internal class HeaderCollapse(
                 // The drag may have stopped it halfway.
                 closedOverContentThatFits -> 0f
 
-                // Content that took all the room the header gave keeps it as it is: springing open would hide its end again.
-                rail || collapsed <= 0f || collapsed >= 1f || !canScrollForward -> null
+                rail || collapsed <= 0f || collapsed >= 1f -> null
+
+                // Content that took all the room the header gave keeps it as it is: springing open would hide its end again. At
+                // the end of longer content the scroll has run out halfway, and closing the rest only gives it room.
+                !canScrollForward -> if (content.atTop) null else 1f
 
                 collapsed < 0.5f -> 0f
 

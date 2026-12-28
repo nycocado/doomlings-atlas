@@ -131,6 +131,32 @@ class HeaderCollapseTest : AtlasBehaviorTest() {
     }
 
     @Test
+    fun atTheEndOfALongGridTheHeaderClosesWhole() = closesWholeAtTheEnd { Grid() }
+
+    @Test
+    fun atTheEndOfALongPageTheHeaderClosesWhole() = closesWholeAtTheEnd { Page() }
+
+    @Test
+    fun atTheEndOfALongListTheHeaderClosesWhole() = closesWholeAtTheEnd { List() }
+
+    // Less is left to scroll than closing it takes, and the room it gives on the way brings the end nearer still.
+    private fun closesWholeAtTheEnd(screen: @Composable () -> Unit) {
+        show(screen)
+        content = room * 3
+        repeat(6) { dragUp() }
+        end.assertIsDisplayed()
+        open = true
+        title.assertIsDisplayed()
+        content = room * 3 - 40.dp
+        end.assertIsNotDisplayed()
+
+        dragUp()
+
+        end.assertIsDisplayed()
+        title.assertIsNotDisplayed()
+    }
+
+    @Test
     fun aDragStopsTheHeaderFromOpening() {
         show { Grid() }
         content = room * 3
@@ -224,6 +250,7 @@ class HeaderCollapseTest : AtlasBehaviorTest() {
         val list = rememberLazyListState()
         val collapse = rememberHeaderCollapse(list, loaded = true)
         Column(Modifier.fillMaxSize().nestedScroll(collapse)) {
+            LaunchedEffect(open) { if (open) collapse.expand() }
             TitleHeader("Title", collapse = collapse)
             BoxWithConstraints(Modifier.weight(1f)) {
                 if (room == 0.dp) room = maxHeight
@@ -240,6 +267,7 @@ class HeaderCollapseTest : AtlasBehaviorTest() {
         val scroll = rememberScrollState()
         val collapse = rememberHeaderCollapse(scroll, loaded = true)
         Column(Modifier.fillMaxSize().nestedScroll(collapse)) {
+            LaunchedEffect(open) { if (open) collapse.expand() }
             TitleHeader("Title", collapse = collapse)
             BoxWithConstraints(Modifier.weight(1f)) {
                 if (room == 0.dp) room = maxHeight

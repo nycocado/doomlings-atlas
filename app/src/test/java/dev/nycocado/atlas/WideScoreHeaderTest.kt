@@ -274,6 +274,30 @@ class WideScoreHeaderTest : WideScoreTest() {
             startOver()
         }
 
+    // After a short pull, the header that opened there has less left to scroll than closing it takes.
+    @Test
+    fun turnedAtTheEndOfThePageTheHeaderIsNeverLeftHalfClosed() =
+        listOf(891 to 30.dp, 914 to 60.dp).forEach { (height, pull) ->
+            val scenario = openGame("w${height}dp-h411dp-land-xhdpi", bar = NavigationBarSide.Gestures)
+            dragToTheEnd()
+            scenario.turn("w411dp-h${height}dp-port-xhdpi")
+            compose.onNode(scrollingList).performTouchInput {
+                down(center)
+                moveBy(Offset(0f, viewConfiguration.touchSlop + pull.toPx()))
+                hold()
+                up()
+            }
+            compose.waitForIdle()
+            title.assertIsDisplayed()
+
+            dragToTheEnd()
+
+            title.assertIsNotDisplayed()
+            button(R.string.back).assertIsNotDisplayed()
+            steps.forEach { button(it).assertIsDisplayed() }
+            startOver()
+        }
+
     // The logo
 
     // The compendium's name starts after its logo: at the header's margin of 20dp, 40 of the logo and 12 between the two.
