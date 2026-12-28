@@ -49,6 +49,8 @@ import androidx.navigation3.ui.NavDisplay
 import dev.nycocado.atlas.about.AboutScreen
 import dev.nycocado.atlas.about.NoticeDialog
 import dev.nycocado.atlas.cardpane.CardKey
+import dev.nycocado.atlas.cardpane.ListPictureSwitch
+import dev.nycocado.atlas.cardpane.prototypeListPicture
 import dev.nycocado.atlas.cardpane.rememberCardPane
 import dev.nycocado.atlas.cardpane.rememberListDetailLayout
 import dev.nycocado.atlas.cardpane.sideBySide
@@ -225,7 +227,12 @@ fun AtlasApp(flags: FeatureFlags) {
                             StatusBarIcons(dark = false)
                             // As a card beside it opens or closes, the library still measures the list once at the width it had, in
                             // the columns it gets. Besides showing for a frame, that crashes the grid under a finger that scrolls it.
-                            Box(Modifier.skipToLookaheadSize { true }.focusRequester(cardPane.list)) {
+                            Box(
+                                Modifier
+                                    .skipToLookaheadSize { true }
+                                    .prototypeListPicture(layout.besideCard)
+                                    .focusRequester(cardPane.list),
+                            ) {
                                 CompendiumScreen(
                                     viewModel,
                                     onCardClick = cardPane::open,
@@ -300,6 +307,7 @@ fun AtlasApp(flags: FeatureFlags) {
             )
         }
     }
+    ListPictureSwitch()
     // Last and side by side, so nothing covers either: Compose keeps from TalkBack what another node covers.
     Row(Modifier.safeDrawingPadding()) {
         ScreenAnnouncement(backStack.keys.last(), layout.sideBySide, cards.value)
