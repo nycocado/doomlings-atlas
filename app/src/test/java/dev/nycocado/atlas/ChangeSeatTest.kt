@@ -1126,6 +1126,26 @@ class ChangeSeatTest : WideScoreTest() {
         }
     }
 
+    // Beside the page, where Android's bar is.
+    @Test
+    fun aHeldPlayerShowsWholePastThePagesSides() {
+        listOf(NavigationBarSide.Left, NavigationBarSide.Right).forEach { side ->
+            // Without the veil Android puts behind its buttons, which would be over the player.
+            openGame(SIDEWAYS, 5, side).onActivity { it.window.isNavigationBarContrastEnforced = false }
+            drag(fernanda, seat(bartolomeu))
+            val alone = discInTheClear(fernanda)
+
+            val width = screen().width
+            val inset = with(compose.density) { 40.dp.toPx() }
+            touch { moveTo(Offset(if (side == NavigationBarSide.Left) inset else width - inset, height / 2f)) }
+            compose.waitForIdle()
+
+            assertEquals("$side", 0f, disc(fernanda).covered(alone))
+            touch { cancel() }
+            startOver()
+        }
+    }
+
     // At the top of the table, half of the seat is there.
     @Test
     fun aPlayerWhoComesBackToASeatHalfBehindTheHeaderStaysUnderIt() {
@@ -1151,6 +1171,15 @@ class ChangeSeatTest : WideScoreTest() {
     @Test
     fun aPlayerWhoComesBackToASeatPartlyBehindTheButtonGoesBehindItLittleByLittle() {
         openGame("w411dp-h480dp-xhdpi")
+
+        fun button(): List<Color> {
+            val screen = screen()
+            val top = with(compose.density) { place(build).top.roundToPx() }
+            return (top until screen.height step 2).flatMap { y -> (300 until 520 step 2).map { screen[it, y] } }
+        }
+        // With nobody near it yet.
+        val before = button()
+
         // The page brings the table as a player is lifted.
         drag(fernanda, seat(fernanda) + Offset(0f, 60f))
         touch { cancel() }
@@ -1165,11 +1194,6 @@ class ChangeSeatTest : WideScoreTest() {
         compose.mainClock.autoAdvance = false
         touch { up() }
 
-        fun button(): List<Color> {
-            val screen = screen()
-            val top = with(compose.density) { place(build).top.roundToPx() }
-            return (top until screen.height step 2).flatMap { y -> (300 until 520 step 2).map { screen[it, y] } }
-        }
         val frames =
             List(40) {
                 compose.mainClock.advanceTimeByFrame()
@@ -1182,7 +1206,8 @@ class ChangeSeatTest : WideScoreTest() {
             from: List<Color>,
             to: List<Color>,
         ) = from.zip(to).count { (a, b) -> abs(a.red - b.red) + abs(a.green - b.green) + abs(a.blue - b.blue) > 0.4f }
-        // They cross the button's edge, and stop with nothing left to change.
+        // They cross the button's edge, and stop with nothing left to change and nothing of them over it.
+        assertEquals(0, changed(before, frames.last()))
         val changes = frames.zipWithNext(::changed)
         val last = changes.indexOfLast { it > 0 }
         assertTrue(

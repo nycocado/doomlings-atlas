@@ -18,9 +18,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clipScrollableContainer
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,11 +60,13 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInParent
@@ -578,9 +578,8 @@ private fun Match(
         val size = tableSize.value.toSize()
         tablePlace.bringIntoView(Rect(0f, cut, size.width, size.height - cut))
     }
-    // For its overlay, where a held player is in front of all of the page, the button included. Cut where the page's scroll is,
-    // so that the player passes under the header as the rest does.
-    SharedTransitionLayout(Modifier.clipScrollableContainer(Orientation.Vertical)) {
+    // For its overlay, where a held player is in front of all of the page, the button included.
+    SharedTransitionLayout(Modifier.cutAboveAndBelow()) {
         val table: @Composable ColumnScope.(Dp, () -> Float) -> Unit = { atLeastBottom, growth ->
             WhoPlayed(
                 match,
@@ -678,6 +677,13 @@ private fun Match(
         }
     }
 }
+
+// Where the page's scroll is, so that a held player passes under the header as the rest does. Not at the sides, as
+// clipScrollableContainer does at 30dp: there the player goes on over what is beside the page, clear of Android's bar.
+private fun Modifier.cutAboveAndBelow() =
+    drawWithContent {
+        clipRect(left = -size.width, right = size.width * 2) { this@drawWithContent.drawContent() }
+    }
 
 @Composable
 private fun WideMatch(
