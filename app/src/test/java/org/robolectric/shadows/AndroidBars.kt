@@ -12,7 +12,7 @@ internal fun drawAndroidBars(navigation: NavigationBarSide) =
         object : SystemUi.NavigationBarBehavior {
             override fun calculateSide(displayId: Int) =
                 when (navigation) {
-                    NavigationBarSide.Below -> SystemUi.SystemBar.Side.BOTTOM
+                    NavigationBarSide.Below, NavigationBarSide.Gestures -> SystemUi.SystemBar.Side.BOTTOM
                     NavigationBarSide.Left -> SystemUi.SystemBar.Side.LEFT
                     NavigationBarSide.Right -> SystemUi.SystemBar.Side.RIGHT
                 }
@@ -21,7 +21,7 @@ internal fun drawAndroidBars(navigation: NavigationBarSide) =
                 TypedValue
                     .applyDimension(
                         TypedValue.COMPLEX_UNIT_DIP,
-                        48f,
+                        navigation.thickness,
                         RuntimeEnvironment.getApplication().resources.displayMetrics,
                     ).toInt()
         },

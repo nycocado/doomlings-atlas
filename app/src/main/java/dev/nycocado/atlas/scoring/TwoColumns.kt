@@ -55,8 +55,8 @@ internal enum class ColumnsAlign {
     Top,
     Middle,
 
-    // The first beside the middle of the second, or at the top with it where they don't fit the room.
-    MiddleWithRoom,
+    // The first beside the middle of the second, or at the top where that would leave it cut before a scroll.
+    MiddleInSight,
 
     // The second at the top, and the first toward the middle of it by no more than both have gone down. With no room they
     // both start at the top.
@@ -111,10 +111,22 @@ internal fun TwoColumns(
     val slack = secondPart.height - firstHeight
     val firstDown =
         when (align) {
-            ColumnsAlign.Top -> 0
-            ColumnsAlign.Middle -> maxOf(slack / 2, 0)
-            ColumnsAlign.MiddleWithRoom -> if (left > 0) maxOf(slack / 2, 0) else 0
-            ColumnsAlign.AsRoomAllows -> (slack / 2).coerceIn(0, left / 2)
+            ColumnsAlign.Top -> {
+                0
+            }
+
+            ColumnsAlign.Middle -> {
+                maxOf(slack / 2, 0)
+            }
+
+            ColumnsAlign.MiddleInSight -> {
+                val middle = maxOf(slack / 2, 0)
+                if (start + middle + firstHeight <= constraints.minHeight) middle else 0
+            }
+
+            ColumnsAlign.AsRoomAllows -> {
+                (slack / 2).coerceIn(0, left / 2)
+            }
         }
     val secondDown = if (align == ColumnsAlign.Middle) maxOf(-slack / 2, 0) else 0
     val firstEnd = start + firstDown + firstHeight

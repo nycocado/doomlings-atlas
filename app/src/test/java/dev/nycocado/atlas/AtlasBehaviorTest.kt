@@ -64,7 +64,16 @@ import javax.inject.Inject
 import kotlin.math.roundToInt
 
 // Where Android puts its three navigation buttons: at a side only on a phone turned on its side.
-enum class NavigationBarSide { Below, Left, Right }
+enum class NavigationBarSide(
+    val thickness: Float = 48f,
+) {
+    Below,
+    Left,
+    Right,
+
+    // Below too, as thin as the line for gestures.
+    Gestures(24f),
+}
 
 // The real app on the JVM: the real activity, Hilt and the card data packaged into the assets. Every test runs a
 // phone-sized window.

@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
@@ -215,7 +216,7 @@ fun ScoreHomeContent(
                             propagateMinConstraints = true,
                         ) {
                             if (summary == null) {
-                                WideInvitation(scoredSetNames, { messageRoom }, onNewGame)
+                                WideInvitation(scoredSetNames, short, { messageRoom }, onNewGame)
                             } else {
                                 WideSummary(summary, short, { messageRoom }, onContinue) {
                                     if (inUse()) confirming = true
@@ -361,17 +362,20 @@ private val InvitationColumns =
 @Composable
 private fun WideInvitation(
     scoredSetNames: List<String>,
+    // In a window with little height, which it fits whole on a phone with the gesture bar.
+    short: Boolean,
     messageRoom: () -> Int,
     onNewGame: () -> Unit,
 ) = TwoColumns(
     InvitationColumns,
-    ColumnsAlign.MiddleWithRoom,
-    bottom = { Space.s3.roundToPx() },
+    ColumnsAlign.MiddleInSight,
+    bottom = { (if (short) Space.s2 else Space.s3).roundToPx() },
     belowFirst = { messageRoom() },
     second = {
+        val apart = if (short) Space.s3 else Space.s4
         InvitationText(TextAlign.Start)
-        ScoredSetsForNow(scoredSetNames, Modifier.padding(top = Space.s4))
-        ForwardButton(stringResource(R.string.new_game), onNewGame, Modifier.padding(top = Space.s4))
+        ScoredSetsForNow(scoredSetNames, Modifier.padding(top = apart))
+        ForwardButton(stringResource(R.string.new_game), onNewGame, Modifier.padding(top = apart))
     },
 ) { Creatures() }
 
@@ -524,9 +528,14 @@ private fun WidePlayers(
     val place = minOf(width / inRow, 132.dp)
     val apart = 3.dp
     val names = sharedNameSize(players.map { it.player.name }, with(density) { (place - apart * 2).roundToPx() })
-    Column(verticalArrangement = Arrangement.spacedBy(Space.s2)) {
+    val spoken = players.map { it.spoken() }.joinToString(". ")
+    Column(
+        // All at once: TalkBack would go on to the other column without the players that are out of sight.
+        Modifier.semantics(mergeDescendants = true) { contentDescription = spoken },
+        Arrangement.spacedBy(Space.s2),
+    ) {
         players.chunked(inRow).forEach { row ->
-            Row(Modifier.fillMaxWidth(), Arrangement.Center) {
+            Row(Modifier.fillMaxWidth().padding(bottom = Space.s1), Arrangement.Center) {
                 row.forEach { entry ->
                     Box(Modifier.width(place).padding(horizontal = apart)) {
                         PlayerToken(

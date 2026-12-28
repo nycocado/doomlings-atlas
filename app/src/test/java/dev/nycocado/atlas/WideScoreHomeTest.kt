@@ -8,6 +8,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -27,11 +28,19 @@ class WideScoreHomeTest : WideScoreTest() {
     private val progress
         get() = shown(context.getString(R.string.game_progress, 1, 3, string(R.string.step_match)))
     private val newGame get() = button(R.string.new_game)
+    private val invitation
+        get() = compose.onNode(isHeading() and hasText(string(R.string.score_empty_title).take(8), substring = true))
     private val question get() = compose.onNode(hasText(string(R.string.score_empty_body)))
     private val sets
         get() = shown(context.resources.getQuantityString(R.plurals.scored_sets_for_now, 1, TEST_BASE_SET))
 
-    private fun players(n: Int) = names.take(n).map { token(it) }
+    private fun players(n: Int) = names.take(n).map(::summed)
+
+    private val creatures
+        get() =
+            compose
+                .onNode(SemanticsMatcher.expectValue(SemanticsProperties.TraversalIndex, 1f), useUnmergedTree = true)
+                .onChildren()[0]
 
     @Test
     fun theGameIsBesideWhatToDoWithIt() =
@@ -59,17 +68,51 @@ class WideScoreHomeTest : WideScoreTest() {
             startOver()
         }
 
-    // Or they would be cut on opening, beside a text that has just begun.
+    // Also where the text doesn't fit by a little.
     @Test
-    fun theCreaturesAreAtTheTopWhereTheTextIsTallerThanTheRoom() {
+    fun theCreaturesAreBesideTheMiddleOfTheTextWhereThatLeavesThemWhole() =
+        listOf(sideways to 1f, shortTablet to 1f, shortTablet to 2f).forEach { (size, scale) ->
+            openTheTab("es-$size", players = null, bar = NavigationBarSide.Gestures, fontScale = scale)
+
+            val text = place(invitation).top + place(newGame).bottom
+            // As small as the room for them, which their bounds don't tell, and with more above them than below.
+            val art = place(creatures)
+            val drawn = art.height * minOf(1f, (place(newGame).left - 40.dp - art.left) / art.width)
+            assertNear(text / 2, art.top + (drawn - 8.dp + 4.dp) / 2, within = 2.dp)
+            startOver()
+        }
+
+    @Test
+    fun theCreaturesAreAtTheTopWhereTheMiddleOfTheTextWouldCutThem() {
         openTheTab("pt-$sideways", players = null, bar = NavigationBarSide.Right, fontScale = 2f)
         assertTrue(scrollRange.maxValue() > 0f)
 
-        val creatures =
-            compose
-                .onNode(SemanticsMatcher.expectValue(SemanticsProperties.TraversalIndex, 1f), useUnmergedTree = true)
-                .onChildren()[0]
         assertNear(pageTop + 24.dp, place(creatures).top)
+    }
+
+    @Test
+    fun onAPhoneOnItsSideTheInvitationIsWholeWithTheGestureBar() =
+        listOf("en", "pt", "es").forEach { language ->
+            openTheTab("$language-$sideways", players = null, bar = NavigationBarSide.Gestures)
+
+            assertEquals(language, 0f, scrollRange.maxValue())
+            // With its shadow.
+            assertTrue(language, place(newGame).bottom + 5.dp <= pageEnd)
+            startOver()
+        }
+
+    @Test
+    fun theRowsOfPlayersAreAsFarApartAsInTheMockup() {
+        openTheTab(smallest)
+
+        val rows =
+            players(6)
+                .map(::place)
+                .groupBy { it.top }
+                .toSortedMap(compareBy { it.value })
+                .values
+        assertEquals(2, rows.size)
+        assertNear(12.dp, rows.last().minOf { it.top } - rows.first().maxOf { it.bottom })
     }
 
     @Test
@@ -171,7 +214,7 @@ class WideScoreHomeTest : WideScoreTest() {
         listOf(smallest, shortTablet, tablet, sideways).forEach { size ->
             val bar = if (size == sideways) NavigationBarSide.Right else NavigationBarSide.Below
             openTheTab("pt-$size", bar = bar)
-            val before = listOf(title, continueGame, endGame, token(names[0])).map(::place)
+            val before = listOf(title, continueGame, endGame, summed(names[0])).map(::place)
             continueGame.performClick()
             blockedSave.mkdirs()
             button(R.string.step_piles).performClick()
@@ -183,9 +226,9 @@ class WideScoreHomeTest : WideScoreTest() {
             val shown = place(message)
             assertNear(pageEnd - 16.dp, shown.bottom)
             assertNear(place(continueGame).left - 40.dp, shown.right)
-            assertEquals(size, before, listOf(title, continueGame, endGame, token(names[0])).map(::place))
+            assertEquals(size, before, listOf(title, continueGame, endGame, summed(names[0])).map(::place))
             scrollToTheEnd()
-            assertTrue(size, names.maxOf { place(token(it)).bottom } <= place(message).top)
+            assertTrue(size, names.maxOf { place(summed(it)).bottom } <= place(message).top)
             assertClearOfBars()
             startOver()
         }

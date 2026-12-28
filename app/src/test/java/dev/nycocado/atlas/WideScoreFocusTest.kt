@@ -207,6 +207,8 @@ class WideScoreFocusTest : WideScoreTest() {
             assertInThisOrder(
                 start,
                 listOf(string(R.string.back)),
+                listOf(string(R.string.game_title)),
+                listOf(string(R.string.step_match)),
                 listOf(string(R.string.step_result)),
                 listOf(string(R.string.who_played)),
                 names,
@@ -215,6 +217,24 @@ class WideScoreFocusTest : WideScoreTest() {
             )
             scrollToTheEnd()
             assertInThisOrder(talkBackOrder(), names, slots, listOf(string(R.string.build_piles)))
+            startOver()
+        }
+    }
+
+    // What is out of sight isn't in the order, and with the other column still to go TalkBack doesn't scroll to it.
+    @Test
+    fun onTheTabTalkBackSaysThePlayersThatAreOutOfSightToo() {
+        turnTalkBackOn()
+        listOf(1f, 2f).forEach { scale ->
+            openTheTab(sideways, fontScale = scale)
+            assertTrue(names.any { place(summed(it)).top > pageEnd })
+
+            val order = talkBackOrder()
+
+            val players = order.single { names.first() in it }
+            assertEquals(names, names.sortedBy { players.indexOf(it) })
+            assertTrue(players, names.all { it in players })
+            assertInThisOrder(order, slots, listOf(names.first()), listOf(string(R.string.continue_game)))
             startOver()
         }
     }

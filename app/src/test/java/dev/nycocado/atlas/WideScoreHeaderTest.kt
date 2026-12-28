@@ -12,6 +12,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
@@ -198,40 +199,48 @@ class WideScoreHeaderTest : WideScoreTest() {
     // For the page not to go on by itself once the finger leaves.
     private fun TouchInjectionScope.hold() = repeat(5) { moveBy(Offset.Zero, delayMillis = 100) }
 
-    // Enough for the band to leave, with the page still at its start.
-    private fun dragTheBandAway() {
+    // Closes the band in the first 14dp, and scrolls the page by the rest.
+    private fun dragUp(by: Dp) {
         val open = pageTop
         compose.onNode(scrollingList).performTouchInput {
             down(center)
-            moveBy(Offset(0f, -viewConfiguration.touchSlop - 14.dp.toPx()))
+            moveBy(Offset(0f, -viewConfiguration.touchSlop - by.toPx()))
             hold()
             up()
         }
         compose.waitForIdle()
         assertNear(open - 14.dp, pageTop)
-        assertEquals(0f, scrollRange.value())
+        assertNear(by - 14.dp, with(compose.density) { scrollRange.value().toDp() })
     }
 
-    // The title leaves there too, which over a page at its start would only hide the way back.
+    // The same drag wouldn't have closed it there, where it takes 96dp and the way back would be out of sight.
     private fun opensWhereItsTitleLeavesToo(
         from: String,
         to: String,
         fontScale: Float = 1f,
-    ) {
+    ) = listOf(14.dp, 28.dp, 60.dp, 180.dp).forEach { drag ->
         val scenario = openGame(from, bar = NavigationBarSide.Right)
-        dragTheBandAway()
+        val page = pageTop
+        dragUp(drag)
 
         scenario.turn(to, fontScale)
 
-        assertEquals(0f, scrollRange.value())
+        if (drag < 96.dp) {
+            title.assertIsDisplayed()
+            button(R.string.back).assertIsDisplayed()
+        } else {
+            title.assertIsNotDisplayed()
+        }
+        // And back, where the band is gone unless the page is at its start.
+        scenario.turn(from)
         title.assertIsDisplayed()
-        button(R.string.back).assertIsDisplayed()
+        assertNear(if (drag == 14.dp) page else page - 14.dp, pageTop)
         startOver()
     }
 
     @Test
     fun aHeaderWithoutItsBandOpensWhereItsTitleLeavesToo() {
-        opensWhereItsTitleLeavesToo(sideways, "w411dp-h891dp-port-xhdpi")
+        opensWhereItsTitleLeavesToo(sideways, "w411dp-h700dp-port-xhdpi")
         opensWhereItsTitleLeavesToo(sideways, "w600dp-h411dp-land-xhdpi")
         opensWhereItsTitleLeavesToo("pt-w840dp-h411dp-land-xhdpi", "pt-w840dp-h411dp-land-xhdpi", fontScale = 2f)
     }

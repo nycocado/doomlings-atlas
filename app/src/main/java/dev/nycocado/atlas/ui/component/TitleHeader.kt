@@ -28,6 +28,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineBreak
@@ -159,7 +160,18 @@ internal fun TitleHeader(
                 }
             val around = Modifier.padding(top = Space.s1, bottom = rest)
             Row(
-                around.padding(start = if (onBack != null) Space.s4 else Space.s5, end = Space.s5),
+                // Read whole before what is beside it.
+                Modifier.semantics { isTraversalGroup = true }.then(around).padding(
+                    start =
+                        if (onBack !=
+                            null
+                        ) {
+                            Space.s4
+                        } else {
+                            Space.s5
+                        },
+                    end = Space.s5,
+                ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(if (logoRow != null) LogoGap else Space.s4),
             ) {

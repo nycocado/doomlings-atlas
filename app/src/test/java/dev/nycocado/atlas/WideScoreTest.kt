@@ -3,6 +3,8 @@ package dev.nycocado.atlas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.performClick
@@ -17,6 +19,7 @@ import dev.nycocado.atlas.scoring.GameStore
 import dev.nycocado.atlas.scoring.SavedGame
 import org.junit.Assert.assertEquals
 import org.robolectric.RuntimeEnvironment
+import kotlin.time.Clock
 
 private val AllNames =
     listOf("Christopher", "Bartolomeu", "Maximiliano", "Fernanda", "Sebastião", "Ana")
@@ -32,6 +35,19 @@ abstract class WideScoreTest : ScoreBehaviorTest() {
 
     // Of the 6 players, in the order they sit.
     protected val names = AllNames
+
+    // Of the game's summary, where TalkBack says all the players at once.
+    protected fun summed(name: String) =
+        compose.onNode(
+            SemanticsMatcher("is the token of $name") { node ->
+                !node.config.isMergingSemanticsOfDescendants &&
+                    node.config
+                        .getOrNull(SemanticsProperties.ContentDescription)
+                        .orEmpty()
+                        .any { it.startsWith("$name, ") }
+            },
+            useUnmergedTree = true,
+        )
 
     // Where it is with nothing cutting it off.
     protected fun place(node: SemanticsNodeInteraction) = node.getUnclippedBoundsInRoot()
@@ -56,7 +72,7 @@ abstract class WideScoreTest : ScoreBehaviorTest() {
         showBars(bar)
         if (players != null) {
             val game =
-                names.take(players).zip(Pools).fold(SavedGame()) { game, (name, pool) ->
+                names.take(players).zip(Pools).fold(SavedGame(startedAt = Clock.System.now())) { game, (name, pool) ->
                     game.withPlayer(name, "classic/gene-pools/$pool")
                 }
             GameStore(gameFile).save(Picked.foldIndexed(game) { i, it, id -> it.pickCatastrophe(i, id) })
