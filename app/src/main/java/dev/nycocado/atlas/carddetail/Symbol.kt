@@ -1,15 +1,17 @@
 package dev.nycocado.atlas.carddetail
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.paint
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.VectorPath
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.vectorResource
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.CardColor
@@ -33,7 +35,8 @@ internal fun Symbol(
         } else {
             rememberVectorPainter(vector)
         }
-    Image(painter, null, modifier)
+    // Not an Image, whose clip is a node for TalkBack too: it reads a text that has one inside after everything else.
+    Box(modifier.paint(painter, contentScale = ContentScale.Fit))
 }
 
 // ImageVector has no way to change a path's fill, so the paths are copied with the card_color ones refilled. Converted
