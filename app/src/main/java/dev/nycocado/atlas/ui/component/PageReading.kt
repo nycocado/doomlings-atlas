@@ -19,7 +19,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -47,11 +46,9 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.toSize
 import dev.nycocado.atlas.ui.theme.FocusRing
-import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.inSight
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -65,19 +62,19 @@ import kotlinx.coroutines.launch
 // Handwritten: Compose scrolls to what takes the focus however far that is, and Modifier.scrollsWithTheKeyboard is for a text
 // without controls.
 class PageReading internal constructor(
-    internal val scroll: ScrollState,
+    private val arrows: ArrowScroll,
     private val scope: CoroutineScope,
     private val input: InputModeManager,
     private val view: View,
-    private val places: MutableMap<Int, Int>,
+    private val places: FocusPlaces,
     private val id: Int,
 ) {
+    internal val scroll get() = arrows.scroll
+    private val at get() = arrows.at
+
     // On top of the screens, and not only shown by a back gesture.
     internal var inUse = true
     internal var atLeft: FocusRequester? = null
-
-    // From when the page is made, or leaves the screen, until what had the focus has it again.
-    private var comesBack = id in places
 
     // In sight with its ring, in pixels from the top of the window.
     internal var inSight: (viewport: Float) -> ClosedFloatingPointRange<Float> = { 0f..it }
@@ -94,12 +91,6 @@ class PageReading internal constructor(
 
     // The content that scrolls, so a place on it is the same wherever the page is.
     private var page: LayoutCoordinates? = null
-
-    private var goal = 0
-    private var moving: Job? = null
-
-    // A page that got shorter ends before where the last arrow was going.
-    private val at get() = if (moving?.isActive == true) minOf(goal, scroll.maxValue) else scroll.value
 
     internal inner class Stop(
         private val isText: Boolean,
@@ -124,18 +115,19 @@ class PageReading internal constructor(
         fun focusChanged(has: Boolean) {
             if (has && !hasFocus) read = Float.NEGATIVE_INFINITY
             hasFocus = has
-            if (has && !comesBack) places[id] = ahead(1).indexOfFirst { it.stop === this }
+            if (has) places[id] = ahead(1).indexOfFirst { it.stop === this }
         }
 
         fun takeFocus(
             direction: FocusDirection,
             read: Float = Float.NEGATIVE_INFINITY,
             scrollTo: Int = at,
+            held: Boolean = false,
         ) {
             requester.requestFocus(direction)
             this.read = read
             // Also to where the page is: last, it ends the scroll by which Compose brings what takes the focus into sight.
-            scrollTo(scrollTo)
+            arrows.to(scrollTo, held)
         }
 
         // As the arrow sees it, which goes toward larger numbers: those of the page, or their opposites on the way up.
@@ -178,13 +170,17 @@ class PageReading internal constructor(
         return if (sign > 0) top to bottom else -bottom to -top
     }
 
-    private fun move(down: Boolean): Boolean {
+    private fun move(
+        down: Boolean,
+        held: Boolean,
+    ): Boolean {
+        if (arrows.isOnItsWay(held)) return true
         val sign = if (down) 1 else -1
         val stops = ahead(sign)
         val now = stops.lastOrNull { it.stop.hasFocus } ?: return false
         val (start, end) = window(sign)
         val left = (if (down) scroll.maxValue - at else at).toFloat()
-        val step = minOf((end - start) / 2, left)
+        val step = minOf(arrows.step(held), (end - start) / 2, left)
         val then = start + step
 
         // On the way up, what is in a text comes before it.
@@ -204,6 +200,7 @@ class PageReading internal constructor(
                 if (down) FocusDirection.Down else FocusDirection.Up,
                 read * sign,
                 at + (by * sign).toInt(),
+                held,
             )
             sounds(if (down) View.FOCUS_DOWN else View.FOCUS_UP)
         }
@@ -223,8 +220,9 @@ class PageReading internal constructor(
                 !next.isText || behind -> next.far - end
                 else -> minOf(next.far - end, next.near - start)
             }
-        if (next != null && needed <= step + 1) {
-            go(next, if (behind && !next.isText) needed else whole.coerceIn(0f, step))
+        // Up to a window of scroll passes no line unseen, so a text comes whole, or as much of it as fits.
+        if (next != null && needed <= step + 1 && whole <= end - start) {
+            go(next, if (behind && !next.isText) needed else whole.coerceIn(0f, if (behind) step else end - start))
             return true
         }
 
@@ -232,7 +230,7 @@ class PageReading internal constructor(
             val stays = if (now.isText) now.far - then >= now.glimpse else now.near >= then
             if (stays) {
                 if (now.isText) now.read = maxOf(now.read, then)
-                scrollTo(at + (step * sign).toInt())
+                arrows.to(at + (step * sign).toInt(), held)
                 return true
             }
             // The text of either control, with lines between the two.
@@ -265,11 +263,6 @@ class PageReading internal constructor(
     private fun sounds(direction: Int) =
         view.playSoundEffect(SoundEffectConstants.getContantForFocusDirection(direction))
 
-    private fun scrollTo(value: Int) {
-        goal = value.coerceIn(0, scroll.maxValue)
-        moving = scope.launch { scroll.animateScrollTo(goal, Motion.spec()) }
-    }
-
     // What has the focus can be out of sight as the page gets longer or shorter. A story that opens over the control that opened
     // it takes the focus.
     private fun keepsInSight(longer: Boolean) {
@@ -283,7 +276,7 @@ class PageReading internal constructor(
         if (longer && around != null) {
             around.stop.takeFocus(FocusDirection.Down)
         } else {
-            scrollTo(at + (if (now.near < start) now.near - start else minOf(now.far - end, now.near - start)).toInt())
+            arrows.to(at + (if (now.near < start) now.near - start else minOf(now.far - end, now.near - start)).toInt())
         }
     }
 
@@ -296,21 +289,18 @@ class PageReading internal constructor(
         }
     }
 
-    // The player took the focus elsewhere, so no page has it back. One that leaves loses it too, but by the next frame this is
-    // cancelled with it.
+    // The player took the focus elsewhere. A page that leaves loses it too, but by the next frame this is cancelled with it.
     private suspend fun forgets() {
         withFrameNanos {}
-        if (inUse && !comesBack && stops.none { it.hasFocus }) places.clear()
+        if (inUse && !places.isAwaitedBy(id) && stops.none { it.hasFocus }) places.clear()
     }
 
-    // As it comes back, from under a card opened over it or made again, Android gives the focus to the first thing that takes
-    // it, not knowing which one had it.
-    internal suspend fun givesTheFocusBack() {
-        comesBack = id in places
-        if (!inUse || !comesBack) return
+    // As it opens over another card, or comes back from under one or made again.
+    internal suspend fun takesTheFocus() {
+        if (!inUse) return
         // Laid out.
         snapshotFlow { scroll.maxValue }.first { it < Int.MAX_VALUE }
-        comesBack = false
+        if (!places.isAwaitedBy(id)) return
         val place = places[id] ?: return
         if (!keyboard) return places.clear()
         val stops = ahead(1).map { it.stop }
@@ -321,8 +311,8 @@ class PageReading internal constructor(
     private fun onKey(event: KeyEvent): Boolean {
         if (event.type != KeyEventType.KeyDown) return false
         return when (event.key) {
-            Key.DirectionDown -> reads && move(down = true)
-            Key.DirectionUp -> reads && move(down = false)
+            Key.DirectionDown -> reads && move(down = true, event.isRepeat)
+            Key.DirectionUp -> reads && move(down = false, event.isRepeat)
             Key.DirectionLeft -> moveAside(toLeft = true)
             Key.DirectionRight -> moveAside(toLeft = false)
             else -> false
@@ -365,20 +355,19 @@ fun rememberPageReading(
     inUse: Boolean = true,
     // What the left arrow goes to.
     atLeft: FocusRequester? = null,
-    // For each page that has the focus, or has it back once the ones over it leave, which of its texts and controls that is, from
-    // the top. By the page's id.
-    places: MutableMap<Int, Int> = rememberSaveable { HashMap() },
+    places: FocusPlaces = rememberFocusPlaces(),
     id: Int = 0,
 ): PageReading {
     val scope = rememberCoroutineScope()
     val input = LocalInputModeManager.current
     val view = LocalView.current
-    val reading = remember(scroll, scope, input, view) { PageReading(scroll, scope, input, view, places, id) }
+    val arrows = rememberArrowScroll(scroll)
+    val reading = remember(arrows, scope, input, view) { PageReading(arrows, scope, input, view, places, id) }
     SideEffect {
         reading.inUse = inUse
         reading.atLeft = atLeft
     }
-    LaunchedEffect(reading, inUse) { reading.givesTheFocusBack() }
+    LaunchedEffect(reading, inUse) { reading.takesTheFocus() }
     return reading
 }
 

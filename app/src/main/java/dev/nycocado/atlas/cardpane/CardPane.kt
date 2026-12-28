@@ -10,7 +10,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -27,6 +26,8 @@ import dev.nycocado.atlas.card.CardLanguage
 import dev.nycocado.atlas.card.CardLookup
 import dev.nycocado.atlas.card.CardsInLanguage
 import dev.nycocado.atlas.carddetail.CardDetailScreen
+import dev.nycocado.atlas.ui.component.FocusPlaces
+import dev.nycocado.atlas.ui.component.rememberFocusPlaces
 import dev.nycocado.atlas.ui.theme.StatusBarIcons
 import kotlinx.serialization.Serializable
 import kotlin.random.Random
@@ -49,7 +50,7 @@ fun rememberCardPane(
     cards: State<CardsInLanguage>,
     onLanguageChange: (CardLanguage) -> Unit,
 ): CardPane {
-    val places = rememberSaveable { HashMap<Int, Int>() }
+    val places = rememberFocusPlaces()
     val pane = remember(backStack) { CardPane(backStack, cards, onLanguageChange, places) }
     backStack.keys.lastOrNull { it is CardKey }?.let { open -> SideEffect { pane.lastCard = open as CardKey } }
     return pane
@@ -60,8 +61,8 @@ class CardPane internal constructor(
     private val backStack: BackStack,
     private val cards: State<CardsInLanguage>,
     private val onLanguageChange: (CardLanguage) -> Unit,
-    // What has a keyboard's focus in each open card, by its opening (see rememberPageReading).
-    private val places: MutableMap<Int, Int>,
+    // Of the open cards, by their opening.
+    private val places: FocusPlaces,
 ) {
     // The card's pane takes the card with it as it fades out: the card leaves the back stack before the pane hides,
     // so the list's detail placeholder shows the last card meanwhile (#48). Never cleared: the placeholder only shows
@@ -80,6 +81,10 @@ class CardPane internal constructor(
             places.clear()
             false
         }
+
+    // Until the card on top takes it.
+    internal fun waitsForTheFocus() =
+        (backStack.keys.last() as? CardKey)?.let { places.isAwaitedBy(it.opening) } == true
 
     val isOpen: Boolean get() = backStack.keys.any { it is CardKey }
 
@@ -115,8 +120,7 @@ class CardPane internal constructor(
                             // On top of this one, which back returns to.
                             onCardClick = {
                                 val cited = CardKey(it, key.depth + 1, Random.nextInt())
-                                // Its first control has the focus, or Android would give it to the first one of the screen.
-                                places[cited.opening] = 0
+                                places.opens(cited.opening)
                                 backStack.open(key, cited)
                             },
                             atLeft = list.takeIf { layout.sideBySide },

@@ -191,7 +191,11 @@ fun AtlasApp(flags: FeatureFlags) {
     // without this, back leaves the app instead of closing the card.
     BackHandler(enabled = backStack.cardBesideList, onBack = backStack::back)
     val backButtonTaps = remember(backStack) { BackButtonTaps { backStack.keys.size } }
-    SharedTransitionLayout(with(backButtonTaps) { Modifier.dropsTheSecondTap() }.takesFirstFocus()) {
+    SharedTransitionLayout(
+        with(backButtonTaps) {
+            Modifier.dropsTheSecondTap()
+        }.takesFirstFocus(cardPane::waitsForTheFocus),
+    ) {
         CompositionLocalProvider(LocalDockTransition provides this, LocalBackButtonTaps provides backButtonTaps) {
             val app = LocalLifecycleOwner.current
             NavDisplay(

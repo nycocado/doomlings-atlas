@@ -107,6 +107,7 @@ import dev.nycocado.atlas.cardpane.CardStatusBarIcons
 import dev.nycocado.atlas.cardpane.ListDetailLayout
 import dev.nycocado.atlas.ui.component.BackButton
 import dev.nycocado.atlas.ui.component.BlankCardImages
+import dev.nycocado.atlas.ui.component.FocusPlaces
 import dev.nycocado.atlas.ui.component.NameText
 import dev.nycocado.atlas.ui.component.PageReading
 import dev.nycocado.atlas.ui.component.ReadingColumn
@@ -155,8 +156,8 @@ fun CardDetailScreen(
     atLeft: FocusRequester? = null,
     // On top, and not under a card it cites, also while the back gesture shows it.
     inUse: Boolean = true,
-    // What has a keyboard's focus in each open card, by its opening (see rememberPageReading).
-    places: MutableMap<Int, Int>,
+    // Of the open cards, by their opening.
+    places: FocusPlaces,
 ) {
     // A new angle each time the card opens, kept while it stays open, rotation included. Never within 1.5° of
     // straight, where the card stops looking like it lies on the table. The scroll starts at the top the same way. Both
@@ -176,10 +177,11 @@ fun CardDetailScreen(
     // A card without the chosen language shows its printed text; the choice itself stays.
     val languages = (card as? NamedCard)?.let { translations.languages(it) }.orEmpty()
     val language = chosen.takeIf { it in languages } ?: CardLanguage.English
-    // Below the status bar's strip, when a keyboard goes back up the page, and above the navigation bar.
+    // Below the status bar's strip, when a keyboard goes back up the page, and above the navigation bar. In the sheet, a ring is
+    // as far from the outline below it as from the ones at its sides.
     val edge = with(LocalDensity.current) { statusBarEdge(layout).toDp() }
     val below =
-        if (layout.cardOwnsStatusBar) WindowInsets.androidBars.asPaddingValues().calculateBottomPadding() else 0.dp
+        if (layout.cardOwnsStatusBar) WindowInsets.androidBars.asPaddingValues().calculateBottomPadding() else Space.s2
     CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(below, above = edge)) {
         CardDetailContent(
             card = card,

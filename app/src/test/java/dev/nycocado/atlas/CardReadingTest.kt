@@ -1,6 +1,8 @@
 package dev.nycocado.atlas
 
+import android.view.KeyEvent
 import android.view.SoundEffectConstants
+import android.view.inputmethod.InputMethodManager
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
@@ -17,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -24,10 +27,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
@@ -56,16 +61,20 @@ import dev.nycocado.atlas.ui.component.readsText
 import dev.nycocado.atlas.ui.component.rememberPageReading
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.FocusRing
+import dev.nycocado.atlas.ui.theme.MdRadius
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowViewRootImpl
+import kotlin.math.sqrt
 
 // A card read with a keyboard where it doesn't fit its window: its texts take the focus too. A text says nothing about its focus,
 // which TalkBack would read, so a test sees it by its ring. Adorable, Boredom and Age of Dracula, which cites Vampirism, are as in
@@ -704,6 +713,187 @@ class CardReadingTest : AtlasBehaviorTest() {
 
             (if (elsewhere) button(R.string.dock_score) else linkToVampirism).assertIsFocused()
             closeScreens()
+            process.restart()
+        }
+    }
+
+    private val search get() = compose.onNode(hasSetTextAction())
+
+    private val onScreenKeyboard get() = shadowOf(context.getSystemService(InputMethodManager::class.java))
+
+    // On the search, the focus opens Android's on-screen keyboard, even for the instant before something else takes it.
+    private fun theSearchStaysOutOfIt(
+        frames: Int = 60,
+        change: () -> Unit,
+    ) {
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        change()
+        repeat(frames) {
+            search.assertIsNotFocused()
+            assertFalse("on frame $it", onScreenKeyboard.isSoftInputVisible)
+            compose.mainClock.advanceTimeByFrame()
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertFalse(onScreenKeyboard.isSoftInputVisible)
+    }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
+    fun theFocusGoesFromOneCardToAnotherAndNotThroughTheSearch() {
+        val scenario = launchPastNotice()
+        text(R.string.kind_ages).performClick()
+        compose.onNode(described("Age of Dracula")).requestFocus()
+        press(Key.Enter)
+        linkToVampirism.requestFocus()
+
+        theSearchStaysOutOfIt { compose.onRoot().performKeyInput { pressKey(Key.Enter) } }
+        button(R.string.back).assertIsFocused()
+
+        theSearchStaysOutOfIt { scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
+        linkToVampirism.assertIsFocused()
+
+        theSearchStaysOutOfIt { scenario.recreate() }
+        linkToVampirism.assertIsFocused()
+
+        theSearchStaysOutOfIt {
+            killAndRestore(scenario) {
+                search.assertIsNotFocused()
+                assertFalse(onScreenKeyboard.isSoftInputVisible)
+            }
+        }
+        linkToVampirism.assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
+    fun theFocusGoesFromACardToItsPlaceInTheListAndNotThroughTheSearch() {
+        val scenario = launchPastNotice()
+        text(R.string.kind_ages).performClick()
+        compose.onNode(described("Age of Dracula")).requestFocus()
+        press(Key.Enter)
+        linkToVampirism.requestFocus()
+
+        theSearchStaysOutOfIt { scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
+
+        compose.onNode(described("Age of Dracula")).assertIsFocused()
+    }
+
+    @Test
+    fun theSearchKeepsTheFocusBesideACardAsTheWindowTurns() {
+        listOf("w891dp-h411dp-land-xhdpi", "w1280dp-h800dp-xhdpi").forEach { window ->
+            RuntimeEnvironment.setQualifiers(window)
+            val scenario = launchPastNotice()
+            text(R.string.kind_ages).performClick()
+            compose.onNode(described("Age of Dracula")).requestFocus()
+            press(Key.Enter)
+            search.requestFocus()
+            compose.waitForIdle()
+
+            scenario.recreate()
+            compose.waitForIdle()
+
+            search.assertIsFocused()
+            scenario.close()
+            process.restart()
+        }
+    }
+
+    // How far a page goes in each frame while an arrow is held down, as Android repeats it, and then let go.
+    private fun held(
+        node: SemanticsNodeInteraction,
+        repeats: Int,
+    ): Pair<List<Float>, List<Float>> {
+        val at = { node.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value() }
+        val view = (node.fetchSemanticsNode().root as ViewRootForTest).view
+        val arrow = { action: Int, count: Int ->
+            view.dispatchKeyEvent(KeyEvent(0, 0, action, KeyEvent.KEYCODE_DPAD_DOWN, count))
+        }
+
+        fun frames(count: Int) =
+            List(count) {
+                val before = at()
+                compose.mainClock.advanceTimeByFrame()
+                at() - before
+            }
+        compose.mainClock.autoAdvance = false
+        arrow(KeyEvent.ACTION_DOWN, 0)
+        frames(31)
+        val down =
+            (1..repeats).flatMap {
+                arrow(KeyEvent.ACTION_DOWN, it)
+                frames(3)
+            }
+        arrow(KeyEvent.ACTION_UP, 0)
+        val after = frames(60)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        return down to after
+    }
+
+    private fun assertSmooth(
+        node: SemanticsNodeInteraction,
+        repeats: Int,
+    ) {
+        val (down, after) = held(node, repeats)
+        // It starts from standing still.
+        val going = down.drop(3)
+        assertTrue("stops: $down", going.min() > 0f)
+        assertTrue("rushes: $down", going.max() <= px(20))
+        assertTrue("goes on: $after", after.drop(24).all { it == 0f })
+    }
+
+    @Test
+    fun aHeldArrowReadsAtOneSpeed() {
+        RuntimeEnvironment.setFontScale(2f)
+        openTheTreasure(expanded = true)
+
+        assertSmooth(compose.onNode(scrollingList), repeats = 25)
+
+        focused()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h320dp-xhdpi")
+    fun aHeldArrowReadsTheNoticeAtOneSpeed() {
+        RuntimeEnvironment.setFontScale(2f)
+        launch()
+        val notice = compose.onNode(scrollingList and hasAnyDescendant(hasText(string(R.string.unofficial_notice))))
+        notice.requestFocus()
+        compose.waitForIdle()
+
+        assertSmooth(notice, repeats = 5)
+    }
+
+    // With clear room between its ring and the edge of the window, or of the sheet beside the list.
+    @Test
+    fun aTextThatFitsComesWhole() {
+        // What ringed() doesn't see of the ring, where it turns.
+        val corner = MdRadius + 9.dp
+        val turn = with(density) { (corner - sqrt((corner.value * 2 - 1.5f) * 1.5f).dp).toPx() }
+        listOf("w891dp-h411dp-land", "w891dp-h360dp-land", "w360dp-h560dp", "w411dp-h891dp").forEach { window ->
+            RuntimeEnvironment.setQualifiers("$window-xhdpi")
+            val scenario = launchPastNotice()
+            text(R.string.kind_ages).performClick()
+            compose.onNode(described("Age of Dracula")).requestFocus()
+            press(Key.Enter)
+            name = "Age of Dracula"
+            button(R.string.back).requestFocus()
+            compose.waitForIdle()
+            listOf(Key.DirectionDown, Key.DirectionUp).forEach { key ->
+                walk(key) {
+                    val ring = ringed() ?: return@walk
+                    val edge = page.boundsInRoot
+                    val room = if (window.endsWith("land")) px(8) else px(2)
+                    val said = "$ring and $turn in $edge, $window"
+                    assertTrue(
+                        said,
+                        ring.start - turn >= edge.top + px(2) && ring.endInclusive + turn <= edge.bottom - room,
+                    )
+                }
+            }
+            scenario.close()
             process.restart()
         }
     }
