@@ -102,6 +102,7 @@ class CardPane internal constructor(
                             // On top of this one, which back returns to.
                             onCardClick = { backStack.open(key, CardKey(it, key.depth + 1, Random.nextInt())) },
                             atLeft = list.takeIf { layout.sideBySide },
+                            inUse = backStack.inUse(key),
                         )
                     }
                 }

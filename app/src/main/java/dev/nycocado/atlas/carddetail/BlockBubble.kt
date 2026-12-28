@@ -3,6 +3,7 @@ package dev.nycocado.atlas.carddetail
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +22,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -62,6 +65,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.zIndex
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.Age
 import dev.nycocado.atlas.card.BirthOfLife
@@ -81,6 +85,9 @@ import dev.nycocado.atlas.card.Trait
 import dev.nycocado.atlas.card.TraitIcon
 import dev.nycocado.atlas.card.Trinket
 import dev.nycocado.atlas.card.face
+import dev.nycocado.atlas.ui.component.LocalPageReading
+import dev.nycocado.atlas.ui.component.readInTurn
+import dev.nycocado.atlas.ui.component.readsText
 import dev.nycocado.atlas.ui.component.signed
 import dev.nycocado.atlas.ui.component.style
 import dev.nycocado.atlas.ui.component.tagged
@@ -90,6 +97,7 @@ import dev.nycocado.atlas.ui.theme.AtlasColors
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.FocusRing
+import dev.nycocado.atlas.ui.theme.MdRadius
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Sizes
@@ -120,6 +128,11 @@ internal fun BlockBubble(
     var expanded by rememberSaveable { mutableStateOf(initialStoryExpanded) }
     // The selector hangs above the bubble, so the bubble keeps it as far from the pills as the pills are from each other.
     Box(Modifier.padding(top = 6.dp + if (selector != null) Space.s2 else 0.dp)) {
+        // Hangs on the bubble's top-right edge, 18dp above it and 14dp in, as the design sketch has it. Before the bubble, as a
+        // keyboard reaches it.
+        selector?.let { Box(Modifier.zIndex(2f).align(Alignment.TopEnd).offset(x = (-14).dp, y = (-18).dp)) { it() } }
+        // Its ring goes over the bubble's shadow.
+        Spacer(Modifier.zIndex(1f).matchParentSize().readsText(FocusRing.around(MdRadius)))
         Box(
             Modifier
                 .fillMaxWidth()
@@ -133,52 +146,57 @@ internal fun BlockBubble(
                 label = "bubble text",
             ) { shown ->
                 val shownLanguage = shown.language
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s3)) {
-                    when (val content = shown.block.content) {
-                        is BlockContent.GenePool -> {
-                            Line(
-                                cardString(R.string.gene_pool_line, shownLanguage, signedPlus(content.genePool)),
-                                shownLanguage,
+                // What fades out isn't read anymore.
+                val reading = LocalPageReading.current.takeIf { transition.targetState == EnterExitState.Visible }
+                CompositionLocalProvider(LocalPageReading provides reading) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s3)) {
+                        when (val content = shown.block.content) {
+                            is BlockContent.GenePool -> {
+                                Line(
+                                    cardString(R.string.gene_pool_line, shownLanguage, signedPlus(content.genePool)),
+                                    shownLanguage,
+                                )
+                            }
+
+                            is BlockContent.Value -> {
+                                Line(
+                                    cardString(R.string.value_line, shownLanguage, signed(content.value)),
+                                    shownLanguage,
+                                )
+                            }
+
+                            is BlockContent.Effect -> {
+                                KindHeading(content, shownLanguage, actionColors)
+                                EffectText(
+                                    content.text,
+                                    language = shownLanguage,
+                                    card = card,
+                                    library = library,
+                                    onCardClick = onCardClick,
+                                    actionColors = actionColors,
+                                )
+                            }
+
+                            is BlockContent.Story -> {
+                                Story(content.paragraphs, shownLanguage, expanded) { expanded = !expanded }
+                            }
+
+                            null -> {}
+                        }
+                        shown.block.flavor?.let {
+                            BasicText(
+                                tagged(it, shownLanguage),
+                                style =
+                                    AtlasTypography.bodyMd.copy(
+                                        color = theme.onSurfaceVariant,
+                                        fontStyle = FontStyle.Italic,
+                                    ),
                             )
                         }
-
-                        is BlockContent.Value -> {
-                            Line(cardString(R.string.value_line, shownLanguage, signed(content.value)), shownLanguage)
-                        }
-
-                        is BlockContent.Effect -> {
-                            KindHeading(content, shownLanguage, actionColors)
-                            EffectText(
-                                content.text,
-                                language = shownLanguage,
-                                card = card,
-                                library = library,
-                                onCardClick = onCardClick,
-                                actionColors = actionColors,
-                            )
-                        }
-
-                        is BlockContent.Story -> {
-                            Story(content.paragraphs, shownLanguage, expanded) { expanded = !expanded }
-                        }
-
-                        null -> {}
-                    }
-                    shown.block.flavor?.let {
-                        BasicText(
-                            tagged(it, shownLanguage),
-                            style =
-                                AtlasTypography.bodyMd.copy(
-                                    color = theme.onSurfaceVariant,
-                                    fontStyle = FontStyle.Italic,
-                                ),
-                        )
                     }
                 }
             }
         }
-        // Hangs on the bubble's top-right edge, 18dp above it and 14dp in, as the design sketch has it.
-        selector?.let { Box(Modifier.align(Alignment.TopEnd).offset(x = (-14).dp, y = (-18).dp)) { it() } }
     }
 }
 
@@ -231,6 +249,7 @@ private fun StoryToggle(
     val state = stringResource(if (expanded) R.string.state_expanded else R.string.state_collapsed)
     Box(
         Modifier
+            .readInTurn()
             .heightIn(min = Sizes.touchTarget)
             .clickable(null, FocusRing.AroundText, role = Role.Button, onClick = onToggle)
             .semantics { stateDescription = state },
@@ -457,9 +476,11 @@ private fun EffectText(
                         )
                     }
             }
+    // No card's text cites two names: the arrows would go to the first, and Tab to both.
+    val link = citations.firstOrNull()?.let { cited -> Modifier.readInTurn { laidOut?.boundsOf(cited) } } ?: Modifier
     BasicText(
         text,
-        Modifier.drawBehind {
+        link.drawBehind {
             laidOut?.let { layout ->
                 citations
                     .filter {
@@ -490,6 +511,12 @@ private class Citation(
 )
 
 private val TextPart.style get() = if (small) AtlasTypography.bodyMd else AtlasTypography.bodyLg
+
+private fun TextLayoutResult.boundsOf(cited: Citation): Rect {
+    val letters = cited.span.map(::getBoundingBox)
+    val left = letters.minOf { it.left }
+    return Rect(left, letters.minOf { it.top }, letters.maxOf { it.right }, letters.maxOf { it.bottom })
+}
 
 // A link keeps its focus to itself: all that shows it is the style it then gives its text.
 private fun Citation.isFocusedIn(

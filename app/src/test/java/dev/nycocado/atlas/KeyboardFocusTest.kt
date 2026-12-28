@@ -1012,35 +1012,6 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
         card("Adorable").assertIsFocused()
     }
 
-    // Boredom has no control below its back button, and at this size of text its page is longer than the window.
-    private fun theArrowsReachBothEndsOfACard() {
-        RuntimeEnvironment.setFontScale(2f)
-        launchPastNotice()
-        scrollListTo(cardNamed("Boredom"))
-        card("Boredom").requestFocus()
-        press(Key.Enter)
-        // In a short window its name starts below the end.
-        detailOf("Boredom").assertExists()
-        button(R.string.back).requestFocus()
-        val page = { compose.onNode(cardPage).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange] }
-        assertTrue("it fits", page().maxValue() > 0f)
-
-        // At either end the arrow moves the focus on, beside the list to the list.
-        listOf(Key.DirectionDown to page().maxValue(), Key.DirectionUp to 0f).forEach { (key, end) ->
-            repeat(6) { if (page().value() != end) press(key) }
-            assertEquals(end, page().value(), 0f)
-            button(R.string.back).assertIsFocused()
-        }
-    }
-
-    @Test
-    @Config(qualifiers = "w360dp-h640dp-xhdpi")
-    fun theArrowsReachBothEndsOfACardOnAPhone() = theArrowsReachBothEndsOfACard()
-
-    @Test
-    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
-    fun theArrowsReachBothEndsOfACardBesideTheList() = theArrowsReachBothEndsOfACard()
-
     @Test
     fun aGroupKeepsTheFocusAlsoAfterACardWasOpenedAndClosed() {
         val scenario = launchPastNotice()

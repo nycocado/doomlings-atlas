@@ -1,0 +1,573 @@
+package dev.nycocado.atlas
+
+import android.view.SoundEffectConstants
+import androidx.activity.BackEventCompat
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performFirstLinkClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.withKeyDown
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import dagger.hilt.android.testing.HiltAndroidTest
+import dev.nycocado.atlas.carddetail.ArdentGrip
+import dev.nycocado.atlas.carddetail.CardDetailContent
+import dev.nycocado.atlas.ui.theme.AtlasTheme
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowViewRootImpl
+
+// A card read with a keyboard where it doesn't fit its window: its texts take the focus too. A text says nothing about its focus,
+// which TalkBack would read, so a test sees it by its ring. Adorable, Boredom and Age of Dracula, which cites Vampirism, are as in
+// assets/doomlings/classic/cards.json, and the first and the last have a language selector (testPortuguese).
+@OptIn(ExperimentalTestApi::class)
+@HiltAndroidTest
+@Config(qualifiers = "w360dp-h560dp-xhdpi")
+class CardReadingTest : AtlasBehaviorTest() {
+    @Before
+    fun keyboard() = InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+
+    @After
+    fun touch() = InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+
+    private val density get() = Density(context.resources.displayMetrics.density)
+
+    private fun px(dp: Int) = with(density) { dp.dp.toPx() }
+
+    private fun press(
+        key: Key,
+        shift: Boolean = false,
+    ) {
+        compose.onRoot().performKeyInput { if (shift) withKeyDown(Key.ShiftLeft) { pressKey(key) } else pressKey(key) }
+        compose.waitForIdle()
+    }
+
+    private fun open(name: String) {
+        if (name.startsWith("Age of")) text(R.string.kind_ages).performClick()
+        compose.onNode(scrollingList).performSemanticsAction(SemanticsActions.ScrollToIndex) { it(0) }
+        val inTheList = if (name.startsWith("Age of")) described(name) else cardNamed(name)
+        scrollListTo(inTheList)
+        compose.onNode(inTheList).requestFocus()
+        press(Key.Enter)
+        this.name = name
+        button(R.string.back).requestFocus()
+        compose.waitForIdle()
+        assertTrue("it fits", length > 0f)
+    }
+
+    private fun openTheTreasure(expanded: Boolean = false): ActivityScenario<MainActivity> {
+        val scenario = launchPastNotice()
+        scenario.onActivity {
+            it.setContent {
+                AtlasTheme { CardDetailContent(ArdentGrip, tilt = -3f, onBack = {}, initialStoryExpanded = expanded) }
+            }
+        }
+        name = ArdentGrip.name
+        button(R.string.back).requestFocus()
+        compose.waitForIdle()
+        return scenario
+    }
+
+    private var name = ""
+    private val page get() = compose.onNode(cardPage).fetchSemanticsNode()
+    private val scroll get() = page.config[SemanticsProperties.VerticalScrollAxisRange]
+    private val length get() = scroll.maxValue()
+
+    // The texts of the card in its bubbles, from the top, without what heads an effect, like "RUSH".
+    private val texts: List<SemanticsNode>
+        get() {
+            val inBubble = detailOf(name).fetchSemanticsNode().positionInRoot.x + px(18)
+            return page
+                .descendants()
+                .filter { SemanticsProperties.Text in it.config && it.positionInRoot.x in inBubble - 2..inBubble + 2 }
+                .filter { SemanticsProperties.Role !in it.config && it.words != it.words.uppercase() }
+                .sortedBy { it.positionInRoot.y }
+                .toList()
+        }
+
+    private fun SemanticsNode.descendants(): Sequence<SemanticsNode> =
+        children.asSequence().flatMap { sequenceOf(it) + it.descendants() }
+
+    private val SemanticsNode.words
+        get() =
+            config.getOrNull(SemanticsProperties.ContentDescription)?.first()
+                ?: config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }
+                ?: ""
+
+    // By what is drawn: the ring's outer line passes between 6 and 9dp from the left of a text's place, where nothing else is as
+    // dark for this long.
+    private fun ringed(): ClosedFloatingPointRange<Float>? {
+        val beside = (detailOf(name).fetchSemanticsNode().positionInRoot.x - with(density) { 7.5.dp.toPx() }).toInt()
+        val screen =
+            compose
+                .onAllNodes(isRoot())
+                .onFirst()
+                .captureToImage()
+                .toPixelMap()
+        val runs = mutableListOf<IntRange>()
+        var from = -1
+        for (y in 0..screen.height) {
+            val dark = y < screen.height && screen[beside, y] == Ink
+            if (dark && from < 0) from = y
+            if (!dark && from >= 0) {
+                if (y - from > px(5)) runs += from until y
+                from = -1
+            }
+        }
+        assertTrue("rings at $runs", runs.size <= 1)
+        return runs.singleOrNull()?.let { it.first.toFloat()..it.last.toFloat() }
+    }
+
+    // What has the focus, which has to be in sight: a text by its first word, "name" for the name with its pills, and "link" for
+    // a cited name.
+    private fun focused(): String {
+        val ring = ringed()
+        val control = compose.onAllNodes(isFocused()).fetchSemanticsNodes().singleOrNull()
+        assertTrue("both $ring and ${control?.words}", (ring == null) != (control == null))
+        if (control != null) {
+            assertEquals("$control is cut", control.size.height.toFloat(), control.boundsInRoot.height, 1f)
+            return if (SemanticsProperties.LinkTestMarker in control.config) "link" else control.words
+        }
+        val text =
+            texts.firstOrNull {
+                it.positionInRoot.y < ring!!.endInclusive &&
+                    it.positionInRoot.y + it.size.height > ring.start
+            }
+        return text?.words?.substringBefore(' ') ?: "name"
+    }
+
+    // Each thing that takes the focus until the page goes no further, once however long it keeps it.
+    private fun walk(
+        key: Key,
+        see: () -> Unit = {},
+    ): List<String> {
+        val walked = mutableListOf(focused())
+        repeat(80) {
+            val before = scroll.value()
+            press(key)
+            see()
+            val now = focused()
+            if (now == walked.last() && scroll.value() == before) return walked
+            if (now != walked.last()) walked += now
+        }
+        error("no end: $walked")
+    }
+
+    @Test
+    fun theArrowsGoFromOneTextOrControlToTheNextAndBackTheSameWay() {
+        listOf(1f, 2f).forEach { size ->
+            RuntimeEnvironment.setFontScale(size)
+            val scenario = launchPastNotice()
+            open("Age of Dracula")
+
+            val down = walk(Key.DirectionDown)
+            assertEquals(listOf(string(R.string.back), "name", "English", "Discard", "If", "link"), down)
+            assertEquals(length, scroll.value(), px(8))
+
+            assertEquals(down.reversed(), walk(Key.DirectionUp))
+            assertEquals(0f, scroll.value(), px(8))
+            scenario.close()
+            process.restart()
+        }
+    }
+
+    @Test
+    fun upFromTheEndOfACardDoesNotJumpToItsFirstControl() {
+        RuntimeEnvironment.setFontScale(2f)
+        launchPastNotice()
+        open("Adorable")
+        repeat(20) { press(Key.DirectionDown) }
+        assertEquals(length, scroll.value(), px(8))
+        val end = scroll.value()
+
+        press(Key.DirectionUp)
+
+        assertTrue("from $end to ${scroll.value()}", end - scroll.value() <= page.size.height / 2f)
+        button(R.string.back).assertIsNotFocused()
+        focused()
+    }
+
+    // A mouse's wheel moves the page and leaves the focus where it was.
+    @Test
+    fun theArrowsGoOnFromWhatIsInSight() {
+        launchPastNotice()
+        open("Age of Dracula")
+        scrollCardToItsEnd()
+        val end = scroll.value()
+        press(Key.DirectionUp)
+        assertEquals("link", focused())
+        assertEquals(end, scroll.value())
+
+        compose.onNode(cardPage).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -100_000f) }
+        compose.waitForIdle()
+        press(Key.DirectionDown)
+        assertEquals(string(R.string.back), focused())
+    }
+
+    // Each press comes while the page still scrolls from the one before.
+    @Test
+    fun anArrowHeldDownGoesTheSameWay() {
+        RuntimeEnvironment.setFontScale(2f)
+        launchPastNotice()
+        open("Age of Dracula")
+        val one = walk(Key.DirectionDown).last() to scroll.value()
+        walk(Key.DirectionUp)
+
+        listOf(
+            Key.DirectionDown to one,
+            Key.DirectionUp to (string(R.string.back) to scroll.value()),
+        ).forEach { (key, end) ->
+            compose.mainClock.autoAdvance = false
+            repeat(40) {
+                compose.onRoot().performKeyInput { pressKey(key) }
+                compose.mainClock.advanceTimeByFrame()
+            }
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            assertEquals(end, focused() to scroll.value())
+        }
+    }
+
+    private fun everyLineShows() {
+        val shown = mutableListOf<ClosedFloatingPointRange<Float>>()
+        val see = {
+            val top = scroll.value()
+            shown += top..top + page.size.height
+        }
+        listOf(Key.DirectionDown, Key.DirectionUp).forEach { key ->
+            shown.clear()
+            see()
+            walk(key, see)
+            val lines = texts + detailOf(name).fetchSemanticsNode()
+            lines.forEach { text ->
+                val top = text.positionInRoot.y + scroll.value()
+                val line = px(12)
+                var y = top + line
+                while (y < top + text.size.height - line) {
+                    assertTrue("${text.words} at $y, only $shown", shown.any { y - line in it && y + line in it })
+                    y += line
+                }
+            }
+        }
+    }
+
+    // The last window is filled by the picture, or by a line or two.
+    @Test
+    fun everyLineOfACardShowsBothWays() {
+        listOf("w360dp-h560dp", "w640dp-h360dp-land", "w320dp-h240dp-land").forEach { window ->
+            listOf(1f, 2f).forEach { size ->
+                RuntimeEnvironment.setQualifiers("$window-xhdpi")
+                RuntimeEnvironment.setFontScale(size)
+                val scenario = openTheTreasure(expanded = true)
+                everyLineShows()
+                scenario.close()
+                process.restart()
+            }
+        }
+    }
+
+    @Test
+    fun aLongStoryIsReadBothWays() {
+        listOf("w360dp-h640dp", "w640dp-h360dp-land").forEach {
+            RuntimeEnvironment.setQualifiers("$it-xhdpi")
+            val scenario = openTheTreasure(expanded = true)
+
+            val down = walk(Key.DirectionDown)
+            assertEquals(listOf(string(R.string.back), "name", "My", string(R.string.story_less), "Set", "Draw"), down)
+            assertEquals(down.reversed(), walk(Key.DirectionUp))
+            scenario.close()
+            process.restart()
+        }
+    }
+
+    // Its control goes far below as the story opens over it.
+    @Test
+    fun aStoryThatOpensHasTheFocusWhereItsControlLeavesTheWindow() {
+        openTheTreasure()
+        repeat(9) { if (focused() != string(R.string.story_more)) press(Key.DirectionDown) }
+        assertEquals(string(R.string.story_more), focused())
+        val before = scroll.value()
+
+        press(Key.Enter)
+        assertEquals("My", focused())
+        assertEquals(before, scroll.value())
+
+        repeat(9) { if (focused() != string(R.string.story_less)) press(Key.DirectionDown) }
+        assertEquals(string(R.string.story_less), focused())
+        press(Key.Enter)
+        assertEquals(string(R.string.story_more), focused())
+    }
+
+    @Test
+    fun aStoryThatMakesThePageLongerThanItsWindowKeepsTheFocusOnItsControl() {
+        RuntimeEnvironment.setQualifiers("w360dp-h1130dp-xhdpi")
+        openTheTreasure()
+        assertEquals(0f, length)
+        compose.onNode(hasText(string(R.string.story_more))).requestFocus()
+
+        press(Key.Enter)
+
+        assertTrue("it fits", length > 0f)
+        assertEquals(string(R.string.story_less), focused())
+        press(Key.DirectionDown)
+        assertEquals("Set", focused())
+    }
+
+    @Test
+    fun tabStopsAtEachTextInItsPlaceAndGoesOnFromTheLast() {
+        launchPastNotice()
+        open("Age of Dracula")
+        val stops = listOf(string(R.string.back), "name", "English", "Português", "Discard", "If", "link")
+
+        assertEquals(stops, stops.map { focused().also { press(Key.Tab) } })
+        // Around from the last to the first.
+        assertEquals(stops.first(), focused())
+        press(Key.Tab, shift = true)
+        assertEquals(stops.reversed(), stops.map { focused().also { press(Key.Tab, shift = true) } })
+    }
+
+    @Test
+    fun aCardThatFitsHasOnlyItsControlsToFocus() {
+        RuntimeEnvironment.setQualifiers("w411dp-h891dp-xhdpi")
+        launchPastNotice()
+        card("Adorable").requestFocus()
+        press(Key.Enter)
+        name = "Adorable"
+        assertEquals(0f, length)
+        button(R.string.back).requestFocus()
+
+        val stops = List(3) { focused().also { press(Key.Tab) } }
+
+        assertEquals(listOf(string(R.string.back), "English", "Português"), stops)
+    }
+
+    @Test
+    fun enterOnATextDoesNothing() {
+        launchPastNotice()
+        open("Age of Dracula")
+        repeat(9) { if (focused() != "If") press(Key.DirectionDown) }
+        val before = scroll.value()
+
+        listOf(Key.Enter, Key.DirectionCenter, Key.Spacebar).forEach { press(it) }
+
+        assertEquals("If", focused())
+        assertEquals(before, scroll.value())
+    }
+
+    // Beside the list, with a card long enough for its window.
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
+    fun theLeftArrowGoesFromATextToTheListAndTheRightOneBackToTheCard() {
+        launchPastNotice()
+        compose.onNode(cardNamed("Adorable")).requestFocus()
+        press(Key.Enter)
+        name = "Adorable"
+        button(R.string.back).requestFocus()
+        press(Key.DirectionDown)
+        assertEquals("name", focused())
+
+        press(Key.DirectionLeft)
+        assertTrue(card("Adorable").fetchSemanticsNode().config[SemanticsProperties.Focused])
+
+        press(Key.DirectionRight)
+        repeat(3) {
+            if (compose
+                    .onAllNodes(
+                        isFocused(),
+                    ).fetchSemanticsNodes()
+                    .any { !it.isInTheCard() }
+            ) {
+                press(Key.DirectionRight)
+            }
+        }
+        assertTrue(focused() in listOf(string(R.string.back), "name", "English"))
+    }
+
+    private fun SemanticsNode.isInTheCard() = positionInRoot.x >= page.positionInRoot.x
+
+    // A language is reached from the list's side only past the texts, and the left arrow goes past them as well.
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
+    fun theLeftArrowGoesFromALanguageToTheListPastTheTexts() {
+        launchPastNotice()
+        compose.onNode(cardNamed("Adorable")).requestFocus()
+        press(Key.Enter)
+        name = "Adorable"
+        compose.onNode(isSelectable() and hasText("English")).requestFocus()
+
+        press(Key.DirectionLeft)
+
+        assertTrue(card("Adorable").fetchSemanticsNode().config[SemanticsProperties.Focused])
+    }
+
+    @Test
+    fun aCitedCardGivesTheFocusBackToItsName() {
+        val scenario = launchPastNotice()
+        open("Age of Dracula")
+        repeat(9) { if (focused() != "link") press(Key.DirectionDown) }
+        val before = scroll.value()
+
+        press(Key.Enter)
+        detailOf("Vampirism").assertExists()
+        pressBack(scenario)
+
+        assertEquals("link", focused())
+        assertEquals(before, scroll.value())
+    }
+
+    // The gesture shows the card below while the cited one is still open.
+    @Test
+    fun aBackGestureLetGoLeavesTheFocusInTheCitedCard() {
+        val scenario = launchPastNotice()
+        open("Age of Dracula")
+        repeat(9) { if (focused() != "link") press(Key.DirectionDown) }
+        press(Key.Enter)
+        button(R.string.back).requestFocus()
+
+        scenario.onActivity {
+            it.onBackPressedDispatcher.dispatchOnBackStarted(
+                BackEventCompat(0.1f, 0.5f, 0.2f, BackEventCompat.EDGE_LEFT),
+            )
+            it.onBackPressedDispatcher.dispatchOnBackProgressed(
+                BackEventCompat(0.3f, 0.5f, 0.5f, BackEventCompat.EDGE_LEFT),
+            )
+        }
+        compose.waitForIdle()
+        scenario.onActivity { it.onBackPressedDispatcher.dispatchOnBackCancelled() }
+        compose.waitForIdle()
+
+        name = "Vampirism"
+        assertEquals(string(R.string.back), focused())
+
+        pressBack(scenario)
+        name = "Age of Dracula"
+        assertEquals("link", focused())
+    }
+
+    @Test
+    fun aCitedCardOpenedByTouchGivesTheFocusBackToNothing() {
+        touch()
+        val scenario = launchPastNotice()
+        text(R.string.kind_ages).performClick()
+        compose.onNode(described("Age of Dracula")).performClick()
+        compose.onNode(hasText("Vampirism", substring = true)).performFirstLinkClick()
+        detailOf("Vampirism").assertExists()
+
+        pressBack(scenario)
+
+        assertEquals(0, compose.onAllNodes(isFocused()).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun aCardMadeAgainAsThePhoneTurnsKeepsTheFocusInSight() {
+        val scenario = launchPastNotice()
+        open("Age of Dracula")
+        repeat(9) { if (focused() != "Discard") press(Key.DirectionDown) }
+
+        RuntimeEnvironment.setQualifiers("w640dp-h360dp-land-xhdpi")
+        scenario.recreate()
+        compose.waitForIdle()
+
+        assertEquals("Discard", focused())
+    }
+
+    @Test
+    fun anotherLanguageLeavesTheFocusOnItAndTheArrowsGoOnFromThere() {
+        launchPastNotice()
+        open("Age of Dracula")
+        repeat(9) { if (focused() != "English") press(Key.DirectionDown) }
+        press(Key.DirectionRight)
+
+        press(Key.Enter)
+
+        assertEquals("Português", focused())
+        press(Key.DirectionDown)
+        assertEquals(texts.first().words.substringBefore(' '), focused())
+        press(Key.DirectionUp)
+        press(Key.DirectionUp)
+        assertEquals("name", focused())
+    }
+
+    // What TalkBack is told doesn't change with a keyboard.
+    @Test
+    fun theTextsSayNothingOfTheFocusTheyTake() {
+        val told = {
+            val scenario = launchPastNotice()
+            text(R.string.kind_ages).performClick()
+            compose.onNode(described("Age of Dracula")).performClick()
+            compose.waitForIdle()
+            name = "Age of Dracula"
+            val nodes =
+                page
+                    .descendants()
+                    .map { node ->
+                        "${node.config.map { it.key.name }.sorted()} ${node.size}"
+                    }.joinToString("\n")
+            scenario.close()
+            process.restart()
+            nodes
+        }
+        val byKeyboard = told()
+        touch()
+        assertEquals(told(), byKeyboard)
+    }
+
+    @Test
+    @Config(shadows = [Sounds::class])
+    fun anArrowThatMovesTheFocusSoundsAsAnywhereElse() {
+        launchPastNotice()
+        open("Boredom")
+        Sounds.played.clear()
+
+        press(Key.DirectionDown)
+        assertEquals("name", focused())
+        press(Key.DirectionUp)
+
+        assertEquals(string(R.string.back), focused())
+        assertEquals(listOf(SoundEffectConstants.NAVIGATION_DOWN, SoundEffectConstants.NAVIGATION_UP), Sounds.played)
+    }
+}
+
+@Implements(className = "android.view.ViewRootImpl", isInAndroidSdk = false)
+class Sounds : ShadowViewRootImpl() {
+    @Implementation
+    override fun playSoundEffect(effectId: Int) {
+        played += effectId
+    }
+
+    companion object {
+        val played = mutableListOf<Int>()
+    }
+}
+
+private val Ink = Color(0xFF23173B)

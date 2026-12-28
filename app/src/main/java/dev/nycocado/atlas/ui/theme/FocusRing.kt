@@ -155,6 +155,10 @@ internal fun focusInView(below: () -> Int): BringIntoViewSpec {
     return remember(ring) { IntoViewWith(ring) { covered() + ring } }
 }
 
+// What a page has in sight clear of what covers its ends, with room for a ring: what this wouldn't scroll to.
+internal fun BringIntoViewSpec.inSight(viewport: Float): ClosedFloatingPointRange<Float> =
+    -calculateScrollDistance(0f, 0f, viewport)..viewport - calculateScrollDistance(viewport, 0f, viewport)
+
 // With this much more in sight on each side, in pixels.
 private class IntoViewWith(
     private val before: Int,
