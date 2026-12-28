@@ -317,8 +317,8 @@ fun NeighborColorsFocusedScreenshot() = Tabbed(2) { FiltersTwoColorsPreview() }
 
 // The longest name at the width a 360dp phone leaves for the colors.
 @PreviewTest
-@Preview(name = "Light", device = "spec:width=344dp,height=200dp,dpi=480", locale = "pt")
-@Preview(name = "Dark", device = "spec:width=344dp,height=200dp,dpi=480", locale = "pt", uiMode = UI_MODE_NIGHT_YES)
+@Preview(name = "Light", device = "spec:width=360dp,height=200dp,dpi=480", locale = "pt")
+@Preview(name = "Dark", device = "spec:width=360dp,height=200dp,dpi=480", locale = "pt", uiMode = UI_MODE_NIGHT_YES)
 @Composable
 fun LongestColorNameFocusedScreenshot() = Tabbed(4) { FiltersPreview() }
 

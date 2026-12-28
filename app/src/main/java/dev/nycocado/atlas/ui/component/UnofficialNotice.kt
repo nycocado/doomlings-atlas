@@ -3,7 +3,6 @@ package dev.nycocado.atlas.ui.component
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -70,7 +69,7 @@ fun UnofficialSticker(
     scroll: ScrollState? = null,
 ) {
     val theme = AtlasTheme.colors
-    val scrolling = scroll?.let { Modifier.scrollFade(it, Orientation.Vertical).verticalScroll(it) } ?: Modifier
+    val scrolling = scroll?.let { Modifier.scrollFade(it).verticalScroll(it) } ?: Modifier
     Column(
         modifier
             .fillMaxWidth()

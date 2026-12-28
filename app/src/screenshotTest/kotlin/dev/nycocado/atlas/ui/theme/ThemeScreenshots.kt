@@ -1084,16 +1084,16 @@ fun CardThumbLongNamesScreenshot() = CardThumbLongNamesPreview()
 fun CardDetailNarrowScreenshot() = CardDetailLongNamePreview()
 
 @PreviewTest
-@Preview(name = "Default", widthDp = 352, locale = "pt")
-@Preview(name = "Portuguese", widthDp = 352, fontScale = 2f, locale = "pt")
-@Preview(name = "Spanish", widthDp = 352, fontScale = 2f, locale = "es")
-@Preview(name = "English", widthDp = 352, fontScale = 2f)
-@Preview(name = "320dp", widthDp = 312, fontScale = 2f, locale = "pt")
+@Preview(name = "Default", widthDp = 360, locale = "pt")
+@Preview(name = "Portuguese", widthDp = 360, fontScale = 2f, locale = "pt")
+@Preview(name = "Spanish", widthDp = 360, fontScale = 2f, locale = "es")
+@Preview(name = "English", widthDp = 360, fontScale = 2f)
+@Preview(name = "320dp", widthDp = 320, fontScale = 2f, locale = "pt")
 @Composable
 fun FiltersNarrowScreenshot() = FiltersPreview()
 
 @PreviewTest
-@Preview(name = "FontScale200", widthDp = 312, fontScale = 2f)
+@Preview(name = "FontScale200", widthDp = 320, fontScale = 2f)
 @Composable
 fun KindSegmentsNarrowScreenshot() = KindSegmentsPreview()
 
@@ -1225,10 +1225,10 @@ fun WholeWordsTextScreenshot() = WholeWordsTextPreview()
 @Composable
 fun DiscNumberScreenshot() = DiscNumberPreview()
 
-// The width of the compendium's filters on phones 360 and 411dp wide.
+// As wide as a whole phone, with the list's margins.
 @PreviewTest
-@Preview(name = "Portuguese", widthDp = 352, fontScale = 2f, locale = "pt")
-@Preview(name = "Spanish", widthDp = 403, fontScale = 2f, locale = "es")
+@Preview(name = "Portuguese", widthDp = 360, fontScale = 2f, locale = "pt")
+@Preview(name = "Spanish", widthDp = 411, fontScale = 2f, locale = "es")
 @Composable
 fun FiltersLongTitleScreenshot() = FiltersLongTitlePreview()
 
