@@ -6,15 +6,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -28,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -180,38 +178,50 @@ internal fun QuietButton(
     }
 }
 
-// A section's title, with a hint on the right on its baseline.
+// A section's title, with a hint or a link at the end of its line. What doesn't fit there whole goes below the title: the
+// hint starts under it, as a subtitle, and the link stays at the end.
+// Handwritten, as a FlowRow can't place an item by whether it wrapped.
 @Composable
 internal fun SectionTitle(
     title: String,
     modifier: Modifier = Modifier,
     hint: String? = null,
+    link: (@Composable () -> Unit)? = null,
     small: Boolean = false,
 ) {
     val theme = AtlasTheme.colors
-    // The hint goes below the title when the line can't hold both whole. A word too long for the line breaks with a hyphen,
-    // never bare.
-    FlowRow(
-        modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(Space.s3, Alignment.Start),
-        itemVerticalAlignment = Alignment.Bottom,
-    ) {
-        BasicText(
-            // Its lines aren't evened, as Android would break a word for it.
-            title.endsTogetherInLargeText(),
-            Modifier.semantics { heading() },
-            style =
-                (if (small) AtlasTypography.titleMd else AtlasTypography.titleLg)
-                    .copy(color = theme.onSurface, hyphens = Hyphens.Auto),
-        )
-        if (hint != null) {
-            Box(Modifier.weight(1f), Alignment.BottomEnd) {
+    Layout(
+        {
+            BasicText(
+                // Its lines aren't evened, as Android would break a word for it.
+                title.endsTogetherInLargeText(),
+                Modifier.semantics { heading() },
+                // A word too long for the line breaks with a hyphen, never bare.
+                style =
+                    (if (small) AtlasTypography.titleMd else AtlasTypography.titleLg)
+                        .copy(color = theme.onSurface, hyphens = Hyphens.Auto),
+            )
+            if (link != null) {
+                link()
+            } else if (hint != null) {
                 BasicText(
                     hint,
-                    Modifier.width(IntrinsicSize.Max),
                     style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant).evenInLargeText(),
                 )
             }
+        },
+        modifier.fillMaxWidth(),
+    ) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val heading = measurables.first().measure(loose)
+        val other = measurables.getOrNull(1)?.measure(loose)
+        val width = constraints.maxWidth
+        val beside = other == null || heading.width + Space.s3.roundToPx() + other.width <= width
+        val height =
+            if (beside) maxOf(heading.height, other?.height ?: 0) else heading.height + (other?.height ?: 0)
+        layout(width, height) {
+            heading.placeRelative(0, if (beside) height - heading.height else 0)
+            other?.placeRelative(if (beside || link != null) width - other.width else 0, height - other.height)
         }
     }
 }
@@ -368,7 +378,7 @@ internal fun ScorePartsPreview() =
             Modifier.background(AtlasTheme.colors.surface).padding(Space.s5),
             verticalArrangement = Arrangement.spacedBy(Space.s4),
         ) {
-            SectionTitle("Catastrophes, in order", hint = "the 3rd ends it")
+            SectionTitle("Catastrophes", hint = "the 3rd ends it")
             ForwardButton("Build the piles", {})
             ForwardButton("Add", {}, icon = R.drawable.ic_check, enabled = false)
             QuietButton("End it and start another", {})

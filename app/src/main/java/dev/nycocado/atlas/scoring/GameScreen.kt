@@ -652,7 +652,7 @@ private fun ColumnScope.WhoPlayed(
 @Composable
 private fun CatastrophesTitle(modifier: Modifier) =
     SectionTitle(
-        stringResource(R.string.catastrophes_in_order),
+        stringResource(R.string.kind_catastrophes),
         modifier,
         hint = stringResource(R.string.third_ends),
     )

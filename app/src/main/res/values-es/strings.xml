@@ -143,7 +143,6 @@
     <string name="edit_player">Editar jugador</string>
     <string name="player_name">Nombre</string>
     <string name="at_least_two_players">Una partida tiene de 2 a 6 jugadores: añade al menos 2.</string>
-    <string name="catastrophes_in_order">Catastrophes, en orden</string>
     <string name="third_ends">la 3.ª termina la partida</string>
     <string name="catastrophe_slot">Catastrophe %1$d</string>
     <string name="catastrophe_missing">todavía sin elegir</string>
