@@ -78,7 +78,7 @@ class CardPane internal constructor(
     // shows once the cards load doesn't take the focus back then.
     internal val aroundList =
         Modifier.focusRequester(list).onPreviewKeyEvent {
-            places.clear()
+            places.leave()
             false
         }
 

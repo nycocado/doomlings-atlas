@@ -443,7 +443,8 @@ private class OpenedCard(
 
     // In a list made again, until it has the focus with its cards there: Android gives it to the first control, not knowing which
     // one had it. The search is the first, and keeps it if it had it.
-    private var comesBack = byKeyboard.value && !searchHadFocus
+    private var isNew = !searchHadFocus
+    private val comesBack get() = isNew && byKeyboard.value
     var columns: Pair<Int, Int>? = null
     private var cardOpen = false
     private var cells: List<GridCell>? = null
@@ -455,19 +456,21 @@ private class OpenedCard(
     fun Modifier.givesTheFocusBack() =
         onPreviewKeyEvent {
             // By then the focus is where the player took it.
-            comesBack = false
+            isNew = false
             false
         }.onFocusChanged {
             inTheList = it.hasFocus
-            if (it.hasFocus && cells != null) comesBack = false
+            if (it.hasFocus && cells != null) isNew = false
         }.focusProperties {
             onEnter = {
-                // From Android, which gives it in a direction. Also as the card leaves with the focus, or the search would have it
-                // for an instant, which opens the on-screen keyboard.
-                if (requestedFocusDirection != FocusDirection.Enter && (comesBack || (!cardOpen && byKeyboard.value))) {
+                // The direction Android gives it in.
+                val byItself = requestedFocusDirection == FocusDirection.Down
+                // Also as the card leaves with the focus, or the search would have it for an instant, which opens the on-screen
+                // keyboard.
+                if (byItself && (comesBack || (!cardOpen && byKeyboard.value))) {
                     takesFocus()
-                } else if (cardOpen && requestedFocusDirection == FocusDirection.Left) {
-                    // From the card beside the list, which is at its right.
+                } else if (cardOpen && ((byItself && isNew) || requestedFocusDirection == FocusDirection.Left)) {
+                    // To the card a finger opened too, for the same reason, and from the card beside the list, at its right.
                     if (!requester.requestFocus()) list.requestFocus()
                 }
             }
@@ -541,7 +544,7 @@ private class OpenedCard(
             // One brought into sight is there a frame or two later.
             repeat(2) { if (!takesFocus()) withFrameNanos {} }
             takesFocus()
-            comesBack = false
+            isNew = false
         }
         if (!cardOpen) {
             id.value = null

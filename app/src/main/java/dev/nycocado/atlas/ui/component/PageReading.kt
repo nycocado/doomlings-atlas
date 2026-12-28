@@ -174,7 +174,7 @@ class PageReading internal constructor(
         down: Boolean,
         held: Boolean,
     ): Boolean {
-        if (arrows.isOnItsWay(held)) return true
+        if (arrows.keepsGoing(held)) return true
         val sign = if (down) 1 else -1
         val stops = ahead(sign)
         val now = stops.lastOrNull { it.stop.hasFocus } ?: return false
@@ -292,7 +292,7 @@ class PageReading internal constructor(
     // The player took the focus elsewhere. A page that leaves loses it too, but by the next frame this is cancelled with it.
     private suspend fun forgets() {
         withFrameNanos {}
-        if (inUse && !places.isAwaitedBy(id) && stops.none { it.hasFocus }) places.clear()
+        if (inUse && !places.isAwaitedBy(id) && stops.none { it.hasFocus }) places.leave()
     }
 
     // As it opens over another card, or comes back from under one or made again.
@@ -302,7 +302,7 @@ class PageReading internal constructor(
         snapshotFlow { scroll.maxValue }.first { it < Int.MAX_VALUE }
         if (!places.isAwaitedBy(id)) return
         val place = places[id] ?: return
-        if (!keyboard) return places.clear()
+        if (!keyboard) return places.leave()
         val stops = ahead(1).map { it.stop }
         // A text doesn't take it where the page now fits.
         if (stops.getOrNull(place)?.requester?.requestFocus() != true) stops.firstOrNull()?.requester?.requestFocus()

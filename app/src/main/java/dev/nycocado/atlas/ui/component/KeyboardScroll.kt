@@ -31,8 +31,9 @@ import kotlin.math.abs
 // How far a held arrow goes in a second, which the eye can still follow.
 private val HeldSpeed = 600.dp
 
-// Takes a page where the up and down arrows want it: a press in the app's motion, and an arrow held down at one speed, which
-// ends soon after the key is let go.
+// Takes a page where the up and down arrows want it: a press in the app's motion, and an arrow held down at one speed. Once the
+// key is let go, the page goes on to where the last repeat was taking it: for a third of a second at most, or until a text that
+// has just taken the focus is whole.
 //
 // Handwritten: each repeat of the key would start an animation of Compose's from standing still.
 internal class ArrowScroll(
@@ -54,8 +55,12 @@ internal class ArrowScroll(
         return if (held) minOf(half, speed / 5) else half
     }
 
-    // A repeat that comes this early has nothing to add.
-    fun isOnItsWay(held: Boolean) = held && abs(at - scroll.value) > step(held) / 2
+    // Whether an arrow has nothing to add, as a repeat that comes this early. A press after a held arrow counts from where the
+    // page is, and not from where it was going.
+    fun keepsGoing(held: Boolean): Boolean {
+        if (!held && glides) goal = scroll.value
+        return held && abs(at - scroll.value) > step(held) / 2
+    }
 
     fun to(
         place: Int,
@@ -113,7 +118,7 @@ internal fun Modifier.scrollsWithTheKeyboard(
         if (event.type == KeyEventType.KeyDown && (down || up)) {
             val held = event.isRepeat
             val step = arrows.step(held).toInt()
-            if (!arrows.isOnItsWay(held)) arrows.to(arrows.at + if (down) step else -step, held)
+            if (!arrows.keepsGoing(held)) arrows.to(arrows.at + if (down) step else -step, held)
         }
         down || up
     }.focusable(interactionSource = interactions)

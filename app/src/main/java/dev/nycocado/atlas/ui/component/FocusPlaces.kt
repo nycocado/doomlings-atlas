@@ -8,6 +8,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 // the ones over it leave, by the page's id: Android remembers none of a page that leaves the screen.
 class FocusPlaces internal constructor(
     private val places: HashMap<Int, Int>,
+    // The player took the focus out of the pages. Until one has it again, none is about to.
+    private var elsewhere: Boolean,
 ) {
     // The page that had it last. None in a window made again.
     private var last: Int? = null
@@ -20,6 +22,7 @@ class FocusPlaces internal constructor(
     ) {
         places[page] = place
         last = page
+        elsewhere = false
     }
 
     // The first control of a page that opens has it.
@@ -28,15 +31,21 @@ class FocusPlaces internal constructor(
     }
 
     // Whether the page is about to have the focus.
-    internal fun isAwaitedBy(page: Int) = page in places && page != last
+    internal fun isAwaitedBy(page: Int) = !elsewhere && page in places && page != last
 
-    // The player took the focus elsewhere.
-    internal fun clear() = places.clear()
+    internal fun leave() {
+        elsewhere = true
+    }
 
     internal companion object {
-        val Saver = Saver<FocusPlaces, HashMap<Int, Int>>({ HashMap(it.places) }, { FocusPlaces(it) })
+        val Saver =
+            Saver<FocusPlaces, Pair<HashMap<Int, Int>, Boolean>>(
+                { HashMap(it.places) to it.elsewhere },
+                { (places, elsewhere) -> FocusPlaces(places, elsewhere) },
+            )
     }
 }
 
 @Composable
-internal fun rememberFocusPlaces(): FocusPlaces = rememberSaveable(saver = FocusPlaces.Saver) { FocusPlaces(HashMap()) }
+internal fun rememberFocusPlaces(): FocusPlaces =
+    rememberSaveable(saver = FocusPlaces.Saver) { FocusPlaces(HashMap(), elsewhere = false) }

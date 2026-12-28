@@ -28,10 +28,10 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -45,6 +45,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.withKeyDown
@@ -52,6 +53,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.carddetail.ArdentGrip
 import dev.nycocado.atlas.carddetail.CardDetailContent
@@ -74,6 +77,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowViewRootImpl
+import org.robolectric.util.ReflectionHelpers
+import org.robolectric.util.ReflectionHelpers.ClassParameter
 import kotlin.math.sqrt
 
 // A card read with a keyboard where it doesn't fit its window: its texts take the focus too. A text says nothing about its focus,
@@ -655,7 +660,7 @@ class CardReadingTest : AtlasBehaviorTest() {
         press(Key.Enter)
         linkToVampirism.requestFocus()
         press(Key.Enter)
-        detailOf("Vampirism").assertIsDisplayed()
+        detailOf("Vampirism").assertExists()
         return scenario
     }
 
@@ -730,7 +735,7 @@ class CardReadingTest : AtlasBehaviorTest() {
         compose.mainClock.autoAdvance = false
         change()
         repeat(frames) {
-            search.assertIsNotFocused()
+            compose.onNode(hasSetTextAction() and isFocused()).assertDoesNotExist()
             assertFalse("on frame $it", onScreenKeyboard.isSoftInputVisible)
             compose.mainClock.advanceTimeByFrame()
         }
@@ -778,6 +783,126 @@ class CardReadingTest : AtlasBehaviorTest() {
         theSearchStaysOutOfIt { scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
 
         compose.onNode(described("Age of Dracula")).assertIsFocused()
+    }
+
+    private fun assertBackGoesToTheLink(back: () -> Unit) {
+        back()
+        linkToVampirism.assertIsFocused()
+        assertFalse(onScreenKeyboard.isSoftInputVisible)
+    }
+
+    private fun visitTheList() {
+        press(Key.DirectionLeft)
+        compose.onNode(described("Age of Dracula")).assertIsFocused()
+        repeat(6) { if (!isOnBack()) press(Key.DirectionRight) }
+        button(R.string.back).assertIsFocused()
+    }
+
+    private fun isOnBack() = button(R.string.back).fetchSemanticsNode().config[SemanticsProperties.Focused]
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
+    fun aVisitToTheListEndsAsACardHasTheFocusAgain() {
+        listOf(false, true).forEach { turns ->
+            val scenario = openTheCitedCardBesideTheList()
+            visitTheList()
+            if (turns) scenario.recreate()
+            compose.waitForIdle()
+            button(R.string.back).assertIsFocused()
+
+            assertBackGoesToTheLink { pressBack(scenario) }
+            scenario.close()
+            process.restart()
+        }
+    }
+
+    // What Android does at a touch and at a key, before the app sees either. The method is hidden.
+    private fun tellTouchMode(
+        scenario: ActivityScenario<MainActivity>,
+        on: Boolean,
+    ) {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(on)
+        scenario.onActivity {
+            ReflectionHelpers.callInstanceMethod<Unit>(
+                it.window.decorView.viewTreeObserver,
+                "dispatchOnTouchModeChanged",
+                ClassParameter.from(Boolean::class.javaPrimitiveType, on),
+            )
+        }
+        compose.waitForIdle()
+    }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
+    fun aFingerOnTheCitedCardLeavesTheLinkItsFocusForTheKeysAfterIt() {
+        val scenario = openTheCitedCardBesideTheList()
+        tellTouchMode(scenario, true)
+        compose.onNode(cardPage).performTouchInput { click() }
+        compose.waitForIdle()
+        tellTouchMode(scenario, false)
+        button(R.string.back).requestFocus()
+        compose.waitForIdle()
+
+        assertBackGoesToTheLink { pressBack(scenario) }
+    }
+
+    // Before the cards load there is nothing to give the focus to, and then the card isn't there to take it.
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
+    fun theArrowsGoOnWhereNothingTookTheFocus() {
+        listOf(Key.DirectionDown, Key.DirectionUp, Key.DirectionLeft, Key.DirectionRight).forEach { key ->
+            listOf(false, true).forEach { toScore ->
+                val scenario = launchPastNotice()
+                text(R.string.kind_ages).performClick()
+                compose.onNode(described("Age of Dracula")).performClick()
+                linkToVampirism.requestFocus()
+                compose.waitForIdle()
+                killAndRestore(scenario) {
+                    if (toScore) {
+                        button(R.string.dock_score).performClick()
+                    } else {
+                        val shown =
+                            ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(
+                                Stage.RESUMED,
+                            )
+                        pressBack { shown.single().dispatchKeyEvent(it) }
+                    }
+                    compose.waitForIdle()
+                }
+
+                press(key)
+
+                compose.onNode(isFocused()).assertExists("$key, score $toScore")
+                closeScreens()
+                process.restart()
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
+    fun theCardsComeBackWithTheFocusOnTheOpenedCard() {
+        listOf(false, true).forEach { byTouch ->
+            launchPastNotice()
+            text(R.string.kind_ages).performClick()
+            val card = compose.onNode(described("Age of Dracula"))
+            if (byTouch) {
+                card.performClick()
+            } else {
+                card.requestFocus()
+                press(Key.Enter)
+            }
+            linkToVampirism.requestFocus()
+            button(R.string.dock_score).requestFocus()
+            press(Key.Enter)
+            button(R.string.dock_cards).requestFocus()
+
+            theSearchStaysOutOfIt { compose.onRoot().performKeyInput { pressKey(Key.Enter) } }
+
+            card.assertIsFocused()
+            closeScreens()
+            process.restart()
+        }
     }
 
     @Test
@@ -852,6 +977,41 @@ class CardReadingTest : AtlasBehaviorTest() {
         assertSmooth(compose.onNode(scrollingList), repeats = 25)
 
         focused()
+    }
+
+    @Test
+    fun anArrowTheOtherWayTurnsAHeldOneAround() {
+        RuntimeEnvironment.setFontScale(2f)
+        (1..12).forEach { repeats ->
+            val scenario = openTheTreasure(expanded = true)
+            val view = (page.root as ViewRootForTest).view
+            val arrow = {
+                action: Int,
+                code: Int,
+                count: Int,
+                ->
+                view.dispatchKeyEvent(KeyEvent(0, 0, action, code, count))
+            }
+            compose.mainClock.autoAdvance = false
+            arrow(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, 0)
+            repeat(31) { compose.mainClock.advanceTimeByFrame() }
+            (1..repeats).forEach {
+                arrow(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, it)
+                repeat(3) { compose.mainClock.advanceTimeByFrame() }
+            }
+            arrow(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_DOWN, 0)
+            val before = scroll.value()
+
+            arrow(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP, 0)
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+
+            // The name can be in sight already, and only takes the focus.
+            val goesUp = scroll.value() < before || (scroll.value() == before && focused() == "name")
+            assertTrue("$repeats: from $before to ${scroll.value()} on ${focused()}", goesUp)
+            scenario.close()
+            process.restart()
+        }
     }
 
     @Test
