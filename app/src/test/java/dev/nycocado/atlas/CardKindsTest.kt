@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -313,6 +314,31 @@ class CardKindsWideWindowTest : AtlasBehaviorTest() {
         assertAtItsStop(R.string.kind_merchants)
     }
 
+    // Classic's four, which fit in both widths of the list.
+    @Test
+    fun aFewKindsTrackIsAsWideAsTheListLetsItWithACardBesideIt() {
+        val scenario = launchPastNotice()
+        assertEquals(640.dp, track.width)
+
+        compose.mainClock.autoAdvance = false
+        card("Adorable").performClick()
+        everyFrame { assertTrackFitsTheList() }
+        assertTrue("no card beside the list: $list", track.width < 640.dp)
+
+        closeCard(scenario)
+        everyFrame { assertTrackFitsTheList() }
+        assertEquals(640.dp, track.width)
+    }
+
+    private fun assertTrackFitsTheList() {
+        assertEquals("$track on $list", minOf(640.dp, list.width - 40.dp).value, track.width.value, 0.5f)
+    }
+
+    // Unlike pressBack(), lets no frame go by.
+    private fun closeCard(scenario: ActivityScenario<MainActivity>) {
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+    }
+
     private fun staysAtItsStop(
         @StringRes kind: Int,
         card: String,
@@ -323,24 +349,22 @@ class CardKindsWideWindowTest : AtlasBehaviorTest() {
 
         compose.mainClock.autoAdvance = false
         compose.onNode(described(card)).performClick()
-        everyFrameAtItsStop(kind)
+        everyFrame { assertAtItsStop(kind) }
         assertTrue("no card beside the list: $scroll", list.width < openWidth && scroll.maxValue() > 0f)
 
-        pressBack(scenario)
-        everyFrameAtItsStop(kind)
+        closeCard(scenario)
+        everyFrame { assertAtItsStop(kind) }
+        assertEquals(openWidth, list.width)
     }
 
     // The list gets to its new width in a few frames, in each of which the row is drawn.
-    private fun everyFrameAtItsStop(
-        @StringRes kind: Int,
-    ) {
+    private fun everyFrame(check: () -> Unit) {
         repeat(12) {
             compose.mainClock.advanceTimeByFrame()
-            assertAtItsStop(kind)
+            check()
         }
-        compose.mainClock.autoAdvance = true
-        compose.waitForIdle()
-        assertAtItsStop(kind)
+        compose.mainClock.advanceTimeBy(1_000)
+        check()
     }
 
     // 72dp from the list's edge, or as near to it as the end of the row lets it.
@@ -356,14 +380,21 @@ class CardKindsWideWindowTest : AtlasBehaviorTest() {
         }
     }
 
-    private val row
-        get() =
-            compose.onNode(
-                SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange) and
-                    hasAnyDescendant(isSelectable()),
-            )
+    private val scrollsTheKinds =
+        SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange) and
+            hasAnyDescendant(isSelectable())
+
+    private val row get() = compose.onNode(scrollsTheKinds)
 
     private val scroll get() = row.fetchSemanticsNode().config[SemanticsProperties.HorizontalScrollAxisRange]
+
+    private val track
+        get() =
+            compose
+                .onNode(
+                    SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup) and
+                        hasAnyAncestor(scrollsTheKinds),
+                ).getUnclippedBoundsInRoot()
 
     // As wide as the row, which goes from one of its edges to the other.
     private val list get() = row.getUnclippedBoundsInRoot()
