@@ -152,8 +152,12 @@ class SpokenNamesTest : ScoreBehaviorTest() {
 
     // The announcements: each is a text that shows up, and goes, in a live region with no size to see.
 
+    // By any of them: a screen can have its own. Null with none there.
+    private fun saidNow(): AnnotatedString? =
+        announcementTexts().run { firstOrNull { it.isNotEmpty() } ?: firstOrNull() }
+
     private fun announced(during: () -> Unit): List<AnnotatedString> {
-        val before = announcementTexts().firstOrNull() ?: AnnotatedString("")
+        val before = saidNow() ?: AnnotatedString("")
         compose.mainClock.autoAdvance = false
         during()
         val said = mutableListOf(before)
@@ -161,7 +165,7 @@ class SpokenNamesTest : ScoreBehaviorTest() {
         repeat(33) {
             compose.mainClock.advanceTimeBy(100)
             // None while the activity is made again.
-            val now = announcementTexts().firstOrNull() ?: return@repeat
+            val now = saidNow() ?: return@repeat
             if (now != said.last()) said += now
         }
         compose.mainClock.autoAdvance = true

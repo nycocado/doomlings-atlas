@@ -777,7 +777,7 @@ private fun ColumnScope.WhoPlayed(
     canLift: () -> Boolean,
     onMove: (id: Int, seat: Int) -> Unit,
     // Of the table, inside its margins.
-    tableModifier: Modifier,
+    modifier: Modifier,
     // Under the line that asks for more players.
     atLeastBottom: Dp,
     tableGrowth: () -> Float,
@@ -787,7 +787,7 @@ private fun ColumnScope.WhoPlayed(
         (editing as? Editing.Existing)?.id,
         onPlayer = { onEditing(Editing.Existing(it)) },
         onAdd = { onEditing(Editing.New) },
-        Modifier.padding(top = Space.s1, bottom = Space.s3).then(tableModifier),
+        Modifier.padding(top = Space.s1, bottom = Space.s3).then(modifier),
         tableGrowth,
         seats,
         canLift,
