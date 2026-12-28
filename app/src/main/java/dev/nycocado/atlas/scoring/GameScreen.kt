@@ -49,6 +49,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.runtime.setValue
@@ -124,6 +125,7 @@ import dev.nycocado.atlas.ui.theme.focusInView
 import dev.nycocado.atlas.ui.theme.pressSink
 import dev.nycocado.atlas.ui.theme.sinkingSticker
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlin.math.roundToInt
 
@@ -233,19 +235,19 @@ fun GameContent(
     val sheetShows = open == Editing.New || player != null
     val choosing = seats.choosing
     val changingSeat = choosing != null || seats.held != null
-    // From the start of a choice of seat until a double tap after its end: what comes back then is under the second tap, as
-    // the button that builds the piles is where the one that cancels was.
-    var unsettled by remember { mutableStateOf(false) }
+    // The choice of seat as it was a double tap ago. What its start or its end brings is under the second tap: a player where
+    // the sheet's link was, and the button that builds the piles where the one that cancels was.
+    var settled by remember { mutableStateOf(choosing) }
     val doubleTap = LocalViewConfiguration.current.doubleTapTimeoutMillis
     LaunchedEffect(choosing) {
-        if (choosing == null) delay(doubleTap)
-        unsettled = choosing != null
+        if (settled != choosing) delay(doubleTap)
+        settled = choosing
     }
     // A tap right after the one that opens a sheet still finds the page as it was, and opens nothing over it. Nor does one of
     // another finger while a player is held.
     val answers = {
         inUse() && editing == open && !sheetShows && seats.held == null &&
-            seats.choosing == choosing && (choosing != null || !unsettled)
+            seats.choosing == choosing && settled == choosing
     }
     val opensMore = { answers() && choosing == null }
     var saying by remember { mutableStateOf<String?>(null) }
@@ -258,11 +260,19 @@ fun GameContent(
         // For the same choice to be said again: TalkBack only hears a change.
         saying = null
     }
-    // Android's back, and the button that does the same.
-    val back = { if (changingSeat) giveUp() else onBack() }
     if (changingSeat) BackHandler(onBack = giveUp)
-    // As when the app comes back to a game whose last changes were never saved.
-    val lost = match?.players?.run { choosing != null && (!seatsMatter(size) || none { it.player.id == choosing }) }
+    // The header's button does as Android's back, but takes neither a second tap nor another finger while a player is held.
+    val back = {
+        if (seats.held == null && seats.choosing == settled) {
+            if (settled != null) giveUp() else onBack()
+        }
+    }
+    // As when the app comes back to a game whose last changes were never saved, the step it was on included.
+    val lost =
+        match?.players?.run {
+            choosing != null &&
+                (step != GameStep.Match || !seatsMatter(size) || none { it.player.id == choosing })
+        }
     LaunchedEffect(lost) { if (lost == true) giveUp() }
     val resources = LocalResources.current
     val move: (Int, Int) -> Unit = { id, seat ->
@@ -339,7 +349,7 @@ fun GameContent(
                                 seats,
                                 { stays() && opensMore() },
                                 move,
-                                giveUp,
+                                { if (answers()) giveUp() },
                                 { if (stays() && opensMore()) actions.pickCatastrophe(it) },
                                 editing,
                                 scroll,
@@ -538,6 +548,7 @@ private fun Match(
     val tablePlace = remember { BringIntoViewRequester() }
     val density = LocalDensity.current
     val changing = choosing || seats.held != null
+    val scope = rememberCoroutineScope()
     // The whole table shows while a player changes seat, clear of the header and of the button. The room of the one that
     // builds the piles already counts, so nothing moves afterwards.
     LaunchedEffect(changing) {
@@ -550,7 +561,8 @@ private fun Match(
                 val covered = if (twoColumns) maxOf(below.roundToPx(), messageRoom()) else room()
                 tableSize.value.height + FocusRingReach.roundToPx() * 2 + covered - pageHeight.intValue
             }
-        if (missing() > 0) collapse.givesRoom()
+        // Goes on to its end though the player lets go, or gives up, meanwhile.
+        if (missing() > 0) scope.launch { collapse.close() }.join()
         // In a window too short for all of it, its middle: the players across the table and at this end show in part.
         val cut = missing().coerceAtLeast(0) / 2f
         val size = tableSize.value.toSize()

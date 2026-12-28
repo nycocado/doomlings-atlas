@@ -28,7 +28,7 @@ class SeatChange(
     var held by mutableStateOf<Int?>(null)
         private set
 
-    // The seat under the finger, null over anything that isn't a player's.
+    // The seat under the finger, null over anything that isn't a player's. Their own until the finger itself moves.
     var over by mutableStateOf<Int?>(null)
         private set
 
@@ -37,6 +37,11 @@ class SeatChange(
         private set
 
     private var finger = Offset.Zero
+
+    // How far the finger has gone since it lifted them, without what the table moved under it, and how far is a move.
+    private var gone = Offset.Zero
+    private var slop = 0f
+    private var moves = false
     private var root = Offset.Zero
 
     // Where each player's token rests, written as the table is laid out.
@@ -62,8 +67,12 @@ class SeatChange(
         id: Int,
         seat: Int,
         at: Offset,
+        slop: Float,
     ) {
         finger = at
+        gone = Offset.Zero
+        moves = false
+        this.slop = slop
         heldAt = seats[seat].topLeft
         over = seat
         held = id
@@ -72,16 +81,22 @@ class SeatChange(
     internal fun fingerAt(at: Offset) {
         // Given up with the finger still down.
         if (held == null) return
+        gone += at - finger
+        if (gone.getDistance() > slop) moves = true
+        goesTo(at)
+    }
+
+    private fun goesTo(at: Offset) {
         heldAt += at - finger
         finger = at
-        over = seatAt(at)
+        if (moves) over = seatAt(at)
     }
 
     // The page scrolls, or its header closes, under a finger that stays where it is.
     internal fun tableAt(at: Offset) {
         val by = at - root
         root = at
-        if (by != Offset.Zero) fingerAt(finger - by)
+        if (held != null && by != Offset.Zero) goesTo(finger - by)
     }
 
     companion object {

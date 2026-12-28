@@ -91,6 +91,9 @@ internal class HeaderCollapse(
     // The one animation of the header, which a drag stops.
     private var moving: Job? = null
 
+    // Where it takes the header, for one saved halfway to come back there.
+    private var goal: Float? = null
+
     // The height each part that collapses gives to the content, written as the header is laid out, before the content.
     private var titleGives by mutableIntStateOf(0)
     private var bandGives by mutableIntStateOf(0)
@@ -115,7 +118,7 @@ internal class HeaderCollapse(
         // With the layout it was in, so a rotation out of the rail layout still counts as leaving it.
         fun saver(distance: Float) =
             listSaver<HeaderCollapse, Any?>(
-                { listOf(it.collapsed, it.rail, it.gaveRoom, it.titleStays) },
+                { listOf(it.goal ?: it.collapsed, it.rail, it.gaveRoom, it.titleStays) },
                 {
                     HeaderCollapse(
                         distance,
@@ -191,12 +194,20 @@ internal class HeaderCollapse(
         if (collapsed > 0f) moveTo(0f)
     }
 
-    // For something that needs the room more than the title does. A control of the header with the focus keeps it open.
+    // For something that needs the room more than the title does, until it leaves.
     suspend fun givesRoom() {
-        if (rail || hidesFocus || collapsed == 1f) return
+        if (staysOpen || collapsed == 1f) return
         gaveRoom = true
         moveTo(1f)
     }
+
+    // The same, for the player to have back by scrolling.
+    suspend fun close() {
+        if (!staysOpen && collapsed < 1f) moveTo(1f)
+    }
+
+    // A control of the header with the focus keeps it open.
+    private val staysOpen get() = rail || hidesFocus
 
     // Once that leaves. A header the player has moved stays as they left it, and so does one over content scrolled down.
     suspend fun takesRoomBack() {
@@ -208,7 +219,15 @@ internal class HeaderCollapse(
     private suspend fun moveTo(end: Float) =
         coroutineScope {
             moving?.cancel()
-            moving = launch { animate(collapsed, end, animationSpec = Motion.spec()) { value, _ -> collapsed = value } }
+            moving =
+                launch {
+                    goal = end
+                    try {
+                        animate(collapsed, end, animationSpec = Motion.spec()) { value, _ -> collapsed = value }
+                    } finally {
+                        goal = null
+                    }
+                }
         }
 
     // Toward open or closed by as much of these pixels as is left of the way, which it returns.

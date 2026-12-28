@@ -226,7 +226,7 @@ internal fun SectionTitle(
             if (beside) maxOf(heading.height, other?.height ?: 0) else heading.height + other.height
         layout(width, height) {
             heading.placeRelative(0, if (beside) height - heading.height else 0)
-            // Beside the title, a hint is on its baseline and a link in the middle of its line.
+            // Beside the title, a hint ends level with it and a link is in the middle of its line.
             val lift = if (beside && link != null) (height - other!!.height) / 2 else 0
             other?.placeRelative(
                 if (beside || link != null) width - other.width else 0,

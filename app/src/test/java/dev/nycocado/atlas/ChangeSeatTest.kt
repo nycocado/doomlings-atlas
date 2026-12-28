@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.scoring.SavedGame
 import org.junit.Assert.assertEquals
@@ -75,6 +76,7 @@ class ChangeSeatTest : WideScoreTest() {
         token(name).performScrollTo().performClick()
         link.performClick()
         compose.waitForIdle()
+        afterADoubleTap()
     }
 
     private fun assertChoosing() {
@@ -89,7 +91,7 @@ class ChangeSeatTest : WideScoreTest() {
         build.assertExists()
     }
 
-    // A choice that has just ended opens nothing for as long as a double tap takes.
+    // A choice that has just started or ended takes no tap for as long as a double tap takes.
     private fun afterADoubleTap() {
         compose.mainClock.advanceTimeBy(400)
         compose.waitForIdle()
@@ -142,6 +144,7 @@ class ChangeSeatTest : WideScoreTest() {
 
         link.performClick()
         compose.waitForIdle()
+        afterADoubleTap()
 
         assertChoosing()
         assertEquals(
@@ -179,6 +182,7 @@ class ChangeSeatTest : WideScoreTest() {
             link.performTouchInput { click(center + Offset(0f, off.dp.toPx())) }
 
             compose.waitForIdle()
+            afterADoubleTap()
             assertChoosing()
             cancel.performClick()
             afterADoubleTap()
@@ -229,6 +233,47 @@ class ChangeSeatTest : WideScoreTest() {
         afterADoubleTap()
         build.performClick()
         button(R.string.step_piles).assertIsSelected()
+    }
+
+    @Test
+    fun aDoubleTapOnTheHeadersBackButtonStaysInTheGame() {
+        openGame(PHONE, 5)
+        choose(fernanda)
+        val at = with(compose.density) { middle(button(R.string.back)) * density }
+
+        compose.mainClock.autoAdvance = false
+        repeat(2) {
+            touch { click(at) }
+            compose.mainClock.advanceTimeBy(80)
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        assertNotChoosing()
+        afterADoubleTap()
+        button(R.string.back).performClick()
+        text(R.string.game_in_progress).assertIsDisplayed()
+    }
+
+    // With Android's animations off the sheet is gone by the second tap on its link, which then falls on the page.
+    @Test
+    fun theSecondTapOfADoubleTapOnTheLinkMovesNoOneAndEndsNothing() {
+        openGame(PHONE, 5)
+        listOf(token(bartolomeu), token(fernanda), cancel, button(R.string.back), button(R.string.step_piles))
+            .forEach { under ->
+                token(fernanda).performClick()
+                link.performClick()
+                compose.waitForIdle()
+
+                under.performClick()
+
+                compose.waitForIdle()
+                assertChoosing()
+                assertEquals(five, saved().map { it.name })
+                afterADoubleTap()
+                cancel.performClick()
+                afterADoubleTap()
+            }
     }
 
     @Test
@@ -302,6 +347,25 @@ class ChangeSeatTest : WideScoreTest() {
         token("Eva").assertDoesNotExist()
         assertNotChoosing()
         assertEquals(five, order())
+    }
+
+    // It comes back on the last step that was saved, with the choice started on another.
+    @Test
+    fun aChoiceThatComesBackOnAnotherStepEnds() {
+        val scenario = openGame(PHONE, 5)
+        button(R.string.step_piles).performClick()
+        compose.waitForIdle()
+        blockedSave.mkdirs()
+        button(R.string.step_match).performClick()
+        compose.waitForIdle()
+        choose(fernanda)
+        assertChoosing()
+
+        val restored = killAndRestore(scenario)
+        button(R.string.step_piles).assertIsSelected()
+        pressBack { restored.dispatchKeyEvent(it) }
+
+        text(R.string.game_in_progress).assertIsDisplayed()
     }
 
     @Test
@@ -519,6 +583,7 @@ class ChangeSeatTest : WideScoreTest() {
         openGame(PHONE, 5)
         val seats = five.map { middle(token(it)) }
         drag(fernanda, seat(bartolomeu))
+        text(R.string.drop_on_new_seat).assertIsDisplayed()
 
         touch { cancel() }
         compose.waitForIdle()
@@ -534,6 +599,7 @@ class ChangeSeatTest : WideScoreTest() {
     fun aDragOverAsThePhoneTurnsChangesNothing() {
         val scenario = openGame(PHONE, 5)
         drag(fernanda, seat(bartolomeu))
+        text(R.string.drop_on_new_seat).assertIsDisplayed()
 
         scenario.recreate()
         compose.waitForIdle()
@@ -563,16 +629,17 @@ class ChangeSeatTest : WideScoreTest() {
         openGame(PHONE, 5)
         drag(fernanda, seat(bartolomeu))
         val held = middle(token(fernanda))
-        val (other, builds, piles) =
+        val (other, builds, piles, back) =
             with(compose.density) {
                 listOf(
                     middle(token(sebastiao)),
                     middle(build),
                     middle(button(R.string.step_piles)),
+                    middle(button(R.string.back)),
                 ).map { it * density }
             }
 
-        listOf(other, builds, piles).forEach { at ->
+        listOf(other, builds, piles, back).forEach { at ->
             touch {
                 down(1, at)
                 advanceEventTime(50)
@@ -639,6 +706,7 @@ class ChangeSeatTest : WideScoreTest() {
             compose.waitForIdle()
             link.performClick()
             compose.waitForIdle()
+            afterADoubleTap()
             assertTheTableIsWhole("$size, choosing")
             val seats = five.map { middle(token(it)) }
 
@@ -672,6 +740,100 @@ class ChangeSeatTest : WideScoreTest() {
         compose.waitForIdle()
         assertEquals(listOf(christopher, maximiliano, bartolomeu, fernanda, sebastiao), saved().map { it.name })
         assertTheTableIsWhole("afterwards")
+    }
+
+    // In windows where the header gives all the room the table needs, and the page stays at its top.
+    @Test
+    fun inLargeTextTheTableStaysWholeAsThePhoneTurnsWhileChoosing() {
+        listOf("pt-w411dp-h720dp-xhdpi" to 1.3f, "pt-w411dp-h840dp-xhdpi" to 2f).forEach { (size, scale) ->
+            val scenario = openGame(size, 5, fontScale = scale)
+            token(maximiliano).performSemanticsAction(SemanticsActions.OnClick)
+            link.performSemanticsAction(SemanticsActions.OnClick)
+            compose.waitForIdle()
+            assertTheTableIsWhole(size)
+            assertEquals(0f, scrollRange.value())
+
+            scenario.recreate()
+            compose.waitForIdle()
+
+            assertChoosing()
+            assertTheTableIsWhole("$size, turned")
+            startOver()
+        }
+    }
+
+    // The page and the header move under the finger, and another seat with them.
+    @Test
+    fun aHoldWithoutMovingChangesNothingThoughThePageMoves() {
+        listOf("pt-w360dp-h800dp-xhdpi" to 2f, "w411dp-h560dp-xhdpi" to 1f, sideways to 1f).forEach { (size, scale) ->
+            // At the bottom, and at each side.
+            listOf(christopher, bartolomeu, sebastiao).forEach { name ->
+                openGame(size, 5, fontScale = scale)
+                // Clear of the button, with the table's other end out of sight for the one at the bottom.
+                val clear = pageTop + 90.dp
+                val off = middle(token(name)).y.dp - clear
+                if (name == christopher || off > 200.dp) scrollBy(with(compose.density) { off.toPx() })
+                compose.waitForIdle()
+                val at = seat(name)
+                val top = pageTop
+                val scrolled = scrollRange.value()
+
+                touch { down(at) }
+                hold()
+                compose.waitForIdle()
+                text(R.string.drop_on_new_seat).assertExists()
+                assertTrue("$name at $size", pageTop != top || scrollRange.value() != scrolled)
+                // As a finger that stays: less than what counts as moving.
+                touch { moveBy(Offset(3f, 3f)) }
+                touch { up() }
+                compose.waitForIdle()
+
+                assertEquals("$name at $size", five, saved().map { it.name })
+                startOver()
+            }
+        }
+    }
+
+    private fun assertTheHeaderEndsClosed(
+        end: (ActivityScenario<MainActivity>) -> Unit,
+        start: () -> Unit,
+    ) {
+        val scenario = openGame("pt-w360dp-h800dp-xhdpi", 5, fontScale = 2f)
+        val open = pageTop
+        compose.mainClock.autoAdvance = false
+        start()
+        while (pageTop == open) compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeBy(100)
+        val halfway = pageTop
+        end(scenario)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        val ended = pageTop
+        assertTrue("$ended, from $open and then $halfway", ended < halfway)
+
+        // As closed as it gets.
+        scrollToTheEnd()
+        assertEquals(pageTop, ended)
+        startOver()
+    }
+
+    @Test
+    fun theHeaderNeverStaysHalfClosed() {
+        val lift: () -> Unit = {
+            val finger = seat(maximiliano)
+            touch { down(finger) }
+        }
+        assertTheHeaderEndsClosed({ touch { up() } }, lift)
+        assertTheHeaderEndsClosed({ it.recreate() }, lift)
+        assertTheHeaderEndsClosed({ pressBack(it) }) {
+            compose.mainClock.autoAdvance = true
+            token(maximiliano).performSemanticsAction(SemanticsActions.OnClick)
+            compose.waitForIdle()
+            compose.mainClock.autoAdvance = false
+            link.performClick()
+            // Until the sheet, which has a page of its own, is gone.
+            while (runCatching { pageTop }.isFailure) compose.mainClock.advanceTimeByFrame()
+        }
     }
 
     @Test

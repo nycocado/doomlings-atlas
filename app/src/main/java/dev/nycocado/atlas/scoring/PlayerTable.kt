@@ -332,7 +332,7 @@ private fun Seats(
                         val player = seated.getOrNull(seat)?.player
                         val lifts = player != null && mayLift()
                         if (lifts) {
-                            seats.lift(player.id, seat, at)
+                            seats.lift(player.id, seat, at, viewConfiguration.touchSlop)
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         }
                         lifts
