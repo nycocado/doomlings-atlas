@@ -330,15 +330,14 @@ class PageReading internal constructor(
         return event.type == KeyEventType.KeyDown && move(down, event.nativeKeyEvent.repeatCount > 0)
     }
 
-    internal fun scrolls() =
-        Modifier
-            .onFocusChanged {
-                hasFocus = it.hasFocus
-                if (!it.hasFocus && inUse) scope.launch { forgets() }
-            }.onPreviewKeyEvent {
-                sideways = it.key == Key.DirectionLeft || it.key == Key.DirectionRight
-                false
-            }.onKeyEvent(::onKey)
+    internal fun Modifier.scrolls() =
+        onFocusChanged {
+            hasFocus = it.hasFocus
+            if (!it.hasFocus && inUse) scope.launch { forgets() }
+        }.onPreviewKeyEvent {
+            sideways = it.key == Key.DirectionLeft || it.key == Key.DirectionRight
+            false
+        }.onKeyEvent(::onKey)
             .verticalScroll(scroll)
             .onPlaced { page = it }
 }
@@ -368,7 +367,7 @@ internal fun ReadingColumn(
     }
     LaunchedEffect(reading) { reading.keepsWhatHasTheFocusInSight() }
     CompositionLocalProvider(LocalPageReading provides reading) {
-        Column(modifier.then(reading.scrolls()).then(page), content = content)
+        Column(with(reading) { modifier.scrolls() }.then(page), content = content)
     }
 }
 
