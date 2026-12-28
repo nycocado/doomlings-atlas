@@ -1,6 +1,9 @@
 package dev.nycocado.atlas
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.TouchInjectionScope
@@ -10,6 +13,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onFirst
@@ -29,6 +33,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private const val PHONE = "w411dp-h891dp-xhdpi"
 
@@ -871,5 +877,143 @@ class ChangeSeatTest : WideScoreTest() {
 
         text(R.string.tap_new_seat).assertDoesNotExist()
         build.assertExists()
+    }
+
+    // In front
+
+    private fun screen(): PixelMap =
+        compose
+            .onAllNodes(isRoot())
+            .onFirst()
+            .captureToImage()
+            .toPixelMap()
+
+    // The colors of a player's disc, in a grid that leaves out its edge.
+    private fun disc(name: String): List<Color> {
+        val screen = screen()
+        return with(compose.density) {
+            val bounds = place(token(name))
+            val center = Offset(((bounds.left + bounds.right) / 2).toPx(), (bounds.top + 36.dp).toPx())
+            val steps = (-8..8).map { it * 4.dp.toPx() }
+            steps
+                .flatMap { y -> steps.map { x -> Offset(x, y) } }
+                .filter { it.getDistance() < 33.dp.toPx() }
+                .map { center + it }
+                .map { screen[it.x.roundToInt(), it.y.roundToInt()] }
+        }
+    }
+
+    // How much of it something else covers, from 0 to 1.
+    private fun List<Color>.covered(alone: List<Color>) =
+        zip(alone).count { (a, b) -> abs(a.red - b.red) + abs(a.green - b.green) + abs(a.blue - b.blue) > 0.3f } /
+            size.toFloat()
+
+    // Lifted, and with nothing else there: in the middle of the table.
+    private fun discInTheClear(name: String): List<Color> {
+        touch { moveTo(with(compose.density) { middle(text(R.string.drop_on_new_seat)) * density }) }
+        compose.waitForIdle()
+        return disc(name)
+    }
+
+    private fun overTheButton() =
+        with(compose.density) {
+            val bounds = place(build)
+            Offset(((bounds.left + bounds.right) / 2).toPx(), ((bounds.top + bounds.bottom) / 2).toPx())
+        }
+
+    @Test
+    fun aHeldPlayerIsInFrontOfTheButtonAndTheHeader() {
+        listOf(PHONE, tablet).forEach { size ->
+            openGame(size, 5)
+            val button = overTheButton()
+            drag(fernanda, seat(bartolomeu))
+            val alone = discInTheClear(fernanda)
+
+            val (fade, header) =
+                with(compose.density) {
+                    button - Offset(0f, 48.dp.toPx()) to
+                        button.copy(y = 60.dp.toPx())
+                }
+            listOf(button, fade, header).forEach { at ->
+                touch { moveTo(at) }
+                compose.waitForIdle()
+                assertEquals("$size at $at", 0f, disc(fernanda).covered(alone), 0.1f)
+            }
+            touch { cancel() }
+            startOver()
+        }
+    }
+
+    // Large text leaves the table under the button, and the page brings it up under the finger.
+    @Test
+    fun aPlayerHeldStillIsInFrontOfTheButton() {
+        openGame("pt-w360dp-h800dp-xhdpi", 5, fontScale = 2f)
+        // On the part of them in sight.
+        val bounds = place(token(sebastiao))
+        val at =
+            with(compose.density) { Offset(((bounds.left + bounds.right) / 2).toPx(), (bounds.top + 20.dp).toPx()) }
+
+        touch { down(at) }
+        hold()
+        compose.waitForIdle()
+
+        text(R.string.drop_on_new_seat).assertIsDisplayed()
+        assertTrue(place(token(sebastiao)).top + 60.dp > place(build).top)
+        val held = disc(sebastiao)
+        assertEquals(0f, held.covered(discInTheClear(sebastiao)), 0.1f)
+        touch { cancel() }
+    }
+
+    @Test
+    fun aPlayerMovedByATapPassesInFrontOfTheOthers() {
+        openGame(PHONE)
+
+        fun assertInFront(
+            name: String,
+            alone: List<Color>,
+            moves: () -> Unit,
+        ) {
+            compose.mainClock.autoAdvance = false
+            moves()
+            val covered =
+                (0..30).map {
+                    compose.mainClock.advanceTimeByFrame()
+                    disc(name).covered(alone)
+                }
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            assertEquals("$name: $covered", 0f, covered.max(), 0.15f)
+        }
+        // Past players drawn after them.
+        listOf(christopher to sebastiao, sebastiao to bartolomeu).forEach { (name, to) ->
+            choose(name)
+            val alone = disc(name)
+            assertInFront(name, alone) { token(to).performClick() }
+            afterADoubleTap()
+        }
+    }
+
+    // Only compared as they start: they get smaller on the way.
+    @Test
+    fun aPlayerLetGoOverTheButtonGoesBackInFrontOfIt() {
+        listOf(PHONE, tablet).forEach { size ->
+            openGame(size, 5)
+            val button = overTheButton()
+            drag(fernanda, seat(bartolomeu))
+            val alone = discInTheClear(fernanda)
+            touch { moveTo(button) }
+            compose.waitForIdle()
+            compose.mainClock.autoAdvance = false
+            touch { up() }
+            val covered =
+                (0..3).map {
+                    compose.mainClock.advanceTimeByFrame()
+                    disc(fernanda).covered(alone)
+                }
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            assertEquals("$size: $covered", 0f, covered.max(), 0.1f)
+            startOver()
+        }
     }
 }

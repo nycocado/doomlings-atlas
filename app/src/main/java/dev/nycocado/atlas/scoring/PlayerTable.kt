@@ -55,10 +55,10 @@ import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
-import androidx.compose.ui.zIndex
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.ui.component.AddPlayerToken
 import dev.nycocado.atlas.ui.component.BlankCardImages
+import dev.nycocado.atlas.ui.component.LocalDockTransition
 import dev.nycocado.atlas.ui.component.PlayerToken
 import dev.nycocado.atlas.ui.component.TokenSize
 import dev.nycocado.atlas.ui.theme.AtlasTheme
@@ -209,8 +209,7 @@ internal fun PlayerTable(
             emptyList()
         }
     val inside = (others + words).all { fitsInTheTable(it) }
-    // Over what comes after the table, for a player taken there.
-    Column(modifier.fillMaxWidth().zIndex(1f)) {
+    Column(modifier.fillMaxWidth()) {
         if (!inside) {
             Box(Modifier.fillMaxWidth().padding(bottom = Space.s3), Alignment.Center) {
                 others.forEach { Words(it, Modifier.onlyItsRoom()) }
@@ -355,8 +354,11 @@ private fun Seats(
                 key(sitter.key) {
                     val here = i < count
                     val seat = places[i]
+                    val isHeld = held == sitter.key
                     Box(
                         Modifier
+                            // The held player, until they are in their seat.
+                            .overTheScreen { isHeld || seat.back.value < 1f }
                             .graphicsLayer {
                                 alpha = seat.presence.value
                                 val scale = if (here) lerp(0.6f, 1f, seat.presence.value) else 1f
@@ -377,7 +379,7 @@ private fun Seats(
                             val next = if (here && players.size > 1) players[(i + 1) % players.size] else null
                             val chooser = players.find { it.player.id == seats.choosing }?.player
                             val isChooser = chooser?.id == sitter.key
-                            val lift by animateFloatAsState(if (held == sitter.key) 1f else 0f, Motion.spec())
+                            val lift by animateFloatAsState(if (isHeld) 1f else 0f, Motion.spec())
                             PlayerToken(
                                 entry.player.name,
                                 entry.player.genePool,
@@ -489,10 +491,24 @@ private fun Seats(
                     } else {
                         lerp(seat.letGoAt, rest, seat.back.value)
                     }
-                it.place(at.round(), zIndex = if (i == from || seat.back.value < 1f) 1f else 0f)
+                val inFront =
+                    when {
+                        i == from || seat.back.value < 1f -> 2f
+                        everyone[i].key == seats.moved && seat.turn.isRunning -> 1f
+                        else -> 0f
+                    }
+                it.place(at.round(), zIndex = inFront)
             }
         }
     }
+}
+
+// Drawn in front of what comes after the table, the button at the foot of the page and the header. Without the app around it,
+// as in a preview, only in front of the other players.
+@Composable
+private fun Modifier.overTheScreen(inFront: () -> Boolean): Modifier {
+    val scope = LocalDockTransition.current ?: return this
+    return with(scope) { renderInSharedTransitionScopeOverlay(renderInOverlay = inFront) }
 }
 
 // Where a player held by a finger would sit.

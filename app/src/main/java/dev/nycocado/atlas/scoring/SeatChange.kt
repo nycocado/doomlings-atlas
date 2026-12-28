@@ -32,6 +32,9 @@ class SeatChange(
     var over by mutableStateOf<Int?>(null)
         private set
 
+    // The last player who got another seat, in front of the others on the way there.
+    internal var moved by mutableStateOf<Int?>(null)
+
     // Where the player under the finger is, from the table's top left corner, as everything here but root.
     internal var heldAt by mutableStateOf(Offset.Zero)
         private set

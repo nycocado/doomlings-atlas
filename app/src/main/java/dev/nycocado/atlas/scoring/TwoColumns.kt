@@ -20,7 +20,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import dev.nycocado.atlas.ui.component.RailPreviewLightDark
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.MaxWidth
@@ -87,8 +86,7 @@ internal fun TwoColumns(
 ) = Layout({
     Box(Modifier.semantics { traversalIndex = 0f }) { title() }
     Column(
-        // Over the second, for a player dragged out of it.
-        Modifier.zIndex(1f).semantics {
+        Modifier.semantics {
             isTraversalGroup = true
             traversalIndex = 1f
         },

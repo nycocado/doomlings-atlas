@@ -280,6 +280,7 @@ fun GameContent(
         val after = players.withSeatTaken(players.indexOfFirst { it.id == id }, seat)
         if (after != players) {
             val (left, right) = listOf(1, -1).map { after[(seat + it).mod(after.size)].name }
+            seats.moved = id
             actions.move(id, seat)
             saying = resources.getString(R.string.player_moved, after[seat].name, left, right)
         }
