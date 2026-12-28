@@ -1,8 +1,12 @@
 package dev.nycocado.atlas
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
@@ -19,6 +23,7 @@ import androidx.test.core.app.ActivityScenario
 import dev.nycocado.atlas.scoring.GameStore
 import dev.nycocado.atlas.scoring.SavedGame
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.robolectric.RuntimeEnvironment
 import kotlin.time.Clock
 
@@ -148,4 +153,45 @@ abstract class WideScoreTest : ScoreBehaviorTest() {
         recreate()
         compose.waitForIdle()
     }
+
+    protected fun SemanticsNode.spoken() =
+        config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()
+            ?: config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }
+
+    // The order in which TalkBack goes through a screen, from the extras Compose leaves in its nodes for tests.
+    protected fun talkBackOrder(): List<String> {
+        val all =
+            compose
+                .onAllNodes(SemanticsMatcher("is anything") { true })
+                .fetchSemanticsNodes()
+                .associateBy { it.id }
+        val provider = (all.values.first().root as ViewRootForTest).view.accessibilityNodeProvider
+        val next =
+            all.keys
+                .mapNotNull { id ->
+                    provider
+                        .createAccessibilityNodeInfo(id)
+                        ?.extras
+                        ?.getInt(TRAVERSAL_BEFORE, 0)
+                        ?.takeIf { it != 0 }
+                        ?.let { id to it }
+                }.toMap()
+        val first = (next.keys - next.values.toSet()).single()
+        return generateSequence(first) { next[it] }.mapNotNull { all[it]?.spoken() }.toList()
+    }
+
+    // What is below the window isn't in the order until the page scrolls.
+    private fun List<String>.placeOf(what: List<String>) =
+        what.map { name -> indexOfFirst { name in it } }.filter { it >= 0 }
+
+    protected fun assertInThisOrder(
+        order: List<String>,
+        vararg parts: List<String>,
+    ) {
+        val places = parts.map { order.placeOf(it) }
+        assertTrue("$order", places.none { it.isEmpty() })
+        places.zipWithNext().forEach { (part, next) -> assertTrue("$order", part.max() < next.min()) }
+    }
+
+    protected val slots get() = (1..3).map { context.getString(R.string.catastrophe_slot, it) }
 }

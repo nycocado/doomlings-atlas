@@ -92,6 +92,7 @@ import dev.nycocado.atlas.ui.component.NameText
 import dev.nycocado.atlas.ui.component.ScreenFrame
 import dev.nycocado.atlas.ui.component.describedButton
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
+import dev.nycocado.atlas.ui.component.rememberTouchExploration
 import dev.nycocado.atlas.ui.component.tagged
 import dev.nycocado.atlas.ui.component.withMinusSigns
 import dev.nycocado.atlas.ui.theme.AtlasTheme
@@ -216,8 +217,10 @@ fun GameContent(
             loaded = match != null && !loading,
             collapsedAtStart,
         )
+    val screenReader by rememberTouchExploration()
     val buttonRoom = remember { mutableIntStateOf(0) }
     var messageRoom by remember { mutableIntStateOf(0) }
+    var pageHeight by remember { mutableIntStateOf(0) }
     // The height of who played's title, with what is above it.
     val titleRoom = remember { mutableIntStateOf(0) }
     // Another step opens with the header whole. The same one, back from the picker or a rotation, stays as it was.
@@ -241,8 +244,14 @@ fun GameContent(
         },
         collapse,
     ) {
+        // TalkBack only stops at what is in the window, and scrolls once nothing after it is there: with a second column
+        // beside the players it would go on to it, past those out of sight.
+        val twoColumns = wide && !screenReader
+        // Instead of staying at the foot of the page: there it would cover the players, and have the room they need.
+        val buttonEndsPage = short || screenReader
+        val buttonOverList = !buttonEndsPage && !twoColumns
         if (match != null && !loading) {
-            Box {
+            Box(Modifier.onSizeChanged { pageHeight = it.height }) {
                 AnimatedContent(
                     step,
                     transitionSpec = {
@@ -264,13 +273,14 @@ fun GameContent(
                                 scroll,
                                 collapse,
                                 below,
-                                wide,
-                                short,
+                                buttonEndsPage,
+                                twoColumns,
+                                screenReader,
                                 buttonRoom,
                                 titleRoom,
                                 // Over the button, lifted from it too.
                                 {
-                                    val lift = if (messageRoom > 0 && !short && !wide) Space.s2.roundToPx() else 0
+                                    val lift = if (messageRoom > 0 && buttonOverList) Space.s2.roundToPx() else 0
                                     messageRoom + lift
                                 },
                                 { if (stays() && opensMore()) editing = it },
@@ -285,14 +295,14 @@ fun GameContent(
                     }
                 }
                 // Its columns leave the button clear of it, at the foot of the first.
-                val inColumn = step == GameStep.Match && wide
-                val overButton = step == GameStep.Match && !short && !wide
+                val inColumn = step == GameStep.Match && twoColumns
+                val overButton = step == GameStep.Match && buttonOverList
                 val overPlayers = step == GameStep.Match && !short
                 // Large text on a small phone leaves the message no room but over the title: the header gives it its own,
                 // and has it back when the message leaves, also with the phone turned.
                 LaunchedEffect(overPlayers, overButton) {
                     snapshotFlow { messageRoom > 0 }.collect { shows ->
-                        val left = scroll.viewportSize - messageRoom - if (overButton) buttonRoom.intValue else 0
+                        val left = pageHeight - messageRoom - if (overButton) buttonRoom.intValue else 0
                         if (!shows) {
                             collapse.takesRoomBack()
                         } else if (overPlayers && left < titleRoom.intValue) {
@@ -310,12 +320,14 @@ fun GameContent(
                         }.then(if (inColumn) Modifier.overFirstColumn(MatchColumns) else Modifier)
                         .onSizeChanged { messageRoom = it.height },
                 ) {
+                    // As wide as the list while a screen reader is on: what is past the list's end would be read beside it.
+                    val asTheList = short || (step == GameStep.Match && screenReader)
                     message(
                         sheetShows,
                         short,
                         Modifier
                             .padding(bottom = if (overButton) 0.dp else below + Space.s4)
-                            .then(if (inColumn) Modifier.inItsColumn() else Modifier.acrossThePage(short)),
+                            .then(if (inColumn) Modifier.inItsColumn() else Modifier.acrossThePage(asTheList)),
                     )
                 }
             }
@@ -383,9 +395,10 @@ private fun Match(
     collapse: HeaderCollapse,
     // As the frame's.
     below: Dp,
-    wide: Boolean,
-    short: Boolean,
-    // The height of the button over the list's end, written here: 0 in a short window, where it is the end of the list.
+    buttonEndsPage: Boolean,
+    twoColumns: Boolean,
+    screenReader: Boolean,
+    // The height of the button over the list's end, written here: 0 where it is the end of the list.
     buttonRoom: MutableIntState,
     titleRoom: MutableIntState,
     // The height of the message over the button, 0 while none shows.
@@ -402,14 +415,14 @@ private fun Match(
             Modifier.widthIn(max = MaxWidth.content - Space.s5 * 2),
         )
     }
-    val sides = if (wide) ButtonSides else Space.s5
+    val sides = if (twoColumns) ButtonSides else Space.s5
     // Where the second of two columns ends on the page, with the button's place.
     val columnEnd = remember { mutableIntStateOf(0) }
     // Handwritten, as a Box measures its list before the button on top of it: the button goes first, so the list has its
     // room from the first frame. Without it the list would seem to fit, and its place would be cut short.
     Layout(
         {
-            if (wide) {
+            if (twoColumns) {
                 WideMatch(
                     match,
                     onPickCatastrophe,
@@ -422,7 +435,7 @@ private fun Match(
                     columnEnd,
                     messageRoom,
                     onEditing,
-                    end = button.takeIf { short },
+                    end = button.takeIf { buttonEndsPage },
                 )
             } else {
                 MatchList(
@@ -432,19 +445,27 @@ private fun Match(
                     scroll,
                     collapse,
                     titleRoom,
-                    { if (short) maxOf(below.roundToPx(), messageRoom()) else buttonRoom.intValue + messageRoom() },
+                    {
+                        if (buttonEndsPage) {
+                            maxOf(below.roundToPx(), messageRoom())
+                        } else {
+                            buttonRoom.intValue + messageRoom()
+                        }
+                    },
+                    // To the message's own edge, below its room's by its shadow: a gap would show what is past the list's end.
+                    { if (screenReader) (messageRoom() - Shadow.sticker.roundToPx()).coerceAtLeast(0) else 0 },
                     onEditing,
-                    end = { if (short) Box(Modifier.padding(top = Space.s5)) { button() } },
+                    end = { if (buttonEndsPage) Box(Modifier.padding(top = Space.s5)) { button() } },
                 )
             }
             // Sticky at the bottom, the list fading out behind it.
             Box(
-                if (short) {
+                if (buttonEndsPage) {
                     Modifier
                 } else {
                     // After both columns, though it is beside the first.
                     (
-                        if (wide) {
+                        if (twoColumns) {
                             Modifier.semantics {
                                 traversalIndex = 1f
                                 isTraversalGroup = true
@@ -457,11 +478,11 @@ private fun Match(
                         .padding(start = sides, end = sides, top = Space.s3, bottom = below + Space.s4)
                 },
                 Alignment.Center,
-            ) { if (!short) button() }
+            ) { if (!buttonEndsPage) button() }
         },
         Modifier.fillMaxSize(),
     ) { (list, atTheBottom), constraints ->
-        val column = if (wide) with(MatchColumns) { on(constraints.maxWidth) } else null
+        val column = if (twoColumns) with(MatchColumns) { on(constraints.maxWidth) } else null
         val width = if (column != null) column.secondWidth + sides.roundToPx() * 2 else constraints.maxWidth
         val over = atTheBottom.measure(constraints.copy(minWidth = 0, maxWidth = width, minHeight = 0))
         buttonRoom.intValue = over.height
@@ -553,16 +574,27 @@ private fun MatchList(
     titleRoom: MutableIntState,
     // Kept clear at the end.
     room: Density.() -> Int,
+    // How much of that room the list ends above instead of running under it, for TalkBack: it has the list bring what it
+    // reads into its bounds, which would leave a player behind the message.
+    endsAbove: Density.() -> Int,
     onEditing: (Editing) -> Unit,
     end: @Composable () -> Unit,
 ) {
-    // What takes the focus stops above the button.
-    val covered = with(LocalDensity.current) { room().toDp() }
-    CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(covered)) {
+    val density = LocalDensity.current
+    // endsAbove, but never more than half of the page: written before what is in the list is measured.
+    val ended = remember { mutableIntStateOf(0) }
+    val left = { with(density) { room() - ended.intValue } }
+    // What takes the focus stops above whatever covers the list's end: the button, the message or Android's bar.
+    CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(left)) {
         Column(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(scroll)
+                .layout { measurable, constraints ->
+                    ended.intValue = endsAbove().coerceAtMost(constraints.maxHeight / 2)
+                    val height = constraints.maxHeight - ended.intValue
+                    val list = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+                    layout(list.width, constraints.maxHeight) { list.place(0, 0) }
+                }.verticalScroll(scroll)
                 .then(with(collapse) { Modifier.page() })
                 .wrapContentWidth()
                 .widthIn(max = MaxWidth.content)
@@ -574,7 +606,7 @@ private fun MatchList(
             CatastrophesTitle(Modifier.padding(top = Space.s2, bottom = Space.s3))
             Catastrophes(match, onPickCatastrophe)
             end()
-            Spacer(Modifier.layout { _, _ -> layout(0, room()) {} })
+            Spacer(Modifier.layout { _, _ -> layout(0, left()) {} })
         }
     }
 }
