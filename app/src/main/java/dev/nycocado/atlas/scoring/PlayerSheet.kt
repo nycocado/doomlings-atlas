@@ -86,15 +86,22 @@ internal fun PlayerSheet(
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     // The sheet slides away before it leaves, and its buttons still answer a keyboard or TalkBack meanwhile: only the
-    // first press counts.
-    var closing by remember { mutableStateOf(false) }
-    val close: (() -> Unit) -> Unit = { then ->
-        if (!closing) {
-            closing = true
-            scope.launch { state.hide() }.invokeOnCompletion { then() }
+    // first press counts, and once, also when the sheet is dismissed meanwhile.
+    var pressed by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var done by remember { mutableStateOf(false) }
+    val finish = {
+        if (!done) {
+            done = true
+            (pressed ?: onDismiss)()
         }
     }
-    AtlasSheet(onDismiss, stringResource(R.string.cancel), state) {
+    val close: (() -> Unit) -> Unit = { then ->
+        if (pressed == null && !done) {
+            pressed = then
+            scope.launch { state.hide() }.invokeOnCompletion { finish() }
+        }
+    }
+    AtlasSheet(finish, stringResource(R.string.cancel), state) {
         PlayerForm(
             player,
             genePools,

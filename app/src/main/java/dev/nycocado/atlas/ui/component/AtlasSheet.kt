@@ -26,6 +26,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -39,6 +40,8 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.FocusRing
@@ -50,12 +53,20 @@ import dev.nycocado.atlas.ui.theme.Space
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AtlasSheet(
+    // Can come twice.
     onDismiss: () -> Unit,
     // What the handle says it does: it closes the sheet.
     closeLabel: String,
     state: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // One that Android stops on its way out is dismissed there and then: right after, Android saves what is on the screen, to
+    // make the activity again, and the sheet would come back. Its value is the open one until it is out of sight, or none
+    // if it closes before it had opened: it moves then, unlike one about to open.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        val leaves = state.currentValue != SheetValue.Hidden || state.isAnimationRunning
+        if (state.targetValue == SheetValue.Hidden && leaves) onDismiss()
+    }
     val theme = AtlasTheme.colors
     val indication = LocalIndication.current
     val selection = LocalTextSelectionColors.current
