@@ -147,6 +147,8 @@ internal fun CardBrowser(
     nothingFoundNote: (@Composable () -> Unit)? = null,
     // Beside the list or over it.
     cardOpen: Boolean = false,
+    // Whether the list has the width it has beside a card, which it keeps a little longer than the card is open.
+    besideCard: Boolean = false,
     collapsedAtStart: Float = 0f,
 ) {
     val results = browsing.results
@@ -161,7 +163,7 @@ internal fun CardBrowser(
     }
     val grid = rememberLazyGridState()
     // The banner's item and the filters'.
-    val opened = rememberOpenedCard(grid, cardOpen, results?.cells, above = if (filters != null) 2 else 1)
+    val opened = rememberOpenedCard(grid, cardOpen, besideCard, results?.cells, above = if (filters != null) 2 else 1)
     val collapse = rememberHeaderCollapse(grid, loaded = results != null, collapsedAtStart)
     // The list comes back to a place down its cards. Seen once: scrolling while the cards load doesn't count.
     val restoredPlace = remember(grid) { grid.firstVisibleItemIndex > 0 || grid.firstVisibleItemScrollOffset > 0 }
@@ -472,7 +474,7 @@ private class OpenedCard(
     ) {
         id.value = card.id
         byKeyboard.value = focused
-        if (!cardOpen) {
+        if (!beside.value) {
             val item = grid.firstVisibleItemIndex
             before.value =
                 ListPlace(
@@ -497,14 +499,15 @@ private class OpenedCard(
     // Before the list is laid out in the columns it had.
     fun openOrClosed(
         cardOpen: Boolean,
+        besideCard: Boolean,
         cells: List<GridCell>?,
         above: Int,
     ) {
         this.cardOpen = cardOpen
         this.cells = cells
         this.above = above
-        if (beside.value) before.value?.let { putsTheListBack(it.columns) }
-        beside.value = cardOpen
+        if (beside.value && !besideCard) before.value?.let { putsTheListBack(it.columns) }
+        beside.value = cardOpen || besideCard
     }
 
     fun putsTheListBack(columns: Int) {
@@ -545,6 +548,7 @@ private class OpenedCard(
 private fun rememberOpenedCard(
     grid: LazyGridState,
     cardOpen: Boolean,
+    besideCard: Boolean,
     // null until they load.
     cells: List<GridCell>?,
     // The items of the grid above them.
@@ -555,7 +559,7 @@ private fun rememberOpenedCard(
     val before = rememberSaveable { mutableStateOf<ListPlace?>(null) }
     val beside = rememberSaveable { mutableStateOf(false) }
     val opened = remember { OpenedCard(grid, id, byKeyboard, before, beside) }
-    SideEffect { opened.openOrClosed(cardOpen, cells, above) }
+    SideEffect { opened.openOrClosed(cardOpen, besideCard, cells, above) }
     LaunchedEffect(cardOpen, cells != null) {
         if (cells != null) opened.giveBack()
     }

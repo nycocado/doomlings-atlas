@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.offset
-import dev.nycocado.atlas.R
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.Radius
@@ -120,9 +119,7 @@ internal fun TitleHeader(
                 horizontalArrangement = Arrangement.spacedBy(Space.s4),
             ) {
                 if (onBack != null) {
-                    RoundButton(
-                        R.drawable.ic_back,
-                        R.string.back,
+                    BackButton(
                         onBack,
                         with(collapse) { Modifier.opensForFocus() },
                         RoundButtonStyle.OnHeader,

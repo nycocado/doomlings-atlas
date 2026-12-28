@@ -1,6 +1,10 @@
 package dev.nycocado.atlas.cardpane
 
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
+import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
 import androidx.compose.material3.adaptive.layout.PaneScaffoldDirective
+import androidx.compose.material3.adaptive.navigation3.LocalListDetailSceneScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
@@ -18,7 +22,7 @@ val PaneScaffoldDirective.sideBySide get() = maxHorizontalPartitions > 1
 // Decided once from the panes the window allows and whether a card is open; the screens follow it instead of deciding
 // again on their own. The compendium still decides its rail from its own width.
 class ListDetailLayout(
-    windowDirective: PaneScaffoldDirective,
+    private val windowDirective: PaneScaffoldDirective,
     isCardOpen: Boolean,
 ) {
     val sideBySide = windowDirective.sideBySide
@@ -55,6 +59,17 @@ class ListDetailLayout(
             // enough: as the card closes the scaffold still sees the old directive for a frame.
             shouldAutoFocusCurrentDestination = false,
         )
+
+    // For the list. The scaffold only widens it a frame after the card closed: until then it stays laid out as beside the card, or
+    // it would go through other columns, where the cards have no image yet.
+    @OptIn(ExperimentalMaterial3AdaptiveApi::class)
+    @Composable
+    fun asTheListIsShown(): ListDetailLayout {
+        val scaffold = LocalListDetailSceneScope.current?.scaffoldTransitionScope
+        val card = scaffold?.scaffoldStateTransition?.targetState?.get(ListDetailPaneScaffoldRole.Detail)
+        val narrow = sideBySide && card != null && card != PaneAdaptedValue.Hidden
+        return if (besideCard || !narrow) this else rememberListDetailLayout(windowDirective, isCardOpen = true)
+    }
 
     companion object {
         internal val Single = ListDetailLayout(PaneScaffoldDirective.Default, isCardOpen = false)

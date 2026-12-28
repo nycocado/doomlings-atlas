@@ -10,16 +10,18 @@ import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.width
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.scoring.SavedGame
@@ -81,8 +83,14 @@ class ScoreTest : ScoreBehaviorTest() {
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
         tabs.forEach {
-            // Both screens draw the dock at the same place while they change: the touch goes to the one on top.
-            compose.onAllNodesWithContentDescription(string(it)).onFirst().performClick()
+            // Both screens draw the dock at the same place while they change: the touch goes to the one that takes it.
+            val tab =
+                compose
+                    .onAllNodes(hasContentDescription(string(it)))
+                    .onFirst()
+                    .fetchSemanticsNode()
+                    .boundsInRoot
+            compose.onRoot().performTouchInput { click(tab.center) }
             compose.mainClock.advanceTimeBy(100)
         }
         compose.mainClock.autoAdvance = true

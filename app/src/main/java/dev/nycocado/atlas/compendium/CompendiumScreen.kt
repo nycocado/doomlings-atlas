@@ -116,6 +116,7 @@ fun CompendiumContent(
             onDismiss = { onShowSetsChange(false) },
         )
     }
+    val shown = layout.asTheListIsShown()
     CardBrowser(
         CardBrowsing(filter, results, onFilterChange, onGroupToggle),
         onCardClick = { onCardClick(it.id) },
@@ -129,7 +130,7 @@ fun CompendiumContent(
             ScreenFrame(
                 header = { rail, bars ->
                     SideEffect { collapse.layout(rail) }
-                    Header(search, collapse, rail, opening(onAboutClick), layout.showAbout, bars) {
+                    Header(search, collapse, rail, opening(onAboutClick), shown.showAbout, bars) {
                         this@CardBrowser.onSearchFocusChange(it)
                         onSearchFocusChange(it)
                     }
@@ -142,7 +143,7 @@ fun CompendiumContent(
                     onScoreClick?.let(::opening),
                 ),
                 // Beside a card, what Android has at that side of the window is over the card.
-                if (layout.besideCard) {
+                if (shown.besideCard) {
                     WindowInsets.androidBars.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)
                 } else {
                     WindowInsets.androidBars
@@ -150,7 +151,7 @@ fun CompendiumContent(
             ) {
                 // With the list on its own, a margin as wide as the rail on the other side centers the content on the
                 // screen like the search. Beside a card the list needs that room.
-                Box(Modifier.padding(end = if (rail && layout.centersOnRail) RailWidth else 0.dp)) { list() }
+                Box(Modifier.padding(end = if (rail && shown.centersOnRail) RailWidth else 0.dp)) { list() }
             }
         },
         banner =
@@ -171,6 +172,7 @@ fun CompendiumContent(
             }
         },
         cardOpen = layout.besideCard || layout.cardCoversList,
+        besideCard = shown.besideCard,
         collapsedAtStart = collapsedAtStart,
     )
 }
