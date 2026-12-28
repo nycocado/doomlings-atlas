@@ -222,8 +222,10 @@ internal fun SectionTitle(
         val other = measurables.getOrNull(1)?.measure(loose)
         val width = constraints.maxWidth
         val beside = other == null || heading.width + Space.s3.roundToPx() + other.width <= width
+        // Under it, a link's focus ring is clear of the title.
+        val gap = if (link == null) 0.dp else (TitleLinkRing - other!!.height.toDp() / 2).coerceAtLeast(0.dp) + Space.s1
         val height =
-            if (beside) maxOf(heading.height, other?.height ?: 0) else heading.height + other.height
+            if (beside) maxOf(heading.height, other?.height ?: 0) else heading.height + gap.roundToPx() + other.height
         layout(width, height) {
             heading.placeRelative(0, if (beside) height - heading.height else 0)
             // Beside the title, a hint ends level with it and a link is in the middle of its line.
@@ -266,6 +268,9 @@ internal fun TitleLink(
         )
     }
 }
+
+// How far the focus ring of a TitleLink reaches from the middle of its text.
+private val TitleLinkRing = 20.dp
 
 // How far the target of a TitleLink reaches above a title at 100%, whose line is about 26dp tall.
 internal val TitleLinkReach = 11.dp

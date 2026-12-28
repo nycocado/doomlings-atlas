@@ -80,6 +80,29 @@ class TitleNoteTest : WideScoreTest() {
             startOver()
         }
 
+    // The ring is drawn 4dp inside the link's touch target.
+    @Test
+    fun theFocusRingOfALinkUnderATitleIsClearOfIt() {
+        var under = 0
+        val sizes = listOf("w320dp-h800dp-xhdpi" to 1f, "w320dp-h800dp-xhdpi" to 1.3f, "w360dp-h800dp-xhdpi" to 2f)
+        languages.forEach { language ->
+            sizes.forEach { (size, scale) ->
+                val window = "$language-$size at $scale"
+                openGame("$language-$size", fontScale = scale)
+                token("Ana").performSemanticsAction(SemanticsActions.OnClick)
+                compose.waitForIdle()
+                val title = place(title(string(R.string.edit_player)))
+                val link = place(button(R.string.change_seat))
+                if ((link.top + link.bottom) / 2 > title.bottom) {
+                    under++
+                    assertTrue("$window: $title, $link", link.top + 4.dp > title.bottom)
+                }
+                startOver()
+            }
+        }
+        assertTrue("$under", under >= 4)
+    }
+
     // Beside "Catastrophes" the numbers of the slots already say that they are in order.
     @Test
     fun theTitleOfTheCatastrophesIsOnlyTheirNameAndTalkBackReadsItsNote() =
