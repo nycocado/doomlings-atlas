@@ -55,6 +55,8 @@ import dev.nycocado.atlas.R
 import dev.nycocado.atlas.ui.component.HeaderBandGap
 import dev.nycocado.atlas.ui.component.HeaderCollapse
 import dev.nycocado.atlas.ui.component.HeaderSurface
+import dev.nycocado.atlas.ui.component.LogoGap
+import dev.nycocado.atlas.ui.component.LogoMark
 import dev.nycocado.atlas.ui.component.OneRowHeader
 import dev.nycocado.atlas.ui.component.RailPreviewLightDark
 import dev.nycocado.atlas.ui.component.RoundButton
@@ -110,10 +112,8 @@ internal fun Header(
 @Composable
 private fun Logo(named: () -> Boolean) {
     val name = stringResource(R.string.app_name)
-    Image(
-        painterResource(R.drawable.logo_mark_dark),
-        null,
-        Modifier.size(40.dp).semantics {
+    LogoMark(
+        Modifier.semantics {
             if (!named()) {
                 contentDescription = name
                 heading()
@@ -155,7 +155,7 @@ private fun HeaderParts(
     val side = Space.s5.roundToPx()
     val loose = constraints.copy(minWidth = 0, minHeight = 0, maxWidth = (width - side * 2).coerceAtLeast(0))
     val logo = logoSlot.measure(loose)
-    val toName = logo.width + Space.s3.roundToPx()
+    val toName = logo.width + LogoGap.roundToPx()
     if (rail) {
         val top = OneRowHeader.top.roundToPx()
         val gap = Space.s4.roundToPx()

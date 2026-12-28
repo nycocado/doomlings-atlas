@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,7 +36,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import dev.nycocado.atlas.R
@@ -109,9 +109,11 @@ private class Seating(
     }
 }
 
+// Its least size, and the most it grows to on a wide window.
 private val TableSize = 116.dp
+private val GrownTableSize = 150.dp
 
-// The room for words inside the table: its circle is that tall at that width.
+// The room for words inside the table at its least size: its circle is that tall at that width.
 private val WordsWidth = 86.dp
 private val WordsHeight = 70.dp
 
@@ -122,9 +124,24 @@ private val TableGap = 14.dp
 private val MaxSpread = 120.dp
 private val EdgeRoom = TokenSize.match / 2
 
+// The same around the table at its most.
+private val GrownSpread = 160.dp
+private val GrownEdgeRoom = 44.dp
+
 // A token with its name, and how tall it gets at 100%, with the name on two lines.
 private val TokenWidth = TokenSize.match + Space.s4
 private val TallToken = 114.dp
+
+// With its name on one line.
+private val Token = 100.dp
+
+// How much the table grows in this height, from 0 to 1. It is always what 6 players take, so that it doesn't change as they
+// come and go. Large text leaves it as it is.
+internal fun Density.tableGrowth(height: Int): Float {
+    if (fontScale > 1f) return 0f
+    val least = TableSize + (TableGap + Token) * 2
+    return ((height.toDp() - least) / (GrownTableSize - TableSize)).coerceIn(0f, 1f)
+}
 
 // The players around the table seen from above, as they sit: the first at the bottom, by whoever holds the phone, and
 // each next one to the left of the one before, clockwise. The free seat, which adds a player, always comes last.
@@ -136,13 +153,17 @@ internal fun PlayerTable(
     onPlayer: (id: Int) -> Unit,
     onAdd: () -> Unit,
     modifier: Modifier = Modifier,
+    // From tableGrowth, read as the table is measured.
+    growth: () -> Float = { 0f },
 ) {
     val words = stringResource(if (players.isEmpty()) R.string.start_with_anyone else R.string.next_to_the_left)
     val inside = fitsInTheTable(words)
     Column(modifier.fillMaxWidth()) {
         if (!inside) Words(words, Modifier.fillMaxWidth().padding(bottom = Space.s3))
-        Seats(players, editing, onPlayer, onAdd) {
-            if (inside) Words(words, Modifier.width(WordsWidth).semantics { traversalIndex = -1f })
+        Seats(players, editing, onPlayer, onAdd, growth) {
+            if (inside) {
+                Words(words, Modifier.fillMaxWidth(WordsWidth / TableSize).semantics { traversalIndex = -1f })
+            }
         }
     }
 }
@@ -176,6 +197,7 @@ private fun Seats(
     editing: Int?,
     onPlayer: (id: Int) -> Unit,
     onAdd: () -> Unit,
+    growth: () -> Float,
     words: @Composable () -> Unit,
 ) {
     val sitters =
@@ -252,13 +274,19 @@ private fun Seats(
         },
         Modifier.fillMaxWidth().semantics { isTraversalGroup = true },
     ) { measurables, constraints ->
-        val table = measurables.first().measure(Constraints())
+        val grown = growth()
+        val tableSize = lerp(TableSize, GrownTableSize, grown).roundToPx()
+        val table = measurables.first().measure(Constraints.fixed(tableSize, tableSize))
         val tokens = measurables.drop(1).map { it.measure(Constraints()) }
         val token = tokens.maxOf { it.height }
         val centerX = constraints.maxWidth / 2f
         // An ellipse: as far to the sides as the screen lets it, and up and down as the tallest token needs,
         // so that names on two lines of large text stay clear of the token below and of the table.
-        val across = minOf(MaxSpread.toPx(), centerX - EdgeRoom.toPx())
+        val across =
+            minOf(
+                lerp(MaxSpread, GrownSpread, grown).toPx(),
+                centerX - lerp(EdgeRoom, GrownEdgeRoom, grown).toPx(),
+            )
         val clear = table.width / 2f + Space.s1.toPx()
 
         fun shapeFor(count: Int): TableShape {
@@ -336,7 +364,7 @@ private fun Table(
 ) {
     val theme = AtlasTheme.colors
     Box(
-        Modifier.size(TableSize).drawBehind {
+        Modifier.drawBehind {
             val stroke = Stroke.sticker.toPx()
             val radius = (size.minDimension - stroke) / 2
             drawCircle(theme.surfaceSunk, radius)

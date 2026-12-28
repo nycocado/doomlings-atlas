@@ -44,6 +44,9 @@ internal val RailMinWidth = 600.dp
 @Preview(name = "Dark", widthDp = 840, uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL)
 internal annotation class RailPreviewLightDark
 
+// From here the scoring screens have two columns and their headers one row.
+internal val WideWindow = 840.dp
+
 internal val ShortWindow = 480.dp
 
 // Starts at the header's side margin, so the rail lines up with the title above it.
@@ -65,6 +68,8 @@ internal class FrameScope(
     val rail: Boolean,
     // How much of the content's end Android's navigation bar covers. What scrolls runs under it and ends above it.
     val below: Dp,
+    // There is room for two columns.
+    val wide: Boolean,
     // The window leaves little height, as a phone's on its side does: nothing but the header and the dock stays fixed.
     val short: Boolean,
 )
@@ -85,7 +90,7 @@ internal fun ScreenFrame(
     dock: FrameDock? = null,
     content: @Composable FrameScope.() -> Unit,
 ) = ScreenFrame(
-    header = { _, bars ->
+    header = { _, _, bars ->
         TitleHeader(
             title,
             eyebrow = eyebrow,
@@ -104,7 +109,8 @@ internal fun ScreenFrame(
 // With a header of the screen's own, on a HeaderSurface.
 @Composable
 internal fun ScreenFrame(
-    header: @Composable (rail: Boolean, bars: WindowInsets) -> Unit,
+    // width is the frame's.
+    header: @Composable (width: Dp, rail: Boolean, bars: WindowInsets) -> Unit,
     collapse: HeaderCollapse,
     dock: FrameDock? = null,
     // What Android covers of the frame.
@@ -115,7 +121,7 @@ internal fun ScreenFrame(
     val sides = bars.only(WindowInsetsSides.Horizontal)
     val sidesAndBelow = bars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
     Column(Modifier.fillMaxSize()) {
-        header(rail, bars)
+        header(this@BoxWithConstraints.maxWidth, rail, bars)
         // Nothing sits below a rail, so it keeps clear of the navigation bar itself.
         Row(Modifier.weight(1f).windowInsetsPadding(if (rail) sidesAndBelow else sides)) {
             if (dock != null && rail) {
@@ -135,7 +141,12 @@ internal fun ScreenFrame(
             Box(Modifier.weight(1f).fillMaxHeight(), propagateMinConstraints = true) {
                 val below = if (dock == null) bars.asPaddingValues().calculateBottomPadding() else 0.dp
                 CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(below)) {
-                    FrameScope(rail, below, short = this@BoxWithConstraints.maxHeight < ShortWindow).content()
+                    FrameScope(
+                        rail,
+                        below,
+                        wide = this@BoxWithConstraints.maxWidth >= WideWindow,
+                        short = this@BoxWithConstraints.maxHeight < ShortWindow,
+                    ).content()
                 }
             }
         }

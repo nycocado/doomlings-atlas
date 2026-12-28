@@ -9,6 +9,7 @@ import android.os.Parcel
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityManager
 import androidx.annotation.StringRes
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -20,20 +21,23 @@ import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
@@ -60,7 +64,16 @@ import javax.inject.Inject
 import kotlin.math.roundToInt
 
 // Where Android puts its three navigation buttons: at a side only on a phone turned on its side.
-enum class NavigationBarSide { Below, Left, Right }
+enum class NavigationBarSide(
+    val thickness: Float = 48f,
+) {
+    Below,
+    Left,
+    Right,
+
+    // Below too, as thin as the line for gestures.
+    Gestures(24f),
+}
 
 // The real app on the JVM: the real activity, Hilt and the card data packaged into the assets. Every test runs a
 // phone-sized window.
@@ -246,14 +259,17 @@ abstract class AtlasBehaviorTest {
         compose.onNode(scrollingList).performScrollToNode(matcher)
     }
 
-    // The leaving screen keeps its back button until the fade ends, so a second tap lands on it.
+    // The second tap lands on the screen below, whose own back button may be at the same place.
     protected fun tapBackAgainMidFade() {
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
-        button(R.string.back).performClick()
-        compose.mainClock.advanceTimeBy(50)
-        // A screen under the leaving one fades in with its own back button, so both are there.
-        compose.onAllNodesWithContentDescription(string(R.string.back)).onFirst().performClick()
+        val place = button(R.string.back).getBoundsInRoot()
+        repeat(2) {
+            compose.onAllNodes(isRoot()).onFirst().performTouchInput {
+                click(Offset((place.left + place.width / 2).toPx(), (place.top + place.height / 2).toPx()))
+            }
+            compose.mainClock.advanceTimeBy(50)
+        }
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
     }

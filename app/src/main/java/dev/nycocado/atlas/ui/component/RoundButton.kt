@@ -91,9 +91,9 @@ fun RoundButton(
 internal fun RoundButtonPreview() =
     AtlasTheme {
         Row(Modifier.background(AtlasTheme.colors.surface)) {
-            Box(Modifier.padding(Space.s4)) { RoundButton(R.drawable.ic_back, R.string.back, {}) }
+            Box(Modifier.padding(Space.s4)) { BackButton({}) }
             Row(Modifier.background(AtlasTheme.colors.inverseSurface).padding(Space.s4)) {
-                RoundButton(R.drawable.ic_back, R.string.back, {}, style = RoundButtonStyle.OnHeader)
+                BackButton({}, style = RoundButtonStyle.OnHeader)
                 RoundButton(
                     R.drawable.ic_info,
                     R.string.about,
