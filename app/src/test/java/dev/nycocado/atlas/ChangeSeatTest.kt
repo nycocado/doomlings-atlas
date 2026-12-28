@@ -38,6 +38,9 @@ import org.junit.Test
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+// Where the seat at the top of the table is half behind the header.
+private const val SIDEWAYS = "w800dp-h360dp-land-xhdpi"
+
 private const val PHONE = "w411dp-h891dp-xhdpi"
 
 // A player of the Match step moved to another seat, with the link of their sheet and with a finger.
@@ -913,6 +916,10 @@ class ChangeSeatTest : WideScoreTest() {
         zip(alone).count { (a, b) -> abs(a.red - b.red) + abs(a.green - b.green) + abs(a.blue - b.blue) > 0.02f } /
             size.toFloat()
 
+    // How different its colors are on average: a disc a little smaller is close.
+    private fun List<Color>.awayFrom(other: List<Color>) =
+        zip(other).map { (a, b) -> abs(a.red - b.red) + abs(a.green - b.green) + abs(a.blue - b.blue) }.average()
+
     // Lifted, and with nothing else there: in the middle of the table.
     private fun discInTheClear(name: String): List<Color> {
         touch { moveTo(with(compose.density) { middle(text(R.string.drop_on_new_seat)) * density }) }
@@ -927,19 +934,15 @@ class ChangeSeatTest : WideScoreTest() {
         }
 
     @Test
-    fun aHeldPlayerIsInFrontOfTheButtonAndTheHeader() {
+    fun aHeldPlayerIsInFrontOfTheButton() {
         listOf(PHONE, tablet).forEach { size ->
             openGame(size, 5)
             val button = overTheButton()
             drag(fernanda, seat(bartolomeu))
             val alone = discInTheClear(fernanda)
 
-            val (fade, header) =
-                with(compose.density) {
-                    button - Offset(0f, 48.dp.toPx()) to
-                        button.copy(y = 60.dp.toPx())
-                }
-            listOf(button, fade, header).forEach { at ->
+            // On it, and on the fade above it.
+            listOf(button, button - with(compose.density) { Offset(0f, 48.dp.toPx()) }).forEach { at ->
                 touch { moveTo(at) }
                 compose.waitForIdle()
                 assertEquals("$size at $at", 0f, disc(fernanda).covered(alone), 0f)
@@ -1022,7 +1025,7 @@ class ChangeSeatTest : WideScoreTest() {
         }
     }
 
-    // Over the button, the one let go is in front of it only while their screen and step stay.
+    // Not in front of the page that comes, nor behind the button at once.
     @Test
     fun aPlayerLetGoLeavesWithTheirStepOrScreen() {
         listOf<Pair<String, (ActivityScenario<MainActivity>) -> Unit>>(
@@ -1051,16 +1054,18 @@ class ChangeSeatTest : WideScoreTest() {
             leave(scenario)
 
             val left =
-                List(3) {
+                List(12) {
                     compose.mainClock.advanceTimeByFrame()
-                    place(token) to disc(fernanda, token).covered(alone)
+                    place(token) to disc(fernanda, token).awayFrom(alone)
                 }
             compose.mainClock.autoAdvance = true
             compose.waitForIdle()
-            // On their way as before, and behind the button.
-            assertNear(before.top, left.first().first.top, 4.dp)
-            assertNear(before.left, left.first().first.left, 4.dp)
-            assertTrue("$way: $left", left.last().second > 0.7f)
+            // Still on their way and in front of the button as the page starts to leave, and then gone with it.
+            val (start, colors) = left[1]
+            assertNear(before.top, start.top, 15.dp)
+            assertNear(before.left, start.left, 4.dp)
+            assertEquals("$way: $left", 0.0, colors, 0.1)
+            assertTrue("$way: $left", left[11].second > 0.6)
             startOver()
         }
     }
@@ -1089,5 +1094,100 @@ class ChangeSeatTest : WideScoreTest() {
         message.performClick()
         compose.waitForIdle()
         message.assertDoesNotExist()
+    }
+
+    // What is drawn from the top of the window to the page, where the header ends.
+    private fun header(): List<Color> {
+        val screen = screen()
+        val end = with(compose.density) { pageTop.roundToPx() }
+        return (0 until end step 3).flatMap { y -> (0 until screen.width step 3).map { x -> screen[x, y] } }
+    }
+
+    private fun toTheHeader() =
+        with(compose.density) {
+            val at = middle(token(fernanda)) * density
+            at.copy(y = pageTop.toPx() - 20.dp.toPx())
+        }
+
+    @Test
+    fun aHeldPlayerPassesUnderTheHeader() {
+        listOf(PHONE to 1f, "w360dp-h800dp-xhdpi" to 2f, SIDEWAYS to 1f, tablet to 1f).forEach { (size, scale) ->
+            openGame(size, 5, fontScale = scale)
+            drag(fernanda, seat(bartolomeu))
+            val alone = header()
+
+            listOf(toTheHeader(), Offset(80f, 60f), Offset(80f, toTheHeader().y)).forEach { at ->
+                touch { moveTo(at) }
+                compose.waitForIdle()
+                assertEquals("$size at $at", 0f, header().covered(alone))
+            }
+            touch { cancel() }
+            startOver()
+        }
+    }
+
+    // At the top of the table, half of the seat is there.
+    @Test
+    fun aPlayerWhoComesBackToASeatHalfBehindTheHeaderStaysUnderIt() {
+        openGame(SIDEWAYS, 5)
+        drag(fernanda, seat(fernanda) + Offset(0f, 200f))
+        val alone = header()
+        compose.mainClock.autoAdvance = false
+        touch { up() }
+
+        val frames =
+            List(40) {
+                compose.mainClock.advanceTimeByFrame()
+                Triple(place(token(fernanda)).top, header().covered(alone), pageTop)
+            }
+
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertTrue(place(token(fernanda)).top < pageTop)
+        assertEquals("$frames", 0f, frames.maxOf { it.second })
+    }
+
+    // In a window too short for the whole table, whose first seat ends behind the button.
+    @Test
+    fun aPlayerWhoComesBackToASeatPartlyBehindTheButtonGoesBehindItLittleByLittle() {
+        openGame("w411dp-h480dp-xhdpi")
+        // The page brings the table as a player is lifted.
+        drag(fernanda, seat(fernanda) + Offset(0f, 60f))
+        touch { cancel() }
+        compose.waitForIdle()
+        val partly = place(token(christopher))
+        assertTrue("$partly", place(build).top in partly.top + 40.dp..partly.bottom - 20.dp)
+        touch { down(seat(christopher) - Offset(0f, 40f)) }
+        hold()
+        repeat(10) { touch { moveBy(Offset(0f, -20f)) } }
+        compose.waitForIdle()
+        text(R.string.drop_on_new_seat).assertExists()
+        compose.mainClock.autoAdvance = false
+        touch { up() }
+
+        fun button(): List<Color> {
+            val screen = screen()
+            val top = with(compose.density) { place(build).top.roundToPx() }
+            return (top until screen.height step 2).flatMap { y -> (300 until 520 step 2).map { screen[it, y] } }
+        }
+        val frames =
+            List(40) {
+                compose.mainClock.advanceTimeByFrame()
+                button()
+            }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        fun changed(
+            from: List<Color>,
+            to: List<Color>,
+        ) = from.zip(to).count { (a, b) -> abs(a.red - b.red) + abs(a.green - b.green) + abs(a.blue - b.blue) > 0.4f }
+        // They cross the button's edge, and stop with nothing left to change.
+        val changes = frames.zipWithNext(::changed)
+        val last = changes.indexOfLast { it > 0 }
+        assertTrue(
+            "$changes",
+            changes.max() > 300 && changes[last] < changes[last - 1] && changes[last - 1] < changes[last - 2],
+        )
     }
 }

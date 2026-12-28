@@ -1,5 +1,6 @@
 package dev.nycocado.atlas.scoring
 
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -22,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -31,6 +33,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -58,7 +62,6 @@ import androidx.compose.ui.util.lerp
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.ui.component.AddPlayerToken
 import dev.nycocado.atlas.ui.component.BlankCardImages
-import dev.nycocado.atlas.ui.component.LocalDockTransition
 import dev.nycocado.atlas.ui.component.PlayerToken
 import dev.nycocado.atlas.ui.component.TokenSize
 import dev.nycocado.atlas.ui.theme.AtlasTheme
@@ -186,9 +189,9 @@ internal fun PlayerTable(
     seats: SeatChange = remember { SeatChange() },
     // Whether a player held by a finger may be lifted now.
     canLift: () -> Boolean = { true },
-    // Whether the page the table is in stays, or is on its way out.
-    stays: () -> Boolean = { true },
     onMove: (id: Int, seat: Int) -> Unit = { _, _ -> },
+    // In whose overlay a held player goes, in front of all of the page. Without one, only in front of the other players.
+    page: SharedTransitionScope? = null,
 ) {
     val words =
         stringResource(
@@ -218,7 +221,7 @@ internal fun PlayerTable(
                 Words(words, Modifier.fillMaxWidth())
             }
         }
-        Seats(players, editing, onPlayer, onAdd, growth, seats, canLift, stays, onMove) { count ->
+        Seats(players, editing, onPlayer, onAdd, growth, seats, canLift, onMove, page) { count ->
             if (inside) {
                 Words(
                     words,
@@ -271,8 +274,8 @@ private fun Seats(
     growth: () -> Float,
     seats: SeatChange,
     canLift: () -> Boolean,
-    stays: () -> Boolean,
     onMove: (id: Int, seat: Int) -> Unit,
+    page: SharedTransitionScope?,
     // With how many seats are around them.
     words: @Composable (count: Int) -> Unit,
 ) {
@@ -360,9 +363,8 @@ private fun Seats(
                     val isHeld = held == sitter.key
                     Box(
                         Modifier
-                            // The held player, until they are in their seat. What is drawn there doesn't fade or leave with
-                            // the page.
-                            .overTheScreen { stays() && (isHeld || seat.back.value < 1f) }
+                            // The held player, until they are in their seat.
+                            .over(page) { if (isHeld) 1f else ((1 - seat.back.value) / LANDING).coerceAtMost(1f) }
                             .graphicsLayer {
                                 alpha = seat.presence.value
                                 val scale = if (here) lerp(0.6f, 1f, seat.presence.value) else 1f
@@ -507,12 +509,32 @@ private fun Seats(
     }
 }
 
-// Drawn in front of what comes after the table, the button at the foot of the page and the header. Without the app around it,
-// as in a preview, only in front of the other players.
+// The last part of the way back, in which the button comes over a player whose seat is partly behind it.
+private const val LANDING = 0.1f
+
+// In front of all of the page at 1 and in place at 0. In between it is in both, and the one in front fades: only what covers
+// the one in place, as the button does, is seen to change.
 @Composable
-private fun Modifier.overTheScreen(inFront: () -> Boolean): Modifier {
-    val scope = LocalDockTransition.current ?: return this
-    return with(scope) { renderInSharedTransitionScopeOverlay(renderInOverlay = inFront) }
+private fun Modifier.over(
+    page: SharedTransitionScope?,
+    inFront: () -> Float,
+): Modifier {
+    if (page == null) return this
+    val inPlace = rememberGraphicsLayer()
+    val lands = { inFront() > 0f && inFront() < 1f }
+    return drawWithContent {
+        drawContent()
+        if (lands()) drawLayer(inPlace)
+    }.then(with(page) { Modifier.renderInSharedTransitionScopeOverlay(renderInOverlay = { inFront() > 0f }) })
+        .graphicsLayer { alpha = if (lands()) inFront() else 1f }
+        .drawWithContent {
+            if (lands()) {
+                inPlace.record { this@drawWithContent.drawContent() }
+                drawLayer(inPlace)
+            } else {
+                drawContent()
+            }
+        }
 }
 
 // Where a player held by a finger would sit.

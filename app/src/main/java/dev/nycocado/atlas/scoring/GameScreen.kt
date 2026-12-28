@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -16,7 +18,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clipScrollableContainer
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -151,8 +155,6 @@ fun GameScreen(
     onPickCatastrophe: (slot: Int) -> Unit,
     // A screen that is leaving opens no sheet and changes no step.
     inUse: () -> Boolean,
-    // False from the moment it starts to leave, also while the back gesture is held.
-    screenStays: Boolean = true,
 ) {
     val game by viewModel.game.collectAsStateWithLifecycle()
     val cards by viewModel.cards.collectAsStateWithLifecycle()
@@ -193,7 +195,6 @@ fun GameScreen(
             GameNotSaved(viewModel, covered, short, modifier) { seats.held == null }
         },
         seats = seats,
-        screenStays = screenStays,
     )
 }
 
@@ -234,8 +235,6 @@ fun GameContent(
     scroll: ScrollState = rememberScrollState(),
     collapsedAtStart: Float = 0f,
     seats: SeatChange = rememberSaveable(saver = SeatChange.Saver) { SeatChange() },
-    // As the screen's.
-    screenStays: Boolean = true,
 ) {
     // null with the sheet closed.
     var editing by rememberSerializable { mutableStateOf<Editing?>(null) }
@@ -359,7 +358,6 @@ fun GameContent(
                                 match,
                                 seats,
                                 { stays() && opensMore() },
-                                { stays() && screenStays },
                                 move,
                                 { if (answers()) giveUp() },
                                 { if (stays() && opensMore()) actions.pickCatastrophe(it) },
@@ -506,8 +504,6 @@ private fun Match(
     match: MatchState,
     seats: SeatChange,
     canLift: () -> Boolean,
-    // The step, and the screen it is in.
-    stays: () -> Boolean,
     onMove: (id: Int, seat: Int) -> Unit,
     onGiveUp: () -> Unit,
     onPickCatastrophe: (slot: Int) -> Unit,
@@ -582,98 +578,102 @@ private fun Match(
         val size = tableSize.value.toSize()
         tablePlace.bringIntoView(Rect(0f, cut, size.width, size.height - cut))
     }
-    val table: @Composable ColumnScope.(Dp, () -> Float) -> Unit = { atLeastBottom, growth ->
-        WhoPlayed(
-            match,
-            editing,
-            onEditing,
-            seats,
-            canLift,
-            stays,
-            onMove,
-            Modifier.bringIntoViewRequester(tablePlace).onSizeChanged { tableSize.value = it },
-            atLeastBottom,
-            growth,
-        )
-    }
-    val sides = if (twoColumns) ButtonSides else Space.s5
-    // Where the second of two columns ends on the page, with the button's place.
-    val columnEnd = remember { mutableIntStateOf(0) }
-    // Handwritten, as a Box measures its list before the button on top of it: the button goes first, so the list has its
-    // room from the first frame. Without it the list would seem to fit, and its place would be cut short.
-    Layout(
-        {
-            if (twoColumns) {
-                WideMatch(
-                    match,
-                    table,
-                    changingSeat = choosing,
-                    onPickCatastrophe,
-                    scroll,
-                    collapse,
-                    { (below + Space.s4).roundToPx() },
-                    buttonRoom,
-                    titleRoom,
-                    columnEnd,
-                    messageRoom,
-                    end = endButton.takeIf { buttonEndsPage },
-                )
-            } else {
-                MatchList(
-                    match,
-                    table,
-                    changingSeat = choosing,
-                    onPickCatastrophe,
-                    scroll,
-                    collapse,
-                    titleRoom,
-                    room,
-                    endsAbove,
-                    end = { if (buttonEndsPage) Box(Modifier.padding(top = Space.s5)) { endButton() } },
-                )
-            }
-            // Sticky at the bottom, the list fading out behind it.
-            val around = Modifier.padding(start = sides, end = sides, top = Space.s3, bottom = below + Space.s4)
-            Box(
-                if (buttonEndsPage) {
-                    Modifier
+    // For its overlay, where a held player is in front of all of the page, the button included. Cut where the page's scroll is,
+    // so that the player passes under the header as the rest does.
+    SharedTransitionLayout(Modifier.clipScrollableContainer(Orientation.Vertical)) {
+        val table: @Composable ColumnScope.(Dp, () -> Float) -> Unit = { atLeastBottom, growth ->
+            WhoPlayed(
+                match,
+                editing,
+                onEditing,
+                seats,
+                canLift,
+                onMove,
+                this@SharedTransitionLayout,
+                Modifier.bringIntoViewRequester(tablePlace).onSizeChanged { tableSize.value = it },
+                atLeastBottom,
+                growth,
+            )
+        }
+        val sides = if (twoColumns) ButtonSides else Space.s5
+        // Where the second of two columns ends on the page, with the button's place.
+        val columnEnd = remember { mutableIntStateOf(0) }
+        // Handwritten, as a Box measures its list before the button on top of it: the button goes first, so the list has its
+        // room from the first frame. Without it the list would seem to fit, and its place would be cut short.
+        Layout(
+            {
+                if (twoColumns) {
+                    WideMatch(
+                        match,
+                        table,
+                        changingSeat = choosing,
+                        onPickCatastrophe,
+                        scroll,
+                        collapse,
+                        { (below + Space.s4).roundToPx() },
+                        buttonRoom,
+                        titleRoom,
+                        columnEnd,
+                        messageRoom,
+                        end = endButton.takeIf { buttonEndsPage },
+                    )
                 } else {
-                    // After both columns, though it is beside the first.
-                    (
-                        if (twoColumns) {
-                            Modifier.semantics {
-                                traversalIndex = 1f
-                                isTraversalGroup = true
+                    MatchList(
+                        match,
+                        table,
+                        changingSeat = choosing,
+                        onPickCatastrophe,
+                        scroll,
+                        collapse,
+                        titleRoom,
+                        room,
+                        endsAbove,
+                        end = { if (buttonEndsPage) Box(Modifier.padding(top = Space.s5)) { endButton() } },
+                    )
+                }
+                // Sticky at the bottom, the list fading out behind it.
+                val around = Modifier.padding(start = sides, end = sides, top = Space.s3, bottom = below + Space.s4)
+                Box(
+                    if (buttonEndsPage) {
+                        Modifier
+                    } else {
+                        // After both columns, though it is beside the first.
+                        (
+                            if (twoColumns) {
+                                Modifier.semantics {
+                                    traversalIndex = 1f
+                                    isTraversalGroup = true
+                                }
+                            } else {
+                                Modifier
                             }
-                        } else {
-                            Modifier
-                        }
-                    ).fillMaxWidth()
-                        .background(Brush.verticalGradient(0f to Color.Transparent, 0.3f to theme.surface))
-                        .then(around)
-                },
-                Alignment.Center,
-            ) { if (!buttonEndsPage) button() }
-            Box(Modifier.onlyItsRoom()) { if (!buttonEndsPage && choosing) Box(around) { buildPiles() } }
-        },
-        Modifier.fillMaxSize(),
-    ) { (list, atTheBottom, tallest), constraints ->
-        val column = if (twoColumns) with(MatchColumns) { on(constraints.maxWidth) } else null
-        val width = if (column != null) column.secondWidth + sides.roundToPx() * 2 else constraints.maxWidth
-        val loose = constraints.copy(minWidth = 0, maxWidth = width, minHeight = 0)
-        val over = atTheBottom.measure(loose)
-        buttonRoom.intValue = maxOf(over.height, tallest.measure(loose).height)
-        val under = list.measure(constraints)
-        pageHeight.intValue = under.height
-        layout(under.width, under.height) {
-            under.place(0, 0)
-            val foot = under.height - over.height
-            if (column == null) {
-                over.place(0, foot)
-            } else {
-                // Its place at the end of the column, as far down as the foot of the page.
-                val end = columnEnd.intValue + (below + Space.s4).roundToPx() - scroll.value
-                over.placeRelative(column.second - sides.roundToPx(), minOf(end - over.height, foot))
+                        ).fillMaxWidth()
+                            .background(Brush.verticalGradient(0f to Color.Transparent, 0.3f to theme.surface))
+                            .then(around)
+                    },
+                    Alignment.Center,
+                ) { if (!buttonEndsPage) button() }
+                Box(Modifier.onlyItsRoom()) { if (!buttonEndsPage && choosing) Box(around) { buildPiles() } }
+            },
+            Modifier.fillMaxSize(),
+        ) { (list, atTheBottom, tallest), constraints ->
+            val column = if (twoColumns) with(MatchColumns) { on(constraints.maxWidth) } else null
+            val width = if (column != null) column.secondWidth + sides.roundToPx() * 2 else constraints.maxWidth
+            val loose = constraints.copy(minWidth = 0, maxWidth = width, minHeight = 0)
+            val over = atTheBottom.measure(loose)
+            buttonRoom.intValue = maxOf(over.height, tallest.measure(loose).height)
+            val under = list.measure(constraints)
+            pageHeight.intValue = under.height
+            layout(under.width, under.height) {
+                under.place(0, 0)
+                val foot = under.height - over.height
+                if (column == null) {
+                    over.place(0, foot)
+                } else {
+                    // Its place at the end of the column, as far down as the foot of the page.
+                    val end = columnEnd.intValue + (below + Space.s4).roundToPx() - scroll.value
+                    over.placeRelative(column.second - sides.roundToPx(), minOf(end - over.height, foot))
+                }
             }
         }
     }
@@ -802,8 +802,8 @@ private fun ColumnScope.WhoPlayed(
     onEditing: (Editing) -> Unit,
     seats: SeatChange,
     canLift: () -> Boolean,
-    stays: () -> Boolean,
     onMove: (id: Int, seat: Int) -> Unit,
+    page: SharedTransitionScope,
     // Of the table, inside its margins.
     modifier: Modifier,
     // Under the line that asks for more players.
@@ -819,8 +819,8 @@ private fun ColumnScope.WhoPlayed(
         tableGrowth,
         seats,
         canLift,
-        stays,
         onMove,
+        page,
     )
     AnimatedVisibility(
         match.players.size < MIN_PLAYERS,
