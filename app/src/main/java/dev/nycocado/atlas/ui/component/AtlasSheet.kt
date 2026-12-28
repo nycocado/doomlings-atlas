@@ -30,9 +30,15 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -62,9 +68,12 @@ fun AtlasSheet(
 ) {
     // One that Android stops on its way out is dismissed there and then: right after, Android saves what is on the screen, to
     // make the activity again, and the sheet would come back. Its value is the open one until it is out of sight, or none
-    // if it closes before it had opened: it moves then, unlike one about to open.
+    // if it closes before it had opened: an animation runs then, unlike in one about to open. None is said to run as it
+    // settles from a drag either, which reads just as a sheet that a finger holds past half way. Nothing in Material tells them
+    // apart, hence the finger followed here.
+    var touched by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        val leaves = state.currentValue != SheetValue.Hidden || state.isAnimationRunning
+        val leaves = state.isAnimationRunning || (state.currentValue != SheetValue.Hidden && !touched)
         if (state.targetValue == SheetValue.Hidden && leaves) onDismiss()
     }
     val theme = AtlasTheme.colors
@@ -78,7 +87,16 @@ fun AtlasSheet(
                 onDismissRequest = onDismiss,
                 // However tall, it stops under the status bar: what is behind the icons is always the darkened header of
                 // the screen below, so they stay light.
-                modifier = Modifier.windowInsetsPadding(WindowInsets.androidBars.only(WindowInsetsSides.Top)),
+                modifier =
+                    Modifier
+                        .windowInsetsPadding(WindowInsets.androidBars.only(WindowInsetsSides.Top))
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    touched = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }
+                                }
+                            }
+                        },
                 sheetState = state,
                 shape = Radius.lg.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize),
                 containerColor = theme.surface,

@@ -1,6 +1,10 @@
 package dev.nycocado.atlas
 
 import android.view.KeyEvent
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
@@ -11,15 +15,23 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
+import dev.nycocado.atlas.card.GenePool
+import dev.nycocado.atlas.scoring.PlayerSheet
 import dev.nycocado.atlas.scoring.SavedGame
+import dev.nycocado.atlas.scoring.SavedPlayer
+import dev.nycocado.atlas.ui.theme.AtlasTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.shadows.ShadowDialog
 
 private const val PHONE = "w411dp-h891dp-xhdpi"
+
+private val Blue = GenePool("classic/gene-pools/blue", "classic", "")
 
 // The activity made again, or the app closed by Android, while a sheet slides away.
 @HiltAndroidTest
@@ -183,14 +195,101 @@ class ClosingSheetTest : WideScoreTest() {
                 nameField.assertIsDisplayed().assertTextEquals(fernanda)
             }
         }
-        eachTime(
-            { openTheSheet(fernanda) },
-            {
-                button(R.string.cancel).performTouchInput {
-                    down(center)
-                    moveBy(Offset(0f, 60f))
-                }
+        // Past half way, where it would close if let go.
+        listOf(30, 400).forEach { far ->
+            eachTime(
+                { openTheSheet(fernanda).also { nameField.performTextReplacement("Zoe") } },
+                {
+                    button(R.string.cancel).performTouchInput {
+                        down(center)
+                        repeat(10) { moveBy(Offset(0f, far.dp.toPx() / 10), delayMillis = 16) }
+                    }
+                },
+            ) { nameField.assertIsDisplayed().assertTextEquals("Zoe") }
+        }
+    }
+
+    // Before the sheet has even started to move.
+    @Test
+    fun whatIsPressedAsTheAppLeavesIsDone() =
+        interruptions.forEach { interrupt ->
+            val scenario = openTheSheet(fernanda)
+            nameField.performTextReplacement("Zoe")
+            compose.mainClock.autoAdvance = false
+            button(R.string.save).performSemanticsAction(SemanticsActions.OnClick)
+
+            interrupt(scenario)
+
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            assertNoSheet()
+            assertEquals(five.map { if (it == fernanda) "Zoe" else it }, saved())
+            startOver()
+        }
+
+    // Of the buttons and of the ways to dismiss, whatever else is pressed and though the app leaves meanwhile.
+    @Test
+    fun onlyTheFirstThingPressedIsDoneAndOnce() {
+        val calls = mutableListOf<String>()
+        var shows by mutableStateOf(true)
+
+        fun done(what: String) {
+            calls += what
+            shows = false
+        }
+
+        fun press(label: Int) = button(label).performSemanticsAction(SemanticsActions.OnClick)
+        val remove = { compose.onNode(hasText(context.getString(R.string.remove_player, "Ana"))) }
+        listOf<Pair<String, () -> Unit>>(
+            "save" to {
+                press(R.string.save)
+                remove().performSemanticsAction(SemanticsActions.OnClick)
             },
-        ) { nameField.assertIsDisplayed() }
+            "remove" to {
+                remove().performSemanticsAction(SemanticsActions.OnClick)
+                press(R.string.change_seat)
+            },
+            "seat" to {
+                press(R.string.change_seat)
+                compose.mainClock.advanceTimeBy(50)
+                press(R.string.cancel)
+            },
+            "dismiss" to { press(R.string.cancel) },
+        ).forEach { (first, presses) ->
+            listOf(false, true).forEach { leaves ->
+                calls.clear()
+                shows = true
+                val scenario = launchPastNotice()
+                scenario.onActivity {
+                    it.setContent {
+                        AtlasTheme {
+                            if (shows) {
+                                PlayerSheet(
+                                    SavedPlayer(1, "Ana", Blue.id),
+                                    listOf(Blue),
+                                    emptyMap(),
+                                    onSave = { _, _ -> done("save") },
+                                    onRemove = { done("remove") },
+                                    onDismiss = { done("dismiss") },
+                                    onChangeSeat = { _, _ -> done("seat") },
+                                )
+                            }
+                        }
+                    }
+                }
+                compose.waitForIdle()
+                compose.mainClock.autoAdvance = false
+                presses()
+                compose.mainClock.advanceTimeBy(100)
+                if (leaves) scenario.moveToState(Lifecycle.State.CREATED)
+                compose.mainClock.autoAdvance = true
+                compose.waitForIdle()
+                if (leaves) scenario.moveToState(Lifecycle.State.RESUMED)
+                compose.waitForIdle()
+
+                assertEquals("$first, leaving: $leaves", listOf(first), calls)
+                startOver()
+            }
+        }
     }
 }

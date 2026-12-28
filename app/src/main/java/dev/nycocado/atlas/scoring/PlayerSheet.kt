@@ -50,6 +50,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.offset
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.GenePool
 import dev.nycocado.atlas.ui.component.AtlasSheet
@@ -96,11 +98,13 @@ internal fun PlayerSheet(
         }
     }
     val close: (() -> Unit) -> Unit = { then ->
-        if (pressed == null && !done) {
+        if (pressed == null) {
             pressed = then
             scope.launch { state.hide() }.invokeOnCompletion { finish() }
         }
     }
+    // Pressed right before Android stops the app: the sheet may not have started to move.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (pressed != null) finish() }
     AtlasSheet(finish, stringResource(R.string.cancel), state) {
         PlayerForm(
             player,
