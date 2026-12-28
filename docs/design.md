@@ -110,7 +110,7 @@ Visual specs only; content and behavior are defined with each screen.
   - **With no network:** the bar stays where it was and says "Waiting for the internet…". With a server that doesn't answer, "Waiting to try again…", until more of the download arrives.
   - **After a failure:** a line in `body-sm`, `error`, 8dp above the pill, says what happened, until the player tries again: the download failed, it came through damaged, there is no room for it, or the version doesn't run on this phone. A download the player cancels leaves no line.
   - **TalkBack** reads out as they happen, on any screen and with the sticker out of sight or hidden, once each: the check, the download starting, each wait, and the failure. The steps of the progress are only in the pill, for whoever goes to it. The pill keeps the focus while it is a bar, as a disabled button.
-- **Unofficial notice:** on first launch and on About, which the info button in the compendium's header opens. No other screen shows it. A sticker with an "Unofficial" label in `highlight`, the sentence in bold, its lines balanced, and a short explanation, which scrolls where it doesn't fit, with the button always in reach on first launch. Never hidden behind a tap, never near the game logo.
+- **Unofficial notice:** on first launch and on About, which the info button in the compendium's header opens. No other screen shows it. A sticker with an "Unofficial" label in `highlight`, the sentence in bold, its lines balanced, and a short explanation, which scrolls where it doesn't fit, with the button always in reach on first launch. After the first launch it is one tap away, on About. Never near the game logo.
 
 ## Wide Windows
 

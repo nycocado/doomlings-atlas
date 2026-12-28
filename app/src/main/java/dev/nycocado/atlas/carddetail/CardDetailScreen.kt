@@ -226,6 +226,8 @@ fun CardDetailContent(
             Modifier
                 .endsUnderStatusBar(statusBarEdge(layout), scroll)
                 .scrollsPastItsControls(scroll)
+                // Under a short card too, or a tap there as it opens would go to the screen below.
+                .fillMaxSize()
                 .verticalScroll(scroll)
                 .windowInsetsPadding(WindowInsets.androidBars.only(WindowInsetsSides.Bottom))
                 .padding(bottom = Space.s5),

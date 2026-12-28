@@ -2,18 +2,25 @@ package dev.nycocado.atlas
 
 import androidx.activity.BackEventCompat
 import androidx.annotation.StringRes
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Test
 
@@ -43,7 +50,11 @@ class LeavingScreenTest : ScoreBehaviorTest() {
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
         first()
-        compose.mainClock.advanceTimeBy(50)
+        // By frame: advanced in one go, the clock would leave the new screen to be composed only after the second.
+        repeat(4) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+        }
         second()
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
@@ -278,6 +289,26 @@ class LeavingScreenTest : ScoreBehaviorTest() {
         text(R.string.game_title).assertDoesNotExist()
         newGame.assertIsDisplayed()
         button(R.string.dock_score).assertIsSelected()
+    }
+
+    // On the empty part under a short card, a real tap, which goes to what is drawn there.
+    @Test
+    fun aTapUnderAShortCardThatOpensReachesNothingBelow() {
+        launchPastNotice()
+        val dock = button(R.string.dock_score).getBoundsInRoot()
+        val inTheList = card("Apex Predator").getBoundsInRoot()
+
+        listOf(dock, inTheList).forEach { below ->
+            quickly({ card("Adorable").press() }) {
+                compose.onRoot().performTouchInput {
+                    click(Offset((below.left + below.width / 2).toPx(), below.bottom.toPx() - 1.dp.toPx()))
+                }
+            }
+
+            detailOf("Adorable").assertIsDisplayed()
+            button(R.string.back).press()
+            compose.waitForIdle()
+        }
     }
 
     @Test

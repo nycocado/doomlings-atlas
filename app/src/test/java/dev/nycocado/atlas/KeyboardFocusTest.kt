@@ -84,7 +84,7 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
     private fun openWithTheKeyboard(name: String) {
         card(name).requestFocus()
         press(Key.Enter)
-        detailOf(name).assertExists()
+        detailOf(name).assertIsDisplayed()
     }
 
     private fun gesture(
@@ -1017,7 +1017,10 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
         RuntimeEnvironment.setFontScale(2f)
         launchPastNotice()
         scrollListTo(cardNamed("Boredom"))
-        openWithTheKeyboard("Boredom")
+        card("Boredom").requestFocus()
+        press(Key.Enter)
+        // In a short window its name starts below the end.
+        detailOf("Boredom").assertExists()
         button(R.string.back).requestFocus()
         val page = { compose.onNode(cardPage).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange] }
         assertTrue("it fits", page().maxValue() > 0f)

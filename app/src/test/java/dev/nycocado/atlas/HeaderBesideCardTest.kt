@@ -97,26 +97,27 @@ class HeaderBesideCardTest : AtlasBehaviorTest() {
             }
         }
 
-    // It has one place alone and one beside the card, and is never gone on the way from one to the other.
+    // Each part has one place alone and one beside the card, and is never gone on the way from one to the other.
     @Test
     @Config(qualifiers = "w852dp-h883dp-xhdpi")
-    fun itsButtonGoesStraightFromOnePlaceToTheOtherInAStackedHeader() = staysThere()
+    fun itsPartsGoStraightFromOnePlaceToTheOtherInAStackedHeader() = goesStraight()
 
     @Test
     @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun itsButtonGoesStraightFromOnePlaceToTheOtherInASingleRow() = staysThere()
+    fun itsPartsGoStraightFromOnePlaceToTheOtherInASingleRow() = goesStraight()
 
-    private fun staysThere() {
+    private fun goesStraight() {
         val scenario = launchPastNotice()
-        val alone = info.getUnclippedBoundsInRoot()
+        val header = { listOf(named, searchField, info).map { it.getUnclippedBoundsInRoot() } }
+        val alone = header()
 
-        fun places(change: () -> Unit): List<DpRect> {
+        fun places(change: () -> Unit): List<List<DpRect>> {
             compose.mainClock.autoAdvance = false
             change()
             val places =
                 List(40) {
                     compose.mainClock.advanceTimeByFrame()
-                    info.getUnclippedBoundsInRoot()
+                    header()
                 }
             compose.mainClock.autoAdvance = true
             compose.waitForIdle()
@@ -124,7 +125,7 @@ class HeaderBesideCardTest : AtlasBehaviorTest() {
         }
 
         val opening = places { card("Adorable").performClick() }
-        val beside = info.getUnclippedBoundsInRoot()
+        val beside = header()
         assertEquals(listOf(alone, beside), (listOf(alone) + opening).distinct())
 
         val closing = places { scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
