@@ -109,24 +109,13 @@ internal fun TwoColumns(
     val left = (constraints.minHeight - top - maxOf(firstHeight, secondPart.height) - below).coerceAtLeast(0)
     val start = top + left / 2
     val slack = secondPart.height - firstHeight
+    val middle = maxOf(slack / 2, 0)
     val firstDown =
         when (align) {
-            ColumnsAlign.Top -> {
-                0
-            }
-
-            ColumnsAlign.Middle -> {
-                maxOf(slack / 2, 0)
-            }
-
-            ColumnsAlign.MiddleInSight -> {
-                val middle = maxOf(slack / 2, 0)
-                if (start + middle + firstHeight <= constraints.minHeight) middle else 0
-            }
-
-            ColumnsAlign.AsRoomAllows -> {
-                (slack / 2).coerceIn(0, left / 2)
-            }
+            ColumnsAlign.Top -> 0
+            ColumnsAlign.Middle -> middle
+            ColumnsAlign.MiddleInSight -> if (start + middle + firstHeight <= constraints.minHeight) middle else 0
+            ColumnsAlign.AsRoomAllows -> (slack / 2).coerceIn(0, left / 2)
         }
     val secondDown = if (align == ColumnsAlign.Middle) maxOf(-slack / 2, 0) else 0
     val firstEnd = start + firstDown + firstHeight

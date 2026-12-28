@@ -160,18 +160,10 @@ internal fun TitleHeader(
                 }
             val around = Modifier.padding(top = Space.s1, bottom = rest)
             Row(
-                // Read whole before what is beside it.
-                Modifier.semantics { isTraversalGroup = true }.then(around).padding(
-                    start =
-                        if (onBack !=
-                            null
-                        ) {
-                            Space.s4
-                        } else {
-                            Space.s5
-                        },
-                    end = Space.s5,
-                ),
+                around
+                    .padding(start = if (onBack != null) Space.s4 else Space.s5, end = Space.s5)
+                    // TalkBack says it whole before what is beside it.
+                    .semantics { isTraversalGroup = true },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(if (logoRow != null) LogoGap else Space.s4),
             ) {
