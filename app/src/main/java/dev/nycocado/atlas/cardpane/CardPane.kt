@@ -10,9 +10,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -46,7 +49,8 @@ fun rememberCardPane(
     cards: State<CardsInLanguage>,
     onLanguageChange: (CardLanguage) -> Unit,
 ): CardPane {
-    val pane = remember(backStack) { CardPane(backStack, cards, onLanguageChange) }
+    val places = rememberSaveable { HashMap<Int, Int>() }
+    val pane = remember(backStack) { CardPane(backStack, cards, onLanguageChange, places) }
     backStack.keys.lastOrNull { it is CardKey }?.let { open -> SideEffect { pane.lastCard = open as CardKey } }
     return pane
 }
@@ -56,6 +60,8 @@ class CardPane internal constructor(
     private val backStack: BackStack,
     private val cards: State<CardsInLanguage>,
     private val onLanguageChange: (CardLanguage) -> Unit,
+    // What has a keyboard's focus in each open card, by its opening (see rememberPageReading).
+    private val places: MutableMap<Int, Int>,
 ) {
     // The card's pane takes the card with it as it fades out: the card leaves the back stack before the pane hides,
     // so the list's detail placeholder shows the last card meanwhile (#48). Never cleared: the placeholder only shows
@@ -65,8 +71,15 @@ class CardPane internal constructor(
     // Whether the list's search is in use, which only matters while the list is beside the card.
     internal var searchHasFocus = false
 
-    // Around the list, which the left arrow goes to from the card.
-    internal val list = FocusRequester()
+    private val list = FocusRequester()
+
+    // The left arrow goes to the list from the card. A key pressed in the list means that the player is there: a card that only
+    // shows once the cards load doesn't take the focus back then.
+    internal val aroundList =
+        Modifier.focusRequester(list).onPreviewKeyEvent {
+            places.clear()
+            false
+        }
 
     val isOpen: Boolean get() = backStack.keys.any { it is CardKey }
 
@@ -100,9 +113,15 @@ class CardPane internal constructor(
                             library,
                             onBack = { backStack.leave(key) },
                             // On top of this one, which back returns to.
-                            onCardClick = { backStack.open(key, CardKey(it, key.depth + 1, Random.nextInt())) },
+                            onCardClick = {
+                                val cited = CardKey(it, key.depth + 1, Random.nextInt())
+                                // Its first control has the focus, or Android would give it to the first one of the screen.
+                                places[cited.opening] = 0
+                                backStack.open(key, cited)
+                            },
                             atLeft = list.takeIf { layout.sideBySide },
                             inUse = backStack.inUse(key),
+                            places = places,
                         )
                     }
                 }

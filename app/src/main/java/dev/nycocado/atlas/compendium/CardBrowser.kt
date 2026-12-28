@@ -50,6 +50,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.platform.LocalFocusManager
@@ -450,7 +451,11 @@ private class OpenedCard(
         private set
 
     fun Modifier.givesTheFocusBack() =
-        onFocusChanged {
+        onPreviewKeyEvent {
+            // By then the focus is where the player took it.
+            comesBack = false
+            false
+        }.onFocusChanged {
             inTheList = it.hasFocus
             if (it.hasFocus && cells != null) comesBack = false
         }.focusProperties {

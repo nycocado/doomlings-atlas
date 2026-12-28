@@ -17,7 +17,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -55,9 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -158,6 +155,8 @@ fun CardDetailScreen(
     atLeft: FocusRequester? = null,
     // On top, and not under a card it cites, also while the back gesture shows it.
     inUse: Boolean = true,
+    // What has a keyboard's focus in each open card, by its opening (see rememberPageReading).
+    places: MutableMap<Int, Int>,
 ) {
     // A new angle each time the card opens, kept while it stays open, rotation included. Never within 1.5° of
     // straight, where the card stops looking like it lies on the table. The scroll starts at the top the same way. Both
@@ -172,7 +171,7 @@ fun CardDetailScreen(
                         lerp(1.5f, 2.5f, Random.nextFloat())
                     }
                 }
-            tilt to rememberPageReading(inUse = inUse)
+            tilt to rememberPageReading(rememberScrollState(), inUse, atLeft, places, opening)
         }
     // A card without the chosen language shows its printed text; the choice itself stays.
     val languages = (card as? NamedCard)?.let { translations.languages(it) }.orEmpty()
@@ -195,7 +194,6 @@ fun CardDetailScreen(
             library = library,
             onCardClick = onCardClick,
             stays = screenStays(),
-            atLeft = atLeft,
         )
     }
 }
@@ -216,7 +214,6 @@ fun CardDetailContent(
     reading: PageReading = rememberPageReading(),
     // Not on its way out, as when the back gesture shows the screen below.
     stays: Boolean = true,
-    atLeft: FocusRequester? = null,
 ) {
     val theme = AtlasTheme.colors
     val scroll = reading.scroll
@@ -242,7 +239,7 @@ fun CardDetailContent(
         ) {
             // Over the name, whose ring goes behind the badge.
             Box(Modifier.zIndex(1f)) {
-                Panel(card.image, tilt, fills, dots, onBack, atLeft)
+                Panel(card.image, tilt, fills, dots, onBack)
                 face.faceValue?.let {
                     PointsBadge(it, Modifier.align(Alignment.BottomEnd).clearOfSides().offset(x = (-64).dp, y = 30.dp))
                 }
@@ -256,7 +253,7 @@ fun CardDetailContent(
                     Heading(card, face, language, library)
                     val selector: (@Composable () -> Unit)? =
                         if (languages.size > 1) {
-                            { Box(Modifier.readInTurn()) { LanguageSelector(languages, language, onLanguageChange) } }
+                            { LanguageSelector(languages, language, onLanguageChange) }
                         } else {
                             null
                         }
@@ -391,7 +388,6 @@ private fun Panel(
     fills: List<Color>,
     dots: Color,
     onBack: () -> Unit,
-    atLeft: FocusRequester?,
 ) {
     val theme = AtlasTheme.colors
     Box(
@@ -469,14 +465,7 @@ private fun Panel(
         Box(
             Modifier
                 .padding(start = Space.s4, top = Space.s5)
-                // Everything in the card is at the right of this button, so the left arrow would stop here first.
-                .focusProperties {
-                    onEnter = {
-                        val direction = requestedFocusDirection
-                        if (direction == FocusDirection.Left) atLeft?.requestFocus(direction)
-                    }
-                }.readInTurn()
-                .focusGroup(),
+                .readInTurn(),
         ) {
             BackButton(onBack)
         }

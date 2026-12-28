@@ -3,23 +3,38 @@ package dev.nycocado.atlas
 import android.view.SoundEffectConstants
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performFirstLinkClick
@@ -35,7 +50,12 @@ import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.carddetail.ArdentGrip
 import dev.nycocado.atlas.carddetail.CardDetailContent
+import dev.nycocado.atlas.ui.component.ReadingColumn
+import dev.nycocado.atlas.ui.component.readInTurn
+import dev.nycocado.atlas.ui.component.readsText
+import dev.nycocado.atlas.ui.component.rememberPageReading
 import dev.nycocado.atlas.ui.theme.AtlasTheme
+import dev.nycocado.atlas.ui.theme.FocusRing
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -555,6 +575,236 @@ class CardReadingTest : AtlasBehaviorTest() {
 
         assertEquals(string(R.string.back), focused())
         assertEquals(listOf(SoundEffectConstants.NAVIGATION_DOWN, SoundEffectConstants.NAVIGATION_UP), Sounds.played)
+    }
+
+    // The page gets shorter than where the arrow before was taking it.
+    @Test
+    fun theArrowsGoOnWhileAStoryCloses() {
+        listOf(3, 6, 9).forEach { first ->
+            listOf(5, 9, 15).forEach { gap ->
+                val scenario = openTheTreasure(expanded = true)
+                repeat(20) { if (focused() != string(R.string.story_less)) press(Key.DirectionDown) }
+                compose.mainClock.autoAdvance = false
+                compose.onRoot().performKeyInput { pressKey(Key.Enter) }
+                repeat(first) { compose.mainClock.advanceTimeByFrame() }
+                repeat(4) {
+                    compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+                    repeat(gap) { compose.mainClock.advanceTimeByFrame() }
+                }
+                compose.mainClock.autoAdvance = true
+                compose.waitForIdle()
+                focused()
+                scenario.close()
+                process.restart()
+            }
+        }
+    }
+
+    @Test
+    fun aStoryThatClosesLeavesTheFocusOnItsControl() {
+        val windows = listOf("w360dp-h560dp" to 1f, "w640dp-h360dp-land" to 1f, "w640dp-h360dp-land" to 2f)
+        windows.forEach { (window, size) ->
+            RuntimeEnvironment.setQualifiers("$window-xhdpi")
+            RuntimeEnvironment.setFontScale(size)
+            val scenario = openTheTreasure(expanded = true)
+            repeat(30) { if (focused() != string(R.string.story_less)) press(Key.DirectionDown) }
+
+            press(Key.Enter)
+
+            assertEquals(string(R.string.story_more), focused())
+            scenario.close()
+            process.restart()
+        }
+    }
+
+    @Test
+    fun theSideArrowsGoOnlyToWhatIsAtTheSide() {
+        launchPastNotice()
+        open("Age of Dracula")
+        listOf("name", "English", "Discard", "If", "link").forEach { from ->
+            repeat(9) { if (focused() != from) press(Key.DirectionDown) }
+            val before = scroll.value()
+
+            press(Key.DirectionLeft)
+            assertEquals(from, focused())
+            press(Key.DirectionRight)
+            assertEquals(if (from == "English") "Português" else from, focused())
+
+            assertEquals(before, scroll.value())
+            if (from == "English") press(Key.DirectionLeft)
+            assertEquals(from, focused())
+        }
+    }
+
+    private val linkToVampirism
+        get() = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.LinkTestMarker))
+
+    private fun openTheCitedCardBesideTheList(): ActivityScenario<MainActivity> {
+        val scenario = launchPastNotice()
+        text(R.string.kind_ages).performClick()
+        compose.onNode(described("Age of Dracula")).requestFocus()
+        press(Key.Enter)
+        linkToVampirism.requestFocus()
+        press(Key.Enter)
+        detailOf("Vampirism").assertIsDisplayed()
+        return scenario
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun aCitedCardBesideTheListHasTheFocusAndGivesItBack() {
+        val scenario = openTheCitedCardBesideTheList()
+        button(R.string.back).assertIsFocused()
+
+        pressBack(scenario)
+
+        linkToVampirism.assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun aCitedCardThatClosesTakesTheFocusFromNothingElse() {
+        val places =
+            listOf(
+                compose.onNode(hasSetTextAction()),
+                compose.onNode(described("Age of Dracula")),
+                button(R.string.dock_cards),
+            )
+        places.forEach { elsewhere ->
+            val scenario = openTheCitedCardBesideTheList()
+            elsewhere.requestFocus()
+            compose.waitForIdle()
+
+            pressBack(scenario)
+
+            detailOf("Vampirism").assertDoesNotExist()
+            elsewhere.assertIsFocused()
+            scenario.close()
+            process.restart()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun aCardThatLoadsAgainHasItsFocusBackUnlessThePlayerWentElsewhere() {
+        listOf(false, true).forEach { elsewhere ->
+            val scenario = launchPastNotice()
+            text(R.string.kind_ages).performClick()
+            compose.onNode(described("Age of Dracula")).requestFocus()
+            press(Key.Enter)
+            linkToVampirism.requestFocus()
+            compose.waitForIdle()
+
+            killAndRestore(scenario) {
+                if (elsewhere) {
+                    button(R.string.dock_cards).requestFocus()
+                    press(Key.DirectionDown)
+                }
+            }
+
+            (if (elsewhere) button(R.string.dock_score) else linkToVampirism).assertIsFocused()
+            closeScreens()
+            process.restart()
+        }
+    }
+
+    @Test
+    fun aLanguageHasItsFocusBackAsThePhoneTurns() {
+        val scenario = launchPastNotice()
+        open("Age of Dracula")
+        compose.onNode(isSelectable() and hasText("Português")).requestFocus()
+
+        RuntimeEnvironment.setQualifiers("w640dp-h360dp-land-xhdpi")
+        scenario.recreate()
+        compose.waitForIdle()
+
+        assertEquals("Português", focused())
+    }
+
+    // Its texts take the focus no more.
+    @Test
+    fun aCardThatFitsTheTurnedWindowHasTheFocusOnItsFirstControl() {
+        val scenario = launchPastNotice()
+        open("Age of Dracula")
+        repeat(9) { if (focused() != "Discard") press(Key.DirectionDown) }
+
+        RuntimeEnvironment.setQualifiers("w1280dp-h1000dp-xhdpi")
+        scenario.recreate()
+        compose.waitForIdle()
+
+        assertEquals(0f, length)
+        button(R.string.back).assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
+    fun theArrowsReachBothEndsOfACardBesideTheList() {
+        launchPastNotice()
+        text(R.string.kind_ages).performClick()
+        compose.onNode(described("Age of Dracula")).requestFocus()
+        press(Key.Enter)
+        name = "Age of Dracula"
+        button(R.string.back).requestFocus()
+        compose.waitForIdle()
+        val stops = listOf(string(R.string.back), "name", "English", "Discard", "If", "link")
+
+        stops.zipWithNext().forEach { (from, to) ->
+            assertEquals(from, focused())
+            repeat(9) { if (focused() == from) press(Key.DirectionDown) }
+            assertEquals(to, focused())
+        }
+        assertEquals(length, scroll.value(), px(8))
+        stops.reversed().zipWithNext().forEach { (from, to) ->
+            repeat(9) { if (focused() == from) press(Key.DirectionUp) }
+            assertEquals(to, focused())
+        }
+        assertEquals(0f, scroll.value(), px(8))
+    }
+
+    // No card has this much text below a control of a bubble.
+    @Test
+    fun aLongTextBelowAControlShowsOnTheWayUp() {
+        launchPastNotice().onActivity {
+            it.setContent {
+                AtlasTheme {
+                    ReadingColumn(rememberPageReading(), Modifier.fillMaxSize(), Modifier) {
+                        Box(Modifier.height(1_500.dp).fillMaxWidth()) {
+                            Spacer(Modifier.matchParentSize().readsText(FocusRing.around()))
+                            Box(
+                                Modifier
+                                    .testTag("control")
+                                    .offset(y = 100.dp)
+                                    .size(48.dp)
+                                    .readInTurn()
+                                    .clickable {},
+                            )
+                        }
+                        Box(Modifier.height(300.dp).fillMaxWidth()) {
+                            Spacer(Modifier.matchParentSize().readsText(FocusRing.around()))
+                        }
+                    }
+                }
+            }
+        }
+        val range = SemanticsProperties.VerticalScrollAxisRange
+        val page = {
+            compose
+                .onNode(scrollingList)
+                .fetchSemanticsNode()
+                .config[range]
+                .value()
+        }
+        compose.onNodeWithTag("control").requestFocus()
+        repeat(20) { press(Key.DirectionDown) }
+        assertTrue("only at ${page()}", page() > px(1_000))
+
+        var before = page()
+        repeat(20) {
+            press(Key.DirectionUp)
+            assertTrue("from $before to ${page()}", before - page() <= px(280))
+            before = page()
+        }
+        assertTrue("still at $before", before < px(100))
     }
 }
 
