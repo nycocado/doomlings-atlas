@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
@@ -18,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
@@ -30,6 +32,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -39,6 +42,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -53,6 +57,7 @@ import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.PlayerCard
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
+import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.Stroke
 import dev.nycocado.atlas.ui.theme.endsTogetherInLargeText
@@ -218,13 +223,52 @@ internal fun SectionTitle(
         val width = constraints.maxWidth
         val beside = other == null || heading.width + Space.s3.roundToPx() + other.width <= width
         val height =
-            if (beside) maxOf(heading.height, other?.height ?: 0) else heading.height + (other?.height ?: 0)
+            if (beside) maxOf(heading.height, other?.height ?: 0) else heading.height + other.height
         layout(width, height) {
             heading.placeRelative(0, if (beside) height - heading.height else 0)
             other?.placeRelative(if (beside || link != null) width - other.width else 0, height - other.height)
         }
     }
 }
+
+// An underlined text that acts as a button, at the end of a section's title. As tall as the title's line, and a touch target
+// around it that reaches past the line.
+@Composable
+internal fun TitleLink(
+    label: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+) {
+    Box(Modifier.alpha(if (enabled) 1f else FADED), Alignment.Center) {
+        Box(Modifier.heightIn(min = TitleLine), Alignment.Center) {
+            BasicText(
+                label,
+                // The target's description already says it.
+                Modifier.clearAndSetSemantics {},
+                style =
+                    AtlasTypography.labelLg.copy(
+                        color = AtlasTheme.colors.onSurface,
+                        textDecoration = TextDecoration.Underline,
+                    ),
+            )
+        }
+        Box(
+            Modifier.matchParentSize().requiredHeight(Sizes.touchTarget).describedButton(
+                label,
+                remember { MutableInteractionSource() },
+                ring = FocusRing.AroundText,
+                enabled = enabled,
+                onClick = onClick,
+            ),
+        )
+    }
+}
+
+// Of titleLg, at 100%.
+private val TitleLine = AtlasTypography.titleLg.lineHeight.value.dp
+
+// How far the target of a TitleLink reaches past each side of its line.
+internal val TitleLinkReach = (Sizes.touchTarget - TitleLine) / 2
 
 // A line of fine print with an info glyph: what the count covers.
 @Composable
@@ -379,6 +423,8 @@ internal fun ScorePartsPreview() =
             verticalArrangement = Arrangement.spacedBy(Space.s4),
         ) {
             SectionTitle("Catastrophes", hint = "the 3rd ends it")
+            SectionTitle("Edit player", link = { TitleLink("Change seat", {}) })
+            SectionTitle("Edit player", link = { TitleLink("Change seat", {}, enabled = false) })
             ForwardButton("Build the piles", {})
             ForwardButton("Add", {}, icon = R.drawable.ic_check, enabled = false)
             QuietButton("End it and start another", {})

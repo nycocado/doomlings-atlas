@@ -62,7 +62,9 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.isUnspecified
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import coil3.compose.rememberAsyncImagePainter
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
@@ -101,6 +103,8 @@ fun PlayerDisc(
     ringed: Boolean = false,
     // A Gene Pool card another player has: faded and grayed.
     dimmed: Boolean = false,
+    // From 0, lying on the table, to 1, held over it: larger, with more shadow.
+    lift: () -> Float = { 0f },
 ) {
     val theme = AtlasTheme.colors
     val colors = PlayerCard.of(genePoolId)?.colors?.takeIf { genePoolImage != null }
@@ -111,10 +115,12 @@ fun PlayerDisc(
             // Faded draw by draw: an offscreen layer would clip the creature where it leaves the disc.
             .graphicsLayer {
                 alpha = if (dimmed) 0.35f else 1f
+                scaleX = lerp(1f, LIFTED, lift())
+                scaleY = scaleX
                 compositingStrategy = CompositingStrategy.ModulateAlpha
             }.drawBehind {
                 val stroke = Stroke.sticker.toPx()
-                val shadow = Shadow.sticker.toPx()
+                val shadow = lerp(Shadow.sticker, Shadow.stickerLg, lift()).toPx()
                 val radius = this.size.minDimension / 2
                 if (ringed) {
                     val ring = 3.dp.toPx()
@@ -160,6 +166,8 @@ fun PlayerDisc(
 }
 
 private const val CREATURE = 1.04f
+
+private const val LIFTED = 1.12f
 
 // Ink at 35%, the creature's shadow on its disc in both themes.
 private val CreatureShade = Color(0x5923173B)
@@ -253,6 +261,8 @@ fun PlayerToken(
     onClickLabel: String? = null,
     // The size of its name, when it shares one with others.
     nameSize: TextUnit = TextUnit.Unspecified,
+    // Of its disc.
+    lift: () -> Float = { 0f },
 ) {
     val theme = AtlasTheme.colors
     val interactions = remember { MutableInteractionSource() }
@@ -280,7 +290,7 @@ fun PlayerToken(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Space.s2),
     ) {
-        PlayerDisc(genePoolId, genePoolImage, size, ringed = editing)
+        PlayerDisc(genePoolId, genePoolImage, size, ringed = editing, lift = lift)
         TokenName(name, theme.onSurface, size = nameSize)
     }
 }
@@ -438,7 +448,7 @@ fun AddPlayerToken(
     label: String,
     // What TalkBack says: the label is short, to fit in large text.
     description: String,
-    // null for one that is leaving, which lets taps through.
+    // null for one that is leaving, which lets taps through, or that waits for something else to end.
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     size: Dp = TokenSize.match,
@@ -451,7 +461,7 @@ fun AddPlayerToken(
             .clearAndSetSemantics {
                 contentDescription = description
                 role = Role.Button
-                if (onClick != null) onClick { onClick().let { true } }
+                if (onClick != null) onClick { onClick().let { true } } else disabled()
             },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Space.s2),

@@ -1,0 +1,713 @@
+package dev.nycocado.atlas
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
+import dagger.hilt.android.testing.HiltAndroidTest
+import dev.nycocado.atlas.scoring.SavedGame
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+private const val PHONE = "w411dp-h891dp-xhdpi"
+
+// A player of the Match step moved to another seat, with the link of their sheet and with a finger.
+@HiltAndroidTest
+class ChangeSeatTest : WideScoreTest() {
+    private val christopher = names[0]
+    private val bartolomeu = names[1]
+    private val maximiliano = names[2]
+    private val fernanda = names[3]
+    private val sebastiao = names[4]
+
+    private val five = names.take(5)
+
+    // Fernanda to Bartolomeu's seat.
+    private val moved = listOf(christopher, fernanda, bartolomeu, maximiliano, sebastiao)
+
+    private val link get() = button(R.string.change_seat)
+    private val cancel get() = button(R.string.cancel)
+    private val build get() = button(R.string.build_piles)
+    private val add get() = button(R.string.add_player)
+
+    // As TalkBack reads it: each player says who is to their left.
+    private fun order(from: String = christopher): List<String> {
+        fun next(name: String): String? {
+            val said = token(name).fetchSemanticsNode().description
+            return names.find { said.endsWith(context.getString(R.string.player_to_the_left, it)) }
+        }
+        return generateSequence(from) { name -> next(name)?.takeIf { it != from } }.toList()
+    }
+
+    private fun saved() = SavedGame.decode(gameFile.readText())!!.players
+
+    private fun middle(node: SemanticsNodeInteraction) =
+        place(node).run { Offset((left + right).value / 2, (top + bottom).value / 2) }
+
+    private fun assertSits(
+        name: String,
+        at: Offset,
+    ) = middle(token(name)).let {
+        assertEquals("$name at $it, not $at", 0f, (it - at).getDistance(), 1.5f)
+    }
+
+    private fun choose(name: String) {
+        token(name).performScrollTo().performClick()
+        link.performClick()
+        compose.waitForIdle()
+    }
+
+    private fun assertChoosing() {
+        text(R.string.tap_new_seat).assertIsDisplayed()
+        build.assertDoesNotExist()
+    }
+
+    private fun assertNotChoosing() {
+        text(R.string.tap_new_seat).assertDoesNotExist()
+        text(R.string.next_to_the_left).assertIsDisplayed()
+        cancel.assertDoesNotExist()
+        build.assertExists()
+    }
+
+    // A choice that has just ended opens nothing for as long as a double tap takes.
+    private fun afterADoubleTap() {
+        compose.mainClock.advanceTimeBy(400)
+        compose.waitForIdle()
+    }
+
+    // The link
+
+    @Test
+    fun theLinkMovesThePlayerToTheSeatTapped() {
+        openGame(PHONE, 5)
+        val seats = five.map { middle(token(it)) }
+
+        choose(fernanda)
+        assertChoosing()
+        assertAccessible()
+        five.forEachIndexed { i, name -> assertSits(name, seats[i]) }
+        token(bartolomeu).performClick()
+
+        assertNotChoosing()
+        assertEquals(moved, order())
+        moved.forEachIndexed { i, name -> assertSits(name, seats[i]) }
+        token(fernanda).assertContentDescriptionEquals(
+            listOf(
+                fernanda,
+                string(R.string.gene_pool_black),
+                context.getString(R.string.player_to_the_left, bartolomeu),
+            ).joinToString(", "),
+        )
+    }
+
+    @Test
+    fun theNewOrderSurvivesTheAppBeingClosed() {
+        val scenario = openGame(PHONE, 5)
+        choose(fernanda)
+        token(bartolomeu).performClick()
+        compose.waitForIdle()
+
+        killAndRestore(scenario)
+
+        assertEquals(moved, order())
+        assertNotChoosing()
+    }
+
+    @Test
+    fun theLinkSavesTheNameAndTheGenePoolAsSaveDoes() {
+        openGame(PHONE, 5)
+        token(fernanda).performClick()
+        nameField.performTextReplacement(" Ana ")
+        button(R.string.gene_pool_rainbow).performClick()
+
+        link.performClick()
+        compose.waitForIdle()
+
+        assertChoosing()
+        assertEquals(
+            listOf("Ana" to "classic/gene-pools/rainbow"),
+            saved().drop(3).take(1).map { it.name to it.genePool },
+        )
+        token(christopher).performClick()
+        assertEquals("Ana", saved()[0].name)
+    }
+
+    @Test
+    fun theLinkIsOffWhileThereIsNoNameToSave() {
+        openGame(PHONE, 5)
+        token(fernanda).performClick()
+        link.assertIsEnabled()
+
+        nameField.performTextClearance()
+
+        link.assertIsNotEnabled()
+        button(R.string.save).assertIsNotEnabled()
+        link.performTouchInput { click() }
+        compose.waitForIdle()
+        nameField.assertIsDisplayed()
+        nameField.performTextInput("F")
+        link.assertIsEnabled()
+    }
+
+    @Test
+    fun theLinkTakesAFingerInTheHeightOfATouchTarget() {
+        openGame(PHONE, 5)
+        listOf(-23, 23).forEach { off ->
+            token(fernanda).performClick()
+            compose.waitForIdle()
+
+            link.performTouchInput { click(center + Offset(0f, off.dp.toPx())) }
+
+            compose.waitForIdle()
+            assertChoosing()
+            cancel.performClick()
+            afterADoubleTap()
+        }
+    }
+
+    @Test
+    fun cancelBackAndTheSamePlayerGiveUp() {
+        val scenario = openGame(PHONE, 5)
+        listOf<() -> Unit>(
+            { cancel.performClick() },
+            { pressBack(scenario) },
+            { button(R.string.back).performClick() },
+            { token(fernanda).performClick() },
+        ).forEach { giveUp ->
+            choose(fernanda)
+            assertChoosing()
+
+            giveUp()
+
+            compose.waitForIdle()
+            assertNotChoosing()
+            nameField.assertDoesNotExist()
+            assertEquals(five, order())
+            afterADoubleTap()
+        }
+        // And then back leaves the game again.
+        pressBack(scenario)
+        text(R.string.game_in_progress).assertIsDisplayed()
+    }
+
+    @Test
+    fun aDoubleTapOnCancelDoesntReachTheButtonThatComesBackThere() {
+        openGame(PHONE, 5)
+        choose(fernanda)
+        val at = with(compose.density) { middle(cancel) * density }
+
+        compose.mainClock.autoAdvance = false
+        repeat(2) {
+            touch { click(at) }
+            compose.mainClock.advanceTimeBy(80)
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        assertNotChoosing()
+        button(R.string.step_match).assertIsSelected()
+        afterADoubleTap()
+        build.performClick()
+        button(R.string.step_piles).assertIsSelected()
+    }
+
+    @Test
+    fun nothingButTheSeatsAnswersWhileChoosing() {
+        openGame(PHONE, 5)
+        (1..3).forEach { slot(it).assertIsEnabled() }
+
+        choose(fernanda)
+
+        add.assertIsNotEnabled()
+        (1..3).forEach { slot(it).assertIsNotEnabled() }
+        touch { click(with(compose.density) { middle(add) * density }) }
+        compose.waitForIdle()
+        nameField.assertDoesNotExist()
+        assertChoosing()
+
+        cancel.performClick()
+        add.assertIsEnabled()
+        (1..3).forEach { slot(it).assertIsEnabled() }
+    }
+
+    @Test
+    fun anotherStepEndsTheChoice() {
+        openGame(PHONE, 5)
+        choose(fernanda)
+
+        button(R.string.step_match).performClick()
+        assertChoosing()
+        button(R.string.step_piles).performClick()
+        button(R.string.step_piles).assertIsSelected()
+        button(R.string.step_match).performClick()
+
+        assertNotChoosing()
+        assertEquals(five, order())
+    }
+
+    @Test
+    fun theChoiceSurvivesARotationAndTheAppBeingClosed() {
+        val scenario = openGame(PHONE, 5)
+        choose(fernanda)
+
+        scenario.recreate()
+        compose.waitForIdle()
+        assertChoosing()
+
+        val restored = killAndRestore(scenario)
+        assertChoosing()
+        pressBack { restored.dispatchKeyEvent(it) }
+        assertNotChoosing()
+        afterADoubleTap()
+
+        choose(fernanda)
+        token(bartolomeu).performClick()
+        assertEquals(moved, order())
+    }
+
+    // The app comes back to a game whose last changes were never saved.
+    @Test
+    fun aChoiceForAPlayerNoLongerInTheGameEnds() {
+        val scenario = openGame(PHONE, 5)
+        blockedSave.mkdirs()
+        add.performClick()
+        nameField.performTextInput("Eva")
+        button(R.string.gene_pool_rainbow).performClick()
+        button(R.string.add).performClick()
+        choose("Eva")
+        assertChoosing()
+
+        killAndRestore(scenario)
+
+        token("Eva").assertDoesNotExist()
+        assertNotChoosing()
+        assertEquals(five, order())
+    }
+
+    @Test
+    fun withTwoPlayersNoOneChangesSeat() {
+        openGame(PHONE, 2)
+        token(bartolomeu).performClick()
+        link.assertDoesNotExist()
+        button(R.string.save).performClick()
+        val at = seat(bartolomeu)
+        val before = middle(token(bartolomeu))
+
+        touch { down(at) }
+        hold()
+        touch { moveBy(Offset(0f, 60.dp.toPx())) }
+        compose.waitForIdle()
+
+        text(R.string.drop_on_new_seat).assertDoesNotExist()
+        assertSits(bartolomeu, before)
+        touch { cancel() }
+    }
+
+    @Test
+    fun aNewPlayersSheetHasNoLink() {
+        openGame(PHONE, 5)
+        add.performClick()
+
+        nameField.assertIsDisplayed()
+        link.assertDoesNotExist()
+    }
+
+    // TalkBack
+
+    private val SemanticsNodeInteraction.tapLabel get() = fetchSemanticsNode().config[SemanticsActions.OnClick].label
+
+    @Test
+    fun talkBackSaysWhatEachSeatDoesAndWhoSitsBesideThePlayerAfterwards() {
+        openGame(PHONE, 5)
+        choose(fernanda)
+
+        assertTrue(context.getString(R.string.choose_new_seat, fernanda) in announcements())
+        token(bartolomeu).assertContentDescriptionEquals("$bartolomeu, ${string(R.string.gene_pool_orange)}")
+        assertEquals(context.getString(R.string.seat_here, fernanda), token(bartolomeu).tapLabel)
+        token(fernanda).assertContentDescriptionEquals("$fernanda, ${string(R.string.changing_seat)}")
+        assertEquals(string(R.string.cancel), token(fernanda).tapLabel)
+
+        token(bartolomeu).performClick()
+
+        val said = context.getString(R.string.player_moved, fernanda, bartolomeu, christopher)
+        assertTrue("${announcements()}", said in announcements())
+        assertEquals(string(R.string.edit_player), token(bartolomeu).tapLabel)
+        assertFalse(context.getString(R.string.choose_new_seat, fernanda) in announcements())
+        // Once: whoever comes to the screen later doesn't find it.
+        compose.mainClock.advanceTimeBy(6_000)
+        assertFalse(said in announcements())
+    }
+
+    // The finger
+
+    private fun touch(block: TouchInjectionScope.() -> Unit) =
+        compose.onAllNodes(isRoot()).onFirst().performTouchInput(block)
+
+    private fun hold() = compose.mainClock.advanceTimeBy(700)
+
+    // In pixels of the window.
+    private fun seat(name: String) = with(compose.density) { middle(token(name)) * density }
+
+    // Lifts a player and takes them in steps, as a finger does.
+    private fun drag(
+        name: String,
+        to: Offset,
+    ) {
+        val from = seat(name)
+        touch { down(from) }
+        hold()
+        repeat(10) { touch { moveBy((to - from) / 10f) } }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun draggingMovesThePlayerAndTheOthersMakeRoomBeforeTheFingerLetsGo() {
+        openGame(PHONE, 5)
+        val seats = five.map { middle(token(it)) }
+
+        drag(fernanda, seat(bartolomeu))
+
+        text(R.string.drop_on_new_seat).assertIsDisplayed()
+        (moved - fernanda).forEach { assertSits(it, seats[moved.indexOf(it)]) }
+        assertSits(fernanda, seats[1])
+        // Not before.
+        assertEquals(five, saved().map { it.name })
+        add.assertIsNotEnabled()
+
+        touch { up() }
+        compose.waitForIdle()
+
+        assertNotChoosing()
+        nameField.assertDoesNotExist()
+        assertEquals(moved, order())
+        moved.forEachIndexed { i, name -> assertSits(name, seats[i]) }
+        assertEquals(moved, saved().map { it.name })
+        assertEquals("classic/gene-pools/black", saved()[1].genePool)
+        assertTrue(
+            context.getString(R.string.player_moved, fernanda, bartolomeu, christopher) in announcements(),
+        )
+    }
+
+    @Test
+    fun theDraggedPlayerFollowsTheFinger() {
+        openGame(PHONE, 5)
+        val from = middle(token(maximiliano))
+
+        val start = seat(maximiliano)
+        touch { down(start) }
+        hold()
+        touch { moveBy(Offset(30.dp.toPx(), -20.dp.toPx())) }
+        compose.waitForIdle()
+
+        assertSits(maximiliano, from + Offset(30f, -20f))
+        touch { up() }
+        compose.waitForIdle()
+        assertSits(maximiliano, from)
+    }
+
+    @Test
+    fun aPlayerDraggedToTheirNeighborPastTheFirstSeatSwapsWithThem() {
+        openGame(PHONE)
+        val last = names[5]
+        val seats = names.map { middle(token(it)) }
+
+        drag(last, seat(christopher))
+        touch { up() }
+        compose.waitForIdle()
+
+        assertEquals(listOf(last) + names.subList(1, 5) + christopher, saved().map { it.name })
+        assertSits(last, seats[0])
+        assertSits(christopher, seats[5])
+    }
+
+    @Test
+    fun lettingGoOutsideASeatOrOnTheirOwnChangesNothing() {
+        openGame(PHONE, 5)
+        val seats = five.map { middle(token(it)) }
+        val table = with(compose.density) { middle(text(R.string.next_to_the_left)) * density }
+
+        listOf(table, seat(fernanda), with(compose.density) { middle(add) * density }).forEach { to ->
+            // Past a seat on the way, where the others make room and then go back.
+            drag(fernanda, seat(bartolomeu))
+            assertNotEquals(seats[1], middle(token(bartolomeu)))
+            touch { moveTo(to) }
+            compose.waitForIdle()
+            (five - fernanda).forEach { assertSits(it, seats[five.indexOf(it)]) }
+            touch { up() }
+            compose.waitForIdle()
+
+            assertNotChoosing()
+            nameField.assertDoesNotExist()
+            assertEquals(five, order())
+            five.forEachIndexed { i, name -> assertSits(name, seats[i]) }
+        }
+        assertEquals(five, saved().map { it.name })
+    }
+
+    @Test
+    fun aHoldWithoutMovingOpensNothingAndATapStillOpensTheSheet() {
+        openGame(PHONE, 5)
+        val at = seat(fernanda)
+        touch { down(at) }
+        hold()
+        text(R.string.drop_on_new_seat).assertIsDisplayed()
+        touch { up() }
+        compose.waitForIdle()
+        nameField.assertDoesNotExist()
+        assertEquals(five, order())
+
+        touch { click(at) }
+        compose.waitForIdle()
+        nameField.assertTextEquals(fernanda)
+    }
+
+    @Test
+    fun aQuickFingerOnAPlayerScrollsThePage() {
+        openGame("w411dp-h640dp-xhdpi", 5)
+        val at = seat(fernanda)
+
+        touch {
+            down(at)
+            repeat(10) { moveBy(Offset(0f, -20.dp.toPx())) }
+        }
+        hold()
+        compose.waitForIdle()
+
+        text(R.string.drop_on_new_seat).assertDoesNotExist()
+        assertTrue(scrollRange.value() > 0f)
+        touch { up() }
+        compose.waitForIdle()
+        nameField.assertDoesNotExist()
+        assertEquals(five, order())
+    }
+
+    @Test
+    fun aDragDoesntScrollThePage() {
+        openGame("w411dp-h640dp-xhdpi", 5)
+        drag(maximiliano, seat(maximiliano) + Offset(0f, 100f))
+        val before = scrollRange.value()
+
+        repeat(5) { touch { moveBy(Offset(0f, -20.dp.toPx())) } }
+        compose.waitForIdle()
+
+        assertEquals(before, scrollRange.value())
+        touch { up() }
+    }
+
+    @Test
+    fun aDragThatAndroidCancelsChangesNothing() {
+        openGame(PHONE, 5)
+        val seats = five.map { middle(token(it)) }
+        drag(fernanda, seat(bartolomeu))
+
+        touch { cancel() }
+        compose.waitForIdle()
+
+        assertNotChoosing()
+        nameField.assertDoesNotExist()
+        assertEquals(five, order())
+        five.forEachIndexed { i, name -> assertSits(name, seats[i]) }
+        assertEquals(five, saved().map { it.name })
+    }
+
+    @Test
+    fun aDragOverAsThePhoneTurnsChangesNothing() {
+        val scenario = openGame(PHONE, 5)
+        drag(fernanda, seat(bartolomeu))
+
+        scenario.recreate()
+        compose.waitForIdle()
+
+        assertNotChoosing()
+        assertEquals(five, order())
+    }
+
+    @Test
+    fun backDuringADragGivesUpAndStaysInTheGame() {
+        val scenario = openGame(PHONE, 5)
+        drag(fernanda, seat(bartolomeu))
+
+        pressBack(scenario)
+        assertNotChoosing()
+        touch { up() }
+        compose.waitForIdle()
+
+        assertNotChoosing()
+        nameField.assertDoesNotExist()
+        assertEquals(five, order())
+    }
+
+    // The player follows the finger that lifted them, and nothing answers another.
+    @Test
+    fun aSecondFingerNeitherTakesThePlayerNorOpensAnything() {
+        openGame(PHONE, 5)
+        drag(fernanda, seat(bartolomeu))
+        val held = middle(token(fernanda))
+        val (other, builds, piles) =
+            with(compose.density) {
+                listOf(
+                    middle(token(sebastiao)),
+                    middle(build),
+                    middle(button(R.string.step_piles)),
+                ).map { it * density }
+            }
+
+        listOf(other, builds, piles).forEach { at ->
+            touch {
+                down(1, at)
+                advanceEventTime(50)
+                up(1)
+            }
+            compose.waitForIdle()
+            nameField.assertDoesNotExist()
+            button(R.string.step_match).assertIsSelected()
+            assertSits(fernanda, held)
+        }
+
+        // The first finger lets go with the second still down, elsewhere.
+        touch { down(1, builds) }
+        touch { up(0) }
+        compose.waitForIdle()
+        assertNotChoosing()
+        assertEquals(moved, order())
+        touch { moveBy(1, Offset(0f, -200f)) }
+        touch { up(1) }
+        compose.waitForIdle()
+        assertEquals(moved, order())
+        nameField.assertDoesNotExist()
+    }
+
+    // The order and the file
+
+    @Test
+    fun aMoveThatCantBeSavedShowsAndSaysSo() {
+        openGame(PHONE, 5)
+        blockedSave.mkdirs()
+
+        drag(fernanda, seat(bartolomeu))
+        touch { up() }
+        compose.waitForIdle()
+
+        assertEquals(moved, order())
+        text(R.string.game_not_saved).assertIsDisplayed()
+        assertEquals(five, saved().map { it.name })
+
+        // The next change saves both.
+        blockedSave.delete()
+        choose(sebastiao)
+        token(christopher).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(sebastiao, fernanda, bartolomeu, maximiliano, christopher), saved().map { it.name })
+    }
+
+    // Large text
+
+    private fun assertTheTableIsWhole(where: String) {
+        val top = five.minOf { place(token(it)).top }
+        val bottom = five.maxOf { place(token(it)).bottom }
+        val end = listOf(build, cancel).firstNotNullOf { node -> runCatching { place(node).top }.getOrNull() }
+        assertTrue("$where: from $top, under a header that ends at $pageTop", top >= pageTop)
+        assertTrue("$where: to $bottom, over a button at $end", bottom <= end)
+    }
+
+    // The button that comes back is taller than the one that cancels: the page already counts with it.
+    @Test
+    fun inLargeTextTheWholeTableShowsWhileChoosingAndAfterwardsAndNothingJumps() {
+        listOf("pt-w360dp-h800dp-xhdpi", "en-w360dp-h800dp-xhdpi", "es-w411dp-h891dp-xhdpi").forEach { size ->
+            openGame(size, 5, fontScale = 2f)
+            token(maximiliano).performSemanticsAction(SemanticsActions.OnClick)
+            compose.waitForIdle()
+            link.performClick()
+            compose.waitForIdle()
+            assertTheTableIsWhole("$size, choosing")
+            val seats = five.map { middle(token(it)) }
+
+            token(bartolomeu).performClick()
+            compose.waitForIdle()
+
+            assertTheTableIsWhole("$size, afterwards")
+            assertSits(maximiliano, seats[1])
+            assertSits(christopher, seats[0])
+            startOver()
+        }
+    }
+
+    @Test
+    fun inLargeTextLiftingAPlayerShowsTheWholeTableAndKeepsThemUnderTheFinger() {
+        openGame("pt-w360dp-h800dp-xhdpi", 5, fontScale = 2f)
+        val at = middle(token(maximiliano))
+        val finger = seat(maximiliano)
+
+        touch { down(finger) }
+        hold()
+        compose.waitForIdle()
+
+        // The page and the header have moved, and the finger hasn't.
+        assertSits(maximiliano, at)
+        val bottom = (five - maximiliano).maxOf { place(token(it)).bottom }
+        assertTrue("to $bottom", bottom <= place(build).top)
+        val target = seat(bartolomeu)
+        touch { moveTo(target) }
+        touch { up() }
+        compose.waitForIdle()
+        assertEquals(listOf(christopher, maximiliano, bartolomeu, fernanda, sebastiao), saved().map { it.name })
+        assertTheTableIsWhole("afterwards")
+    }
+
+    @Test
+    fun inTwoColumnsThePlayersChangeSeatsToo() {
+        listOf(sideways, tablet).forEach { size ->
+            openGame(size, 5)
+
+            choose(fernanda)
+            assertChoosing()
+            token(bartolomeu).performClick()
+            compose.waitForIdle()
+            assertEquals(moved, saved().map { it.name })
+            afterADoubleTap()
+
+            drag(fernanda, seat(maximiliano))
+            touch { up() }
+            compose.waitForIdle()
+            assertEquals(
+                listOf(christopher, bartolomeu, maximiliano, fernanda, sebastiao),
+                saved().map { it.name },
+            )
+            startOver()
+        }
+    }
+
+    // With TalkBack on the button ends the page.
+    @Test
+    fun withTalkBackOnTheButtonThatCancelsEndsThePage() {
+        turnTalkBackOn()
+        openGame(PHONE, 5)
+        choose(fernanda)
+        scrollToTheEnd()
+
+        cancel.assertIsDisplayed().performClick()
+
+        text(R.string.tap_new_seat).assertDoesNotExist()
+        build.assertExists()
+    }
+}

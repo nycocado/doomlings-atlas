@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -45,8 +46,10 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.offset
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.GenePool
 import dev.nycocado.atlas.ui.component.AtlasSheet
@@ -76,6 +79,8 @@ internal fun PlayerSheet(
     onSave: (name: String, genePool: String) -> Unit,
     onRemove: () -> Unit,
     onDismiss: () -> Unit,
+    // Saves too, and has the table ask for the player's new seat; null where seats don't matter.
+    onChangeSeat: ((name: String, genePool: String) -> Unit)? = null,
 ) {
     val theme = AtlasTheme.colors
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -96,6 +101,7 @@ internal fun PlayerSheet(
             taken,
             onSave = { name, pool -> close { onSave(name, pool) } },
             onRemove = { close(onRemove) },
+            onChangeSeat = onChangeSeat?.let { { name, pool -> close { it(name, pool) } } },
         )
     }
 }
@@ -107,21 +113,29 @@ internal fun PlayerForm(
     taken: Map<String, String>,
     onSave: (name: String, genePool: String) -> Unit,
     onRemove: () -> Unit,
+    onChangeSeat: ((name: String, genePool: String) -> Unit)? = null,
 ) {
     val theme = AtlasTheme.colors
     val name = rememberTextFieldState(player?.name.orEmpty())
     var pool by rememberSaveable { mutableStateOf(player?.genePool) }
+    val chosen = pool?.takeIf { it !in taken }
+    val valid = name.text.isNotBlank() && chosen != null
+
+    fun submit(save: (name: String, genePool: String) -> Unit) = chosen?.let { save(name.text.trim().toString(), it) }
+    val reach = if (onChangeSeat != null) TitleLinkReach else 0.dp
     Column(
         Modifier
+            .overTheHandle(reach)
             .takesFirstFocus()
             .fillMaxWidth()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(start = Space.s5, end = Space.s5, bottom = Space.s6),
+            .padding(start = Space.s5, end = Space.s5, top = reach, bottom = Space.s6),
     ) {
         SectionTitle(
             stringResource(if (player == null) R.string.new_player else R.string.edit_player),
             Modifier.padding(bottom = Space.s3),
+            link = onChangeSeat?.let { { TitleLink(stringResource(R.string.change_seat), { submit(it) }, valid) } },
         )
         NameField(name, focus = player == null)
         SectionTitle(
@@ -151,13 +165,12 @@ internal fun PlayerForm(
                 repeat(3 - row.size) { Box(Modifier.weight(1f)) }
             }
         }
-        val chosen = pool?.takeIf { it !in taken }
         ForwardButton(
             stringResource(if (player == null) R.string.add else R.string.save),
-            { chosen?.let { onSave(name.text.trim().toString(), it) } },
+            { submit(onSave) },
             Modifier.padding(top = Space.s2),
             icon = R.drawable.ic_check,
-            enabled = name.text.isNotBlank() && chosen != null,
+            enabled = valid,
         )
         if (player != null) {
             BasicText(
@@ -179,6 +192,15 @@ internal fun PlayerForm(
         }
     }
 }
+
+// Starts this much higher, over the empty end of the sheet's handle: the page's scroll cuts off what is above it, for a finger
+// too, and the link on the title's line reaches there.
+private fun Modifier.overTheHandle(by: Dp) =
+    layout { measurable, constraints ->
+        val over = by.roundToPx()
+        val placeable = measurable.measure(constraints.offset(vertical = over))
+        layout(placeable.width, placeable.height - over) { placeable.place(0, -over) }
+    }
 
 // The name, in a pill with its label inside, before the text.
 @Composable
@@ -251,6 +273,7 @@ private fun PlayerFormEditSample(name: String) =
                     mapOf("classic/gene-pools/blue" to "Ana", "classic/gene-pools/pink" to "Carla"),
                     { _, _ -> },
                     {},
+                    { _, _ -> },
                 )
             }
         }
