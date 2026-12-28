@@ -217,6 +217,13 @@ abstract class AtlasBehaviorTest {
             setTouchExplorationEnabled(true)
         }
 
+    protected fun turnTalkBackOff() =
+        shadowOf(context.getSystemService(AccessibilityManager::class.java)).run {
+            setTouchExplorationEnabled(false)
+            setEnabled(false)
+            setEnabledAccessibilityServiceList(emptyList())
+        }
+
     // A card in the list is described as "Name, color, points": matched by the name it starts with.
     protected fun cardNamed(name: String): SemanticsMatcher = described("$name,", substring = true)
 

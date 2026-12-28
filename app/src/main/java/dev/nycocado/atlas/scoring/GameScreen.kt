@@ -92,6 +92,7 @@ import dev.nycocado.atlas.ui.component.NameText
 import dev.nycocado.atlas.ui.component.ScreenFrame
 import dev.nycocado.atlas.ui.component.describedButton
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
+import dev.nycocado.atlas.ui.component.rememberTouchExploration
 import dev.nycocado.atlas.ui.component.tagged
 import dev.nycocado.atlas.ui.component.withMinusSigns
 import dev.nycocado.atlas.ui.theme.AtlasTheme
@@ -216,6 +217,7 @@ fun GameContent(
             loaded = match != null && !loading,
             collapsedAtStart,
         )
+    val screenReader by rememberTouchExploration()
     val buttonRoom = remember { mutableIntStateOf(0) }
     var messageRoom by remember { mutableIntStateOf(0) }
     // The height of who played's title, with what is above it.
@@ -241,6 +243,9 @@ fun GameContent(
         },
         collapse,
     ) {
+        // TalkBack only stops at what is in the window, and scrolls once nothing after it is there: with a second column
+        // beside the players it would go on to it, past those out of sight.
+        val twoColumns = wide && !screenReader
         if (match != null && !loading) {
             Box {
                 AnimatedContent(
@@ -264,13 +269,13 @@ fun GameContent(
                                 scroll,
                                 collapse,
                                 below,
-                                wide,
                                 short,
+                                twoColumns,
                                 buttonRoom,
                                 titleRoom,
                                 // Over the button, lifted from it too.
                                 {
-                                    val lift = if (messageRoom > 0 && !short && !wide) Space.s2.roundToPx() else 0
+                                    val lift = if (messageRoom > 0 && !short && !twoColumns) Space.s2.roundToPx() else 0
                                     messageRoom + lift
                                 },
                                 { if (stays() && opensMore()) editing = it },
@@ -285,8 +290,8 @@ fun GameContent(
                     }
                 }
                 // Its columns leave the button clear of it, at the foot of the first.
-                val inColumn = step == GameStep.Match && wide
-                val overButton = step == GameStep.Match && !short && !wide
+                val inColumn = step == GameStep.Match && twoColumns
+                val overButton = step == GameStep.Match && !short && !twoColumns
                 val overPlayers = step == GameStep.Match && !short
                 // Large text on a small phone leaves the message no room but over the title: the header gives it its own,
                 // and has it back when the message leaves, also with the phone turned.
@@ -383,8 +388,8 @@ private fun Match(
     collapse: HeaderCollapse,
     // As the frame's.
     below: Dp,
-    wide: Boolean,
     short: Boolean,
+    twoColumns: Boolean,
     // The height of the button over the list's end, written here: 0 in a short window, where it is the end of the list.
     buttonRoom: MutableIntState,
     titleRoom: MutableIntState,
@@ -402,14 +407,14 @@ private fun Match(
             Modifier.widthIn(max = MaxWidth.content - Space.s5 * 2),
         )
     }
-    val sides = if (wide) ButtonSides else Space.s5
+    val sides = if (twoColumns) ButtonSides else Space.s5
     // Where the second of two columns ends on the page, with the button's place.
     val columnEnd = remember { mutableIntStateOf(0) }
     // Handwritten, as a Box measures its list before the button on top of it: the button goes first, so the list has its
     // room from the first frame. Without it the list would seem to fit, and its place would be cut short.
     Layout(
         {
-            if (wide) {
+            if (twoColumns) {
                 WideMatch(
                     match,
                     onPickCatastrophe,
@@ -444,7 +449,7 @@ private fun Match(
                 } else {
                     // After both columns, though it is beside the first.
                     (
-                        if (wide) {
+                        if (twoColumns) {
                             Modifier.semantics {
                                 traversalIndex = 1f
                                 isTraversalGroup = true
@@ -461,7 +466,7 @@ private fun Match(
         },
         Modifier.fillMaxSize(),
     ) { (list, atTheBottom), constraints ->
-        val column = if (wide) with(MatchColumns) { on(constraints.maxWidth) } else null
+        val column = if (twoColumns) with(MatchColumns) { on(constraints.maxWidth) } else null
         val width = if (column != null) column.secondWidth + sides.roundToPx() * 2 else constraints.maxWidth
         val over = atTheBottom.measure(constraints.copy(minWidth = 0, maxWidth = width, minHeight = 0))
         buttonRoom.intValue = over.height

@@ -1,8 +1,12 @@
 package dev.nycocado.atlas
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
@@ -147,5 +151,31 @@ abstract class WideScoreTest : ScoreBehaviorTest() {
         RuntimeEnvironment.setFontScale(fontScale)
         recreate()
         compose.waitForIdle()
+    }
+
+    protected fun SemanticsNode.spoken() =
+        config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()
+            ?: config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }
+
+    // The order in which TalkBack goes through a screen, from the extras Compose leaves in its nodes for tests.
+    protected fun talkBackOrder(): List<String> {
+        val all =
+            compose
+                .onAllNodes(SemanticsMatcher("is anything") { true })
+                .fetchSemanticsNodes()
+                .associateBy { it.id }
+        val provider = (all.values.first().root as ViewRootForTest).view.accessibilityNodeProvider
+        val next =
+            all.keys
+                .mapNotNull { id ->
+                    provider
+                        .createAccessibilityNodeInfo(id)
+                        ?.extras
+                        ?.getInt(TRAVERSAL_BEFORE, 0)
+                        ?.takeIf { it != 0 }
+                        ?.let { id to it }
+                }.toMap()
+        val first = (next.keys - next.values.toSet()).single()
+        return generateSequence(first) { next[it] }.mapNotNull { all[it]?.spoken() }.toList()
     }
 }

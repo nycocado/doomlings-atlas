@@ -2,9 +2,6 @@ package dev.nycocado.atlas
 
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.ViewRootForTest
-import androidx.compose.ui.semantics.SemanticsNode
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -43,10 +40,6 @@ class WideScoreFocusTest : WideScoreTest() {
 
     private val focused get() = compose.onNode(isFocused())
 
-    private fun SemanticsNode.spoken() =
-        config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()
-            ?: config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }
-
     private val message get() = text(R.string.game_not_saved)
 
     // Whole, with its ring.
@@ -82,7 +75,8 @@ class WideScoreFocusTest : WideScoreTest() {
         walked: List<String>,
     ) {
         assertEquals("$case $walked", 10, walked.size)
-        assertEquals(case, names.toSet(), walked.take(6).map { it.substringBefore(',') }.toSet())
+        // As they sit, whatever order TalkBack reads them in.
+        assertEquals(case, names, walked.take(6).map { it.substringBefore(',') })
         (1..3).forEach {
             assertTrue(
                 "$case $walked",
@@ -160,28 +154,6 @@ class WideScoreFocusTest : WideScoreTest() {
         message.assertIsDisplayed()
     }
 
-    // The order in which TalkBack goes through a screen, from the extras Compose leaves in its nodes for tests.
-    private fun talkBackOrder(): List<String> {
-        val all =
-            compose
-                .onAllNodes(SemanticsMatcher("is anything") { true })
-                .fetchSemanticsNodes()
-                .associateBy { it.id }
-        val provider = (all.values.first().root as ViewRootForTest).view.accessibilityNodeProvider
-        val next =
-            all.keys
-                .mapNotNull { id ->
-                    provider
-                        .createAccessibilityNodeInfo(id)
-                        ?.extras
-                        ?.getInt(TRAVERSAL_BEFORE, 0)
-                        ?.takeIf { it != 0 }
-                        ?.let { id to it }
-                }.toMap()
-        val first = (next.keys - next.values.toSet()).single()
-        return generateSequence(first) { next[it] }.mapNotNull { all[it]?.spoken() }.toList()
-    }
-
     // What is below the window isn't in the order until the page scrolls.
     private fun List<String>.placeOf(what: List<String>) =
         what.map { name -> indexOfFirst { name in it } }.filter { it >= 0 }
@@ -196,30 +168,6 @@ class WideScoreFocusTest : WideScoreTest() {
     }
 
     private val slots get() = (1..3).map { context.getString(R.string.catastrophe_slot, it) }
-
-    @Test
-    fun talkBackGoesThroughOneColumnAndThenTheOther() {
-        turnTalkBackOn()
-        listOf(tablet, shortTablet, sideways).forEach { size ->
-            openGame(size)
-
-            val start = talkBackOrder()
-            assertInThisOrder(
-                start,
-                listOf(string(R.string.back)),
-                listOf(string(R.string.game_title)),
-                listOf(string(R.string.step_match)),
-                listOf(string(R.string.step_result)),
-                listOf(string(R.string.who_played)),
-                names,
-                listOf(string(R.string.catastrophes_in_order)),
-                slots,
-            )
-            scrollToTheEnd()
-            assertInThisOrder(talkBackOrder(), names, slots, listOf(string(R.string.build_piles)))
-            startOver()
-        }
-    }
 
     // Everything Compose gives TalkBack, in its order or not.
     private fun given(): List<String> {

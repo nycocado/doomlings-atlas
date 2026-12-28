@@ -245,8 +245,7 @@ private fun Seats(
                                 scaleY = scale
                             }.then(if (here) Modifier else Modifier.clearAndSetSemantics {}),
                     ) {
-                        // After the one before, around the table, whatever their places on the screen.
-                        val order = Modifier.semantics { traversalIndex = i.toFloat() }
+                        val order = Modifier.semantics { traversalIndex = readingOrder(i, count) }
                         val entry = sitter.entry
                         if (entry == null) {
                             AddPlayerToken(
@@ -381,6 +380,18 @@ private fun Table(
         },
         Alignment.Center,
     ) { content() }
+}
+
+// TalkBack reads the table from top to bottom, and from left to right at the same height: around it, those below the
+// window would come before the ones in sight, and be skipped. A seat is as high as it is far from the first, at the
+// bottom, by the shorter way around, and the seats of the first half are at the left.
+private fun readingOrder(
+    seat: Int,
+    count: Int,
+): Float {
+    val height = minOf(seat, count - seat)
+    val right = seat > count - seat
+    return (count - height * 2 + if (right) 1 else 0).toFloat()
 }
 
 // Pointing left, which is clockwise at the bottom of the table.
