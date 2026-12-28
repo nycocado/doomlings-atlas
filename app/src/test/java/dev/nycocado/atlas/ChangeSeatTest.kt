@@ -905,7 +905,7 @@ class ChangeSeatTest : WideScoreTest() {
 
     // How much of it something else covers, from 0 to 1.
     private fun List<Color>.covered(alone: List<Color>) =
-        zip(alone).count { (a, b) -> abs(a.red - b.red) + abs(a.green - b.green) + abs(a.blue - b.blue) > 0.3f } /
+        zip(alone).count { (a, b) -> abs(a.red - b.red) + abs(a.green - b.green) + abs(a.blue - b.blue) > 0.02f } /
             size.toFloat()
 
     // Lifted, and with nothing else there: in the middle of the table.
@@ -937,7 +937,7 @@ class ChangeSeatTest : WideScoreTest() {
             listOf(button, fade, header).forEach { at ->
                 touch { moveTo(at) }
                 compose.waitForIdle()
-                assertEquals("$size at $at", 0f, disc(fernanda).covered(alone), 0.1f)
+                assertEquals("$size at $at", 0f, disc(fernanda).covered(alone), 0f)
             }
             touch { cancel() }
             startOver()
@@ -960,7 +960,7 @@ class ChangeSeatTest : WideScoreTest() {
         text(R.string.drop_on_new_seat).assertIsDisplayed()
         assertTrue(place(token(sebastiao)).top + 60.dp > place(build).top)
         val held = disc(sebastiao)
-        assertEquals(0f, held.covered(discInTheClear(sebastiao)), 0.1f)
+        assertEquals(0f, held.covered(discInTheClear(sebastiao)), 0f)
         touch { cancel() }
     }
 
