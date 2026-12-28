@@ -1005,6 +1005,23 @@ internal fun GameMatchScrolledPreview() =
         }
     }
 
+@PreviewLightDark
+@Composable
+internal fun GameMatchChoosingSeatPreview() =
+    AtlasTheme {
+        BlankCardImages {
+            GameContent(
+                GameStep.Match,
+                {},
+                {},
+                stringResource(R.string.game_today, sampleTime()),
+                SampleMatch.copy(players = SixPlayers.take(5)),
+                NoActions,
+                seats = remember { SeatChange(FIFTH) },
+            )
+        }
+    }
+
 // As much as a game has: 6 players with long names and the three catastrophes.
 @PreviewLightDark
 @Composable

@@ -595,6 +595,32 @@ internal fun PlayerTablePreview() =
         }
     }
 
+// Whose seat is being chosen, and whom a finger holds over another's seat.
+@PreviewLightDark
+@Composable
+internal fun PlayerTableChangingSeatPreview() =
+    AtlasTheme {
+        BlankCardImages {
+            val held =
+                with(LocalDensity.current) { SeatChange.holding(FIFTH, over = 1, Offset(12.dp.toPx(), 233.dp.toPx())) }
+            Column(Modifier.background(AtlasTheme.colors.surface).padding(horizontal = Space.s5, vertical = Space.s4)) {
+                listOf(SeatChange(FIFTH), held).forEach {
+                    PlayerTable(
+                        SixPlayers.take(5),
+                        editing = null,
+                        {},
+                        {},
+                        Modifier.padding(bottom = Space.s5),
+                        seats = it,
+                    )
+                }
+            }
+        }
+    }
+
+// The id of the last of five in the samples.
+internal const val FIFTH = 4
+
 // A name on two lines, and one that only breaks with a hyphen, at every kind of seat.
 @PreviewLightDark
 @Composable

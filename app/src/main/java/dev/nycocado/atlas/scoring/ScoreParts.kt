@@ -226,13 +226,18 @@ internal fun SectionTitle(
             if (beside) maxOf(heading.height, other?.height ?: 0) else heading.height + other.height
         layout(width, height) {
             heading.placeRelative(0, if (beside) height - heading.height else 0)
-            other?.placeRelative(if (beside || link != null) width - other.width else 0, height - other.height)
+            // Beside the title, a hint is on its baseline and a link in the middle of its line.
+            val lift = if (beside && link != null) (height - other!!.height) / 2 else 0
+            other?.placeRelative(
+                if (beside || link != null) width - other.width else 0,
+                height - other.height - lift,
+            )
         }
     }
 }
 
-// An underlined text that acts as a button, at the end of a section's title. As tall as the title's line, and a touch target
-// around it that reaches past the line.
+// An underlined text that acts as a button, at the end of a section's title. No taller than the title, and with a touch target
+// that reaches past it.
 @Composable
 internal fun TitleLink(
     label: String,
@@ -240,18 +245,16 @@ internal fun TitleLink(
     enabled: Boolean = true,
 ) {
     Box(Modifier.alpha(if (enabled) 1f else FADED), Alignment.Center) {
-        Box(Modifier.heightIn(min = TitleLine), Alignment.Center) {
-            BasicText(
-                label,
-                // The target's description already says it.
-                Modifier.clearAndSetSemantics {},
-                style =
-                    AtlasTypography.labelLg.copy(
-                        color = AtlasTheme.colors.onSurface,
-                        textDecoration = TextDecoration.Underline,
-                    ),
-            )
-        }
+        BasicText(
+            label,
+            // The target's description already says it.
+            Modifier.clearAndSetSemantics {},
+            style =
+                AtlasTypography.labelLg.copy(
+                    color = AtlasTheme.colors.onSurface,
+                    textDecoration = TextDecoration.Underline,
+                ),
+        )
         Box(
             Modifier.matchParentSize().requiredHeight(Sizes.touchTarget).describedButton(
                 label,
@@ -264,11 +267,8 @@ internal fun TitleLink(
     }
 }
 
-// Of titleLg, at 100%.
-private val TitleLine = AtlasTypography.titleLg.lineHeight.value.dp
-
-// How far the target of a TitleLink reaches past each side of its line.
-internal val TitleLinkReach = (Sizes.touchTarget - TitleLine) / 2
+// How far the target of a TitleLink reaches above a title at 100%, whose line is about 26dp tall.
+internal val TitleLinkReach = 11.dp
 
 // A line of fine print with an info glyph: what the count covers.
 @Composable

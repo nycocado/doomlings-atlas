@@ -283,17 +283,24 @@ fun RailFocusedScreenshot() = Tabbed(7) { DockPreview() }
 @Composable
 fun HeaderBackFocusedScreenshot() = Tabbed(1) { TitleHeaderPreview() }
 
+// Its ring reaches past the title's line, where the page's scroll would cut it.
+@PreviewTest
+@PreviewLightDark
+@Preview(name = "FontScale200", device = "spec:width=360dp,height=900dp,dpi=240", fontScale = 2f, locale = "pt")
+@Composable
+fun ChangeSeatFocusedScreenshot() = Tabbed(1) { PlayerFormEditPreview() }
+
 @PreviewTest
 @PreviewLightDark
 @Composable
-fun RemovePlayerFocusedScreenshot() = Tabbed(7) { PlayerFormEditPreview() }
+fun RemovePlayerFocusedScreenshot() = Tabbed(8) { PlayerFormEditPreview() }
 
 @PreviewTest
 @Preview(name = "Light", device = "spec:width=360dp,height=1400dp,dpi=240", fontScale = 2f)
 @Preview(name = "Dark", device = "spec:width=360dp,height=1400dp,dpi=240", fontScale = 2f, uiMode = UI_MODE_NIGHT_YES)
 @Preview(name = "FontScale130", device = "spec:width=360dp,height=900dp,dpi=240", fontScale = 1.3f)
 @Composable
-fun RemovePlayerLongNameFocusedScreenshot() = Tabbed(7) { PlayerFormLongNamePreview() }
+fun RemovePlayerLongNameFocusedScreenshot() = Tabbed(8) { PlayerFormLongNamePreview() }
 
 // Their texts take the focus only where they don't fit.
 @PreviewTest

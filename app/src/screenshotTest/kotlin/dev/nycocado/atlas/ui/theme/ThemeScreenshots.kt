@@ -89,6 +89,7 @@ import dev.nycocado.atlas.scoring.CatastrophePickerPreview
 import dev.nycocado.atlas.scoring.CatastrophePickerScrolledPreview
 import dev.nycocado.atlas.scoring.ConfirmQuestionPreview
 import dev.nycocado.atlas.scoring.DiscNumberPreview
+import dev.nycocado.atlas.scoring.GameMatchChoosingSeatPreview
 import dev.nycocado.atlas.scoring.GameMatchPreview
 import dev.nycocado.atlas.scoring.GameMatchScrolledPreview
 import dev.nycocado.atlas.scoring.GameNotSavedClosedHeaderPreview
@@ -96,6 +97,7 @@ import dev.nycocado.atlas.scoring.GameNotSavedPreview
 import dev.nycocado.atlas.scoring.GamePilesPreview
 import dev.nycocado.atlas.scoring.PlayerFormEditPreview
 import dev.nycocado.atlas.scoring.PlayerFormNewPreview
+import dev.nycocado.atlas.scoring.PlayerTableChangingSeatPreview
 import dev.nycocado.atlas.scoring.PlayerTableLongNamesPreview
 import dev.nycocado.atlas.scoring.PlayerTablePreview
 import dev.nycocado.atlas.scoring.PlayerTableThreePlayersPreview
@@ -268,6 +270,21 @@ fun GameNotSavedClosedHeaderScreenshot() = GameNotSavedClosedHeaderPreview()
 @SmallWindowPreviews
 @Composable
 fun ScoreHomeNotSavedScreenshot() = ScoreHomeNotSavedPreview()
+
+@PreviewTest
+@PreviewLightDark
+@SmallWindowPreviews
+@Preview(name = "Whole200", device = "spec:width=360dp,height=1400dp,dpi=240", fontScale = 2f, locale = "pt")
+@Composable
+fun GameMatchChoosingSeatScreenshot() = GameMatchChoosingSeatPreview()
+
+@PreviewTest
+@Preview(name = "Light", widthDp = 360, heightDp = 860, locale = "pt")
+@Preview(name = "Dark", widthDp = 360, heightDp = 860, locale = "pt", uiMode = UI_MODE_NIGHT_YES)
+@Preview(name = "Spanish", widthDp = 360, heightDp = 860, locale = "es")
+@Preview(name = "FontScale200", widthDp = 360, heightDp = 1200, fontScale = 2f, locale = "pt")
+@Composable
+fun PlayerTableChangingSeatScreenshot() = PlayerTableChangingSeatPreview()
 
 @PreviewTest
 @PreviewLightDark

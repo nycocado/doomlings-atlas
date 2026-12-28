@@ -7,6 +7,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.tools.screenshot.PreviewTest
 import dev.nycocado.atlas.scoring.GameHeaderPreview
+import dev.nycocado.atlas.scoring.GameMatchChoosingSeatPreview
 import dev.nycocado.atlas.scoring.GameMatchFullPreview
 import dev.nycocado.atlas.scoring.GameMatchFullScrolledPreview
 import dev.nycocado.atlas.scoring.GameNotSavedFullPreview
@@ -60,6 +61,12 @@ fun ScoreHomeWideSidewaysScreenshot() = UnderBars(24.dp, 24.dp) { ScoreHomeFullP
 @WideSidewaysPreviews
 @Composable
 fun GameMatchWideSidewaysScreenshot() = UnderBars(24.dp, 24.dp) { GameMatchFullPreview() }
+
+@PreviewTest
+@WideSidewaysPreviews
+@Preview(name = "Short", device = "spec:width=960dp,height=600dp,dpi=240", locale = "es")
+@Composable
+fun GameMatchChoosingSeatWideScreenshot() = UnderBars(24.dp, 24.dp) { GameMatchChoosingSeatPreview() }
 
 @PreviewTest
 @WideWindowPreviews
