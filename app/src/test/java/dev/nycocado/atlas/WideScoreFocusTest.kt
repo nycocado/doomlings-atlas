@@ -221,22 +221,54 @@ class WideScoreFocusTest : WideScoreTest() {
         }
     }
 
+    // Everything Compose gives TalkBack, in its order or not.
+    private fun given(): List<String> {
+        val nodes =
+            compose
+                .onAllNodes(SemanticsMatcher("is anything") { true }, useUnmergedTree = true)
+                .fetchSemanticsNodes()
+        val provider = (nodes.first().root as ViewRootForTest).view.accessibilityNodeProvider
+        return nodes
+            .mapNotNull { provider.createAccessibilityNodeInfo(it.id) }
+            .mapNotNull { (it.contentDescription ?: it.text)?.toString() }
+    }
+
     // What is out of sight isn't in the order, and with the other column still to go TalkBack doesn't scroll to it.
+    private fun assertTheGameIsSaidOnce() {
+        val order = talkBackOrder()
+        val game = order.single { slots.first() in it }
+        val parts = slots + names
+        assertEquals(game, parts, parts.sortedBy { game.indexOf(it) })
+        assertInThisOrder(order, listOf(slots.first()), listOf(string(R.string.continue_game)))
+        val all = given().joinToString("\n")
+        parts.forEach { assertEquals("$it in\n$all", 2, all.split(it).size) }
+        startOver()
+    }
+
     @Test
-    fun onTheTabTalkBackSaysThePlayersThatAreOutOfSightToo() {
+    fun onTheTabTalkBackSaysTheWholeGameOnceAlsoWhatIsOutOfSight() {
         turnTalkBackOn()
         listOf(1f, 2f).forEach { scale ->
             openTheTab(sideways, fontScale = scale)
             assertTrue(names.any { place(summed(it)).top > pageEnd })
-
-            val order = talkBackOrder()
-
-            val players = order.single { names.first() in it }
-            assertEquals(names, names.sortedBy { players.indexOf(it) })
-            assertTrue(players, names.all { it in players })
-            assertInThisOrder(order, slots, listOf(names.first()), listOf(string(R.string.continue_game)))
-            startOver()
+            assertTheGameIsSaidOnce()
         }
+        openTheTab(tablet)
+        assertTheGameIsSaidOnce()
+        // The page ends before the players begin.
+        openTheTabAboveTheDock(sideways, bar = NavigationBarSide.Gestures)
+        assertTrue(names.all { place(summed(it)).top > pageEnd })
+        assertTheGameIsSaidOnce()
+    }
+
+    @Test
+    fun onTheTabTalkBackSaysThatThereAreNoPlayersYet() {
+        turnTalkBackOn()
+        openTheTab(sideways, players = 0)
+
+        val game = talkBackOrder().single { slots.first() in it }
+
+        assertTrue(game, game.endsWith(string(R.string.no_players_yet)))
     }
 
     @Test
@@ -250,7 +282,6 @@ class WideScoreFocusTest : WideScoreTest() {
             assertInThisOrder(
                 order,
                 slots,
-                names,
                 listOf(string(R.string.game_in_progress)),
                 listOf(string(R.string.continue_game)),
             )

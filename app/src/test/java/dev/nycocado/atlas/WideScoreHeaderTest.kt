@@ -182,6 +182,18 @@ class WideScoreHeaderTest : WideScoreTest() {
     }
 
     @Test
+    fun withTheStepsBelowTheTitleOnlyTheyStayAsThePageScrolls() {
+        RuntimeEnvironment.setFontScale(2f)
+        openNewGame("pt-w840dp-h700dp-xhdpi")
+
+        dragToTheEnd()
+
+        title.assertIsNotDisplayed()
+        button(R.string.back).assertIsNotDisplayed()
+        steps.forEach { button(it).assertIsDisplayed() }
+    }
+
+    @Test
     fun theHeaderComesBackWholeOnAStepThatDoesNotScroll() {
         openNewGame(sideways)
         val page = pageTop
@@ -213,28 +225,29 @@ class WideScoreHeaderTest : WideScoreTest() {
         assertNear(by - 14.dp, with(compose.density) { scrollRange.value().toDp() })
     }
 
-    // The same drag wouldn't have closed it there, where it takes 96dp and the way back would be out of sight.
+    // The title was in sight before the turn, and out of sight it would hide the way back. The page keeps its place below, and
+    // the next scroll closes the header again.
     private fun opensWhereItsTitleLeavesToo(
         from: String,
         to: String,
         fontScale: Float = 1f,
-    ) = listOf(14.dp, 28.dp, 60.dp, 180.dp).forEach { drag ->
+    ) = listOf(14.dp, 28.dp, 180.dp).forEach { drag ->
         val scenario = openGame(from, bar = NavigationBarSide.Right)
         val page = pageTop
         dragUp(drag)
+        val down = scrollRange.value()
 
         scenario.turn(to, fontScale)
+        title.assertIsDisplayed()
+        button(R.string.back).assertIsDisplayed()
+        assertEquals(down, scrollRange.value())
+        dragToTheEnd()
+        title.assertIsNotDisplayed()
 
-        if (drag < 96.dp) {
-            title.assertIsDisplayed()
-            button(R.string.back).assertIsDisplayed()
-        } else {
-            title.assertIsNotDisplayed()
-        }
-        // And back, where the band is gone unless the page is at its start.
+        // And back, with its band.
         scenario.turn(from)
         title.assertIsDisplayed()
-        assertNear(if (drag == 14.dp) page else page - 14.dp, pageTop)
+        assertNear(page, pageTop)
         startOver()
     }
 
@@ -245,51 +258,21 @@ class WideScoreHeaderTest : WideScoreTest() {
         opensWhereItsTitleLeavesToo("pt-w840dp-h411dp-land-xhdpi", "pt-w840dp-h411dp-land-xhdpi", fontScale = 2f)
     }
 
-    // The other way round: the band is there at the start of the page, and gone further down.
+    // The page there is so much shorter that hardly any of the scroll is left.
     @Test
-    fun aHeaderClosedUprightHasItsBandOnItsSideOnlyAtTheStartOfThePage() {
-        val upright = "w411dp-h500dp-port-xhdpi"
-        val scenario = openGame(sideways, bar = NavigationBarSide.Right)
-        val open = pageTop
-        scenario.turn(upright)
-        // As much as the title and the band take to leave.
-        compose.onNode(scrollingList).performTouchInput {
-            down(center)
-            moveBy(Offset(0f, -viewConfiguration.touchSlop - 96.dp.toPx()))
-            hold()
-            up()
+    fun theHeaderOfTheTabOpensUprightFromTheEndOfThePageOnItsSide() =
+        listOf("en", "pt", "es").forEach { language ->
+            val scenario = openTheTab("$language-w846dp-h412dp-land-xhdpi", fontScale = 1.3f)
+            dragToTheEnd()
+            val far = with(compose.density) { 96.dp.toPx() }
+            assertTrue(language, scrollRange.value() > far)
+
+            scenario.turn("$language-w412dp-h846dp-port-xhdpi", fontScale = 1.3f)
+
+            assertTrue(language, scrollRange.value() < far)
+            heading(R.string.score_title).assertIsDisplayed()
+            startOver()
         }
-        compose.waitForIdle()
-        title.assertIsNotDisplayed()
-        assertEquals(0f, scrollRange.value())
-
-        scenario.turn(sideways)
-        assertNear(open, pageTop)
-
-        scenario.turn(upright)
-        dragToTheEnd()
-        scenario.turn(sideways)
-        assertNear(open - 14.dp, pageTop)
-        title.assertIsDisplayed()
-    }
-
-    @Test
-    fun aHeaderClosedOnAPhoneOnItsSideFollowsItsPageUpright() {
-        openNewGame(sideways)
-        dragToTheEnd()
-        title.assertIsDisplayed()
-
-        RuntimeEnvironment.setQualifiers("w411dp-h500dp-port-xhdpi")
-        scenario.recreate()
-        compose.waitForIdle()
-        title.assertIsNotDisplayed()
-
-        RuntimeEnvironment.setQualifiers(sideways)
-        scenario.recreate()
-        compose.waitForIdle()
-        title.assertIsDisplayed()
-        button(R.string.back).assertIsDisplayed()
-    }
 
     // The logo
 

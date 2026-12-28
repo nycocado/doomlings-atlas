@@ -297,22 +297,24 @@ class WideMatchStepTest : WideScoreTest() {
         assertTrue(hasTwoColumns())
     }
 
-    // The steps go below the title, and the header still closed is then the steps alone.
+    // The steps go below the title, which leaves there as the page scrolls.
     @Test
-    fun anotherTextSizeKeepsTheHeaderClosed() {
+    fun anotherTextSizeOpensTheHeader() {
         val narrow = "pt-w840dp-h411dp-land-xhdpi"
         val scenario = openGame(narrow)
+        val open = pageTop
         dragToTheEnd()
-        button(R.string.back).assertIsDisplayed()
-        val closed = pageTop
 
         scenario.turn(narrow, fontScale = 2f)
         assertTrue(scrollRange.value() > 0f)
-        button(R.string.back).assertIsNotDisplayed()
+        button(R.string.back).assertIsDisplayed()
         button(R.string.step_match).assertIsDisplayed()
+
+        dragToTheEnd()
+        button(R.string.back).assertIsNotDisplayed()
 
         scenario.turn(narrow)
         button(R.string.back).assertIsDisplayed()
-        assertEquals(closed, pageTop)
+        assertEquals(open, pageTop)
     }
 }

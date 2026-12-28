@@ -49,7 +49,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
@@ -497,9 +496,12 @@ private fun WideSummary(
         },
     ) {
         val theme = AtlasTheme.colors
+        val spoken = summary.spoken()
         Column(
             Modifier
                 .fillMaxWidth()
+                // All at once: TalkBack would go on to the other column without the players that are out of sight.
+                .clearAndSetSemantics { text = spoken }
                 .sticker(Radius.md, theme.surfaceSticker, theme.outline, shadow = Shadow.stickerLg)
                 .padding(start = Space.s4, end = Space.s4, top = Space.s5, bottom = Space.s4),
         ) {
@@ -513,6 +515,23 @@ private fun WideSummary(
         }
     }
 }
+
+// Its catastrophes and then its players.
+@Composable
+private fun GameSummary.spoken(): AnnotatedString {
+    val seated = players.map { it.spoken() }.ifEmpty { listOf(stringResource(R.string.no_players_yet)) }
+    val parts = catastrophes.mapIndexed { slot, it -> spokenCatastrophe(slot, it) } + seated.map(::AnnotatedString)
+    return parts.reduce { said, part -> said + AnnotatedString(". ") + part }
+}
+
+@Composable
+private fun spokenCatastrophe(
+    slot: Int,
+    catastrophe: NamedCatastrophe?,
+) = spokenCatastrophe(
+    slot,
+    catastrophe?.name?.tagged() ?: AnnotatedString(stringResource(R.string.catastrophe_missing)),
+)
 
 // In as few rows as leave each player room for the name, the fullest first, each in the middle.
 @Composable
@@ -528,12 +547,7 @@ private fun WidePlayers(
     val place = minOf(width / inRow, 132.dp)
     val apart = 3.dp
     val names = sharedNameSize(players.map { it.player.name }, with(density) { (place - apart * 2).roundToPx() })
-    val spoken = players.map { it.spoken() }.joinToString(". ")
-    Column(
-        // All at once: TalkBack would go on to the other column without the players that are out of sight.
-        Modifier.semantics(mergeDescendants = true) { contentDescription = spoken },
-        Arrangement.spacedBy(Space.s2),
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.s2)) {
         players.chunked(inRow).forEach { row ->
             Row(Modifier.fillMaxWidth().padding(bottom = Space.s1), Arrangement.Center) {
                 row.forEach { entry ->
@@ -611,11 +625,7 @@ private fun Minis(
     ) {
         catastrophes.forEachIndexed { slot, catastrophe ->
             val ends = slot == CATASTROPHES - 1
-            val spoken =
-                spokenCatastrophe(
-                    slot,
-                    catastrophe?.name?.tagged() ?: AnnotatedString(stringResource(R.string.catastrophe_missing)),
-                )
+            val spoken = spokenCatastrophe(slot, catastrophe)
             val height = width * MINI_RATIO
             Box(
                 Modifier

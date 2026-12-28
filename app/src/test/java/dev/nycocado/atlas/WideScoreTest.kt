@@ -3,10 +3,11 @@ package dev.nycocado.atlas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
@@ -36,18 +37,16 @@ abstract class WideScoreTest : ScoreBehaviorTest() {
     // Of the 6 players, in the order they sit.
     protected val names = AllNames
 
-    // Of the game's summary, where TalkBack says all the players at once.
+    // Of the game's summary, which TalkBack says all at once: the parts are only in the tree with what it replaces.
     protected fun summed(name: String) =
-        compose.onNode(
-            SemanticsMatcher("is the token of $name") { node ->
-                !node.config.isMergingSemanticsOfDescendants &&
-                    node.config
-                        .getOrNull(SemanticsProperties.ContentDescription)
-                        .orEmpty()
-                        .any { it.startsWith("$name, ") }
-            },
-            useUnmergedTree = true,
-        )
+        compose.onNode(hasContentDescription("$name, ", substring = true), useUnmergedTree = true)
+
+    protected fun summedSlot(n: Int) =
+        compose
+            .onAllNodes(
+                hasText(context.getString(R.string.catastrophe_slot, n), substring = true),
+                useUnmergedTree = true,
+            ).onLast()
 
     // Where it is with nothing cutting it off.
     protected fun place(node: SemanticsNodeInteraction) = node.getUnclippedBoundsInRoot()
@@ -92,6 +91,18 @@ abstract class WideScoreTest : ScoreBehaviorTest() {
         return scenario
     }
 
+    // With a card open beside the compendium, whose dock is then at the bottom: the Score tab has it there too.
+    protected fun openTheTabAboveTheDock(
+        qualifiers: String,
+        players: Int? = names.size,
+        bar: NavigationBarSide = NavigationBarSide.Below,
+    ) {
+        pressBack(openTheTab(qualifiers, players, bar))
+        card("Adorable").performClick()
+        button(R.string.dock_score).performClick()
+        compose.waitForIdle()
+    }
+
     // For another window in the same test.
     protected fun startOver() {
         closeScreens()
@@ -108,7 +119,7 @@ abstract class WideScoreTest : ScoreBehaviorTest() {
 
     // Above Android's bar, in a game.
     protected fun foot(bar: NavigationBarSide = NavigationBarSide.Below) =
-        pageEnd - if (bar == NavigationBarSide.Below) 48.dp else 0.dp
+        pageEnd - if (bar == NavigationBarSide.Left || bar == NavigationBarSide.Right) 0.dp else bar.thickness.dp
 
     protected fun scrollBy(pixels: Float) {
         compose.onNode(scrollingList).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, pixels) }

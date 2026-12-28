@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onChildren
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -36,6 +37,10 @@ class WideScoreHomeTest : WideScoreTest() {
 
     private fun players(n: Int) = names.take(n).map(::summed)
 
+    // The last is the text itself.
+    private val noPlayers
+        get() = compose.onAllNodes(hasText(string(R.string.no_players_yet), true), useUnmergedTree = true).onLast()
+
     private val creatures
         get() =
             compose
@@ -47,10 +52,10 @@ class WideScoreHomeTest : WideScoreTest() {
         listOf(smallest, shortTablet, tablet, sideways).forEach { qualifiers ->
             openTheTab(qualifiers)
 
-            val game = players(6) + (1..3).map(::slot)
+            val game = players(6) + (1..3).map(::summedSlot)
             val actions = listOf(title, continueGame, endGame)
             assertTrue(qualifiers, game.maxOf { place(it).right } < actions.minOf { place(it).left })
-            assertTrue(qualifiers, (1..3).maxOf { place(slot(it)).bottom } < players(6).minOf { place(it).top })
+            assertTrue(qualifiers, (1..3).maxOf { place(summedSlot(it)).bottom } < players(6).minOf { place(it).top })
             startOver()
         }
 
@@ -128,14 +133,14 @@ class WideScoreHomeTest : WideScoreTest() {
     fun theCardsAreLargeAndThePlayersShareTheRow() {
         openTheTab(tablet)
 
-        val card = slot(1).fetchSemanticsNode().size.width / compose.density.density
+        val card = summedSlot(1).fetchSemanticsNode().size.width / compose.density.density
         assertEquals(152f, card, 1f)
         assertEquals(1, players(6).map { place(it).top }.distinct().size)
         startOver()
         // The buttons come first under the title in a short window.
         openTheTab(sideways)
         assertTrue(place(continueGame).bottom < place(endGame).top)
-        assertEquals(80f, slot(1).fetchSemanticsNode().size.width / compose.density.density, 1f)
+        assertEquals(80f, summedSlot(1).fetchSemanticsNode().size.width / compose.density.density, 1f)
         continueGame.assertIsDisplayed()
     }
 
@@ -171,8 +176,8 @@ class WideScoreHomeTest : WideScoreTest() {
         val left =
             when (players) {
                 null -> listOf(question, sets, newGame)
-                0 -> listOf(text(R.string.no_players_yet), title, continueGame, endGame, slot(1), slot(3))
-                else -> players(players) + listOf(title, progress, continueGame, endGame, slot(1), slot(3))
+                0 -> listOf(noPlayers, title, continueGame, endGame, summedSlot(1), summedSlot(3))
+                else -> players(players) + listOf(title, progress, continueGame, endGame, summedSlot(1), summedSlot(3))
             }.toMutableList()
         repeat(80) {
             left.removeAll { place(it).run { top >= pageTop - 0.5.dp && bottom <= pageEnd + 0.5.dp } }
@@ -194,11 +199,7 @@ class WideScoreHomeTest : WideScoreTest() {
     // The dock the two tabs share is then at the bottom of the compendium, and the Score tab has all of the window.
     @Test
     fun aboveADockThatIsNotARailThereAreTwoColumnsToo() {
-        val scenario = openTheTab("w1000dp-h700dp-xhdpi", players = null)
-        pressBack(scenario)
-        card("Adorable").performClick()
-        button(R.string.dock_score).performClick()
-        compose.waitForIdle()
+        openTheTabAboveTheDock("w1000dp-h700dp-xhdpi", players = null)
 
         assertTrue(place(button(R.string.dock_score)).top > place(newGame).bottom)
         // Beside the creatures, in the middle of the room above the dock.

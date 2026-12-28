@@ -134,16 +134,14 @@ internal class HeaderCollapse(
         this.rail = rail
     }
 
-    // Called before each frame's layout too. A title that starts to leave does so only with the page as far down as closing
-    // it takes, as a shorter drag would have left it there. One that starts to stay has its band at the page's top.
+    // Called before each frame's layout too. The header opens as its title starts or stops leaving with the scroll, wherever
+    // the page is: closed, it would hide a title that was in sight, and the next scroll closes it again.
     fun layoutTitle(stays: Boolean) {
         val before = titleStays
         titleStays = stays
         if (before == null || before == stays) return
-        val farthest = if (stays) 0f else titleDistance
-        val opens = (content as? ScrollState)?.let { it.value <= farthest } ?: content.atTop
         moving?.cancel()
-        collapsed = if (opens) 0f else 1f
+        collapsed = 0f
     }
 
     fun fraction() = if (rail) 0f else collapsed

@@ -16,6 +16,8 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.AnnotatedString
 import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
+import dev.nycocado.atlas.scoring.GameStore
+import dev.nycocado.atlas.scoring.SavedGame
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.robolectric.annotation.Config
@@ -101,6 +103,17 @@ class SpokenNamesTest : ScoreBehaviorTest() {
     }
 
     // The picker's names are in the card language, where the card has a translation.
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
+    fun theCatastrophesOfAGameAreReadInTheirLanguageAmongAllOfItToo() {
+        useCardLanguage("pt")
+        GameStore(gameFile).save(SavedGame().pickCatastrophe(0, "classic/catastrophes/ice-age"))
+        openScore()
+
+        val game = hasText("Era Glacial", substring = true)
+        assertEquals(mapOf("Era Glacial" to "pt"), spoken(game).languages())
+    }
+
     @Test
     fun theCatastrophesOfAGameAreReadInTheirLanguage() {
         useCardLanguage("pt")
