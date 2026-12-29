@@ -1,6 +1,6 @@
 ---
 name: bug-review
-description: Looks for bugs in a PR - runs /code-review on it and answers the session's questions about it. Give it a PR number, or a commit range or a merge commit to review only that, and the questions. Only a session can start it: with /code-review the chain is at the three levels Claude Code allows.
+description: "Looks for bugs in a PR - runs /code-review on it and answers the session's questions about it. Give it a PR number, or a commit range or a merge commit to review only that, and the questions. Only a session can start it: with /code-review the chain is at the three levels Claude Code allows."
 model: opus
 effort: high
 omitClaudeMd: true
