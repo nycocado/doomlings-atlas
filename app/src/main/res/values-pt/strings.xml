@@ -257,7 +257,7 @@
     <string name="see_result">Ver o resultado</string>
     <string name="ask_color">Qual cor %1$s escolheu?</string>
     <string name="ask_color_pile">+1 para cada trait dessa cor na pilha</string>
-    <string name="ask_color_opponents">Cada oponente perde %1$d por trait dessa cor</string>
+    <string name="ask_color_opponents">Cada oponente perde %1$s por trait dessa cor</string>
     <string name="ask_color_change">%1$s mudou uma cor?</string>
     <string name="ask_color_change_hint">Todos os traits de uma cor contam como outra</string>
     <string name="color_kept">Não mudou</string>

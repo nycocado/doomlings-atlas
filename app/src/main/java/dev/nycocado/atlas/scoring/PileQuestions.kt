@@ -239,7 +239,7 @@ private fun Asked.Choice.words(player: String): Pair<AnnotatedString, AnnotatedS
             }
 
             rule is ScoringRule.OpponentsChosenColor -> {
-                stringResource(R.string.ask_color_opponents, -rule.each)
+                stringResource(R.string.ask_color_opponents, "${-rule.each}")
             }
 
             rule is ScoringRule.ChangeColor -> {

@@ -265,7 +265,7 @@
     <string name="see_result">See the result</string>
     <string name="ask_color">Which color did %1$s choose?</string>
     <string name="ask_color_pile">+1 for each trait of that color in the pile</string>
-    <string name="ask_color_opponents">Each opponent loses %1$d per trait of that color</string>
+    <string name="ask_color_opponents">Each opponent loses %1$s per trait of that color</string>
     <string name="ask_color_change">Did %1$s change a color?</string>
     <string name="ask_color_change_hint">All the traits of one color count as another</string>
     <string name="color_kept">Not changed</string>

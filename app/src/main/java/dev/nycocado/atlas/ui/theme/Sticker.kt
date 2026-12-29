@@ -68,17 +68,19 @@ fun Modifier.sticker(
 // Faded as one picture, which a layer cuts at its edges: they go this far past the content's, for the shadows there.
 internal fun Modifier.fadedWhole(
     alpha: Float,
-    past: Dp = Space.s2,
+    sides: Dp = Space.s2,
+    // Above and below it.
+    ends: Dp = 0.dp,
     colorFilter: ColorFilter? = null,
 ): Modifier =
     layout { measurable, constraints ->
-        val more = past.roundToPx()
-        val placeable = measurable.measure(constraints.offset(more * 2, more * 2))
-        layout(placeable.width - more * 2, placeable.height - more * 2) { placeable.place(-more, -more) }
+        val (x, y) = sides.roundToPx() to ends.roundToPx()
+        val placeable = measurable.measure(constraints.offset(x * 2, y * 2))
+        layout(placeable.width - x * 2, placeable.height - y * 2) { placeable.place(-x, -y) }
     }.graphicsLayer {
         this.alpha = alpha
         this.colorFilter = colorFilter
-    }.padding(past)
+    }.padding(sides, ends)
 
 // A chosen one's: a ring of what is behind it and then one of outline, around a shape with these corners, in place of its shadow.
 internal fun Modifier.doubleRing(

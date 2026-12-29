@@ -101,7 +101,7 @@ fun CardThumb(
             .rotate(tilt)
             .describedButton(description, interactions, onClickLabel, hold = hold, onClick = onClick)
             .then(
-                if (dimmed) Modifier.fadedWhole(DIMMED, past = PastTheCard, colorFilter = DimmedColors) else Modifier,
+                if (dimmed) Modifier.fadedWhole(DIMMED, PastTheCard, PastTheCard, DimmedColors) else Modifier,
             ),
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(CARD_RATIO)) {
