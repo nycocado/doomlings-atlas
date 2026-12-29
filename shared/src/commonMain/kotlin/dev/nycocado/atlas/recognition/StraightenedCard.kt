@@ -10,12 +10,19 @@ private const val CARD_HEIGHT = 757
 // What a straightened card has where the photo doesn't reach.
 private val BLACK = pixelOf(0, 0, 0)
 
+// The length of the side from a corner to the next.
+internal fun sideFrom(
+    corners: List<Corner>,
+    corner: Int,
+): Double {
+    val next = corners[(corner + 1) % 4]
+    return hypot(corners[corner].x - next.x, corners[corner].y - next.y)
+}
+
 // The two orders of the corners, half a turn apart, that put a short side on top.
 internal fun waysUp(corners: List<Corner>): List<List<Corner>> {
-    fun side(from: Int) =
-        hypot(corners[from].x - corners[(from + 1) % 4].x, corners[from].y - corners[(from + 1) % 4].y)
-
-    val top = if (side(0) + side(2) <= side(1) + side(3)) 0 else 1
+    val sides = List(4) { sideFrom(corners, it) }
+    val top = if (sides[0] + sides[2] <= sides[1] + sides[3]) 0 else 1
     return listOf(top, top + 2).map { first -> List(4) { corners[(first + it) % 4] } }
 }
 

@@ -291,6 +291,66 @@ class CardRecognizerTest {
         }
     }
 
+    // The answers of card_shaped in tools/recognition/corner_detection.py, without its limits for the size.
+    @Test
+    fun cornersTooThinOrTooCrookedForACardAreNoCard() {
+        // By the length of the top, of the bottom and the height, in cells of the maps.
+        val shapes =
+            mapOf(
+                Triple(57, 57, 100) to false,
+                Triple(59, 59, 100) to true,
+                Triple(89, 89, 100) to true,
+                Triple(90, 90, 100) to false,
+                Triple(100, 100, 57) to false,
+                Triple(100, 100, 59) to true,
+                // One side seen from much closer than the one across.
+                Triple(45, 60, 70) to false,
+                Triple(46, 60, 70) to true,
+                Triple(60, 45, 70) to false,
+            )
+        for ((shape, isCard) in shapes) {
+            val (top, bottom, height) = shape
+            val right = 10.0 + maxOf(top, bottom)
+            val corners =
+                listOf(
+                    right - top to 14.0,
+                    right to 14.0,
+                    right to 14.0 + height,
+                    right - bottom to 14.0 + height,
+                )
+            var looks = 0
+            var straightened = 0
+            // The second look finds nothing, so the corners are exactly these.
+            val detector = { _: FloatArray -> maps(if (looks++ == 0) corners else corners.reversed()) }
+            val imageModel = { _: FloatArray ->
+                straightened++
+                similar(0.9)
+            }
+            val answer = CardRecognizer(detector, imageModel, sixCards).recognize(draw(512, 512))
+            if (isCard) {
+                assertIs<Recognition.ThisCard>(answer, "$shape")
+            } else {
+                assertNull(assertIs<Recognition.NoCard>(answer, "$shape").seen, "$shape")
+            }
+            assertEquals(2, looks, "$shape")
+            assertEquals(if (isCard) 2 else 0, straightened, "$shape")
+        }
+    }
+
+    // However close, or far, it is seen from.
+    @Test
+    fun aCardOfAnySizeIsACard() {
+        val close = listOf(5.0 to 5.0, 85.0 to 5.0, 85.0 to 120.0, 5.0 to 120.0)
+        val far = listOf(60.0 to 60.0, 67.0 to 60.0, 67.0 to 70.0, 60.0 to 70.0)
+        for (corners in listOf(close, far)) {
+            var looks = 0
+            val detector = { _: FloatArray -> maps(if (looks++ == 0) corners else corners.reversed()) }
+            assertIs<Recognition.ThisCard>(
+                CardRecognizer(detector, { similar(0.9) }, sixCards).recognize(draw(512, 512)),
+            )
+        }
+    }
+
     @Test
     fun aSecondLookThatIsNoCardKeepsTheCornersOfTheFirst() {
         var look = 0

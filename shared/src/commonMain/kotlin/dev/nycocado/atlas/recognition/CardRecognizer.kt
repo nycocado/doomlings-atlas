@@ -1,14 +1,25 @@
 package dev.nycocado.atlas.recognition
 
+import kotlin.math.max
+import kotlin.math.min
+
 // The size of the image model's input.
 private const val IMAGE_WIDTH = 224
 private const val IMAGE_HEIGHT = 308
 
+// The limits of the answer. All but the margin are first values, still to be measured (#453).
+
 // How far ahead of the second card the first has to be to be sure of it (ADR 0017).
 private const val MARGIN = 0.08f
 
-// Under this similarity, what is in the photo is taken for no card. A first value, still to be measured.
+// Under this similarity, what is in the photo is taken for no card.
 private const val SIMILARITY_FLOOR = 0.60f
+
+// The shape of a card seen in perspective: its short sides over its long ones, 0.72 seen from the front, and a side over
+// the one across from it, where that is longer. A card has to be between the first two and over the third.
+private const val THINNEST = 0.58f
+private const val WIDEST = 0.9f
+private const val OPPOSITE_SIDES = 0.75f
 
 private const val LIKELY_CARDS = 5
 
@@ -40,7 +51,7 @@ sealed interface Recognition {
         override val seen: SeenCard,
     ) : Recognition
 
-    // With nothing seen when no corners make a card, and otherwise with what isn't similar enough to any card.
+    // With nothing seen when the corners make no card or haven't the shape of one, and otherwise with what isn't similar enough to any card.
     class NoCard(
         override val seen: SeenCard?,
     ) : Recognition
@@ -62,7 +73,7 @@ class CardRecognizer(
         among: (String) -> Boolean = { true },
     ): Recognition {
         if (cardImages.cards.none(among)) return Recognition.NoCard(null)
-        val corners = findCorners(photo, detector) ?: return Recognition.NoCard(null)
+        val corners = findCorners(photo, detector)?.takeIf(::cardShaped) ?: return Recognition.NoCard(null)
         val seen = waysUp(corners).map { compare(photo, it, among) }.maxBy { it.likely.first().similarity }
         val first = seen.likely.first().similarity
         val second = seen.likely.getOrNull(1)?.similarity
@@ -86,4 +97,14 @@ class CardRecognizer(
         val likely = cardImages.similarities(embedding, among).sortedByDescending { it.similarity }.take(LIKELY_CARDS)
         return SeenCard(corners, straightened, likely)
     }
+}
+
+// By the shape alone: a card seen from close takes most of the photo. In 32 bits, as in Python.
+private fun cardShaped(corners: List<Corner>): Boolean {
+    val (top, right, bottom, left) = List(4) { sideFrom(corners, it).toFloat() }
+    val across = top + bottom
+    val along = left + right
+    val ratio = min(across, along) / max(across, along)
+    val opposite = min(min(top, bottom) / max(top, bottom), min(left, right) / max(left, right))
+    return ratio > THINNEST && ratio < WIDEST && opposite > OPPOSITE_SIDES
 }
