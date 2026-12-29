@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -147,7 +148,7 @@ internal fun TraitPicker(
             place -> if (draws) leave() else take(card)
         }
     }
-    val done: (@Composable () -> Unit)? =
+    val done: (@Composable (Modifier) -> Unit)? =
         if (draws) {
             null
         } else {
@@ -159,13 +160,14 @@ internal fun TraitPicker(
                         size,
                     ),
                     onBack,
-                    Modifier.widthIn(max = MaxWidth.content - Space.s5 * 2),
+                    it.widthIn(max = MaxWidth.content - Space.s5 * 2),
                     R.drawable.ic_check,
                 )
             }
         }
     val screenReader by rememberTouchExploration()
     val foot = remember { FootSize() }
+    val overscroll = rememberOverscrollEffect()
     // Of the frame, which knows how tall the window is.
     var endsList by remember { mutableStateOf(screenReader) }
     val remove = stringResource(R.string.remove_trait)
@@ -208,7 +210,7 @@ internal fun TraitPicker(
             ) {
                 val frame = this
                 endsList = short || screenReader
-                FootOverPage(foot, below, done.takeIf { !endsList }) { frame.list() }
+                FootOverPage(foot, below, done.takeIf { !endsList }, collapse.content, overscroll) { frame.list() }
                 Announcement(saying)
             }
         },
@@ -233,8 +235,9 @@ internal fun TraitPicker(
         },
         onCardHold = { if (inUse()) held = it.id },
         banner = holdBanner(browsing),
-        end = done?.takeIf { endsList }?.let { { Box(Modifier.fillMaxWidth(), Alignment.Center) { it() } } },
+        end = done?.takeIf { endsList }?.let { { Box(Modifier.fillMaxWidth(), Alignment.Center) { it(Modifier) } } },
         covered = { if (endsList) 0 else foot.room },
+        overscroll = overscroll,
         collapsedAtStart = collapsedAtStart,
     )
     if (heldCard != null) {

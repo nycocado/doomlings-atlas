@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -345,7 +346,7 @@ internal fun Piles(
             }
         }
     }
-    val forward: @Composable () -> Unit = {
+    val forward: @Composable (Modifier) -> Unit = {
         if (pile != null) {
             ForwardButton(
                 if (next != null) {
@@ -354,7 +355,7 @@ internal fun Piles(
                     stringResource(R.string.see_result)
                 },
                 { if (answers()) onNext() },
-                asTheList,
+                it.then(asTheList),
             )
         }
     }
@@ -372,34 +373,38 @@ internal fun Piles(
     val outOfSight by remember(missing, least) {
         derivedStateOf { if (places.height < least) null else places.outOfSight(missing, foot.room) }
     }
-    val footWithMissing: @Composable () -> Unit = {
+    val footWithMissing: @Composable (Modifier) -> Unit = { onButtons ->
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             // Its last words stay as it fades out.
             val shown = remember { arrayOf<Pair<Asked, Boolean>?>(null) }
             outOfSight?.let { shown[0] = it to (places.of(it.key).middle < 0f) }
-            // It fades in for what the player does, not as the page opens.
-            if (places.placed) {
-                AnimatedVisibility(
-                    outOfSight != null,
-                    enter = fadeIn(Motion.spec()) + expandVertically(Motion.spec()),
-                    exit = fadeOut(Motion.spec()) + shrinkVertically(Motion.spec()),
-                ) {
-                    shown[0]?.let { (asked, above) ->
-                        MissingButton(missing.ifEmpty { listOf(asked) }, above, AboveTheFoot) {
-                            leads(asked, above)
+            // Around it, as it leaves while the page still scrolls from it.
+            Column(onButtons) {
+                // It fades in for what the player does, not as the page opens.
+                if (places.placed) {
+                    AnimatedVisibility(
+                        outOfSight != null,
+                        enter = fadeIn(Motion.spec()) + expandVertically(Motion.spec()),
+                        exit = fadeOut(Motion.spec()) + shrinkVertically(Motion.spec()),
+                    ) {
+                        shown[0]?.let { (asked, above) ->
+                            MissingButton(missing.ifEmpty { listOf(asked) }, above, AboveTheFoot) {
+                                leads(asked, above)
+                            }
                         }
                     }
                 }
             }
-            forward()
+            forward(onButtons)
         }
     }
     val lastMissing = remember { arrayOf(missing) }
     if (missing.isNotEmpty()) lastMissing[0] = missing
+    val forwardsRoom: @Composable () -> Unit = { forward(Modifier) }
     val withMissing: @Composable () -> Unit = {
         Column {
             if (lastMissing[0].isNotEmpty()) MissingButton(lastMissing[0], above = true, AboveTheFoot) {}
-            forward()
+            forward(Modifier)
         }
     }
     // A page that ends with the button has the way back to what is missing there, right before it.
@@ -408,7 +413,7 @@ internal fun Piles(
             missing.firstOrNull()?.let {
                 MissingButton(missing, above = true, Modifier.padding(bottom = Space.s3)) { leads(it, true) }
             }
-            forward()
+            forward(Modifier)
         }
     }
     val first: @Composable ColumnScope.() -> Unit = {
@@ -431,20 +436,24 @@ internal fun Piles(
             places.height = it.size.height
         },
     ) {
+        val overscroll = rememberOverscrollEffect()
         FootOverPage(
             foot,
             below,
             footWithMissing.takeIf { !buttonEndsPage && pile != null },
+            scroll,
+            overscroll,
             { scroll.value },
             twoColumns,
             { columnEnd.intValue },
-            forward.takeIf { !buttonEndsPage },
+            forwardsRoom.takeIf { !buttonEndsPage },
             withMissing.takeIf { !buttonEndsPage },
         ) {
             if (twoColumns) {
                 WidePage(
                     ColumnsAlign.TopOfPage,
                     scroll,
+                    overscroll,
                     collapse,
                     { (below + Space.s4).roundToPx() },
                     footRoom,
@@ -459,7 +468,14 @@ internal fun Piles(
                     first = first,
                 )
             } else {
-                NarrowPage(scroll, collapse, { covers(messageRoom()) }, { covers(messageRoom()) }, endsAbove) {
+                NarrowPage(
+                    scroll,
+                    overscroll,
+                    collapse,
+                    { covers(messageRoom()) },
+                    { covers(messageRoom()) },
+                    endsAbove,
+                ) {
                     first()
                     if (pile != null) Spacer(Modifier.height(28.dp))
                     second()

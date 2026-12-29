@@ -1,8 +1,13 @@
 package dev.nycocado.atlas.scoring
 
+import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -68,7 +73,10 @@ internal fun FootOverPage(
     // As the frame's.
     below: Dp,
     // null where the page ends with it, or has none.
-    foot: (@Composable () -> Unit)?,
+    foot: (@Composable (onButtons: Modifier) -> Unit)?,
+    // Of the page, which scrolls and stretches under a finger that starts on the foot too.
+    scroll: ScrollableState?,
+    overscroll: OverscrollEffect?,
     // How far down the page two columns are.
     scrolled: () -> Int = { 0 },
     twoColumns: Boolean = false,
@@ -106,7 +114,7 @@ internal fun FootOverPage(
                         .then(around)
                 },
                 Alignment.Center,
-            ) { foot?.invoke() }
+            ) { foot?.invoke(Modifier.scrolls(scroll, overscroll)) }
             Box(Modifier.onlyItsRoom()) { if (roomOf != null) Box(around) { roomOf() } }
             Box(Modifier.onlyItsRoom()) { if (wholeOf != null) Box(around) { wholeOf() } }
         },
@@ -135,11 +143,51 @@ internal fun FootOverPage(
     }
 }
 
+// On each button by itself: a finger beside them is already on the page, and around both, TalkBack would take what the page
+// has beside them as covered.
+@Composable
+private fun Modifier.scrolls(
+    page: ScrollableState?,
+    overscroll: OverscrollEffect?,
+): Modifier {
+    if (page == null) return this
+    return scrollable(
+        remember(page) { NeverUnderWay(page) },
+        Orientation.Vertical,
+        remember(overscroll) { overscroll?.let { NeverInProgress(it) } },
+        reverseDirection = true,
+        bringIntoViewSpec = StaysPut,
+    )
+}
+
+// A touch while a page moves only stops it. The buttons don't move with it, so a tap on them counts all the same.
+private class NeverUnderWay(
+    page: ScrollableState,
+) : ScrollableState by page {
+    override val isScrollInProgress get() = false
+}
+
+private class NeverInProgress(
+    effect: OverscrollEffect,
+) : OverscrollEffect by effect {
+    override val isInProgress get() = false
+}
+
+// They are always in sight, so the page doesn't move as one takes the focus.
+private object StaysPut : BringIntoViewSpec {
+    override fun calculateScrollDistance(
+        offset: Float,
+        size: Float,
+        containerSize: Float,
+    ) = 0f
+}
+
 // The page in two columns, with the room of the button at the end of the second.
 @Composable
 internal fun WidePage(
     align: ColumnsAlign,
     scroll: ScrollState,
+    overscroll: OverscrollEffect?,
     collapse: HeaderCollapse,
     // Kept clear below the columns.
     bottom: Density.() -> Int,
@@ -165,7 +213,7 @@ internal fun WidePage(
     }
     CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(below = covered)) {
         Box(
-            Modifier.fillMaxSize().verticalScroll(scroll).then(with(collapse) { Modifier.page() }),
+            Modifier.fillMaxSize().verticalScroll(scroll, overscroll).then(with(collapse) { Modifier.page() }),
             propagateMinConstraints = true,
         ) {
             TwoColumns(
@@ -202,6 +250,7 @@ internal fun WidePage(
 @Composable
 internal fun NarrowPage(
     scroll: ScrollState,
+    overscroll: OverscrollEffect?,
     collapse: HeaderCollapse,
     // Kept clear at the end.
     room: Density.() -> Int,
@@ -226,7 +275,7 @@ internal fun NarrowPage(
                     val height = constraints.maxHeight - ended.intValue
                     val page = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
                     layout(page.width, constraints.maxHeight) { page.place(0, 0) }
-                }.verticalScroll(scroll)
+                }.verticalScroll(scroll, overscroll)
                 .then(with(collapse) { Modifier.page() })
                 .wrapContentWidth()
                 .widthIn(max = MaxWidth.content)

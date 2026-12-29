@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
@@ -612,29 +613,29 @@ private fun Match(
 ) {
     // As wide as the list, inside its margins.
     val asTheList = Modifier.widthIn(max = MaxWidth.content - Space.s5 * 2)
-    val buildPiles: @Composable () -> Unit = {
-        ForwardButton(stringResource(R.string.build_piles), onBuildPiles, asTheList)
+    val buildPiles: @Composable (Modifier) -> Unit = {
+        ForwardButton(stringResource(R.string.build_piles), onBuildPiles, it.then(asTheList))
     }
     val choosing = seats.choosing != null
-    val button: @Composable () -> Unit = {
+    val button: @Composable (Modifier) -> Unit = {
         if (choosing) {
             // As tall as the other at 100%.
-            QuietButton(stringResource(R.string.cancel), onGiveUp, asTheList.heightIn(min = 60.dp))
+            QuietButton(stringResource(R.string.cancel), onGiveUp, it.then(asTheList).heightIn(min = 60.dp))
         } else {
-            buildPiles()
+            buildPiles(it)
         }
     }
     // The other button is taller in large text: its room stays, so that nothing moves once it is back.
     val endButton: @Composable () -> Unit = {
         Box(contentAlignment = Alignment.TopCenter) {
-            button()
-            if (choosing) Box(Modifier.onlyItsRoom()) { buildPiles() }
+            button(Modifier)
+            if (choosing) Box(Modifier.onlyItsRoom()) { buildPiles(Modifier) }
         }
     }
     val asTall: @Composable () -> Unit = {
         Box {
-            button()
-            buildPiles()
+            button(Modifier)
+            buildPiles(Modifier)
         }
     }
     // What covers the end of the one column, with this much of the message.
@@ -692,10 +693,13 @@ private fun Match(
         }
         // Where the second of two columns ends on the page, with the button's place.
         val columnEnd = remember { mutableIntStateOf(0) }
+        val overscroll = rememberOverscrollEffect()
         FootOverPage(
             foot,
             below,
             button.takeIf { !buttonEndsPage },
+            scroll,
+            overscroll,
             { scroll.value },
             twoColumns,
             { columnEnd.intValue },
@@ -707,6 +711,7 @@ private fun Match(
                 WidePage(
                     ColumnsAlign.AsRoomAllows,
                     scroll,
+                    overscroll,
                     collapse,
                     { (below + Space.s4).roundToPx() },
                     { foot.room },
@@ -725,7 +730,7 @@ private fun Match(
                     },
                 ) { table(Space.s6) { growth.floatValue } }
             } else {
-                NarrowPage(scroll, collapse, room, { covers(messageOver()) }, endsAbove) {
+                NarrowPage(scroll, overscroll, collapse, room, { covers(messageOver()) }, endsAbove) {
                     WhoPlayedTitle(Modifier.onPlaced { titleRoom.intValue = it.boundsInParent().bottom.roundToInt() })
                     table(Space.s3) { 0f }
                     Catastrophes(match, choosing, Space.s2, onPickCatastrophe)

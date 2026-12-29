@@ -2,6 +2,7 @@ package dev.nycocado.atlas.compendium
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.MutatePriority
+import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clipScrollableContainer
 import androidx.compose.foundation.focusGroup
@@ -28,6 +29,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -175,6 +177,8 @@ internal fun CardBrowser(
     end: (@Composable () -> Unit)? = null,
     // What the frame has over the list's end, in pixels, Android's bar included. Read as the list is laid out.
     covered: () -> Int = { 0 },
+    // Of the list, for a frame that scrolls it too.
+    overscroll: OverscrollEffect? = rememberOverscrollEffect(),
     // Beside the list or over it.
     cardOpen: Boolean = false,
     // Whether the list has the width it has beside a card, which it keeps a little longer than the card is open.
@@ -314,6 +318,7 @@ internal fun CardBrowser(
                             nothingFoundNote,
                             end,
                             coveredEnd,
+                            overscroll,
                         )
                     }
                 }
@@ -367,6 +372,7 @@ private fun CardGrid(
     nothingFoundNote: (@Composable () -> Unit)?,
     end: (@Composable () -> Unit)?,
     covered: () -> Int,
+    overscroll: OverscrollEffect?,
 ) {
     val columns by remember(grid) { derivedStateOf { grid.columns } }
     SideEffect { opened.columns = columns }
@@ -425,6 +431,7 @@ private fun CardGrid(
             ),
         horizontalArrangement = Arrangement.spacedBy(CellGapAcross),
         verticalArrangement = Arrangement.spacedBy(CellGapDown),
+        overscrollEffect = overscroll,
     ) {
         // Always there, empty with no banner: the grid keeps its first visible item in place, so an item of its own arriving
         // after the list showed would land out of sight.

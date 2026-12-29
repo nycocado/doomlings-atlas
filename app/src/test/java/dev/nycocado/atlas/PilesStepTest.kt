@@ -18,8 +18,10 @@ import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -40,6 +42,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.Lifecycle
 import androidx.test.platform.app.InstrumentationRegistry
@@ -757,6 +760,183 @@ class PilesStepTest : ScoreBehaviorTest() {
     @Test
     fun aTapOnAnotherCardRightAfterTheSheetCounts() {
         closeTheSheetOver("Altruistic", thenOn = "Antlers")
+
+        done(1)
+    }
+
+    // A swipe that starts on a button over the page's end
+
+    private fun scrolledBy() =
+        compose
+            .onNode(scrollingList)
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.VerticalScrollAxisRange]
+            .value()
+
+    // Slow, so that it only goes as far as the finger, and with its last frames still.
+    private fun swipeUpFrom(at: Offset) {
+        touch {
+            down(at)
+            repeat(20) { moveBy(Offset(0f, -30f), delayMillis = 16) }
+            repeat(10) { moveBy(Offset.Zero, delayMillis = 16) }
+            up()
+        }
+        compose.waitForIdle()
+    }
+
+    private fun assertScrollsFrom(at: () -> Offset) {
+        swipeUpFrom(Offset(at().x, 1500f))
+        val asAnywhere = scrolledBy()
+        assertTrue("$asAnywhere", asAnywhere > 0f)
+        button(R.string.back).assertIsNotDisplayed()
+        touch { swipeDown(startY = 900f, endY = 2300f) }
+        compose.onNode(scrollingList).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -100_000f) }
+        compose.waitForIdle()
+        touch { swipeDown(startY = 900f, endY = 2300f) }
+        compose.waitForIdle()
+        button(R.string.back).assertIsDisplayed()
+
+        swipeUpFrom(at())
+
+        assertEquals(asAnywhere, scrolledBy(), 1f)
+        button(R.string.back).assertIsNotDisplayed()
+    }
+
+    @Test
+    fun aSwipeFromTheNextButtonScrollsThePage() {
+        openThePiles()
+        buildWithOneMissing()
+
+        assertScrollsFrom { next.middle() }
+
+        tab("Ana").assertIsSelected()
+    }
+
+    @Test
+    fun soDoesOneFromTheButtonToAMissingAnswer() {
+        openThePiles()
+        buildWithOneMissing()
+        compose.onNode(scrollingList).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }
+        compose.waitForIdle()
+        val before = scrolledBy()
+
+        val from = missingColor.middle()
+        touch {
+            down(from)
+            repeat(20) { moveBy(Offset(0f, 15f), delayMillis = 16) }
+            repeat(10) { moveBy(Offset.Zero, delayMillis = 16) }
+            up()
+        }
+        compose.waitForIdle()
+
+        assertTrue("$before to ${scrolledBy()}", scrolledBy() in before - 300f..before - 100f)
+    }
+
+    @Test
+    fun soDoesOneFromDone() {
+        openThePiles()
+        openTraits()
+        val onDone = control(context.resources.getQuantityString(R.plurals.done_traits, 0, 0)).middle()
+
+        swipeUpFrom(onDone)
+
+        button(R.string.back).assertIsNotDisplayed()
+        compose.onNode(hasSetTextAction()).assertIsDisplayed()
+        done(0)
+    }
+
+    @Test
+    fun aFlingFromTheNextButtonGoesOn() {
+        openThePiles()
+        buildWithOneMissing()
+        val from = next.middle()
+
+        touch {
+            down(from)
+            repeat(6) { moveBy(Offset(0f, -60f), delayMillis = 8) }
+            up()
+        }
+        compose.waitForIdle()
+
+        // Past the 360 px of the finger.
+        assertTrue("${scrolledBy()}", scrolledBy() > 500f)
+        tab("Ana").assertIsSelected()
+    }
+
+    // It leaves once what it leads to is in sight, before the page stops.
+    @Test
+    fun aFlingFromTheButtonToAMissingAnswerOutlivesIt() {
+        openThePiles()
+        build(
+            "Sentience",
+            "Antlers",
+            "Fear",
+            "Immunity",
+            "Heat Vision",
+            "Flight",
+            "Scutes",
+            "Appealing",
+            "Faith",
+            "Denial",
+        )
+
+        fun flingFrom(at: Offset): Float {
+            touch {
+                down(at)
+                repeat(12) { moveBy(Offset(0f, -40f), delayMillis = 8) }
+                up()
+            }
+            compose.waitForIdle()
+            return scrolledBy()
+        }
+        val onIt = missingColor.middle()
+        val asAnywhere = flingFrom(Offset(onIt.x, 1500f))
+        missingColor.assertDoesNotExist()
+        touch { swipeDown(startY = 900f, endY = 2300f) }
+        compose.waitForIdle()
+        compose.onNode(scrollingList).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -100_000f) }
+        compose.waitForIdle()
+        touch { swipeDown(startY = 900f, endY = 2300f) }
+        compose.waitForIdle()
+        assertEquals(0f, scrolledBy())
+
+        assertEquals(asAnywhere, flingFrom(missingColor.middle()), 30f)
+    }
+
+    // The page moves on by itself, and the button doesn't.
+    @Test
+    fun aTapOnNextCountsWhileThePageStillMoves() {
+        openThePiles()
+        buildWithOneMissing()
+        val onNext = next.middle()
+        compose.mainClock.autoAdvance = false
+        touch {
+            down(Offset(onNext.x, 1800f))
+            repeat(6) { moveBy(Offset(0f, -60f), delayMillis = 8) }
+            up()
+        }
+        compose.mainClock.advanceTimeBy(100)
+        val moving = scrolledBy()
+        compose.mainClock.advanceTimeBy(50)
+        assertTrue(scrolledBy() > moving)
+
+        touch { click(onNext) }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        tab("Bruno").assertIsSelected()
+    }
+
+    // The page still shows there.
+    @Test
+    fun aTapGetsToWhatShowsRightAboveDone() {
+        openThePiles()
+        openTraits()
+        val button = control(context.resources.getQuantityString(R.plurals.done_traits, 0, 0)).place()
+        // A card's row under the end of the page.
+        compose.onNode(scrollingList).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100f) }
+
+        touch { click(Offset(button.left + 200f, button.top - 15f)) }
 
         done(1)
     }

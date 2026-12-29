@@ -32,6 +32,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -201,6 +202,25 @@ class MatchStepTest : ScoreBehaviorTest() {
         title.assertIsNotDisplayed()
         slot(3).assertIsDisplayed()
         return scenario
+    }
+
+    @Test
+    @Config(qualifiers = SHORT_PHONE)
+    fun aSwipeFromTheButtonOverThePageScrollsIt() {
+        openScore()
+        startGame()
+        threePlayers()
+        title.assertIsDisplayed()
+        val from = button(R.string.build_piles).fetchSemanticsNode().boundsInRoot.center
+
+        repeat(3) {
+            compose.onNode(isRoot()).performTouchInput { swipeUp(startY = from.y, endY = from.y - 500f) }
+            compose.waitForIdle()
+        }
+
+        title.assertIsNotDisplayed()
+        slot(3).assertIsDisplayed()
+        button(R.string.build_piles).assertIsDisplayed()
     }
 
     @Test
