@@ -228,8 +228,8 @@ class DockPlaceTest : ScoreBehaviorTest() {
 
     private fun ActivityScenario<MainActivity>.back() = onActivity { it.onBackPressedDispatcher.onBackPressed() }
 
-    // Without a frame drawn until it ends.
-    private fun inOneFrame(act: () -> Unit) {
+    // The frames that pass are only the ones act lets pass, or none.
+    private fun withoutWaiting(act: () -> Unit) {
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
         act()
@@ -247,7 +247,7 @@ class DockPlaceTest : ScoreBehaviorTest() {
 
             // Ahead, as looking for it draws a frame.
             val openScore = button(R.string.dock_score).fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
-            inOneFrame {
+            withoutWaiting {
                 back()
                 onActivity { openScore() }
             }
@@ -263,7 +263,7 @@ class DockPlaceTest : ScoreBehaviorTest() {
             card("Adorable").performClick()
             button(R.string.dock_score).performClick()
 
-            inOneFrame {
+            withoutWaiting {
                 back()
                 back()
             }
@@ -281,7 +281,7 @@ class DockPlaceTest : ScoreBehaviorTest() {
             (0..8).forEach { frames ->
                 button(R.string.dock_score).performClick()
 
-                inOneFrame {
+                withoutWaiting {
                     button(R.string.dock_cards).performClick()
                     while (compose.onAllNodes(cardNamed("Adorable")).fetchSemanticsNodes().isEmpty()) {
                         compose.mainClock.advanceTimeByFrame()
