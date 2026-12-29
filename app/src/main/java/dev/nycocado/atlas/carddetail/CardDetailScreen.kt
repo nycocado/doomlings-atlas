@@ -119,6 +119,7 @@ import dev.nycocado.atlas.ui.component.pointsText
 import dev.nycocado.atlas.ui.component.readInTurn
 import dev.nycocado.atlas.ui.component.readsText
 import dev.nycocado.atlas.ui.component.rememberPageReading
+import dev.nycocado.atlas.ui.component.rememberPageScroll
 import dev.nycocado.atlas.ui.component.shownName
 import dev.nycocado.atlas.ui.component.signed
 import dev.nycocado.atlas.ui.component.spokenName
@@ -176,7 +177,7 @@ fun CardDetailScreen(
                         lerp(1.5f, 2.5f, Random.nextFloat())
                     }
                 }
-            tilt to rememberPageReading(rememberScrollState(), inUse, atLeft, places, opening)
+            tilt to rememberPageReading(rememberPageScroll(), inUse, atLeft, places, opening)
         }
     ReadsCitedPictures(card, library)
     // A card without the chosen language shows its printed text; the choice itself stays.
