@@ -124,6 +124,7 @@ fun Dock(
     val vertical = railRoom != null
     val shown = if (railRoom == null || RailFit(railRoom, DockTab.entries.size).fits) DockTab.entries else tabs
     val fit = railRoom?.let { RailFit(it, shown.size) }
+    val place = shown.placeOf(highlight)
     Box(
         modifier
             .sharedDock()
@@ -137,7 +138,7 @@ fun Dock(
         contentAlignment = Alignment.Center,
     ) {
         DockItems(
-            highlight,
+            place,
             fit?.gap,
             if (fit != null) {
                 Modifier.padding(vertical = fit.padding)
@@ -152,12 +153,21 @@ fun Dock(
                     .padding(horizontal = Space.s2)
             },
         ) {
-            shown.forEach { tab ->
-                val selected = (1 - abs(highlight - tab.ordinal)).coerceIn(0f, 1f)
+            shown.forEachIndexed { i, tab ->
+                val selected = (1 - abs(place - i)).coerceIn(0f, 1f)
                 DockItem(tab, selected, vertical, if (tab in tabs) ({ onTabClick(tab) }) else null)
             }
         }
     }
+}
+
+// Where the highlight sits among the items shown, which leave gaps where a rail has no room for what is coming soon.
+private fun List<DockTab>.placeOf(highlight: Float): Float {
+    val from = indexOfLast { it.ordinal <= highlight }.coerceAtLeast(0)
+    val to = indexOfFirst { it.ordinal >= highlight }.takeIf { it >= 0 } ?: lastIndex
+    if (to <= from) return from.toFloat()
+    val start = this[from].ordinal
+    return from + (highlight - start) / (this[to].ordinal - start)
 }
 
 // Lays the items out, spread across the bar or stacked on the rail, and slides the highlight between the two items
