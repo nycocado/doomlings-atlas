@@ -58,7 +58,7 @@ def weights(a):
 
 def refuse_seen(files, cards, measured):
     """Stops the script if a weights file isn't of its training, or saw a measured photo or a card left out."""
-    recipes = {TODAY: (trec.SCRIPT, {"spoiled": None}), NEW: (tcm.SCRIPT, tcm.recipe(tcm.SECOND))}
+    recipes = {TODAY: (tr.SCRIPT, {"spoiled": None}), NEW: (tcm.SCRIPT, tcm.recipe(tcm.SECOND))}
     for (model, left_out), path in files.items():
         script, recipe = recipes[model]
         folders.refuse_missing_weights(path, script, f"--{model}")
