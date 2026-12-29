@@ -1,8 +1,13 @@
 package dev.nycocado.atlas
 
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import androidx.annotation.StringRes
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -43,6 +48,7 @@ import dev.nycocado.atlas.scoring.SavedGame
 import dev.nycocado.atlas.ui.component.pointsText
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
@@ -362,8 +368,30 @@ class PilesStepTest : ScoreBehaviorTest() {
 
         group.assertExists()
         assertEquals(emptyList<Any>(), group.actions())
+        val node = group.fetchSemanticsNode()
+        val provider = (node.root as ViewRootForTest).view.accessibilityNodeProvider
+        val forTalkBack = provider.createAccessibilityNodeInfo(node.id)!!
+        assertFalse(AccessibilityAction.ACTION_LONG_CLICK in forTalkBack.actionList)
         sheet.assertDoesNotExist()
         group.performClick()
+        group.assertDoesNotExist()
+    }
+
+    @Test
+    fun norDoesHoldingEnterOnOne() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        openThePiles()
+        openTraits()
+        compose.onNode(hasSetTextAction()).performTextInput("Kidney")
+        val group = compose.onNode(collapsedStack("Kidney", 6))
+        group.requestFocus()
+
+        group.performKeyInput { keyDown(Key.Enter) }
+        compose.mainClock.advanceTimeBy(1_000)
+        group.performKeyInput { keyUp(Key.Enter) }
+
+        group.assertExists()
+        group.performSemanticsAction(SemanticsActions.OnClick)
         group.assertDoesNotExist()
     }
 
@@ -547,6 +575,49 @@ class PilesStepTest : ScoreBehaviorTest() {
         answer(R.string.color_red).onFirst().assertIsSelected()
     }
 
+    // A finger lets go of a color after another one has opened the picker: the game doesn't take it, so neither does the question.
+    private fun aColorLetGoLate(gap: Long) {
+        openThePiles()
+        build("Faith")
+
+        fun tap(colors: SemanticsNodeInteraction) {
+            colors.performSemanticsAction(SemanticsActions.OnClick)
+            compose.waitForIdle()
+        }
+        tap(answer(R.string.color_changed).onFirst())
+        tap(answer(R.string.color_red).onFirst())
+        tap(answer(R.string.color_blue).onLast())
+        val add = control(R.string.add_traits).middle()
+        // The part of it above the button for the next player.
+        val blue =
+            answer(R.string.color_blue).onFirst().fetchSemanticsNode().boundsInRoot.let {
+                Offset(it.center.x, (it.top + next.place().top) / 2)
+            }
+
+        compose.mainClock.autoAdvance = false
+        touch { down(0, blue) }
+        compose.mainClock.advanceTimeBy(100)
+        touch {
+            down(1, add)
+            advanceEventTime(30)
+            up(1)
+        }
+        compose.mainClock.advanceTimeBy(gap)
+        touch { up(0) }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        done(1)
+
+        answer(R.string.color_red).onFirst().assertIsSelected()
+        answer(R.string.color_blue).onLast().assertIsSelected()
+    }
+
+    @Test
+    fun aColorLetGoAsThePickerOpensChangesNothing() = aColorLetGoLate(gap = 20)
+
+    @Test
+    fun norDoesOneLetGoLater() = aColorLetGoLate(gap = 150)
+
     // Double taps
 
     private fun touch(act: TouchInjectionScope.() -> Unit) =
@@ -628,6 +699,36 @@ class PilesStepTest : ScoreBehaviorTest() {
         tab("Ana").assertIsSelected()
         control(R.string.choose_trait).assertDoesNotExist()
         sheet.assertDoesNotExist()
+    }
+
+    // Without animations the sheet is gone in a frame.
+    @Test
+    fun aDoubleTapInASheetOnlyChoosesTheDrawnTrait() {
+        openThePiles("Deus Ex Machina")
+        build("Antlers")
+        control(R.string.choose_trait).reach().performClick()
+        find("Fear")
+        animations.scaleFactor = 0f
+        card("Fear").performTouchInput { longClick() }
+
+        control(R.string.choose).tapTwiceInASheet()
+
+        tab("Ana").assertIsSelected()
+        control(R.string.choose_trait).assertDoesNotExist()
+    }
+
+    @Test
+    fun aDoubleTapThatClosesASheetTouchesNothingBehindIt() {
+        openThePiles()
+        openTraits()
+        animations.scaleFactor = 0f
+        card("Antlers").performTouchInput { longClick() }
+
+        // Its middle is over the space between the two columns of cards.
+        sheet.tapTwiceInASheet(x = 0.1f)
+
+        sheet.assertDoesNotExist()
+        done(0)
     }
 
     // A picker on its way out
@@ -724,6 +825,31 @@ class PilesStepTest : ScoreBehaviorTest() {
         compose.mainClock.autoAdvance = true
     }
 
+    // Both before the page has the first.
+    @Test
+    fun aPointMoreAndOneLessInAFrameChangeNothing() {
+        val scenario = openThePiles()
+        val more = control(R.string.point_more).reach().middle()
+        val less = control(R.string.point_less).middle()
+
+        // Straight to the window, as each touch of a test's own waits for a frame.
+        scenario.onActivity { activity ->
+            listOf(more, less).forEach { at ->
+                listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP).forEach {
+                    val now = SystemClock.uptimeMillis()
+                    val event = MotionEvent.obtain(now, now, it, at.x, at.y, 0)
+                    event.source = InputDevice.SOURCE_TOUCHSCREEN
+                    activity.window.decorView.dispatchTouchEvent(event)
+                    event.recycle()
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        assertEquals(0, shownAdjustment())
+        assertEquals(0, savedAdjustment())
+    }
+
     private fun savedAdjustment() =
         SavedGame
             .decode(gameFile.readText())!!
@@ -803,6 +929,33 @@ class PilesStepTest : ScoreBehaviorTest() {
     @Test
     @Config(qualifiers = "w1280dp-h600dp-land-xhdpi")
     fun soIsItInTwoColumns() = theEndIsClearOfTheButton()
+
+    // It ends the second column, and the other button comes over it.
+    @Test
+    @Config(qualifiers = "w1280dp-h500dp-land-xhdpi")
+    fun theNextButtonStaysStillAsTheOneToAMissingAnswerComes() {
+        openThePiles()
+        build(
+            "Sentience",
+            "Antlers",
+            "Fear",
+            "Immunity",
+            "Heat Vision",
+            "Flight",
+            "Scutes",
+            "Appealing",
+            "Echolocation",
+        )
+        val place = next.place()
+
+        repeat(12) {
+            compose.onNode(scrollingList).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 40f) }
+            compose.waitForIdle()
+            assertEquals("after ${it + 1} scrolls", place, next.place())
+        }
+
+        missingColor.assertIsDisplayed()
+    }
 
     @Test
     fun aCardOfTheHandWithTheFocusIsClearOfTheButtons() {

@@ -249,6 +249,19 @@ class CatastrophePickerTest : ScoreBehaviorTest() {
     @Test
     fun aSlowOneToo() = aDoubleTapOnlyPicksIt(apart = 260)
 
+    // Without animations the sheet is gone in a frame.
+    @Test
+    fun aDoubleTapInItsSheetOnlyPicksIt() {
+        openThePicker()
+        search.performTextInput("Ice Age")
+        animations.scaleFactor = 0f
+        catastrophe("Ice Age").performTouchInput { longClick() }
+
+        button(string(R.string.choose)).tapTwiceInASheet()
+
+        slot(1).assert(hasText("Ice Age", substring = true))
+    }
+
     @Test
     fun itsSheetComesBackAfterAndroidClosesTheApp() {
         val scenario = openThePicker()

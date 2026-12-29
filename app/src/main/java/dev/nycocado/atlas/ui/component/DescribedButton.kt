@@ -4,7 +4,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -22,12 +28,12 @@ import dev.nycocado.atlas.ui.theme.FocusRing
 
 // What holding a control does, beside a tap. label says it to TalkBack, in its menu of actions too: a gesture isn't the only way.
 class Hold(
-    val label: String?,
+    val label: String,
     val act: () -> Unit,
 ) {
     companion object {
         // For one with nothing to show, among others that have: letting go isn't a tap there either.
-        val None = Hold(null) {}
+        val None = Hold("") {}
     }
 }
 
@@ -55,6 +61,13 @@ fun Modifier.describedButton(
     val clickable =
         if (hold == null) {
             clickable(interactions, ring, enabled = enabled, onClickLabel = onClickLabel, onClick = click)
+        } else if (hold == Hold.None) {
+            // Not a long click that does nothing, which TalkBack would offer.
+            val press = remember { Press() }
+            val long = LocalViewConfiguration.current.longPressTimeoutMillis
+            timed(press).clickable(interactions, ring, enabled = enabled, onClickLabel = onClickLabel) {
+                if (press.takeLasted() < long) click()
+            }
         } else {
             combinedClickable(
                 interactions,
@@ -62,7 +75,6 @@ fun Modifier.describedButton(
                 enabled = enabled,
                 onClickLabel = onClickLabel,
                 onLongClickLabel = hold.label,
-                hapticFeedbackEnabled = hold != Hold.None,
                 onLongClick = hold.act,
                 onClick = click,
             )
@@ -76,9 +88,33 @@ fun Modifier.describedButton(
         } else if (onClick != null) {
             onClick(onClickLabel) { onClick().let { true } }
         }
-        val holding = hold?.label
-        if (enabled && holding != null) {
-            customActions = listOf(CustomAccessibilityAction(holding) { hold.act().let { true } })
+        if (enabled && hold != null && hold != Hold.None) {
+            customActions = listOf(CustomAccessibilityAction(hold.label) { hold.act().let { true } })
         }
     }
 }
+
+// How long the finger or key was down, only while its click can come: a click by TalkBack has no press.
+private class Press {
+    var lasted = 0L
+
+    fun takeLasted() = lasted.also { lasted = 0 }
+}
+
+private fun Modifier.timed(press: Press) =
+    onPreviewKeyEvent {
+        press.lasted = it.nativeKeyEvent.run { eventTime - downTime }
+        false
+    }.pointerInput(press) {
+        awaitPointerEventScope {
+            var downAt = 0L
+            while (true) {
+                awaitPointerEvent(PointerEventPass.Initial).changes.forEach {
+                    if (it.changedToDown()) downAt = it.uptimeMillis
+                    press.lasted = it.uptimeMillis - downAt
+                }
+                awaitPointerEvent(PointerEventPass.Final)
+                press.lasted = 0
+            }
+        }
+    }

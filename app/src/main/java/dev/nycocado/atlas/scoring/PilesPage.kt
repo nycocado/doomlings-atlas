@@ -440,7 +440,6 @@ internal fun Piles(
             { columnEnd.intValue },
             forward.takeIf { !buttonEndsPage },
             withMissing.takeIf { !buttonEndsPage },
-            footRoom,
         ) {
             if (twoColumns) {
                 WidePage(

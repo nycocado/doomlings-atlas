@@ -108,6 +108,27 @@ abstract class ScoreBehaviorTest : AtlasBehaviorTest() {
     protected fun SemanticsNodeInteraction.tapTwice(apart: Long) =
         tapTwiceAt(fetchSemanticsNode().boundsInRoot.center, apart)
 
+    // The second one falls where the sheet was, once it is gone.
+    protected fun SemanticsNodeInteraction.tapTwiceInASheet(x: Float = 0.5f) {
+        val inIt = fetchSemanticsNode().size.let { Offset(it.width * x, it.height / 2f) }
+        val at = fetchSemanticsNode().positionOnScreen + inIt
+        compose.mainClock.autoAdvance = false
+        performTouchInput {
+            down(inIt)
+            advanceEventTime(30)
+            up()
+        }
+        compose.mainClock.advanceTimeBy(120)
+        assertDoesNotExist()
+        compose.onNode(isRoot()).performTouchInput {
+            down(at)
+            advanceEventTime(30)
+            up()
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+    }
+
     protected fun tapTwiceAt(
         at: Offset,
         apart: Long,

@@ -31,6 +31,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.RememberObserver
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,9 +48,11 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
+import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -95,6 +98,8 @@ fun AtlasSheet(
             state.isAnimationRunning || (state.currentValue != SheetValue.Hidden && !handleTouched && !contentTouched)
         if (state.targetValue == SheetValue.Hidden && leaves) onDismiss()
     }
+    val taps = LocalSecondTaps.current
+    DisposableEffect(taps) { onDispose { taps.leftWhereTapped() } }
     val theme = AtlasTheme.colors
     val indication = LocalIndication.current
     val selection = LocalTextSelectionColors.current
@@ -233,22 +238,25 @@ private fun Modifier.touched(onChange: (Boolean) -> Unit): Modifier {
         val both = left + sides.getRight(this, layoutDirection)
         val placeable = measurable.measure(constraints.offset(horizontal = both))
         layout(placeable.width - both, placeable.height) { placeable.place(-left, 0) }
-    }.then(Touched(onChange)).padding(sides.asPaddingValues())
+    }.then(Touched(LocalSecondTaps.current, onChange)).padding(sides.asPaddingValues())
 }
 
 // Handwritten: pointerInput can hear of a finger on what is placed outside its bounds too, as a page over the handle's end is,
 // but only once its block runs, which starts with the first touch it gets. That one it would miss.
 private data class Touched(
+    val taps: SecondTaps,
     val onChange: (Boolean) -> Unit,
 ) : ModifierNodeElement<TouchedNode>() {
-    override fun create() = TouchedNode(onChange)
+    override fun create() = TouchedNode(taps, onChange)
 
     override fun update(node: TouchedNode) {
+        node.taps = taps
         node.onChange = onChange
     }
 }
 
 private class TouchedNode(
+    var taps: SecondTaps,
     var onChange: (Boolean) -> Unit,
 ) : Modifier.Node(),
     PointerInputModifierNode {
@@ -259,7 +267,11 @@ private class TouchedNode(
         pass: PointerEventPass,
         bounds: IntSize,
     ) {
-        if (pass == PointerEventPass.Initial) onChange(pointerEvent.changes.any { it.pressed })
+        if (pass != PointerEventPass.Initial) return
+        onChange(pointerEvent.changes.any { it.pressed })
+        pointerEvent.changes.filter { it.changedToUp() }.forEach {
+            taps.upInASheet(requireLayoutCoordinates().localToScreen(it.position), it.uptimeMillis)
+        }
     }
 
     override fun onCancelPointerInput() = onChange(false)

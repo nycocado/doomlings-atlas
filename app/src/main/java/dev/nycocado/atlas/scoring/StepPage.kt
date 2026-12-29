@@ -78,8 +78,6 @@ internal fun FootOverPage(
     roomOf: (@Composable () -> Unit)? = null,
     // As tall as all that it can have, where that is more.
     wholeOf: (@Composable () -> Unit)? = null,
-    // What the page keeps clear for it, at its end.
-    room: () -> Int = { size.room },
     onPageHeight: (Int) -> Unit = {},
     page: @Composable () -> Unit,
 ) {
@@ -131,7 +129,7 @@ internal fun FootOverPage(
             } else {
                 // Its place at the end of the column, as far down as the foot of the page.
                 val columnEnd = secondEnd() + (below + Space.s4).roundToPx() - scrolled()
-                over.placeRelative(column.second - sides.roundToPx(), minOf(columnEnd - room(), end))
+                over.placeRelative(column.second - sides.roundToPx(), minOf(columnEnd - over.height, end))
             }
         }
     }

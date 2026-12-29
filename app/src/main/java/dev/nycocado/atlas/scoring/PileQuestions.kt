@@ -155,7 +155,7 @@ internal fun Question(
                 }
 
                 ChoiceShape.ColorChange -> {
-                    ColorChange(asked.answer as? Choice.ColorChange, choose)
+                    ColorChange(asked.answer as? Choice.ColorChange, answers.takesTaps, choose)
                 }
 
                 ChoiceShape.Catastrophe -> {
@@ -496,24 +496,25 @@ private fun Colors(
 @Composable
 private fun ColorChange(
     answer: Choice.ColorChange?,
+    // An answer that the page wouldn't take leaves the half as it is too.
+    takesTaps: () -> Boolean,
     choose: (SavedChoice?) -> Unit,
 ) {
     // Only while a color is still missing, as the game doesn't keep half of a change: a whole one is the answer's to show.
     var half by rememberSerializable { mutableStateOf<HalfChange?>(null) }
     val (from, to) = half ?: HalfChange(answer?.from, answer?.to)
+    val answers = { newHalf: HalfChange?, whole: Choice.ColorChange? ->
+        if (takesTaps()) {
+            half = newHalf
+            choose(whole)
+        }
+    }
     val changes = { a: CardColor?, b: CardColor? ->
-        val whole = if (a != null && b != null) Choice.ColorChange(a, b) else null
-        half = if (whole == null) HalfChange(a, b) else null
-        choose(whole)
+        if (a != null && b != null) answers(null, Choice.ColorChange(a, b)) else answers(HalfChange(a, b), null)
     }
     val changed = half != null || answer != null
     Segments(stringResource(R.string.color_kept), stringResource(R.string.color_changed), changed) {
-        if (it) {
-            changes(null, null)
-        } else {
-            half = null
-            choose(null)
-        }
+        if (it) changes(null, null) else answers(null, null)
     }
     if (!changed) return
     val style = AtlasTypography.labelLg.copy(color = AtlasTheme.colors.onSurface)
@@ -873,7 +874,16 @@ private fun Stepper(
 ) {
     // A button that is held counts only here, as each change of the game writes its file.
     var count by remember(value) { mutableStateOf(value) }
-    val keep by rememberUpdatedState { count?.let { if (it != value) onChange(it) } }
+    // What the game has, also before value comes back with it: another tap can come first.
+    var kept by remember(value) { mutableStateOf(value) }
+    val keep by rememberUpdatedState {
+        count?.let {
+            if (it != kept) {
+                kept = it
+                onChange(it)
+            }
+        }
+    }
     // The finger may still be down as the app stops or the page goes.
     LifecycleStartEffect(Unit) { onStopOrDispose { keep() } }
     val step = { by: Int -> if (takesTaps()) count = ((count ?: 0) + by).coerceAtLeast(least) }

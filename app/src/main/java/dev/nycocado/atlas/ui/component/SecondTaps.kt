@@ -9,6 +9,8 @@ import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 
 val LocalSecondTaps = staticCompositionLocalOf { SecondTaps(0f) { 0 } }
 
@@ -23,6 +25,7 @@ class SecondTaps(
     private var leftAt: Long? = null
     private var lastUp: Long? = null
     private var lastPlace = Offset.Zero
+    private var root: LayoutCoordinates? = null
 
     // The button of a screen that is covered or still arrives may close nothing, and then no tap waits.
     internal fun closing(
@@ -40,7 +43,18 @@ class SecondTaps(
         leftAt = lastUp
     }
 
-    // For a card, which may be anywhere on the screen. Only near it: a tap farther away is on something else, seen there.
+    // A finger let go in a sheet, which is a window of its own. Without animations it is gone in a frame, and the second tap
+    // falls on what was behind it.
+    internal fun upInASheet(
+        onScreen: Offset,
+        time: Long,
+    ) {
+        lastPlace = root?.takeIf { it.isAttached }?.screenToLocal(onScreen) ?: return
+        lastUp = time
+    }
+
+    // For a card or a sheet, which may have been tapped anywhere on the screen. Only near it: a tap farther away is on
+    // something else, seen there.
     internal fun leftWhereTapped() = left(Rect(lastPlace, slop))
 
     private fun isSecondTap(
@@ -51,7 +65,7 @@ class SecondTaps(
 
     // For the root of the app, above all of its screens. Each finger by itself, as another may be resting on the screen.
     fun Modifier.dropsTheSecondTap() =
-        pointerInput(this@SecondTaps) {
+        onPlaced { root = it }.pointerInput(this@SecondTaps) {
             awaitPointerEventScope {
                 val dropped = mutableSetOf<PointerId>()
                 while (true) {
