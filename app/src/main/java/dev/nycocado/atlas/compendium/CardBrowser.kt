@@ -596,10 +596,11 @@ private class OpenedCard(
         above: Int,
     ) {
         this.cardOpen = cardOpen
+        val wasBesideCard = isBesideCard
         isBesideCard = besideCard
         this.cells = cells
         this.above = above
-        if (beside.value && !besideCard) before.value?.let { putsTheListBack(it.columns) }
+        if (wasBesideCard && !besideCard) before.value?.let { putsTheListBack(it.columns) }
         beside.value = cardOpen || besideCard
     }
 

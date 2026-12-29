@@ -320,16 +320,21 @@ class WindowChangeTest : AtlasBehaviorTest() {
     @Test
     @Config(qualifiers = PHONE)
     fun theListUnderTheBackGestureStaysInItsPlaceWithMoreColumns() {
-        // Of the second row, and then of the first, which the top of the list cuts.
-        val scenario = open(listAt = 900f, card = "Age of Peace")
-        scenario.goThrough(PHONE_SMALL)
+        // The first is of the second row, and then of the first, which the top of the list cuts. The other has a card at the top that
+        // is in the middle of a row then.
+        for ((listAt, card) in listOf(900f to "Age of Peace", 1_700f to "Age of Wonder")) {
+            RuntimeEnvironment.setQualifiers(PHONE)
+            val scenario = open(listAt, card)
+            scenario.goThrough(PHONE_SMALL)
 
-        scenario.holdBack()
-        val held = cards.places()
-        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        compose.waitForIdle()
+            scenario.holdBack()
+            val held = cards.places()
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            compose.waitForIdle()
 
-        assertEquals(held, cards.places())
+            assertEquals(card, held, cards.places())
+            scenario.close()
+        }
     }
 
     // Android first lays the new window out with the bars of the old density, and then takes them to their size.
