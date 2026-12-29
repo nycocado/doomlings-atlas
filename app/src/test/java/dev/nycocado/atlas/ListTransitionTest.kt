@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -13,15 +14,21 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.round
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -424,6 +431,34 @@ class ListTransitionTest : AtlasBehaviorTest() {
             }
         }
         assertOldLeavesFirst(change { scenario.back() })
+    }
+
+    // The focus is there while the picture still covers the new list, and its ring comes in with it.
+    @Test
+    @Config(qualifiers = FOLDABLE)
+    fun aCardClosedWithAKeyboardHasItsFocusInTheNewList() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        try {
+            val scenario = launchPastNotice()
+            card("Antlers").requestFocus()
+            compose.onRoot().performKeyInput { pressKey(Key.Enter) }
+            settle()
+
+            val focused = mutableListOf<String>()
+            val before = screen()
+            scenario.back()
+            val frames =
+                frames {
+                    focused += compose.onAllNodes(isFocused()).fetchSemanticsNodes().joinToString { it.description }
+                    screen()
+                }
+            settle()
+
+            assertEquals(listOf(card("Antlers").fetchSemanticsNode().description), focused.distinct())
+            assertOldLeavesFirst(Change(before, frames, screen()))
+        } finally {
+            InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+        }
     }
 
     @Test
