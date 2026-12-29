@@ -198,9 +198,10 @@ fun AtlasApp(
         )
     val scenes =
         remember(listDetail, backStack) {
+            val icons = IconsInGesture()
             listOf(
-                ClosingScreens(listDetail, layout.directive, backStack),
-                ClosingScreens(SinglePaneSceneStrategy(), null, backStack),
+                ClosingScreens(listDetail, layout.directive, backStack, icons),
+                ClosingScreens(SinglePaneSceneStrategy(), null, backStack, icons),
             )
         }
     // The list and the card share one scene beside each other, which NavDisplay sees as having nothing to go back to:

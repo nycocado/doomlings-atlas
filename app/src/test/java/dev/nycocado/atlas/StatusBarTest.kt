@@ -161,11 +161,34 @@ class StatusBarTest : AtlasBehaviorTest() {
         scenario.assertIcons(dark = false)
     }
 
-    // Before the card has gone all the way back to its place, which on a slow phone shows.
     @Test
-    fun aCancelledBackGestureGivesTheIconsBackToTheCardAtOnce() {
+    fun theIconsAreOfTheCardForAsLongAsABackGestureHasItUnderThem() {
         val scenario = open("Apex Predator")
         scenario.assertIcons(dark = true)
+        scenario.onActivity {
+            it.onBackPressedDispatcher.dispatchOnBackStarted(BackEventCompat(0f, 0.5f, 0f, BackEventCompat.EDGE_LEFT))
+        }
+
+        val seen =
+            listOf(0f, 0.01f, 0.02f, 0.05f, 0.1f, 0.3f, 0.9f, 0.3f, 0.1f, 0.05f, 0.02f, 0.01f, 0f).map { progress ->
+                scenario.onActivity {
+                    it.onBackPressedDispatcher.dispatchOnBackProgressed(
+                        BackEventCompat(progress, 0.5f, progress, BackEventCompat.EDGE_LEFT),
+                    )
+                }
+                compose.waitForIdle()
+                scenario.assertIcons(dark = cardIsUnderTheIcons())
+                cardIsUnderTheIcons()
+            }
+
+        // Both ways.
+        assertEquals(listOf(true, false, true), seen.filterIndexed { i, under -> i == 0 || under != seen[i - 1] })
+    }
+
+    // Before it has gone all the way back to its place, which on a slow phone shows.
+    @Test
+    fun aCancelledBackGestureGivesTheIconsBackAsTheCardIsUnderThem() {
+        val scenario = open("Apex Predator")
         scenario.onActivity {
             val back = it.onBackPressedDispatcher
             back.dispatchOnBackStarted(BackEventCompat(0.1f, 0.5f, 0.2f, BackEventCompat.EDGE_LEFT))
@@ -176,6 +199,8 @@ class StatusBarTest : AtlasBehaviorTest() {
 
         compose.mainClock.autoAdvance = false
         scenario.onActivity { it.onBackPressedDispatcher.dispatchOnBackCancelled() }
+        compose.mainClock.advanceTimeUntil { cardIsUnderTheIcons() }
+        // Known only once it is drawn there.
         repeat(3) { compose.mainClock.advanceTimeByFrame() }
 
         // Still on its way.
@@ -334,6 +359,13 @@ class StatusBarTest : AtlasBehaviorTest() {
         compose.onNode(scrollingList).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, y) }
         compose.waitForIdle()
     }
+
+    // To the middle of the bar, which is 48 pixels tall.
+    private fun cardIsUnderTheIcons() =
+        compose
+            .onNode(cardPage)
+            .fetchSemanticsNode()
+            .positionInWindow.y <= 24f
 
     private fun Window.darkIcons() = WindowCompat.getInsetsController(this, decorView).isAppearanceLightStatusBars
 

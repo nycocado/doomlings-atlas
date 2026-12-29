@@ -3,17 +3,29 @@ package dev.nycocado.atlas
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.navigation3.runtime.NavEntry
@@ -24,21 +36,25 @@ import androidx.navigation3.scene.SceneStrategy
 import androidx.navigation3.scene.SceneStrategyScope
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
-import dev.nycocado.atlas.ui.theme.LocalSceneOnTop
+import dev.nycocado.atlas.ui.component.androidBars
+import dev.nycocado.atlas.ui.theme.LocalHasIcons
 import dev.nycocado.atlas.ui.theme.Motion
+import kotlinx.coroutines.flow.conflate
 
 // The scenes of another strategy, in which a closed screen finishes its move over the one below, whichever way it is closed,
 // and leaves it the taps from the first moment.
-class ClosingScreens(
+internal class ClosingScreens(
     private val strategy: SceneStrategy<NavKey>,
     // What its scenes depend on besides the back stack.
     private val settings: Any?,
     private val backStack: BackStack,
+    // The same for all the strategies of a NavDisplay, as the screens of a gesture can be of two.
+    private val icons: IconsInGesture = IconsInGesture(),
 ) : SceneStrategy<NavKey> {
     override fun SceneStrategyScope<NavKey>.calculateScene(entries: List<NavEntry<NavKey>>): Scene<NavKey>? =
         with(strategy) { calculateScene(entries) }?.let {
             // The entries are the bottom of the back stack: all of it, or what a back would leave.
-            ClosingScene(it, settings, backStack.keys.take(entries.size), backStack)
+            ClosingScene(it, settings, backStack.keys.take(entries.size), backStack, icons)
         }
 }
 
@@ -50,13 +66,19 @@ private class ClosingScene(
     private val settings: Any?,
     private val keys: List<NavKey>,
     private val backStack: BackStack,
+    private val icons: IconsInGesture,
 ) : Scene<NavKey> by scene {
     override val content: @Composable () -> Unit = {
-        CompositionLocalProvider(LocalSceneOnTop provides (keys == backStack.keys)) {
+        val coming = LocalNavAnimatedContentScope.current.transition.targetState == EnterExitState.Visible
+        // The screen that comes has them from the moment another leaves. While the back gesture is held, or takes a cancelled one
+        // back, that is the screen below, and the one on top keeps them for as long as it is under them.
+        val hasIcons = if (keys == backStack.keys) coming || !icons.areBelow else coming && icons.areBelow
+        CompositionLocalProvider(LocalHasIcons provides hasIcons) {
             Closing(
                 // A list is still open once the card beside it was closed.
                 isOpen = keys.takeLast(scene.entries.size).any { it in backStack.keys },
                 fades = NavDisplay.PredictivePopTransitionKey !in scene.metadata,
+                icons,
                 scene.content,
             )
         }
@@ -77,6 +99,7 @@ private fun Closing(
     isOpen: Boolean,
     // The library's own gesture only shrinks the screen, which has to fade from where the finger let it go.
     fades: Boolean,
+    icons: IconsInGesture,
     content: @Composable () -> Unit,
 ) {
     val transition = LocalNavAnimatedContentScope.current.transition
@@ -93,10 +116,32 @@ private fun Closing(
     if (!leaving && left == 1f) gesture.letGoAt = null
     gesture.held = held
     val letGoAt = gesture.letGoAt
+    val place = remember { arrayOf<LayoutCoordinates?>(null) }
+    if (held) {
+        val bars = WindowInsets.androidBars
+        val density = LocalDensity.current
+        LaunchedEffect(icons) {
+            try {
+                // Where it is drawn, which nothing tells of: a move only changes its layer, by the end of the frame.
+                snapshotFlow { left }.conflate().collect {
+                    withFrameNanos {}
+                    place[0]?.takeIf { it.isAttached }?.let {
+                        val clock = Offset(it.findRootCoordinates().size.width / 2f, bars.getTop(density) / 2f)
+                        icons.areBelow = clock !in it.boundsInWindow()
+                    }
+                }
+            } finally {
+                icons.areBelow = false
+            }
+        }
+    }
     val drawn = rememberGraphicsLayer()
     Box(
         // Merged, as only so what is inside is hidden too.
-        (if (closed) Modifier.semantics(mergeDescendants = true) { hideFromAccessibility() } else Modifier)
+        Modifier
+            .onPlaced {
+                place[0] = it
+            }.then(if (closed) Modifier.semantics(mergeDescendants = true) { hideFromAccessibility() } else Modifier)
             .graphicsLayer {
                 if (fades && letGoAt != null) alpha = if (left == 0f) 0f else (left / letGoAt).coerceAtMost(1f)
             }
@@ -114,6 +159,11 @@ private fun Closing(
             },
         propagateMinConstraints = true,
     ) { content() }
+}
+
+// Whether the screen that a back gesture takes away has gone past the status bar's icons, which are then over the one below.
+internal class IconsInGesture {
+    var areBelow by mutableStateOf(false)
 }
 
 private class Gesture {
