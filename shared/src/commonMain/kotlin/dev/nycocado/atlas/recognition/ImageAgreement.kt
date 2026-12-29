@@ -4,7 +4,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 private val HELD_BACK_FOR = 2.seconds
-private const val IMAGES_IN_A_ROW = 2
+private const val IMAGES_WITHOUT_TO_LET_GO = 2
 
 // What the images agree on while the player points the camera. A new one starts each time the camera opens, and with it
 // the 2 seconds, so the time spent reading a card doesn't count.
@@ -20,7 +20,7 @@ class ImageAgreement(
     // The card to open after this image, null for none.
     fun see(answer: Recognition): String? {
         val card = (answer as? Recognition.ThisCard)?.card
-        if (imagesWithout >= IMAGES_IN_A_ROW && lastRecognized.elapsedNow() >= HELD_BACK_FOR) heldBack = null
+        if (imagesWithout >= IMAGES_WITHOUT_TO_LET_GO && lastRecognized.elapsedNow() >= HELD_BACK_FOR) heldBack = null
         if (card != null && card == heldBack) {
             hold(card)
             return null

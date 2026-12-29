@@ -71,7 +71,7 @@ Each is explained by the rulesheet of its set, in [`assets/doomlings/rules`](ass
 - **Main card**: the card a photo is of, the one the scanner looks for, whatever others show beside it.
 - **Pointing**: looking for a card in one image of the camera after another, with nothing to tap, as opposed to a single photo.
 - **Detector**: the model that finds the corners of the main card. It looks twice: at a **view** of the whole photo, then at one of the card alone, closer.
-- **Corners**: the 4 corners of the main card in the photo, clockwise. They make no card when the shape they draw is crossed, bent inwards, the wrong way around, or too thin or too crooked for a card seen in perspective.
+- **Corners**: the 4 corners of the main card in the photo, clockwise. They make no card when the shape they draw is crossed, bent inwards, the wrong way around, or too thin, too square or too crooked for a card seen in perspective.
 - **Straightened card**: the main card as if seen from the front, cut out of the photo by its corners.
 - **Way up**: which short side of the straightened card is on top. The photo doesn't tell, so both are compared and the better one stays.
 - **Image model**: the model that turns a picture of a card into its **embedding**, a list of numbers that is alike for pictures of the same card.

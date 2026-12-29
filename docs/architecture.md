@@ -39,7 +39,7 @@ A map of the code at the level of modules and data flow. The decisions behind it
 
 ## From a Photo to a Card
 
-The recognition of the scanner, in `recognition/` of `shared`. No screen uses it yet ([#347](https://github.com/nycocado/doomlings-atlas/issues/347)). It follows the Python of [`tools/recognition`](../tools/recognition/README.md) step by step, rounding included, since its accuracy was measured there.
+The recognition of the scanner, in `recognition/` of `shared`. No screen uses it yet ([#347](https://github.com/nycocado/doomlings-atlas/issues/347)). The views, the corners, the straightening, the comparison and the margin follow the Python of [`tools/recognition`](../tools/recognition/README.md) step by step, rounding included, since the accuracy was measured there. The similarity floor and the shape the corners need are additions, which that accuracy doesn't include.
 
 1. `CardRecognizer` gets the two models as functions, so nothing in `shared` knows what runs them, and the embeddings of the card images. `recognize` takes a photo's pixels (`Picture`) and which cards to look at, all of them by default.
 2. The detector looks twice (`Corner.kt`): at a view of the whole photo, then at a close-up of the card it found. Corners that make no card in the first look end it there; in the second, the first look's stay. The ones it ends with also need the shape of a card, or the answer is no card and the image model doesn't run.
