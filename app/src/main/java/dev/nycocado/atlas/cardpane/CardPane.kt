@@ -74,6 +74,9 @@ class CardPane internal constructor(
     // Whether the list's search is in use, which only matters while the list is beside the card.
     internal var searchHasFocus = false
 
+    // For the picture of the list as it was.
+    internal var listHeader by mutableStateOf(ListHeader())
+
     private val list = FocusRequester()
 
     // The left arrow goes to the list from the card. A key pressed in the list means that the player is there: a card that only

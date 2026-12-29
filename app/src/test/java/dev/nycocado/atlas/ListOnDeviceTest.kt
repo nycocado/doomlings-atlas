@@ -116,11 +116,11 @@ class ListOnDeviceTest : ListFramesTest() {
     private fun fades(
         name: String = "Adorable",
         scrolled: Float = 0f,
+        headerCloses: Boolean = false,
     ) {
         start(scrolled)
         listOf<() -> Unit>({ open(name) }, { scenario.back() }).forEach { act ->
-            val change = change(act)
-            assertOldLeavesFirst(change)
+            assertOldLeavesFirst(change(act), headerCloses)
         }
     }
 
@@ -163,7 +163,15 @@ class ListOnDeviceTest : ListFramesTest() {
 
     @Test
     @Config(qualifiers = FOLDABLE)
-    fun andFromDownTheList() = fades("Clever", scrolled = 950f)
+    fun andFromDownTheList() = fades("Clever", scrolled = 950f, headerCloses = true)
+
+    @Test
+    @Config(qualifiers = FOLDABLE_AT_NIGHT)
+    fun andInTheDarkTheme() = fades()
+
+    @Test
+    @Config(qualifiers = FOLDABLE_AT_NIGHT)
+    fun andInTheDarkThemeFromDownTheList() = fades("Clever", scrolled = 950f, headerCloses = true)
 
     @Test
     @Config(qualifiers = TABLET)
@@ -171,5 +179,5 @@ class ListOnDeviceTest : ListFramesTest() {
 
     @Test
     @Config(qualifiers = PHONE_ON_ITS_SIDE)
-    fun andOnAPhoneOnItsSide() = fades()
+    fun andOnAPhoneOnItsSide() = fades(headerCloses = true)
 }
