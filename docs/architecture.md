@@ -4,7 +4,7 @@ A map of the code at the level of modules and data flow. The decisions behind it
 
 ## Modules
 
-- **`shared/`** (Kotlin Multiplatform, Android its only target for now, [ADR 0001](adr/0001-kotlin-multiplatform-android-first.md)): the card model (`card/Card.kt`), decoding (`card/CardDecoding.kt`), the library of loaded cards (`card/CardLibrary.kt`), card translations (`card/CardTranslation.kt`), the card face (`card/CardFace.kt`: what a card shows, its pills in order, its text blocks and its searchable text), what the card browser shows (`compendium/BrowsedCards.kt`: from a filter and the open card groups to the grid's cells, with the filter, the grouping and the cells each in a file of its own beside it), and scoring (`scoring/`: the saved game, a finished game, its scores with their breakdown, the ranking and the scoring rules of card data). Game rules go here too. No Android or Compose code; platform bits are `expect`/`actual` (accent stripping).
+- **`shared/`** (Kotlin Multiplatform, Android its only target for now, [ADR 0001](adr/0001-kotlin-multiplatform-android-first.md)): the card model (`card/Card.kt`), decoding (`card/CardDecoding.kt`), the library of loaded cards (`card/CardLibrary.kt`), card translations (`card/CardTranslation.kt`), the card face (`card/CardFace.kt`: what a card shows, its pills in order, its text blocks and its searchable text), what the card browser shows (`compendium/BrowsedCards.kt`: from a filter and the open card groups to the grid's cells, with the filter, the grouping and the cells each in a file of its own beside it), scoring (`scoring/`: the saved game, a finished game, its scores with their breakdown, the ranking and the scoring rules of card data), and the recognition of a card in a photo (`recognition/`, [below](#from-a-photo-to-a-card)). Game rules go here too. No Android or Compose code; platform bits are `expect`/`actual` (accent stripping).
 - **`app/`** (Android, Jetpack Compose, Hilt): screens, navigation, the theme and the build tasks that package card data.
 - **`assets/doomlings/`**: card data and images, © Doomlings LLC ([NOTICE](../assets/doomlings/NOTICE.md)). Outside both modules on purpose.
 - **`design/`**: design tokens, brand assets and prototype screens ([docs/design.md](design.md)).
@@ -36,6 +36,17 @@ A map of the code at the level of modules and data flow. The decisions behind it
 4. `GameViewModel` keeps nothing of its own: it passes the game and the cards on to the scoring screens, so a screen can have one scoped to it and still show the same game.
 5. The screens (`scoring/` in `app`): the dock's Score tab (`ScoreHomeScreen`) starts a game or sums up the one in progress. Over it opens the game's flow (`GameScreen`), with its steps Match, Piles and Result (the last two still to come), and over the flow the catastrophe picker (`CatastrophePickerScreen`). With no game to show, as when its file no longer reads, both give way to the tab. The tab is off in release builds until it is finished ([Unfinished Features](development.md#unfinished-features)).
 6. The **scored sets** (`scoredSets`, `scoring/ScoredSets.kt` in `shared`) are the gate on a game's cards: the Gene Pool cards and catastrophes the scoring screens offer come only from them, and so will the traits of the Piles step. The notice of which sets score reads the same list. A set joins it once its scoring rules are done: `CardDataIntegrityTest` fails if one of its compass stars has no scoring rule, or if one of its catastrophes, or of its traits with a Drop of Life or World's End icon or an effect that is neither an action nor a "play when", has none and isn't on the test's list of cards that score nothing. The check asks that a rule exists, not that it covers the card's whole effect.
+
+## From a Photo to a Card
+
+The recognition of the scanner, in `recognition/` of `shared`. No screen uses it yet ([#347](https://github.com/nycocado/doomlings-atlas/issues/347)). It follows the Python of [`tools/recognition`](../tools/recognition/README.md) step by step, rounding included, since its accuracy was measured there.
+
+1. `CardRecognizer` gets the two models as functions, so nothing in `shared` knows what runs them, and the embeddings of the card images. `recognize` takes a photo's pixels (`Picture`) and which cards to look at, all of them by default.
+2. The detector looks twice (`Corner.kt`): at a view of the whole photo, then at a close-up of the card it found. Corners that make no card in the first look end it there; in the second, the first look's stay.
+3. The card is straightened both ways up (`StraightenedCard.kt`), the image model makes an embedding of each, and the way up with the highest similarity to a card stays.
+4. The answer, `Recognition`, is this card, one of these 5 or no card, by the similarity floor and the margin over the second card. It carries the corners, the straightened card and the likely cards.
+5. While pointing, each answer goes to `ImageAgreement`, which says when to open a card. A new one starts each time the camera opens, with the last card opened, which it holds back.
+6. The embeddings are one file, decoded by `CardEmbeddings`, whose comment gives the format. It names the card of each row, and a file that isn't whole is refused.
 
 ## Screens and UI
 

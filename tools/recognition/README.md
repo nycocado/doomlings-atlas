@@ -364,6 +364,14 @@ python tools/recognition/phone_check.py --phone <number>   # on the phone, by it
 - **It needs** the Android NDK (27.1.12297006) and `converted_models.py`'s output.
 - **Limits:** a program run from a shell isn't an app, and Android may give an app other processor cores. The load time is without the cache of compiled GPU programs that an app can keep. `phone/run_model.cc` takes any other option of LiteRT's GPU engine as text, which is how that cache was tried.
 
+## Values for the App's Tests
+
+The app has this recognition again in Kotlin, in [`shared`](../../docs/architecture.md#from-a-photo-to-a-card). `kotlin_test_values.py` draws three photos, puts them through the code of these scripts, with a detector and an image model that only pretend, and writes what comes out to `RecognitionScenes.kt`, which the tests of `shared` compare with. Run it again after changing how a photo is viewed, straightened or compared. It takes a second and needs no photos or weights:
+
+```sh
+python tools/recognition/kotlin_test_values.py
+```
+
 ## Lint and Tests
 
 CI runs the tests on Linux, Windows and macOS. They need only the packages of `requirements-test.txt` and no photos or weights: they draw their own cards. One reads the card data, to see that every set is in one of the [groups](#trained-recognition) the trainings leave out, and that each group has about a third of the cards, so CI runs them when a set's `cards.json` changes too. What `phone_check.py` does with a phone is tested only on Linux; its options and its message for other systems, on all three. CI also checks the scripts with [ruff](https://docs.astral.sh/ruff/), at the version pinned in `requirements-lint.txt`, with the rules of `ruff.toml`: lint and the format. From `tools/recognition`:
