@@ -147,8 +147,9 @@ internal fun PlayerForm(
             .takesFirstFocus()
             .fillMaxWidth()
             .imePadding()
-            .verticalScroll(rememberScrollState())
+            // Outside the scroll, which would take the handle's end away with the page.
             .pointerInput(reach) { detectTapGestures { if (it.y < reach.toPx()) handle() } }
+            .verticalScroll(rememberScrollState())
             .padding(start = Space.s5, end = Space.s5, top = reach, bottom = Space.s6),
     ) {
         SectionTitle(
