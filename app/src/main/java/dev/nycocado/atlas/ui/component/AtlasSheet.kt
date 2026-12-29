@@ -30,6 +30,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.RememberObserver
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,9 +49,9 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.navigationevent.NavigationEventHandler
 import androidx.navigationevent.NavigationEventInfo
-import androidx.navigationevent.compose.NavigationForwardHandler
-import androidx.navigationevent.compose.rememberNavigationEventState
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.FocusRing
@@ -121,14 +122,34 @@ fun AtlasSheet(
     }
 }
 
-// From Android 13 on, back goes to whoever asked for it last: the keyboard as it shows, or the sheet's window once something in
-// it is enabled. Material's own handler is only from half way up, so a field that takes the focus as the sheet opens could have
+// From Android 13 on, back goes to whoever asked for it last: the keyboard as it shows, or the sheet's window once a back
+// handler in it is enabled. Material's is only from half way up, so a field that takes the focus as the sheet opens could have
 // its keyboard ask first, and every back closed the sheet with the keyboard still open. This one is enabled from the start, so
-// the window asks before any field in it has the focus, and never again. It answers only to forward, which Android doesn't
-// send: back is still Material's, and does nothing until half way up.
+// the window asks before any field in it has the focus, and never again.
+// It does nothing with a back, so it has to be below Material's: the last one added is asked first, and Material adds its own in
+// an effect, after everything is composed. So this one is added while composing, and removed also if that is never applied. A
+// back gesture that starts before half way up is its own to the end, and closes nothing.
 @Composable
-private fun KeepsBackBelowTheKeyboard() =
-    NavigationForwardHandler(rememberNavigationEventState(NavigationEventInfo.None), onForwardCompleted = {})
+private fun KeepsBackBelowTheKeyboard() {
+    val dispatcher = checkNotNull(LocalNavigationEventDispatcherOwner.current).navigationEventDispatcher
+    remember(dispatcher) {
+        object : RememberObserver {
+            private val handler = IdleBackHandler().also { dispatcher.addHandler(it) }
+
+            override fun onRemembered() = Unit
+
+            override fun onForgotten() = handler.remove()
+
+            override fun onAbandoned() = handler.remove()
+        }
+    }
+}
+
+private class IdleBackHandler :
+    NavigationEventHandler<NavigationEventInfo>(NavigationEventInfo.None, isBackEnabled = true) {
+    // The library throws without it.
+    override fun onBackCompleted() = Unit
+}
 
 // The sheet makes its handle a clickable as wide as the sheet itself, and takes its ring from the default one: inside it, clear
 // of what is below and of the sheet's round corners.
