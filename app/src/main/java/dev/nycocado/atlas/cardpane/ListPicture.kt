@@ -126,8 +126,9 @@ private class ListPicture(
         // Undispatched, for the picture to be there before the list is drawn again: from Android 9 on taking it never waits.
         fading =
             scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                // With what is left of the one before. Android can fail to make one, and then the list changes at once.
-                picture = runCatching { drawn.toImageBitmap() }.getOrNull() ?: return@launch letGo()
+                // With what is left of the one before. Where Android can't make it, it gives none and Compose wraps that as an
+                // image, which only fails once it is read. The list changes at once then.
+                picture = runCatching { drawn.toImageBitmap().also { it.width } }.getOrNull() ?: return@launch letGo()
                 gone = 0f
                 animate(0f, 1f, animationSpec = Motion.spec()) { value, _ -> gone = value }
                 picture = null
