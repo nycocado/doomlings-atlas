@@ -5,10 +5,12 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -212,4 +214,85 @@ class DockPlaceTest : ScoreBehaviorTest() {
         // Its title row of 48dp, 28 around it and the band's 14.
         assertEquals(with(compose.density) { 90.dp.toPx() }, page.top, 1f)
     }
+
+    // In these windows the dock is a bar beside a card and a rail without one, and changes from one to the other as the screens
+    // do. It ends as it is with time in between.
+    private fun changesShapeWithTheScreens(change: ActivityScenario<MainActivity>.() -> Unit) =
+        listOf(850, 1000, 1190).forEach { width ->
+            RuntimeEnvironment.setQualifiers("w${width}dp-h800dp-mdpi")
+            val scenario = launchPastNotice()
+            scenario.change()
+            scenario.close()
+            process.restart()
+        }
+
+    private fun ActivityScenario<MainActivity>.back() = onActivity { it.onBackPressedDispatcher.onBackPressed() }
+
+    // Without a frame drawn until it ends.
+    private fun inOneFrame(act: () -> Unit) {
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        act()
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun theScoreTabOpensInTheFrameInWhichACardBesideTheListCloses() =
+        changesShapeWithTheScreens {
+            button(R.string.dock_score).performClick()
+            val rail = dock()
+            button(R.string.dock_cards).performClick()
+            card("Adorable").performClick()
+
+            // Ahead, as looking for it draws a frame.
+            val openScore = button(R.string.dock_score).fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+            inOneFrame {
+                back()
+                onActivity { openScore() }
+            }
+
+            assertEquals(rail, dock())
+            button(R.string.new_game).assertIsDisplayed()
+        }
+
+    @Test
+    fun theCardBesideTheListClosesInTheFrameInWhichTheScoreTabOverItDoes() =
+        changesShapeWithTheScreens {
+            val rail = dock()
+            card("Adorable").performClick()
+            button(R.string.dock_score).performClick()
+
+            inOneFrame {
+                back()
+                back()
+            }
+
+            assertEquals(rail, dock())
+            card("Adorable").assertIsDisplayed()
+        }
+
+    @Test
+    fun aCardOpensBesideTheListAsTheScoreTabCloses() =
+        changesShapeWithTheScreens {
+            card("Adorable").performClick()
+            val bar = dock()
+            back()
+            (0..8).forEach { frames ->
+                button(R.string.dock_score).performClick()
+
+                inOneFrame {
+                    button(R.string.dock_cards).performClick()
+                    while (compose.onAllNodes(cardNamed("Adorable")).fetchSemanticsNodes().isEmpty()) {
+                        compose.mainClock.advanceTimeByFrame()
+                    }
+                    repeat(frames) { compose.mainClock.advanceTimeByFrame() }
+                    card("Adorable").performClick()
+                }
+
+                assertEquals(bar, dock())
+                detailOf("Adorable").assertIsDisplayed()
+                back()
+            }
+        }
 }
