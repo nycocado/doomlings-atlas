@@ -55,6 +55,7 @@ import dev.nycocado.atlas.scoring.GameStep
 import dev.nycocado.atlas.scoring.GameStore
 import dev.nycocado.atlas.scoring.MatchState
 import dev.nycocado.atlas.scoring.NoActions
+import dev.nycocado.atlas.scoring.NoPilesActions
 import dev.nycocado.atlas.scoring.PlayerEntry
 import dev.nycocado.atlas.scoring.PlayerSheet
 import dev.nycocado.atlas.scoring.PlayerTable
@@ -483,7 +484,10 @@ class MatchStepTest : ScoreBehaviorTest() {
             it.setContent {
                 AtlasTheme {
                     val match = MatchState(players, listOf(null, null, null), emptyList(), emptyList())
-                    GameContent(GameStep.Match, {}, {}, null, match, NoActions, message = { c, _, _ -> covered = c })
+                    GameContent(GameStep.Match, {}, {}, null, match, NoActions, NoPilesActions, message = { c, _, _ ->
+                        covered =
+                            c
+                    })
                 }
             }
         }
