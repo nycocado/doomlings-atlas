@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
@@ -15,6 +16,7 @@ import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.unit.IntRect
 import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -69,16 +71,18 @@ class ListOnDeviceTest : ListFramesTest() {
 
     private fun find(name: String) = nodes().find { it.description.startsWith("$name,") }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun frame(): PixelMap {
         var drew = false
         val draw = {
             if (!drew) window.draw(Canvas(drawn))
             drew = true
         }
-        val listener = {
-            draw()
-            true
-        }
+        val listener =
+            ViewTreeObserver.OnPreDrawListener {
+                draw()
+                true
+            }
         window.viewTreeObserver.addOnPreDrawListener(listener)
         compose.mainClock.scheduler.advanceTimeBy(16)
         compose.mainClock.scheduler.runCurrent()

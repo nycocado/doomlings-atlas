@@ -102,7 +102,6 @@ import dev.nycocado.atlas.card.Trait
 import dev.nycocado.atlas.card.TraitIcon
 import dev.nycocado.atlas.card.Treasure
 import dev.nycocado.atlas.card.cardImage
-import dev.nycocado.atlas.card.face
 import dev.nycocado.atlas.cardpane.CardStatusBarIcons
 import dev.nycocado.atlas.cardpane.ListDetailLayout
 import dev.nycocado.atlas.ui.component.BackButton

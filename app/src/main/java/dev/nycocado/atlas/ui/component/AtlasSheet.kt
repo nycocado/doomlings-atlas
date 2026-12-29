@@ -28,7 +28,7 @@ import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.RememberObserver
@@ -73,7 +73,7 @@ fun AtlasSheet(
     onDismiss: () -> Unit,
     // What the handle says it does: it closes the sheet.
     closeLabel: String,
-    state: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    state: SheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // One that Android stops on its way out is dismissed there and then: right after, Android saves what is on the screen, to

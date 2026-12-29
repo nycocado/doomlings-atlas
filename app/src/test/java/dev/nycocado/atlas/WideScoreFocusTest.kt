@@ -2,7 +2,6 @@ package dev.nycocado.atlas
 
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.ViewRootForTest
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.isFocused
@@ -24,7 +23,6 @@ import org.junit.Before
 import org.junit.Test
 
 // The two columns with a keyboard and with TalkBack: one and then the other, each control clear of what is over the page.
-@OptIn(ExperimentalTestApi::class)
 @HiltAndroidTest
 class WideScoreFocusTest : WideScoreTest() {
     @Before

@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
@@ -25,7 +23,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsFocused
@@ -84,7 +81,6 @@ import kotlin.math.sqrt
 // A card read with a keyboard where it doesn't fit its window: its texts take the focus too. A text says nothing about its focus,
 // which TalkBack would read, so a test sees it by its ring. Adorable, Boredom and Age of Dracula, which cites Vampirism, are as in
 // assets/doomlings/classic/cards.json, and the first and the last have a language selector (testPortuguese).
-@OptIn(ExperimentalTestApi::class)
 @HiltAndroidTest
 @Config(qualifiers = "w360dp-h560dp-xhdpi")
 class CardReadingTest : AtlasBehaviorTest() {

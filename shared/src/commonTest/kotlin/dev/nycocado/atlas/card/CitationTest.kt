@@ -101,11 +101,10 @@ class CitationTest {
         val words =
             hunter
                 .face()
-                ?.blocks
-                ?.mapNotNull { it.content as? BlockContent.Effect }
-                ?.flatMap { it.text }
-                ?.filterIsInstance<TextPart.Words>()
-                .orEmpty()
+                .blocks
+                .mapNotNull { it.content as? BlockContent.Effect }
+                .flatMap { it.text }
+                .filterIsInstance<TextPart.Words>()
 
         assertEquals(
             listOf("Kidney" to "classic/traits/kidney"),

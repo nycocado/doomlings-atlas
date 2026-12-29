@@ -9,7 +9,6 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -61,7 +60,6 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter.from
 
 // The app with a real keyboard, a D-pad or switch access: buttons take the focus only there. Card names and group sizes come
 // from assets/doomlings/classic/cards.json.
-@OptIn(ExperimentalTestApi::class)
 @HiltAndroidTest
 class KeyboardFocusTest : ScoreBehaviorTest() {
     private val search get() = compose.onNode(hasSetTextAction())

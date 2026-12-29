@@ -25,7 +25,7 @@ class TranslationDataIntegrityTest {
                 buildSet {
                     if (fields["name"] != null) add("name")
                     if (effectsOf(fields).isNotEmpty()) add("effects")
-                    if (fields["flavor"].let { it != null && it !is JsonNull }) add("flavor")
+                    if (fields["flavor"].let { it != null && it != JsonNull }) add("flavor")
                     if (fields["story"] != null) add("story")
                 }
         }
@@ -52,7 +52,7 @@ class TranslationDataIntegrityTest {
     private val File.label get() = relativeTo(CardAssets.dir).path
 
     private fun setIdsOf(file: File) =
-        CardAssets.cardsByFolder[file.parentFile.name].orEmpty().map { it.getValue("id").jsonPrimitive.content }
+        CardAssets.cardsByFolder[file.parentFile!!.name].orEmpty().map { it.getValue("id").jsonPrimitive.content }
 
     @Test
     fun everyFileIsNamedAfterACardLanguage() {

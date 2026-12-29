@@ -42,8 +42,8 @@ class CardFaceTest {
         blackAndBlue
             .copy(icons = icons.toList())
             .face()
-            ?.facts
-            ?.filter { it is CardFact.Icon || it is CardFact.Tagged }
+            .facts
+            .filter { it is CardFact.Icon || it is CardFact.Tagged }
 
     @Test
     fun aQualifierAndItsSubjectAreOneFactAtTheQualifiersPlace() {
@@ -172,9 +172,9 @@ class CardFaceTest {
                     ink = Ink.Yellow,
                 ),
             ),
-            face?.blocks,
+            face.blocks,
         )
-        assertEquals(listOf(CardFact.Kind(CardKind.Catastrophe)), face?.facts)
+        assertEquals(listOf(CardFact.Kind(CardKind.Catastrophe)), face.facts)
     }
 
     @Test
@@ -182,9 +182,9 @@ class CardFaceTest {
         val worldsEnd =
             awesome
                 .face()
-                ?.blocks
-                ?.single()
-                ?.content as BlockContent.Effect
+                .blocks
+                .single()
+                .content as BlockContent.Effect
 
         assertEquals(null, worldsEnd.ink)
     }
@@ -206,9 +206,9 @@ class CardFaceTest {
             (
                 catastrophe
                     .face()
-                    ?.blocks
-                    ?.last()
-                    ?.content as BlockContent.Effect
+                    .blocks
+                    .last()
+                    .content as BlockContent.Effect
             ).text,
         )
     }
@@ -361,14 +361,14 @@ class CardFaceTest {
             (
                 age
                     .face()
-                    ?.blocks
-                    ?.single()
-                    ?.content as BlockContent.Effect
+                    .blocks
+                    .single()
+                    .content as BlockContent.Effect
             ).text,
         )
     }
 
-    private fun Age.textParts() = (face()?.blocks?.single()?.content as BlockContent.Effect).text
+    private fun Age.textParts() = (face().blocks.single().content as BlockContent.Effect).text
 
     private fun age(text: String) = Age("a", "classic", "a.webp", "Age", listOf(Effect(text = text)))
 
@@ -514,9 +514,9 @@ class CardFaceTest {
                     ),
                 ),
             ),
-            face?.blocks,
+            face.blocks,
         )
-        assertEquals(listOf("Tomada pela IA", "Descarte.", "Incolores valem 2. Ignore ações."), face?.searchable)
+        assertEquals(listOf("Tomada pela IA", "Descarte.", "Incolores valem 2. Ignore ações."), face.searchable)
     }
 
     @Test
@@ -543,7 +543,7 @@ class CardFaceTest {
                         ),
                 ),
             ).face(confusion, CardLanguage.Portuguese)
-        assertEquals("Confusão", face?.name)
+        assertEquals("Confusão", face.name)
         assertEquals(
             listOf(
                 CardBlock(
@@ -552,9 +552,9 @@ class CardFaceTest {
                     selector = true,
                 ),
             ),
-            face?.blocks,
+            face.blocks,
         )
-        assertEquals(listOf("Confusão"), face?.searchable)
+        assertEquals(listOf("Confusão"), face.searchable)
     }
 
     // Ardent Grip as in assets/doomlings/legends-of-enderas/cards.json, its story cut to two paragraphs.

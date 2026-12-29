@@ -90,7 +90,7 @@ private fun Modifier.sharedDock(): Modifier {
 // never give anything.
 private class RailFit(
     room: Dp,
-    private val items: Int,
+    items: Int,
 ) {
     private val spare = room - RailLeast * 2 - Sizes.touchTarget * items
 

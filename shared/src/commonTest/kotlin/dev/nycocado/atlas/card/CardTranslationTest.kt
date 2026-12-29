@@ -71,10 +71,10 @@ class CardTranslationTest {
     fun aCardWithATranslationShowsItInThatLanguage() {
         val face = translations.face(trait, CardLanguage.Portuguese)
 
-        assertEquals("Venenoso", face?.name)
+        assertEquals("Venenoso", face.name)
         assertEquals(
             listOf(effectBlock(null, "Roube 1 carta.", flavor = "Ai.", selector = true)),
-            face?.blocks,
+            face.blocks,
         )
     }
 
@@ -102,14 +102,14 @@ class CardTranslationTest {
     fun englishShowsThePrintedTextEvenWhenATranslationExists() {
         val face = translations.face(catastrophe, CardLanguage.English)
 
-        assertEquals("AI Takeover", face?.name)
+        assertEquals("AI Takeover", face.name)
         assertEquals(
             listOf(
                 CardBlock(BlockContent.GenePool(-1), selector = true),
                 effectBlock(null, "Discard."),
                 effectBlock(EffectKind.WorldsEnd, "Colorless worth 2.", ink = Ink.Yellow),
             ),
-            face?.blocks,
+            face.blocks,
         )
     }
 }

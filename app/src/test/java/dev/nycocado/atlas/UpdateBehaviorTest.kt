@@ -51,6 +51,7 @@ abstract class UpdateBehaviorTest : AtlasBehaviorTest() {
     fun aNewerRelease() {
         FakeLatestRelease.reset()
         FakeLatestRelease.body = releaseJson("1.2.0", sha256 = ABC_SHA256)
+        @Suppress("DEPRECATION")
         installedPackage.signatures = arrayOf(OUR_SIGNATURE)
         describeApk(context.packageName, OUR_SIGNATURE)
         // Both are static, so they outlive a test: the permission, and FileProvider's folders, which change with each.
@@ -79,6 +80,7 @@ abstract class UpdateBehaviorTest : AtlasBehaviorTest() {
         keptApk.path,
         PackageInfo().apply {
             this.packageName = packageName
+            @Suppress("DEPRECATION")
             signatures = arrayOf(signature)
         },
     )

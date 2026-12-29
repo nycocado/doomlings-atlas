@@ -7,6 +7,7 @@ activityCompose = "1.13.0"
 composeBom = "2026.12.00"
 spotless = "8.12.0"
 ktlint = "1.8.0"
+kotlinxCoroutines = "1.10.2"
 kotlinxSerialization = "1.13.0"
 ktStringSimilarity = "0.1.0"
 hilt = "2.61"
@@ -44,6 +45,7 @@ hilt-android-testing = { group = "com.google.dagger", name = "hilt-android-testi
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 kotlin-test = { group = "org.jetbrains.kotlin", name = "kotlin-test", version.ref = "kotlin" }
+kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 kt-string-similarity = { group = "ca.solo-studios", name = "kt-string-similarity", version.ref = "ktStringSimilarity" }
 # Not a dependency: Spotless runs ktlint by version. Listed so Dependabot keeps "ktlint" updated.

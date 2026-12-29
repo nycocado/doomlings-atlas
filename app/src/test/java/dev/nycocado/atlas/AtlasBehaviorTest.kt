@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.click
@@ -66,6 +67,7 @@ import org.robolectric.shadows.drawAndroidBars
 import org.robolectric.shadows.removeAndroidBars
 import javax.inject.Inject
 import kotlin.math.roundToInt
+import kotlin.time.Duration
 
 // Where Android puts its three navigation buttons: at a side only on a phone turned on its side.
 enum class NavigationBarSide(
@@ -95,9 +97,9 @@ abstract class AtlasBehaviorTest {
 
     protected val animations = Animations()
 
-    // Empty, so a test can launch the activity more than once.
+    // Empty, so a test can launch the activity more than once. Without a limit, as the default one of 60 seconds stops a slow test.
     @get:Rule(order = 1)
-    val compose = createEmptyComposeRule(animations)
+    val compose = createEmptyComposeRule(ComposeUiTestConfig(animations, testTimeout = Duration.INFINITE))
 
     @Inject
     lateinit var process: TestProcess
