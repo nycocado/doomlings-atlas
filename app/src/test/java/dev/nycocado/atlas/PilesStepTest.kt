@@ -1,6 +1,7 @@
 package dev.nycocado.atlas
 
 import androidx.annotation.StringRes
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -276,6 +277,24 @@ class PilesStepTest : ScoreBehaviorTest() {
             compose.mainClock.advanceTimeBy(1_000)
             performKeyInput { keyUp(Key.Enter) }
         }
+    }
+
+    // The list takes the finger from the card, however long it stays down.
+    @Test
+    fun aFingerThatScrollsOpensNothing() {
+        openThePiles()
+        openTraits()
+
+        compose.onNode(scrollingList).performTouchInput {
+            down(center)
+            repeat(5) { moveBy(Offset(0f, -40f), delayMillis = 20) }
+            advanceEventTime(2_000)
+            up()
+        }
+
+        sheet.assertDoesNotExist()
+        done(0)
+        assertPile(0)
     }
 
     @Test
