@@ -262,6 +262,22 @@ class CatastrophePickerTest : ScoreBehaviorTest() {
         slot(1).assert(hasText("Ice Age", substring = true))
     }
 
+    // On the darkened area, over a catastrophe.
+    @Test
+    fun aDoubleTapOutsideItsSheetOnlyClosesIt() {
+        openThePicker()
+        val cards = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions))
+        val places = cards.fetchSemanticsNodes().map { it.boundsInRoot }
+        animations.scaleFactor = 0f
+        cards.onFirst().performTouchInput { longClick() }
+        val above = button(R.string.close_details).fetchSemanticsNode().boundsInRoot.top - 60
+        val at = places.map { Offset(it.center.x, above) }.first { spot -> places.any { spot in it } }
+
+        tapTwiceOverASheet(at)
+
+        title.assertIsDisplayed()
+    }
+
     @Test
     fun itsSheetComesBackAfterAndroidClosesTheApp() {
         val scenario = openThePicker()

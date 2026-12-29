@@ -731,6 +731,36 @@ class PilesStepTest : ScoreBehaviorTest() {
         done(0)
     }
 
+    // On the darkened area above the sheet, over a card of the picker.
+    private fun closeTheSheetOver(
+        name: String,
+        thenOn: String,
+    ) {
+        openThePiles()
+        openTraits()
+        val first = card(name).middle()
+        val second = card(thenOn).middle()
+        animations.scaleFactor = 0f
+        card("Antlers").performTouchInput { longClick() }
+        assertTrue(first.y < sheet.fetchSemanticsNode().boundsInRoot.top)
+
+        tapTwiceOverASheet(first, second)
+    }
+
+    @Test
+    fun aDoubleTapOutsideASheetOnlyClosesIt() {
+        closeTheSheetOver("Altruistic", thenOn = "Altruistic")
+
+        done(0)
+    }
+
+    @Test
+    fun aTapOnAnotherCardRightAfterTheSheetCounts() {
+        closeTheSheetOver("Altruistic", thenOn = "Antlers")
+
+        done(1)
+    }
+
     // A picker on its way out
 
     @Test

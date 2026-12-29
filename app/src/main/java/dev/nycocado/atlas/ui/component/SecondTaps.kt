@@ -1,5 +1,11 @@
 package dev.nycocado.atlas.ui.component
 
+import android.view.KeyboardShortcutGroup
+import android.view.Menu
+import android.view.MotionEvent
+import android.view.MotionEvent.ACTION_POINTER_UP
+import android.view.MotionEvent.ACTION_UP
+import android.view.Window
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -45,12 +51,28 @@ class SecondTaps(
 
     // A finger let go in a sheet, which is a window of its own. Without animations it is gone in a frame, and the second tap
     // falls on what was behind it.
-    internal fun upInASheet(
+    private fun upInASheet(
         onScreen: Offset,
         time: Long,
     ) {
         lastPlace = root?.takeIf { it.isAttached }?.screenToLocal(onScreen) ?: return
         lastUp = time
+    }
+
+    // Of the sheet's window, over all of it: the darkened area around the sheet is Material's own, and nothing in Compose sees
+    // the touches of both.
+    internal fun hears(sheet: Window): () -> Unit {
+        val callback = sheet.callback ?: return {}
+        sheet.callback =
+            HearsTouches(callback) {
+                if (it.actionMasked == ACTION_UP || it.actionMasked == ACTION_POINTER_UP) {
+                    // Android gives only the first finger's place on the screen before version 10.
+                    val finger = it.actionIndex
+                    val toScreen = Offset(it.rawX - it.x, it.rawY - it.y)
+                    upInASheet(Offset(it.getX(finger), it.getY(finger)) + toScreen, it.eventTime)
+                }
+            }
+        return { sheet.callback = callback }
     }
 
     // For a card or a sheet, which may have been tapped anywhere on the screen. Only near it: a tap farther away is on
@@ -82,4 +104,23 @@ class SecondTaps(
                 }
             }
         }
+}
+
+private class HearsTouches(
+    private val callback: Window.Callback,
+    private val onTouch: (MotionEvent) -> Unit,
+) : Window.Callback by callback {
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        onTouch(event)
+        return callback.dispatchTouchEvent(event)
+    }
+
+    // Kotlin leaves out the ones that have a body in Java.
+    override fun onProvideKeyboardShortcuts(
+        data: MutableList<KeyboardShortcutGroup>?,
+        menu: Menu?,
+        deviceId: Int,
+    ) = callback.onProvideKeyboardShortcuts(data, menu, deviceId)
+
+    override fun onPointerCaptureChanged(hasCapture: Boolean) = callback.onPointerCaptureChanged(hasCapture)
 }

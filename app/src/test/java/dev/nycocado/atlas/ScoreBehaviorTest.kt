@@ -1,10 +1,13 @@
 package dev.nycocado.atlas
 
 import android.os.SystemClock
+import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.KeyEvent.ACTION_DOWN
 import android.view.KeyEvent.ACTION_UP
 import android.view.KeyEvent.KEYCODE_ENTER
+import android.view.MotionEvent
+import android.view.View
 import androidx.annotation.StringRes
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.ViewRootForTest
@@ -14,8 +17,10 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
@@ -25,6 +30,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.requestFocus
 import androidx.test.core.app.ActivityScenario
+import org.robolectric.shadows.ShadowDialog
 import java.io.File
 
 // The Score tab and the game's flow, driven like a player. Catastrophe names come from
@@ -110,23 +116,40 @@ abstract class ScoreBehaviorTest : AtlasBehaviorTest() {
 
     // The second one falls where the sheet was, once it is gone.
     protected fun SemanticsNodeInteraction.tapTwiceInASheet(x: Float = 0.5f) {
-        val inIt = fetchSemanticsNode().size.let { Offset(it.width * x, it.height / 2f) }
-        val at = fetchSemanticsNode().positionOnScreen + inIt
+        val node = fetchSemanticsNode()
+        tapTwiceOverASheet(node.positionOnScreen + Offset(node.size.width * x, node.size.height / 2f))
+    }
+
+    // Through the windows, as Android sends them, each to the one in front by then.
+    protected fun tapTwiceOverASheet(
+        at: Offset,
+        thenAt: Offset = at,
+    ) {
+        val page =
+            (
+                compose
+                    .onAllNodes(isRoot())
+                    .onFirst()
+                    .fetchSemanticsNode()
+                    .root as ViewRootForTest
+            ).view.rootView
         compose.mainClock.autoAdvance = false
-        performTouchInput {
-            down(inIt)
-            advanceEventTime(30)
-            up()
-        }
+        checkNotNull(ShadowDialog.getLatestDialog().window).decorView.tap(at)
         compose.mainClock.advanceTimeBy(120)
-        assertDoesNotExist()
-        compose.onNode(isRoot()).performTouchInput {
-            down(at)
-            advanceEventTime(30)
-            up()
-        }
+        compose.onAllNodes(isDialog()).assertCountEquals(0)
+        page.tap(thenAt)
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
+    }
+
+    private fun View.tap(at: Offset) {
+        val down = compose.mainClock.currentTime
+        listOf(MotionEvent.ACTION_DOWN to down, MotionEvent.ACTION_UP to down + 30).forEach { (action, time) ->
+            val event = MotionEvent.obtain(down, time, action, at.x, at.y, 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            dispatchTouchEvent(event)
+            event.recycle()
+        }
     }
 
     protected fun tapTwiceAt(
