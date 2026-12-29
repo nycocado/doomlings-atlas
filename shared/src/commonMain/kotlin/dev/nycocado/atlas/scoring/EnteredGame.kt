@@ -42,8 +42,8 @@ data class EnteredPlayer(
     val saved: SavedPlayer,
     val genePool: GenePool?,
     val player: Player,
-    // What to ask beside the pile, as the cards in play declare it.
-    val needs: Set<PlayerInput>,
+    // What to ask beside the pile, each with the cards in play that need it.
+    val needs: Map<PlayerInput, List<NamedCard>>,
     // The choices to ask for: the traits' in pile order, then the World's End's.
     val questions: List<Question>,
 ) {
@@ -93,7 +93,7 @@ fun SavedGame.entered(library: CardLibrary): EnteredGame {
                     saved.manualAdjustment,
                     questions.answers(),
                 ),
-                pile.flatMapTo(mutableSetOf()) { it.scoring?.needs.orEmpty() },
+                emptyMap(),
                 questions,
             )
         }
@@ -103,16 +103,26 @@ fun SavedGame.entered(library: CardLibrary): EnteredGame {
     val rule = ending?.scoring
     return EnteredGame(
         asked.map {
-            if (rule == null || it.player.ignores(ending, cards)) return@map it
-            val questions = it.questions + listOfNotNull(rule.asks?.let { shape -> it.saved.question(ending, shape) })
+            val faced = rule?.takeUnless { _ -> it.player.ignores(ending, cards) }
+            val questions = it.questions + listOfNotNull(faced?.asks?.let { shape -> it.saved.question(ending, shape) })
             it.copy(
                 player = it.player.copy(choices = questions.answers()),
-                needs = it.needs + rule.needs,
+                needs = it.player.needsFacing(ending.takeIf { faced != null }),
                 questions = questions,
             )
         },
         cards,
     )
+}
+
+// A trait whose rule the World's End ignores (AI Takeover) needs nothing.
+private fun Player.needsFacing(ending: Catastrophe?): Map<PlayerInput, List<NamedCard>> {
+    val counted = pile.filterNot { ending?.scoring?.replaces(it, this) == true }
+    return PlayerInput.entries
+        .associateWith { input ->
+            counted.filter { input in it.scoring?.needs.orEmpty() } +
+                listOfNotNull(ending?.takeIf { input in it.scoring?.needs.orEmpty() })
+        }.filterValues { it.isNotEmpty() }
 }
 
 private fun List<Question>.answers(): Map<String, Choice> =

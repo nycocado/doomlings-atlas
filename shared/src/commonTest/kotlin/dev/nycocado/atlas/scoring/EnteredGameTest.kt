@@ -152,12 +152,16 @@ class EnteredGameTest {
         listOf("Brave", "Camouflage", "Saudade").forEach {
             val saved = game.pile(0, it)
 
-            assertEquals(setOf(PlayerInput.Hand), saved.player(0).needs, it)
+            assertEquals(mapOf(PlayerInput.Hand to listOf(trait(it))), saved.player(0).needs, it)
             // An empty one is an answer.
             assertFalse(saved.player(0).somethingMissing, it)
-            assertEquals(emptySet(), saved.player(1).needs, it)
+            assertEquals(emptyMap(), saved.player(1).needs, it)
         }
-        assertEquals(emptySet(), game.pile(0, "Antlers").player(0).needs)
+        assertEquals(emptyMap(), game.pile(0, "Antlers").player(0).needs)
+        assertEquals(
+            listOf(trait("Brave"), trait("Saudade")),
+            game.pile(0, "Brave", "Antlers", "Saudade").player(0).needs[PlayerInput.Hand],
+        )
     }
 
     @Test
@@ -166,7 +170,7 @@ class EnteredGameTest {
             val saved = game.pile(0, it)
             val ana = saved.player(0)
 
-            assertEquals(setOf(PlayerInput.GenePoolSize), ana.needs, it)
+            assertEquals(mapOf(PlayerInput.GenePoolSize to listOf(trait(it))), ana.needs, it)
             assertTrue(ana.genePoolSizeMissing && ana.somethingMissing, it)
             assertFalse(saved.withGenePoolSize(0, 1).player(0).somethingMissing, it)
             assertFalse(saved.player(1).somethingMissing, it)
@@ -388,6 +392,109 @@ class EnteredGameTest {
                 .player.pile
                 .map { it.name },
         )
+    }
+
+    @Test
+    fun aiTakeoverAsksNothingForTheCardsWhoseRuleItIgnores() {
+        val taken = twoPlayers.endingOn("Ice Age", "Pulse Event", "AI Takeover")
+        val saved = taken.pile(0, "Altruistic", "Saudade")
+
+        assertEquals(emptyMap(), saved.player(0).needs)
+        assertFalse(saved.player(0).somethingMissing)
+        // Each is worth 2.
+        assertEquals(listOf(4, 0), saved.scores())
+
+        // Cards with a color keep their rule, and ask on their own.
+        assertEquals(
+            mapOf(
+                PlayerInput.GenePoolSize to listOf(trait("Random Fertilization")),
+                PlayerInput.Hand to listOf(trait("Brave")),
+            ),
+            saved.pile(0, "Random Fertilization", "Brave").player(0).needs,
+        )
+        // As one ended by another catastrophe does.
+        assertEquals(
+            setOf(PlayerInput.GenePoolSize, PlayerInput.Hand),
+            saved
+                .pickCatastrophe(2, catastrophe("Grey Goo").id)
+                .player(0)
+                .needs.keys,
+        )
+    }
+
+    @Test
+    fun aPlayerWhoseDenialIgnoredAiTakeoverIsAskedForTheirCards() {
+        val saved =
+            twoPlayers
+                .endingOn("Ice Age", "Pulse Event", "AI Takeover")
+                .pile(0, "Denial", "Altruistic")
+                .pile(1, "Saudade")
+        assertEquals(emptyMap(), saved.player(0).needs)
+
+        val denied = saved.answer(0, DENIAL, Choice.YesNo(true))
+
+        assertTrue(denied.player(0).genePoolSizeMissing)
+        assertEquals(emptyMap(), denied.player(1).needs)
+    }
+
+    // Prepper is colorless too, and its choice is what makes AI Takeover end the game or not.
+    @Test
+    fun aiTakeoverStillAsksForPreppersChoice() {
+        val ai = catastrophe("AI Takeover").id
+        val asked = twoPlayers.endingOn("Ice Age", "AI Takeover", "Grey Goo").pile(0, "Prepper", "Altruistic")
+        assertEquals(listOf(PREPPER), asked.missing(0))
+        assertTrue(asked.player(0).genePoolSizeMissing)
+
+        val chosen = asked.answer(0, PREPPER, SavedChoice.OfCatastrophe(ai))
+        assertEquals(
+            listOf(
+                Question(trait("Prepper"), ChoiceShape.Catastrophe, Choice.OfCatastrophe(catastrophe("AI Takeover"))),
+            ),
+            chosen.player(0).questions,
+        )
+        assertFalse(chosen.player(0).somethingMissing)
+
+        // The 3rd, it ends the game before Prepper chooses, and the choice is missing.
+        val third = twoPlayers.endingOn("Ice Age", "Grey Goo", "AI Takeover").pile(0, "Prepper", "Altruistic")
+        assertEquals(listOf(PREPPER), third.missing(0))
+        assertFalse(third.player(0).genePoolSizeMissing)
+        assertTrue(
+            third
+                .answer(0, PREPPER, SavedChoice.OfCatastrophe(catastrophe("Ice Age").id))
+                .player(0)
+                .genePoolSizeMissing,
+        )
+    }
+
+    // A hand can stop being asked for and be asked for again: its cards that went elsewhere meanwhile don't come back.
+    @Test
+    fun aCardIsInOnePlaceOnceItsHandIsAskedForAgain() {
+        val saudade = trait("Saudade").id
+        val leaves =
+            game.pile(0, "Saudade").hand(0, "Bark", "Tiny") to
+                { game: SavedGame -> game.removeFromPile(0, saudade).pile(1, "Bark").pile(0, "Saudade") }
+        val grey = catastrophe("Grey Goo").id
+        val ends =
+            twoPlayers.endingOn("Ice Age", "Pulse Event", "Grey Goo").pile(0, "Saudade").hand(0, "Bark", "Tiny") to
+                { game: SavedGame ->
+                    game.pickCatastrophe(2, catastrophe("AI Takeover").id).pile(1, "Bark").pickCatastrophe(2, grey)
+                }
+
+        listOf(leaves, ends).forEach { (asked, awayAndBack) ->
+            assertEquals(asked, asked.pile(1, "Bark"))
+
+            val again = awayAndBack(asked)
+
+            assertEquals(listOf("Tiny"), again.names { hand })
+            assertEquals(
+                listOf(trait("Bark")),
+                again
+                    .player(1)
+                    .player.pile,
+            )
+            assertEquals(listOf(saudade, trait("Bark").id, trait("Tiny").id).toSet(), again.entered(library).takenCards)
+            assertEquals(again, again.hand(0, "Bark"))
+        }
     }
 
     private fun SavedGame.names(place: Player.() -> List<Trait>) = player(0).player.place().map { it.name }
