@@ -5,6 +5,7 @@ import dev.nycocado.atlas.card.Catastrophe
 import dev.nycocado.atlas.card.GenePool
 import dev.nycocado.atlas.card.NamedCard
 import dev.nycocado.atlas.card.Trait
+import kotlinx.serialization.Serializable
 
 // The saved game with its cards, as far as it was entered: the one place where ids become cards, for the score, for what
 // each player is asked and for the screens. An id with no card of the scored sets, as one the data no longer has, counts
@@ -25,17 +26,44 @@ data class EnteredGame(
         }
     }
 
-    // The ids of the cards in a pile, in a hand the game asks for or drawn for a question it asks. None of them can go to
-    // another place, but one in a hand or drawn for a question no longer asked can: no screen shows it there.
-    val takenCards: Set<String> by lazy {
-        players.flatMapTo(mutableSetOf()) { player ->
-            player.saved.pile +
-                player.saved.hand
-                    .takeIf { PlayerInput.Hand in player.needs }
-                    .orEmpty() +
-                player.questions.mapNotNull { (it.answer as? Choice.OfTrait)?.trait?.id }
+    // Where each card in a pile, in a hand the game asks for or drawn for a question it asks is, by its id. None of them can
+    // go to another place, but one in a hand or drawn for a question no longer asked can: no screen shows it there.
+    val takenCards: Map<String, TraitPlace> by lazy {
+        buildMap {
+            players.forEach { player ->
+                val id = player.saved.id
+                player.saved.pile.forEach { put(it, TraitPlace(id, TraitSpot.Pile)) }
+                if (PlayerInput.Hand in player.needs) {
+                    player.saved.hand.forEach { put(it, TraitPlace(id, TraitSpot.Hand)) }
+                }
+                player.questions.forEach { question ->
+                    val drawn = question.answer as? Choice.OfTrait ?: return@forEach
+                    put(drawn.trait.id, TraitPlace(id, TraitSpot.Drawn(question.card.id)))
+                }
+            }
         }
     }
+}
+
+// Where a trait is, or is to go: with the player of that id.
+data class TraitPlace(
+    val player: Int,
+    val spot: TraitSpot,
+)
+
+@Serializable
+sealed interface TraitSpot {
+    @Serializable
+    data object Pile : TraitSpot
+
+    @Serializable
+    data object Hand : TraitSpot
+
+    // The answer to the card with that id.
+    @Serializable
+    data class Drawn(
+        val asking: String,
+    ) : TraitSpot
 }
 
 data class EnteredPlayer(

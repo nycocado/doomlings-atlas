@@ -35,6 +35,10 @@ data class GameState(
     // null for a game saved before the app kept it.
     val startedAt: Instant?,
     val untouched: Boolean,
+    // In the order they sit too.
+    val piles: List<PlayerPile> = emptyList(),
+    // By the card's id.
+    val takenCards: Map<String, TraitPlace> = emptyMap(),
 )
 
 private fun scoringState(
@@ -52,6 +56,8 @@ private fun scoringState(
             step,
             startedAt,
             untouched,
+            entered.piles(cards),
+            entered.takenCards,
         )
     },
 )
@@ -114,4 +120,33 @@ class GameViewModel
             slot: Int,
             id: String,
         ) = inProgress.change { it.pickCatastrophe(slot, id) }
+
+        fun putTrait(
+            place: TraitPlace,
+            card: String,
+        ) = inProgress.change { it.putTrait(place, card, library) }
+
+        fun takeTrait(
+            place: TraitPlace,
+            card: String,
+        ) = inProgress.change { it.takeTrait(place, card) }
+
+        // The answer to the card with that id; null takes it back.
+        fun choose(
+            player: Int,
+            asking: String,
+            choice: SavedChoice?,
+        ) = inProgress.change { it.choose(player, asking, choice, library) }
+
+        fun setGenePoolSize(
+            player: Int,
+            size: Int,
+        ) = inProgress.change { it.withGenePoolSize(player, size) }
+
+        fun setManualAdjustment(
+            player: Int,
+            points: Int,
+        ) = inProgress.change { it.withManualAdjustment(player, points) }
+
+        private val library get() = source.cards.value.library
     }

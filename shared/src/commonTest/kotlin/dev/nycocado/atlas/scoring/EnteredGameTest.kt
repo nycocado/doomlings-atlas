@@ -340,7 +340,10 @@ class EnteredGameTest {
                 .hand(0, "Bark")
                 .answer(1, DEUS, SavedChoice.OfTrait(trait("Tiny").id))
 
-        assertEquals(setOf("Brave", "Bark", "Tiny").map { trait(it).id }.toSet(), saved.entered(library).takenCards)
+        assertEquals(
+            setOf("Brave", "Bark", "Tiny").map { trait(it).id }.toSet(),
+            saved.entered(library).takenCards.keys,
+        )
         listOf("Brave", "Bark", "Tiny").forEach {
             assertEquals(saved, saved.pile(1, it), it)
             assertEquals(saved, saved.hand(0, it), it)
@@ -357,7 +360,7 @@ class EnteredGameTest {
                 .pile(0, "Brave")
                 .hand(0, "Bark", "Tiny")
                 .removeFromPile(0, trait("Brave").id)
-        assertEquals(emptySet(), saved.entered(library).takenCards)
+        assertEquals(emptyMap(), saved.entered(library).takenCards)
         assertEquals(listOf("Bark", "Tiny"), saved.pile(0, "Brave").names { hand })
 
         val moved = saved.pile(1, "Bark").pile(0, "Brave")
@@ -379,7 +382,7 @@ class EnteredGameTest {
                 .endingOn("Ice Age", "Pulse Event", "Deus Ex Machina")
                 .answer(0, DEUS, SavedChoice.OfTrait(trait("Tiny").id))
                 .pickCatastrophe(2, catastrophe("Grey Goo").id)
-        assertEquals(emptySet(), saved.entered(library).takenCards)
+        assertEquals(emptyMap(), saved.entered(library).takenCards)
         assertEquals(emptyList(), saved.pickCatastrophe(2, DEUS).missing(0))
 
         val moved = saved.pile(1, "Tiny").pickCatastrophe(2, DEUS)
@@ -492,7 +495,10 @@ class EnteredGameTest {
                     .player(1)
                     .player.pile,
             )
-            assertEquals(listOf(saudade, trait("Bark").id, trait("Tiny").id).toSet(), again.entered(library).takenCards)
+            assertEquals(
+                listOf(saudade, trait("Bark").id, trait("Tiny").id).toSet(),
+                again.entered(library).takenCards.keys,
+            )
             assertEquals(again, again.hand(0, "Bark"))
         }
     }
@@ -510,7 +516,7 @@ class EnteredGameTest {
                 .answer(0, DEUS, SavedChoice.OfTrait(trait("Tiny").id))
                 .removePlayer(0)
 
-        assertEquals(emptySet(), saved.entered(library).takenCards)
+        assertEquals(emptyMap(), saved.entered(library).takenCards)
         assertEquals(emptyList(), saved.asking(1))
         assertEquals(
             listOf("Prepper", "Bark", "Tiny"),
@@ -521,6 +527,39 @@ class EnteredGameTest {
                 .map { it.name },
         )
     }
+
+    @Test
+    fun eachTakenCardSaysWhereItIs() {
+        val saved =
+            twoPlayers
+                .endingOn("Ice Age", "Pulse Event", "Deus Ex Machina")
+                .put(0, TraitSpot.Pile, "Brave")
+                .put(0, TraitSpot.Hand, "Bark")
+                .put(1, TraitSpot.Drawn(DEUS), "Tiny")
+
+        assertEquals(
+            mapOf(
+                trait("Brave").id to TraitPlace(0, TraitSpot.Pile),
+                trait("Bark").id to TraitPlace(0, TraitSpot.Hand),
+                trait("Tiny").id to TraitPlace(1, TraitSpot.Drawn(DEUS)),
+            ),
+            saved.entered(library).takenCards,
+        )
+
+        val emptied =
+            saved
+                .entered(library)
+                .takenCards.entries
+                .fold(saved) { game, (card, place) -> game.takeTrait(place, card) }
+
+        assertEquals(twoPlayers.endingOn("Ice Age", "Pulse Event", "Deus Ex Machina"), emptied)
+    }
+
+    private fun SavedGame.put(
+        player: Int,
+        spot: TraitSpot,
+        name: String,
+    ) = putTrait(TraitPlace(player, spot), trait(name).id, library)
 
     @Test
     fun whatTheScoreCountsWhileAnAnswerIsMissing() {

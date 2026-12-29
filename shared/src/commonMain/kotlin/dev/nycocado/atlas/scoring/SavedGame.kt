@@ -119,6 +119,36 @@ data class SavedGame(
             }
         }
 
+    // By where it goes, for what puts and takes back cards the same way everywhere.
+    fun putTrait(
+        place: TraitPlace,
+        card: String,
+        library: CardLibrary,
+    ): SavedGame =
+        when (val spot = place.spot) {
+            TraitSpot.Pile -> addToPile(place.player, card, library)
+            TraitSpot.Hand -> addToHand(place.player, card, library)
+            is TraitSpot.Drawn -> choose(place.player, spot.asking, SavedChoice.OfTrait(card), library)
+        }
+
+    fun takeTrait(
+        place: TraitPlace,
+        card: String,
+    ): SavedGame =
+        when (val spot = place.spot) {
+            TraitSpot.Pile -> {
+                removeFromPile(place.player, card)
+            }
+
+            TraitSpot.Hand -> {
+                removeFromHand(place.player, card)
+            }
+
+            is TraitSpot.Drawn -> {
+                changePlayer(place.player) { it.copy(choices = it.choices - spot.asking) }
+            }
+        }
+
     fun withGenePoolSize(
         id: Int,
         size: Int,
