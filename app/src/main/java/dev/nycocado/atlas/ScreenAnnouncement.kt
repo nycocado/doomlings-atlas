@@ -13,6 +13,7 @@ import androidx.navigation3.runtime.NavKey
 import dev.nycocado.atlas.card.CardLookup
 import dev.nycocado.atlas.card.CardsInLanguage
 import dev.nycocado.atlas.cardpane.CardKey
+import dev.nycocado.atlas.cardpane.isCardOfList
 import dev.nycocado.atlas.scoring.pickerTitle
 import dev.nycocado.atlas.ui.component.Announcement
 import dev.nycocado.atlas.ui.component.SAYING_MILLIS
@@ -34,14 +35,14 @@ internal fun ScreenAnnouncement(
     val opened = top.toString()
     // Saved, so that a turned phone doesn't say it again. What the app starts with is Android's to say, with the app's name.
     var said by rememberSaveable { mutableStateOf(opened) }
-    var saidCard by rememberSaveable { mutableStateOf(top is CardKey) }
+    var saidCardOfList by rememberSaveable { mutableStateOf(top.isCardOfList) }
     var saying by remember { mutableStateOf<AnnotatedString?>(null) }
     // A card has no name until the cards load.
     LaunchedEffect(opened, title == null) {
         if (opened != said && title != null) {
-            val listStayed = saidCard && listBesideCard && top == CompendiumKey
+            val listStayed = saidCardOfList && listBesideCard && top == CompendiumKey
             said = opened
-            saidCard = top is CardKey
+            saidCardOfList = top.isCardOfList
             if (!listStayed) {
                 // Two variants have the same name, and TalkBack only hears a change.
                 if (saying == title) {

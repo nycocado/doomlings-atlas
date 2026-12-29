@@ -41,7 +41,12 @@ data class CardKey(
     // list takes over the saved state of the one before it at its depth. Random, so it never repeats one of a card that
     // is still leaving the screen.
     val opening: Int = 0,
+    // Opened from the list, or cited in one that was: it goes beside the list where there is room. One of any other screen
+    // has the whole window.
+    val fromList: Boolean = true,
 ) : NavKey
+
+internal val NavKey.isCardOfList get() = this is CardKey && fromList
 
 // The back stack is the only record of the open card, so it is restored with it.
 @Composable
@@ -52,7 +57,7 @@ fun rememberCardPane(
 ): CardPane {
     val places = rememberFocusPlaces()
     val pane = remember(backStack) { CardPane(backStack, cards, onLanguageChange, places) }
-    backStack.keys.lastOrNull { it is CardKey }?.let { open -> SideEffect { pane.lastCard = open as CardKey } }
+    backStack.keys.lastOrNull { it.isCardOfList }?.let { open -> SideEffect { pane.lastCard = open as CardKey } }
     return pane
 }
 
@@ -91,51 +96,61 @@ class CardPane internal constructor(
     internal fun waitsForTheFocus() =
         (backStack.keys.last() as? CardKey)?.let { places.isAwaitedBy(it.opening) } == true
 
-    val isOpen: Boolean get() = backStack.keys.any { it is CardKey }
+    // From the list, also under another screen that is over both.
+    val isOpen: Boolean get() = backStack.keys.any { it.isCardOfList }
 
-    fun open(id: String) {
-        // The card already open stays as it is.
-        val open = backStack.keys.filterIsInstance<CardKey>()
-        if (open.singleOrNull()?.id == id) return
-        backStack.open(CompendiumKey, CardKey(id, opening = Random.nextInt()))
+    // In the name of the screen that asks, which back returns to.
+    fun open(
+        from: NavKey,
+        id: String,
+    ) {
+        val fromList = from == CompendiumKey
+        // The card already open beside the list stays as it is.
+        val open = backStack.keys.filterIsInstance<CardKey>().filter { it.fromList }
+        if (fromList && open.singleOrNull()?.id == id) return
+        backStack.open(from, CardKey(id, opening = Random.nextInt(), fromList = fromList))
     }
 
     // Movable, so it keeps its tilt and scroll. One per depth, as a cited card and its citer are on screen together.
     private val contents = mutableMapOf<Int, @Composable (CardKey, ListDetailLayout) -> Unit>()
 
     private fun contentAt(depth: Int) =
-        contents.getOrPut(depth) {
-            movableContentOf { key: CardKey, layout: ListDetailLayout ->
-                val (language, library, translations) = cards.value
-                val lookup = library.lookup(key.id)
-                // Also once a card over it leaves: a back gesture shows this one while the other is still on top.
-                if (lookup == CardLookup.Missing) LaunchedEffect(key, backStack.inUse(key)) { backStack.leave(key) }
-                // The sheet shows beside the list even while the cards load.
-                Box(if (layout.sideBySide) Modifier.closesTheKeyboard { searchHasFocus }.sheet() else Modifier) {
-                    if (lookup is CardLookup.Found) {
-                        CardDetailScreen(
-                            lookup.card,
-                            key.opening,
-                            translations,
-                            language,
-                            onLanguageChange,
-                            layout,
-                            library,
-                            onBack = { backStack.leave(key) },
-                            // On top of this one, which back returns to.
-                            onCardClick = {
-                                val cited = CardKey(it, key.depth + 1, Random.nextInt())
-                                places.opens(cited.opening)
-                                backStack.open(key, cited)
-                            },
-                            atLeft = list.takeIf { layout.sideBySide },
-                            inUse = backStack.inUse(key),
-                            places = places,
-                        )
-                    }
-                }
+        contents.getOrPut(depth) { movableContentOf { key: CardKey, layout: ListDetailLayout -> Content(key, layout) } }
+
+    @Composable
+    private fun Content(
+        key: CardKey,
+        layout: ListDetailLayout,
+    ) {
+        val (language, library, translations) = cards.value
+        val lookup = library.lookup(key.id)
+        // Also once a card over it leaves: a back gesture shows this one while the other is still on top.
+        if (lookup == CardLookup.Missing) LaunchedEffect(key, backStack.inUse(key)) { backStack.leave(key) }
+        // The sheet shows beside the list even while the cards load.
+        Box(if (layout.sideBySide) Modifier.closesTheKeyboard { searchHasFocus }.sheet() else Modifier) {
+            if (lookup is CardLookup.Found) {
+                CardDetailScreen(
+                    lookup.card,
+                    key.opening,
+                    translations,
+                    language,
+                    onLanguageChange,
+                    layout,
+                    library,
+                    onBack = { backStack.leave(key) },
+                    // On top of this one, which back returns to.
+                    onCardClick = {
+                        val cited = CardKey(it, key.depth + 1, Random.nextInt(), key.fromList)
+                        places.opens(cited.opening)
+                        backStack.open(key, cited)
+                    },
+                    atLeft = list.takeIf { layout.sideBySide },
+                    inUse = backStack.inUse(key),
+                    places = places,
+                )
             }
         }
+    }
 
     @Composable
     fun Detail(
@@ -144,7 +159,13 @@ class CardPane internal constructor(
         // Around the card, at its place.
         modifier: Modifier = Modifier,
     ) = Box(Modifier.fadesInPlace(fade, drawnOver = modifier), propagateMinConstraints = true) {
-        contentAt(key.depth)(key, layout)
+        if (key.fromList) {
+            contentAt(key.depth)(key, layout)
+        } else {
+            // Alone in the window, also in one with room for the list. No placeholder ever takes its place, so it has no need
+            // to move.
+            Content(key, ListDetailLayout.Single)
+        }
     }
 
     @Composable

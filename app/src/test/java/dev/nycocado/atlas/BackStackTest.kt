@@ -215,4 +215,25 @@ class BackStackTest {
             show(DockTab.Cards)
             assertOver(card)
         }
+
+    // AboutKey stands for any screen that opens cards.
+    @Test
+    fun aCardOfAnotherScreenIsNotBesideTheListUnderIt() {
+        val fromAbout = CardKey("d", fromList = false)
+        wide(card, AboutKey, fromAbout).run {
+            assertFalse(cardBesideList)
+            assertFalse(inUse(CompendiumKey))
+            open(CompendiumKey, other)
+            assertOver(card, AboutKey, fromAbout)
+            leave(fromAbout)
+            assertOver(card, AboutKey)
+        }
+    }
+
+    @Test
+    fun aTabTappedAsAnotherScreenOpensACardWinsAndKeepsTheOneBesideTheList() =
+        wide(card, AboutKey, CardKey("d", fromList = false)).run {
+            show(DockTab.Cards)
+            assertOver(card)
+        }
 }

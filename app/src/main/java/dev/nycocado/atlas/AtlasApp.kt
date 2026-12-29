@@ -41,6 +41,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
+import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.scene.SinglePaneSceneStrategy
@@ -48,6 +49,7 @@ import androidx.navigation3.ui.NavDisplay
 import dev.nycocado.atlas.about.AboutScreen
 import dev.nycocado.atlas.about.NoticeDialog
 import dev.nycocado.atlas.cardpane.CardKey
+import dev.nycocado.atlas.cardpane.CardPane
 import dev.nycocado.atlas.cardpane.ListHeader
 import dev.nycocado.atlas.cardpane.fadesFromHowItWas
 import dev.nycocado.atlas.cardpane.rememberCardPane
@@ -123,6 +125,16 @@ private val Push =
                 slideOutHorizontally(Motion.underFinger()) { it }
         }
 
+// Only for a card of the list: without it a card has a scene of its own, as wide as the window.
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+private val CardOfListPane =
+    ListDetailSceneStrategy.detailPane() +
+        ListDetailSceneStrategy.paneAnimation(
+            // The card pane fades it, as it leaves too.
+            enterTransition = EnterTransition.None,
+            boundsAnimationSpec = snap(),
+        )
+
 // The one preferences file: the notice flag and the card language. The name is kept so installs keep their flag.
 internal const val APP_PREFS = "atlas"
 internal const val CARD_LANGUAGE = "card_language"
@@ -130,7 +142,11 @@ internal const val NOTICE_SEEN = "notice_seen"
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-fun AtlasApp(flags: FeatureFlags) {
+fun AtlasApp(
+    flags: FeatureFlags,
+    // Only a test has some: screens of its own, to go around with the real ones.
+    moreScreens: EntryProviderScope<NavKey>.(BackStack, CardPane) -> Unit = { _, _ -> },
+) {
     val prefs = LocalContext.current.getSharedPreferences(APP_PREFS, Context.MODE_PRIVATE)
     var noticeSeen by remember { mutableStateOf(prefs.getBoolean(NOTICE_SEEN, false)) }
     val windowDirective = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2())
@@ -238,7 +254,7 @@ fun AtlasApp(flags: FeatureFlags) {
                             ) {
                                 CompendiumScreen(
                                     viewModel,
-                                    onCardClick = cardPane::open,
+                                    onCardClick = { cardPane.open(CompendiumKey, it) },
                                     onAboutClick = { backStack.open(CompendiumKey, AboutKey) },
                                     layout = layout,
                                     update = banner,
@@ -258,18 +274,13 @@ fun AtlasApp(flags: FeatureFlags) {
                                 )
                             }
                         }
-                        // One content key for every card at a depth, so picking another card beside the list only changes what
-                        // the pane shows instead of replacing the pane (which also flickered the status bar icons). A cited
-                        // card sits on top of its citer, so it needs a key of its own.
+                        // One content key for every card of the list at a depth, so picking another card beside the list only
+                        // changes what the pane shows instead of replacing the pane (which also flickered the status bar
+                        // icons). A cited card sits on top of its citer, so it needs a key of its own, and so does a card of
+                        // another screen, which can be over the ones beside the list.
                         entry<CardKey>(
-                            clazzContentKey = { "card ${it.depth}" },
-                            metadata =
-                                ListDetailSceneStrategy.detailPane() +
-                                    ListDetailSceneStrategy.paneAnimation(
-                                        // The card pane fades it, as it leaves too.
-                                        enterTransition = EnterTransition.None,
-                                        boundsAnimationSpec = snap(),
-                                    ),
+                            clazzContentKey = { if (it.fromList) "card ${it.depth}" else "card opening ${it.opening}" },
+                            metadata = { if (it.fromList) CardOfListPane else emptyMap() },
                         ) { key ->
                             // As the placeholder it takes the place of when it opens as another card closes, while the list still
                             // has the whole window.
@@ -316,6 +327,7 @@ fun AtlasApp(flags: FeatureFlags) {
                             StatusBarIcons(dark = false)
                             AboutScreen(update, updateState, updates::install) { backStack.leave(AboutKey) }
                         }
+                        moreScreens(backStack, cardPane)
                     },
             )
         }

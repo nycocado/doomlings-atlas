@@ -9,6 +9,7 @@ import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
 import dev.nycocado.atlas.cardpane.CardKey
+import dev.nycocado.atlas.cardpane.isCardOfList
 import dev.nycocado.atlas.ui.component.DockTab
 
 @Composable
@@ -29,13 +30,13 @@ class BackStack internal constructor(
 ) {
     val keys: List<NavKey> get() = stack
 
-    val cardBesideList: Boolean get() = sideBySide() && stack.last() is CardKey
+    val cardBesideList: Boolean get() = sideBySide() && stack.last().isCardOfList
 
     // On top, or the list with a card beside it.
     fun inUse(screen: NavKey): Boolean = stack.last() == screen || (screen == CompendiumKey && cardBesideList)
 
-    // A card opened from the list takes the place of the ones beside it. Any other screen goes over them, and back returns to
-    // both.
+    // A card opened from the list takes the place of the ones beside it. Any other screen goes over them, and so do the cards
+    // it opens: back returns to each.
     fun open(
         from: NavKey,
         key: NavKey,
