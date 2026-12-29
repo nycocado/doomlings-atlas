@@ -110,6 +110,7 @@ dependencies {
     implementation(libs.androidx.adaptive.navigation3)
     implementation(libs.aboutlibraries.core)
     implementation(libs.coil.compose)
+    implementation(libs.kotlinx.coroutines.core)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation(libs.androidx.compose.foundation)
@@ -122,7 +123,6 @@ dependencies {
     testImplementation(libs.hilt.android.testing)
     kspTest(libs.hilt.compiler)
     screenshotTestImplementation(libs.screenshot.validation.api)
-    screenshotTestImplementation(libs.androidx.compose.ui.tooling)
 }
 
 // The app works offline (ADR 0002): fail if the merged manifest asks for a permission
