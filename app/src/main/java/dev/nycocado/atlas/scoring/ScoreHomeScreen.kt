@@ -69,9 +69,11 @@ import dev.nycocado.atlas.card.CardName
 import dev.nycocado.atlas.card.cardImage
 import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.DialogRoom
+import dev.nycocado.atlas.ui.component.DockTab
 import dev.nycocado.atlas.ui.component.FrameDock
 import dev.nycocado.atlas.ui.component.PlayerToken
 import dev.nycocado.atlas.ui.component.ScreenFrame
+import dev.nycocado.atlas.ui.component.TabsWithScreen
 import dev.nycocado.atlas.ui.component.TitleHeader
 import dev.nycocado.atlas.ui.component.TokenSize
 import dev.nycocado.atlas.ui.component.WideWindow
@@ -116,12 +118,13 @@ fun ScoreHomeScreen(
     dockHighlight: Float,
     // The dock as the compendium's: a rail exactly when the compendium has one.
     dockRail: Boolean,
-    onCardsClick: () -> Unit,
-    onScoreClick: () -> Unit,
-    // Opens the game's flow, after starting a new game when asked to.
-    onOpenGame: () -> Unit,
+    onTabClick: (DockTab) -> Unit,
+    // Opens the game's flow, with the new game already started.
+    onNewGame: () -> Unit,
+    onContinue: () -> Unit,
     // A screen that is leaving starts no game and asks no question.
     inUse: () -> Boolean,
+    dockTabs: List<DockTab> = TabsWithScreen,
 ) {
     val game by viewModel.game.collectAsStateWithLifecycle()
     val cards by viewModel.cards.collectAsStateWithLifecycle()
@@ -149,15 +152,15 @@ fun ScoreHomeScreen(
         },
         library.scoredSetNames,
         dockHighlight,
-        onCardsClick,
-        onScoreClick = onScoreClick,
+        onTabClick,
+        dockTabs = dockTabs,
         onNewGame = {
             if (inUse()) {
                 viewModel.startGame()
-                onOpenGame()
+                onNewGame()
             }
         },
-        onContinue = onOpenGame,
+        onContinue = onContinue,
         loading = cards.loading,
         dockRail = dockRail,
         inUse = inUse,
@@ -172,10 +175,10 @@ fun ScoreHomeContent(
     summary: GameSummary?,
     scoredSetNames: List<String>,
     dockHighlight: Float,
-    onCardsClick: () -> Unit,
+    onTabClick: (DockTab) -> Unit,
     onNewGame: () -> Unit,
     onContinue: () -> Unit,
-    onScoreClick: () -> Unit = {},
+    dockTabs: List<DockTab> = TabsWithScreen,
     // The cards are loading: nothing shows until they can name the game's cards.
     loading: Boolean = false,
     confirmingAtStart: Boolean = false,
@@ -200,7 +203,7 @@ fun ScoreHomeContent(
             )
         },
         collapse,
-        dock = FrameDock(dockHighlight, onCardsClick, onScoreClick, dockRail),
+        dock = FrameDock(dockHighlight, dockTabs, onTabClick, dockRail),
     ) {
         Box {
             // No page while loading: an empty one would cut the place its scroll comes back to.

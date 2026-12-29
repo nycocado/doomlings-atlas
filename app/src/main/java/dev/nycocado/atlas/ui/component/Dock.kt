@@ -47,8 +47,11 @@ import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.lerp
+import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
+import dev.nycocado.atlas.CompendiumKey
 import dev.nycocado.atlas.R
+import dev.nycocado.atlas.ScoreKey
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.FocusRing
@@ -60,18 +63,20 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-// The dock's destinations that have a screen, in the dock's order.
-enum class DockTab { Cards, Score }
-
-private enum class Destination(
+// The dock's places in their order, the only list of them. A place becomes a tab once it has a screen.
+enum class DockTab(
     @param:StringRes val label: Int,
     @param:DrawableRes val icon: Int,
+    // null while it is coming soon.
+    val screen: NavKey?,
 ) {
-    Cards(R.string.dock_cards, R.drawable.ic_dock_cards),
-    Score(R.string.dock_score, R.drawable.ic_dock_score),
-    Scanner(R.string.dock_scanner, R.drawable.ic_dock_scanner),
-    Tutorial(R.string.dock_tutorial, R.drawable.ic_dock_tutorial),
+    Cards(R.string.dock_cards, R.drawable.ic_dock_cards, CompendiumKey),
+    Score(R.string.dock_score, R.drawable.ic_dock_score, ScoreKey),
+    Scanner(R.string.dock_scanner, R.drawable.ic_dock_scanner, screen = null),
+    Tutorial(R.string.dock_tutorial, R.drawable.ic_dock_tutorial, screen = null),
 }
+
+internal val TabsWithScreen = DockTab.entries.filter { it.screen != null }
 
 // Set by the app around its screens: the dock of the screen leaving and the dock of the screen arriving are one shared
 // element, so it stays put while the screens crossfade under it.
@@ -104,29 +109,20 @@ private class RailFit(
 private val RailLeast = Space.s1
 
 // highlight is where the highlight sits, as the position of a tab (0 on Cards, 1 on Score), between them while it slides.
-// onScoreClick is null while the Score tab is disabled.
+// The places that aren't in tabs are disabled.
 @Composable
 fun Dock(
     highlight: Float,
-    onCardsClick: () -> Unit,
-    onScoreClick: (() -> Unit)?,
+    tabs: List<DockTab>,
+    onTabClick: (DockTab) -> Unit,
     modifier: Modifier = Modifier,
     // The height there is for the dock as a rail, its margins included; null for a bar. The rail shows icons only: labels
     // go to semantics. Where not all of them fit, what is coming soon leaves it.
     railRoom: Dp? = null,
 ) {
     val theme = AtlasTheme.colors
-    val all =
-        Destination.entries.map {
-            it to
-                when (it) {
-                    Destination.Cards -> onCardsClick
-                    Destination.Score -> onScoreClick
-                    else -> null
-                }
-        }
     val vertical = railRoom != null
-    val shown = if (railRoom == null || RailFit(railRoom, all.size).fits) all else all.filter { it.second != null }
+    val shown = if (railRoom == null || RailFit(railRoom, DockTab.entries.size).fits) DockTab.entries else tabs
     val fit = railRoom?.let { RailFit(it, shown.size) }
     Box(
         modifier
@@ -156,8 +152,9 @@ fun Dock(
                     .padding(horizontal = Space.s2)
             },
         ) {
-            shown.forEach { (destination, onClick) ->
-                DockItem(destination, (1 - abs(highlight - destination.ordinal)).coerceIn(0f, 1f), vertical, onClick)
+            shown.forEach { tab ->
+                val selected = (1 - abs(highlight - tab.ordinal)).coerceIn(0f, 1f)
+                DockItem(tab, selected, vertical, if (tab in tabs) ({ onTabClick(tab) }) else null)
             }
         }
     }
@@ -265,16 +262,16 @@ private fun DockItems(
 }
 
 // selected runs from 0 to 1 as the highlight arrives: the icon takes the highlight's ink and, on the bar, the label
-// opens beside it. A destination without a screen yet, or with its feature flag off, has no onClick.
+// opens beside it. A place without a screen yet, or with its feature flag off, has no onClick.
 @Composable
 private fun DockItem(
-    destination: Destination,
+    tab: DockTab,
     selected: Float,
     vertical: Boolean,
     onClick: (() -> Unit)?,
 ) {
     val theme = AtlasTheme.colors
-    val label = stringResource(destination.label)
+    val label = stringResource(tab.label)
     val comingSoon = stringResource(R.string.coming_soon, label)
     val content = lerp(theme.onInverseSurface, theme.onHighlight, selected)
     val closedSide = (Sizes.touchTarget - Sizes.icon) / 2
@@ -297,7 +294,7 @@ private fun DockItem(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
-            painterResource(destination.icon),
+            painterResource(tab.icon),
             null,
             Modifier.size(Sizes.icon),
             colorFilter =
@@ -346,12 +343,12 @@ internal fun DockPreview() =
             Modifier.background(AtlasTheme.colors.surface).padding(Space.s4),
             verticalArrangement = Arrangement.spacedBy(Space.s4),
         ) {
-            Dock(0f, {}, {})
-            Dock(0.5f, {}, {})
-            Dock(1f, {}, {})
+            Dock(0f, TabsWithScreen, {})
+            Dock(0.5f, TabsWithScreen, {})
+            Dock(1f, TabsWithScreen, {})
             Row(horizontalArrangement = Arrangement.spacedBy(Space.s4)) {
-                Dock(0f, {}, {}, railRoom = Dp.Infinity)
-                Dock(1f, {}, {}, railRoom = Dp.Infinity)
+                Dock(0f, TabsWithScreen, {}, railRoom = Dp.Infinity)
+                Dock(1f, TabsWithScreen, {}, railRoom = Dp.Infinity)
             }
         }
     }
@@ -365,7 +362,7 @@ internal fun DockScoreDisabledPreview() =
             Modifier.background(AtlasTheme.colors.surface).padding(Space.s4),
             horizontalArrangement = Arrangement.spacedBy(Space.s4),
         ) {
-            Dock(0f, {}, null, Modifier.weight(1f))
-            Dock(0f, {}, null, railRoom = Dp.Infinity)
+            Dock(0f, listOf(DockTab.Cards), {}, Modifier.weight(1f))
+            Dock(0f, listOf(DockTab.Cards), {}, railRoom = Dp.Infinity)
         }
     }

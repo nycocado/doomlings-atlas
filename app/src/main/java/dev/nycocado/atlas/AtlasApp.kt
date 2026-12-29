@@ -61,7 +61,6 @@ import dev.nycocado.atlas.scoring.CatastrophePickerScreen
 import dev.nycocado.atlas.scoring.GameScreen
 import dev.nycocado.atlas.scoring.ScoreHomeScreen
 import dev.nycocado.atlas.ui.component.BackButtonTaps
-import dev.nycocado.atlas.ui.component.DockTab
 import dev.nycocado.atlas.ui.component.LocalBackButtonTaps
 import dev.nycocado.atlas.ui.component.LocalDockTransition
 import dev.nycocado.atlas.ui.component.RailMinWidth
@@ -180,9 +179,8 @@ fun AtlasApp(
     // open card, the sheet would come back by itself with the list.
     var showSets by rememberSaveable { mutableStateOf(false) }
     if (layout.cardCoversList && showSets) SideEffect { showSets = false }
-    // The dock's highlight, shared by the dock of every screen: it slides when the Score tab opens or closes, by the dock
-    // or by back.
-    val tab = if (ScoreKey in backStack.keys) DockTab.Score else DockTab.Cards
+    // The dock's highlight, shared by the dock of every screen: it slides as the tab changes, by the dock or by back.
+    val tab = backStack.tab
     val dockHighlight = remember { Animatable(tab.ordinal.toFloat()) }
     LaunchedEffect(tab) { dockHighlight.animateTo(tab.ordinal.toFloat(), Motion.spec()) }
     // The Score tab's dock is a rail exactly when the compendium's is (its pane is 600dp or more, beside a card or
@@ -261,8 +259,8 @@ fun AtlasApp(
                                     updateState = updateState,
                                     onInstallUpdate = updates::install,
                                     onDismissUpdate = updates::dismiss,
-                                    onShowCards = { backStack.show(DockTab.Cards) },
-                                    onScoreClick = if (flags.score) ({ backStack.show(DockTab.Score) }) else null,
+                                    dockTabs = flags.tabs,
+                                    onShowTab = backStack::show,
                                     inUse = { backStack.inUse(CompendiumKey) },
                                     showSets = showSets,
                                     onShowSetsChange = { showSets = it },
@@ -297,10 +295,11 @@ fun AtlasApp(
                                 hiltViewModel(),
                                 dockHighlight.value,
                                 dockRail,
-                                onCardsClick = { backStack.show(DockTab.Cards) },
-                                onScoreClick = { backStack.show(DockTab.Score) },
-                                onOpenGame = { backStack.open(ScoreKey, GameKey) },
+                                onTabClick = { backStack.show(it) },
+                                onNewGame = { backStack.open(ScoreKey, GameKey) },
+                                onContinue = { backStack.open(ScoreKey, GameKey) },
                                 inUse = { backStack.inUse(ScoreKey) },
+                                dockTabs = flags.tabs,
                             )
                         }
                         entry<GameKey>(metadata = Push) {
