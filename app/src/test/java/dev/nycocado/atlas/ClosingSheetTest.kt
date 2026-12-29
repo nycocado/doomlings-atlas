@@ -7,14 +7,27 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
@@ -25,8 +38,10 @@ import dev.nycocado.atlas.scoring.SavedGame
 import dev.nycocado.atlas.scoring.SavedPlayer
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.shadows.ShadowDialog
 
 private const val PHONE = "w411dp-h891dp-xhdpi"
@@ -289,6 +304,183 @@ class ClosingSheetTest : WideScoreTest() {
 
                 assertEquals("$first, leaving: $leaves", listOf(first), calls)
                 startOver()
+            }
+        }
+    }
+
+    // The window of a sheet, which darkens the screen behind it.
+    private val window get() = compose.onAllNodes(isRoot()).onLast()
+
+    // Each of the app's sheets, by the label of its handle: a player's, a new one's and the sets.
+    private val sheets =
+        listOf<Pair<Int, (String) -> Unit>>(
+            R.string.cancel to {
+                openGame(it, 5)
+                token(fernanda).performScrollTo().performClick()
+            },
+            R.string.cancel to {
+                openGame(it, 4)
+                button(R.string.add_player).performScrollTo().performClick()
+            },
+            R.string.close_sets to {
+                RuntimeEnvironment.setQualifiers("+$it")
+                launchPastNotice()
+                text(R.string.sets_filter).performClick()
+            },
+        )
+
+    // On the darkened area: near the sheet's edge, near the top of the screen and beside the sheet, wherever there is room.
+    private fun outside(handle: SemanticsNodeInteraction): List<Offset> {
+        val sheet = handle.fetchSemanticsNode().boundsInRoot
+        val all = window.fetchSemanticsNode().size
+        val near = with(compose.density) { 14.dp.toPx() }
+        return listOf(
+            Offset(sheet.center.x, sheet.top - near),
+            Offset(sheet.left + near, sheet.top - near),
+            Offset(sheet.center.x, near),
+            Offset(near, near),
+            Offset(sheet.left - near, sheet.bottom + near),
+            Offset(sheet.right + near, all.height - near * 4),
+        ).filter { at ->
+            val above = at.y in near..sheet.top - near
+            val beside = at.x < sheet.left || at.x > sheet.right
+            above || (beside && at.x in near..all.width - near)
+        }
+    }
+
+    @Test
+    fun aTapOutsideASheetClosesIt() {
+        listOf(PHONE, sideways, tablet).forEach { size ->
+            sheets.forEachIndexed { i, (label, open) ->
+                var tapped = 0
+                do {
+                    open(size)
+                    compose.waitForIdle()
+                    val spots = outside(button(label))
+                    val at = spots[tapped]
+
+                    window.performTouchInput { click(at) }
+
+                    compose.waitForIdle()
+                    assertTrue(
+                        "$size, sheet $i, $at of $spots",
+                        compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty(),
+                    )
+                    startOver()
+                } while (++tapped < spots.size)
+            }
+        }
+    }
+
+    @Test
+    fun aMouseAndTalkBackCloseASheetFromOutsideToo() {
+        listOf<(Offset) -> Unit>(
+            { at -> window.performMouseInput { click(at) } },
+            { compose.onNodeWithContentDescription("Close sheet").performSemanticsAction(SemanticsActions.OnClick) },
+        ).forEach { closes ->
+            openTheSheet(fernanda)
+            compose.waitForIdle()
+
+            closes(outside(button(R.string.cancel)).first())
+
+            compose.waitForIdle()
+            assertNoSheet()
+            startOver()
+        }
+    }
+
+    private fun assertATapOnTheHandleCloses(
+        how: String,
+        down: Dp,
+    ) {
+        val handle = button(R.string.cancel).fetchSemanticsNode().boundsInRoot
+        val at = with(compose.density) { Offset(handle.left + 60.dp.toPx(), handle.top + down.toPx()) }
+
+        window.performTouchInput { click(at) }
+
+        compose.waitForIdle()
+        assertTrue("$how, $down", compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty())
+        assertEquals(five, saved())
+        startOver()
+    }
+
+    // Also where the page of the sheet starts over its lower end, for the link beside the title.
+    @Test
+    fun aTapAnywhereOnTheHandleClosesTheSheet() {
+        listOf(2.dp, 14.dp, 20.dp, 26.dp).forEach { down ->
+            openTheSheet(fernanda)
+            compose.waitForIdle()
+            assertATapOnTheHandleCloses("whole", down)
+        }
+        // With the page scrolled, on a phone on its side, and nothing of the page that answers there.
+        listOf(5.dp, 12.dp, 40.dp).forEach { scrolled ->
+            openGame(sideways, 5)
+            token(fernanda).performScrollTo().performClick()
+            compose.waitForIdle()
+            val page =
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and !hasSetTextAction()
+            compose.onNode(page and hasAnyAncestor(isDialog())).performSemanticsAction(SemanticsActions.ScrollBy) {
+                it(0f, with(compose.density) { scrolled.toPx() })
+            }
+            compose.waitForIdle()
+            assertATapOnTheHandleCloses("scrolled by $scrolled", 22.dp)
+        }
+    }
+
+    // Past half way, by the handle's lower end, the title and the button at the end.
+    @Test
+    fun aSheetHeldByItsContentStays() {
+        val handle = {
+            val bounds = button(R.string.cancel).fetchSemanticsNode().boundsInRoot
+            with(compose.density) { Offset(60.dp.toPx(), bounds.bottom - 4.dp.toPx()) }
+        }
+        val title = { text(R.string.edit_player).fetchSemanticsNode().boundsInRoot.center }
+        val save = { button(R.string.save).fetchSemanticsNode().boundsInRoot.center }
+        listOf("handle" to handle, "title" to title, "save" to save).forEach { (where, from) ->
+            eachTime(
+                { openTheSheet(fernanda).also { nameField.performTextReplacement("Zoe") } },
+                {
+                    val at = from()
+                    window.performTouchInput {
+                        down(at)
+                        repeat(10) { moveBy(Offset(0f, 40.dp.toPx()), delayMillis = 16) }
+                    }
+                },
+            ) {
+                assertTrue("$where, $it", compose.onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty())
+                nameField.assertTextEquals("Zoe")
+            }
+        }
+    }
+
+    // In a window that leaves the sheet no room of its own beside Android's bar: held over the bar's place.
+    @Test
+    fun aSheetHeldByItsSideStays() {
+        listOf(NavigationBarSide.Left, NavigationBarSide.Right).forEach { side ->
+            // At the handle's height, and at the content's.
+            listOf(14.dp, 100.dp).forEach { down ->
+                eachTime(
+                    {
+                        openGame("w640dp-h360dp-land-xhdpi", 5, side).also {
+                            token(fernanda).performScrollTo().performClick()
+                            nameField.performTextReplacement("Zoe")
+                        }
+                    },
+                    {
+                        val handle = button(R.string.cancel).fetchSemanticsNode().boundsInRoot
+                        val aside = with(compose.density) { 24.dp.toPx() }
+                        val all = window.fetchSemanticsNode().size.width
+                        val x = if (side == NavigationBarSide.Left) aside else all - aside
+                        assertFalse("$x is on $handle", x in handle.left..handle.right)
+                        window.performTouchInput {
+                            down(Offset(x, handle.top + down.toPx()))
+                            repeat(10) { moveBy(Offset(0f, 24.dp.toPx()), delayMillis = 16) }
+                        }
+                    },
+                ) {
+                    assertTrue("$side, $down, $it", compose.onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty())
+                    nameField.assertTextEquals("Zoe")
+                }
             }
         }
     }
