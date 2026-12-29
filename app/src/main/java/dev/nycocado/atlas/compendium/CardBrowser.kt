@@ -248,6 +248,7 @@ internal fun CardBrowser(
                                 collapse.settles()
                                 onCardClick(it)
                             },
+                            givesRoom = collapse::closesAtOnce,
                             onGroupToggle = {
                                 leaveSearch()
                                 browsing.onGroupToggle(it)
@@ -284,6 +285,8 @@ private fun CardGrid(
     grid: LazyGridState,
     opened: OpenedCard,
     onCardClick: (Card) -> Unit,
+    // For a card that doesn't fit. false when there is no more to give.
+    givesRoom: () -> Boolean,
     onGroupToggle: (String) -> Unit,
     mark: (Card) -> CardMark?,
     slide: Boolean,
@@ -337,7 +340,11 @@ private fun CardGrid(
                 .onGloballyPositioned {
                     if (!placed.areOther(grid.columns)) return@onGloballyPositioned
                     val item = opened.item()?.takeIf { opened.keepsInSight() }
-                    if (item == null || grid.showsWhole(item, intoView)) placed.done()
+                    if (item == null) return@onGloballyPositioned placed.done()
+                    val tooTall = grid.hasNoRoomFor(item)
+                    // Then it is laid out in that room, and comes here again.
+                    if (tooTall && givesRoom()) return@onGloballyPositioned
+                    if (grid.showsWhole(item, intoView, fromTop = tooTall)) placed.done()
                 },
         contentPadding =
             PaddingValues(
@@ -375,7 +382,8 @@ private fun CardGrid(
         itemsIndexed(cells, key = { _, cell -> cell.gridKey }) { i, cell ->
             val cellFocus = rememberCellFocus(groupOpen = cell is GridCell.Collapse, opened, cell.ownCard)
             OnOtherColumns(columns) {
-                keepsWhole(opened.above + i) { cellFocus.here || (opened.isOf(cell.ownCard) && opened.keepsInSight()) }
+                // The open card already is: the list placed it.
+                keepsWhole(opened.above + i) { cellFocus.here && !(opened.isOf(cell.ownCard) && opened.keepsInSight()) }
             }
             val placement = if (slide) Motion.spec<IntOffset>() else null
             val modifier =
@@ -638,11 +646,11 @@ private fun OnOtherColumns(
 private class PlacedColumns {
     private var columns: Pair<Int, Int>? = null
 
-    // The second is for a card that the list only lays out with the first.
+    // Two for a card that the list only lays out with the first, and as many again in the room the header gives it.
     private var triesLeft = 0
 
     fun areOther(now: Pair<Int, Int>?): Boolean {
-        if (columns != null && columns != now) triesLeft = 2
+        if (columns != null && columns != now) triesLeft = 4
         columns = now
         if (triesLeft == 0) return false
         triesLeft--
@@ -660,11 +668,18 @@ private class PlacedColumns {
 private fun LazyGridState.showsWhole(
     index: Int,
     spec: BringIntoViewSpec,
+    // Where it can't be whole, for its name to be in sight.
+    fromTop: Boolean = false,
 ): Boolean {
     val shown = layoutInfo.visibleItemsInfo
     val cell = shown.find { it.index == index }
-    // Past either end, any place there does.
-    val at = cell?.offset?.y ?: if (index > firstVisibleItemIndex) FAR else -FAR
+    // Past either end, any place there does. From below, it comes into sight by its top.
+    val at =
+        when {
+            fromTop -> FAR
+            cell != null -> cell.offset.y
+            else -> if (index > firstVisibleItemIndex) FAR else -FAR
+        }
     val by =
         spec.calculateScrollDistance(
             (at - layoutInfo.viewportStartOffset).toFloat(),
@@ -674,6 +689,10 @@ private fun LazyGridState.showsWhole(
     if (by != 0f) requestScrollToItem(index, by.roundToInt() - at)
     return cell != null
 }
+
+// Only of a cell that was laid out.
+private fun LazyGridState.hasNoRoomFor(index: Int) =
+    layoutInfo.run { visibleItemsInfo.any { it.index == index && it.size.height > viewportSize.height } }
 
 private const val FAR = 1_000_000
 

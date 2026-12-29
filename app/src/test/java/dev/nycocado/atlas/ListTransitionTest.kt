@@ -31,6 +31,7 @@ import org.robolectric.annotation.Config
 import kotlin.math.abs
 
 private const val FOLDABLE = "w852dp-h883dp-mdpi"
+private const val PHONE_ON_ITS_SIDE = "w891dp-h411dp-land-mdpi"
 private const val TABLET = "w1280dp-h800dp-mdpi"
 
 // The list as a card opens or closes beside it, frame by frame. Card names come from assets/doomlings/classic/cards.json.
@@ -108,6 +109,19 @@ class ListTransitionTest : AtlasBehaviorTest() {
     @Test
     @Config(qualifiers = TABLET)
     fun andFromDownTheListOnATablet() = goesStraight("Clever", scrolled = 500f)
+
+    // Where the header leaves no room for the card, and closes in the same step.
+    @Test
+    @Config(qualifiers = PHONE_ON_ITS_SIDE)
+    fun andOnAPhoneOnItsSide() {
+        goesStraight()
+
+        card("Adorable").performClick()
+        settle()
+        val (at, size) = arrangement().getValue("list")
+        val top = card("Adorable").fetchSemanticsNode().positionInRoot.y - at.y
+        assertTrue("The card's name is cut: $top", top in 0f..size.height / 4f)
+    }
 
     // Where there is no picture to hide it.
     @Test

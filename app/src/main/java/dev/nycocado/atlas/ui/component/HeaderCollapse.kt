@@ -210,6 +210,15 @@ internal class HeaderCollapse(
     // A control of the header with the focus keeps it open.
     private val staysOpen get() = rail || hidesFocus
 
+    // For a card opened under it, before it is drawn. false when there is no more room to give.
+    fun closesAtOnce(): Boolean {
+        if (staysOpen || collapsed == 1f) return false
+        gaveRoom = false
+        moving?.cancel()
+        collapsed = 1f
+        return true
+    }
+
     // Once that leaves. A header the player has moved stays as they left it, and so does one over content scrolled down.
     suspend fun takesRoomBack() {
         if (gaveRoom && content.atTop) expand()
