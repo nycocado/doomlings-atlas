@@ -70,6 +70,24 @@ Each is explained by the rulesheet of its set, in [`assets/doomlings/rules`](ass
 - **Printed text**: a card's name and text as printed on it, in English.
 - **Translation**: a card's name and text in another language, written by the project and unofficial, in one regional variant per language, declared in its glossary (pt-BR, es-419). A card may have none in a given language. _Avoid_: localization, for card text.
 
+## The Scanner
+
+- **Scanner**: the dock's tab that finds a card with the camera or in a photo ([ADR 0017](docs/adr/0017-card-recognition-by-image-with-trained-models.md)). _Avoid_: camera search, for the tab.
+- **Main card**: the card a photo is of, the one the scanner looks for, whatever others show beside it.
+- **Pointing**: looking for a card in one image of the camera after another, with nothing to tap, as opposed to a single photo.
+- **Detector**: the model that finds the corners of the main card. It looks twice: at a **view** of the whole photo, then at one of the card alone, closer.
+- **Corners**: the 4 corners of the main card in the photo, clockwise. They make no card when the shape they draw is crossed, bent inwards, the wrong way around, or too thin, too square or too crooked for a card seen in perspective.
+- **Straightened card**: the main card as if seen from the front, cut out of the photo by its corners.
+- **Way up**: which short side of the straightened card is on top. The photo doesn't tell, so both are compared and the better one stays.
+- **Image model**: the model that turns a picture of a card into its **embedding**, a list of numbers that is alike for pictures of the same card.
+- **Card image**: the picture of a card that ships with the app. Their embeddings are made on a computer and come in one file, `CardEmbeddings` in `shared`.
+- **Similarity**: how alike the embeddings of the straightened card and of a card image are, from -1 to 1. _Avoid_: score, certainty.
+- **Margin**: how far the first card's similarity has to be ahead of the second's for the app to be sure of it.
+- **Similarity floor**: the similarity under which the app is never sure of the first card, however far ahead it is.
+- **Recognized**: what a card is when the answer to an image is **this card**, `Recognition` in code. The other two answers are the 5 **likely cards**, among which a card isn't recognized, and **no card**, when the photo has no corners or theirs isn't the shape of a card.
+- **Agreement**: two images in a row that recognize the same card while pointing, which opens it, `ImageAgreement` in code.
+- **Held back**: what the last card opened is while pointing, so that it doesn't open again by itself: until it has gone 2 seconds, and at least three images, without being recognized.
+
 ## The App
 
 - **Compendium**: the screen listing the cards, with search and filters.
