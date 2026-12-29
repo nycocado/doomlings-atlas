@@ -97,10 +97,10 @@ internal fun GameHeader(
         bars = bars,
         beside = { if (line != null && step != null) StepsLine(line, step, onStep) },
     ) {
-        Column {
-            if (line == null && step != null) StepsRow(step, onStep)
-            players()
-        }
+        // In no Column of their own: any deeper, and when the cards load Compose can measure the page before them, taller
+        // than it is, which cuts the place it comes back to.
+        if (line == null && step != null) StepsRow(step, onStep)
+        players()
     }
 }
 

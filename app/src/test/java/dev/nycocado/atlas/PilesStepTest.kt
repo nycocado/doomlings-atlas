@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -29,6 +30,7 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.swipeUp
 import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.ui.component.pointsText
@@ -502,6 +504,19 @@ class PilesStepTest : ScoreBehaviorTest() {
         assertEquals(said, tab("Bruno").said())
         assertPile(2)
         control(R.string.color_red).assertIsSelected()
+    }
+
+    // Its header has the steps and the players only once the cards load, and a page laid out before them is taller.
+    @Test
+    fun thePageComesBackAtItsPlace() {
+        val scenario = openThePiles()
+        build("Sentience", "Viral", "Faith")
+        compose.onNode(scrollingList).performTouchInput { repeat(4) { swipeUp() } }
+        val place = control(R.string.point_more).assertIsDisplayed().getBoundsInRoot()
+
+        killAndRestore(scenario)
+
+        assertEquals(place, control(R.string.point_more).getBoundsInRoot())
     }
 
     @Test

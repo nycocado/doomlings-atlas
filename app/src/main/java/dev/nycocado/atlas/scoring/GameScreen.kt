@@ -339,8 +339,10 @@ fun GameContent(
                 width,
                 bars,
             ) {
+                // There at once when the cards load, for the page to come back at its place.
+                if (loading) return@GameHeader
                 AnimatedVisibility(
-                    pile != null && step == GameStep.Piles && !loading,
+                    pile != null && step == GameStep.Piles,
                     Modifier.onSizeChanged { tabsHeight.intValue = it.height },
                     enter = expandVertically(Motion.spec()) + fadeIn(Motion.spec()),
                     exit = shrinkVertically(Motion.spec()) + fadeOut(Motion.spec()),
