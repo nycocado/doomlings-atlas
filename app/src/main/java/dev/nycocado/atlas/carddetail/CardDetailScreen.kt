@@ -44,6 +44,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -81,7 +82,10 @@ import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.zIndex
+import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.size.Precision
 import dev.nycocado.atlas.card.Age
 import dev.nycocado.atlas.card.CARD_RATIO
 import dev.nycocado.atlas.card.Card
@@ -137,6 +141,7 @@ import dev.nycocado.atlas.ui.theme.trait
 import dev.nycocado.atlas.ui.theme.traitPaint
 import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 @Composable
@@ -173,6 +178,7 @@ fun CardDetailScreen(
                 }
             tilt to rememberPageReading(rememberScrollState(), inUse, atLeft, places, opening)
         }
+    ReadsCitedPictures(card, library)
     // A card without the chosen language shows its printed text; the choice itself stays.
     val languages = (card as? NamedCard)?.let { translations.languages(it) }.orEmpty()
     val language = chosen.takeIf { it in languages } ?: CardLanguage.English
@@ -196,6 +202,34 @@ fun CardDetailScreen(
             onCardClick = onCardClick,
             stays = screenStays(),
         )
+    }
+}
+
+// Ahead of the tap that opens one, as the list may not have read it.
+@Composable
+private fun ReadsCitedPictures(
+    card: Card,
+    library: CardLibrary,
+) {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    LaunchedEffect(card, library, density) {
+        val width = with(density) { CardWidth.roundToPx() }
+        (card as? NamedCard)
+            ?.effects
+            .orEmpty()
+            .flatMap { library.citations(card, it.text) }
+            .distinctBy { it.card.id }
+            .forEach { cited ->
+                SingletonImageLoader.get(context).enqueue(
+                    ImageRequest
+                        .Builder(context)
+                        .data(cardImage(cited.card.image))
+                        .size(width, (width / CARD_RATIO).roundToInt())
+                        .precision(Precision.INEXACT)
+                        .build(),
+                )
+            }
     }
 }
 
@@ -423,8 +457,18 @@ private fun Panel(
             scope.launch { drag.animateTo(Offset.Zero, spring(Spring.DampingRatioMediumBouncy)) }
             scope.launch { lift.animateTo(0f, spring(Spring.DampingRatioMediumBouncy)) }
         }
+        val context = LocalContext.current
         AsyncImage(
-            model = cardImage(image),
+            model =
+                remember(image, context) {
+                    // Until it is read at this size, the smaller one the list already has: Coil keeps both under the picture's address.
+                    val address = cardImage(image)
+                    ImageRequest
+                        .Builder(context)
+                        .data(address)
+                        .placeholderMemoryCacheKey(address)
+                        .build()
+                },
             contentDescription = null,
             modifier =
                 Modifier
