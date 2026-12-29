@@ -13,9 +13,12 @@ import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -36,6 +39,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -57,9 +61,11 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -101,6 +107,8 @@ import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.focusInView
 import dev.nycocado.atlas.ui.theme.inSight
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import java.io.Serializable
@@ -145,6 +153,7 @@ internal class CardMark(
 // Cards to look through, filling the screen. The browser owns the search, the open card groups, the
 // place in the list, the columns, what it says when nothing is found and when the keyboard goes; the screen gives the
 // cards (browsing), what to mark on them and what a tap on one does.
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CardBrowser(
     browsing: CardBrowsing,
@@ -188,6 +197,18 @@ internal fun CardBrowser(
     val above = if (filters != null) 2 else 1
     val opened = rememberOpenedCard(grid, cardOpen, besideCard, results?.cells, above, searchHasFocus)
     val collapse = rememberHeaderCollapse(grid, loaded = results != null, collapsedAtStart)
+    // Android draws the keyboard over the screen, and on a phone on its side over the search too, with the header open.
+    val contentTop = remember { mutableIntStateOf(0) }
+    val window by rememberUpdatedState(LocalWindowInfo.current)
+    val keyboard = WindowInsets.imeAnimationTarget
+    val density = LocalDensity.current
+    LaunchedEffect(collapse, keyboard, density) {
+        snapshotFlow {
+            val covers = keyboard.getBottom(density)
+            searchHasFocus && covers > 0 &&
+                collapse.staysEnd(contentTop.intValue) > window.containerSize.height - covers
+        }.dropWhile { !it }.collectLatest { collapse.holdClosed(it) }
+    }
     // The list comes back to a place down its cards. Seen once: scrolling while the cards load doesn't count.
     val restoredPlace = remember(grid) { grid.firstVisibleItemIndex > 0 || grid.firstVisibleItemScrollOffset > 0 }
     val scope = rememberCoroutineScope()
@@ -250,12 +271,16 @@ internal fun CardBrowser(
             .pointerInput(Unit) { detectTapGestures { leaveSearch() } },
     ) {
         lent.frame {
-            Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
+            Box(
+                Modifier.fillMaxSize().onGloballyPositioned {
+                    contentTop.intValue = it.positionInWindow().y.roundToInt()
+                },
+                Alignment.TopCenter,
+            ) {
                 // Until the cards load there are only the filters to draw. A grid with just them would lose the place it
                 // comes back to, and one with nothing would have its first cards fade in.
                 if (results != null || (filters != null && !restoredPlace)) {
                     // Compose looks for room for the card and its ring as if they weren't tilted.
-                    val density = LocalDensity.current
                     val margin = with(density) { CardMargin.roundToPx() }
                     val coveredEnd = { maxOf(with(density) { below.roundToPx() }, covered()) }
                     CompositionLocalProvider(
