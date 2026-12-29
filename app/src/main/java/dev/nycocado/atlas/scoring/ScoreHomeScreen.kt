@@ -123,9 +123,7 @@ fun ScoreHomeScreen(
     // A screen that is leaving starts no game and asks no question.
     inUse: () -> Boolean,
 ) {
-    val game by viewModel.game.collectAsStateWithLifecycle()
-    val cards by viewModel.cards.collectAsStateWithLifecycle()
-    val library = cards.library
+    val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val now = nowOnResume()
     // Back from the flow, a game started and left untouched goes, once the home has settled: a back gesture shows the
@@ -135,19 +133,15 @@ fun ScoreHomeScreen(
         onPauseOrDispose {}
     }
     ScoreHomeContent(
-        game?.takeUnless { it.untouched }?.let {
+        state.game?.takeUnless { it.untouched }?.let {
             GameSummary(
-                it.players.map { player ->
-                    PlayerEntry(player, library.scoredGenePools.find { pool -> pool.id == player.genePool })
-                },
-                it.catastrophes.map { id ->
-                    library.scoredCatastrophes.find { c -> c.id == id }?.named(cards)
-                },
+                it.players,
+                it.catastrophes,
                 it.step,
                 it.startedAt?.let { started -> gameStarted(context, started, now) },
             )
         },
-        library.scoredSetNames,
+        state.scoredSetNames,
         dockHighlight,
         onCardsClick,
         onScoreClick = onScoreClick,
@@ -158,7 +152,7 @@ fun ScoreHomeScreen(
             }
         },
         onContinue = onOpenGame,
-        loading = cards.loading,
+        loading = state.loading,
         dockRail = dockRail,
         inUse = inUse,
         message = { covered, short, modifier -> GameNotSaved(viewModel, covered, short, modifier) },

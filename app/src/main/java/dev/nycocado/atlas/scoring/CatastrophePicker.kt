@@ -58,14 +58,16 @@ fun CatastrophePickerScreen(
     inUse: () -> Boolean,
     onBack: () -> Unit,
 ) {
-    val game by viewModel.game.collectAsStateWithLifecycle()
-    val cards by viewModel.cards.collectAsStateWithLifecycle()
-    LeaveWithoutGame(game, onBack)
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    LeaveWithoutGame(state.game, onBack)
     CatastrophePicker(
         slot,
         browser.browsing(),
-        game?.catastrophes.orEmpty(),
-        cards.library.scoredSetNames,
+        state.game
+            ?.catastrophes
+            .orEmpty()
+            .map { it?.id },
+        state.scoredSetNames,
         onPick = {
             // The screen leaves after a pick or back: a tap while it does must not pick another.
             if (inUse()) {

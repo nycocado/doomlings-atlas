@@ -68,7 +68,7 @@ private fun player(
     name: String,
     vararg pile: String,
     hand: List<String> = emptyList(),
-    choices: Choices = Choices(),
+    choices: Map<String, Choice> = emptyMap(),
 ) = Player(name, pile.map(::card), hand.map(::card), 5, 0, choices)
 
 // Every game is one the rules allow: each card in one place only and at most 2 dominants per pile.
@@ -159,7 +159,14 @@ class DropOfLifeTest {
     fun branchesReadsTheColorsAfterAnOpponentsFaith() {
         // Ben's 3 greens would make a pair; his Faith turns them blue.
         val ben =
-            player("Ben", "Faith", "Bark", "Deep Roots", "Leaves", choices = Choices(faith = FaithChange(Green, Blue)))
+            player(
+                "Ben",
+                "Faith",
+                "Bark",
+                "Deep Roots",
+                "Leaves",
+                choices = classicChoices(faith = Choice.ColorChange(Green, Blue)),
+            )
         val scores = scoresOf(player("Ana", "Branches"), ben)
 
         assertEquals(RuleValue(card("Branches"), 0, Counted.OpponentPairsOfColor(Green)), scores[0].rule("Branches"))
@@ -202,7 +209,9 @@ class DropOfLifeTest {
         assertEquals(RuleValue(card("Brave"), 2, Counted.DominantsInHand, 4), score.rule("Brave"))
         assertEquals(RuleValue(card("Camouflage"), 4, Counted.CardsInHand), score.rule("Camouflage"))
         assertEquals(RuleValue(card("Saudade"), 3, Counted.ColorsInHand), score.rule("Saudade"))
-        assertEquals(setOf(PlayerInput.Hand), needsOf(listOf(card("Brave"), card("Camouflage"), card("Saudade"))))
+        listOf("Brave", "Camouflage", "Saudade").forEach {
+            assertEquals(setOf(PlayerInput.Hand), card(it).scoring?.needs, it)
+        }
     }
 
     @Test
@@ -213,7 +222,7 @@ class DropOfLifeTest {
                 "Faith",
                 "Saudade",
                 hand = listOf("Fangs", "Bark"),
-                choices = Choices(faith = FaithChange(Red, Green)),
+                choices = classicChoices(faith = Choice.ColorChange(Red, Green)),
             )
         val score = scoresOf(ana, filler).first()
 
@@ -222,11 +231,11 @@ class DropOfLifeTest {
 
     @Test
     fun sentienceCountsTheChosenColor() {
-        val ana = player("Ana", "Sentience", "Bark", "Overgrowth", "Fangs", choices = Choices(sentience = Green))
+        val ana = player("Ana", "Sentience", "Bark", "Overgrowth", "Fangs", choices = classicChoices(sentience = Green))
         val score = scoresOf(ana, filler).first()
 
         assertEquals(RuleValue(card("Sentience"), 2, Counted.TraitsOfColor(Green)), score.rule("Sentience"))
-        assertEquals(setOf(PlayerInput.SentienceColor), card("Sentience").scoring?.needs)
+        assertEquals(ChoiceShape.Color, card("Sentience").scoring?.asks)
     }
 
     @Test
@@ -241,7 +250,7 @@ class DropOfLifeTest {
         val viral = card("Viral")
         val scores =
             scoresOf(
-                player("Ana", "Viral", "Leaves", choices = Choices(viral = Green)),
+                player("Ana", "Viral", "Leaves", choices = classicChoices(viral = Green)),
                 player("Ben", "Bark", "Overgrowth", "Fangs"),
                 player("Cy", "Antlers"),
             )
@@ -252,7 +261,7 @@ class DropOfLifeTest {
         // Faces 2 - 1 + 1, Overgrowth 2, Viral -2.
         assertEquals(2, scores[1].score)
         assertEquals(listOf(RuleValue(viral, 0, Counted.TraitsOfColor(Green), 0)), scores[2].breakdown.opponentRules)
-        assertEquals(setOf(PlayerInput.ViralColor), viral.scoring?.needs)
+        assertEquals(ChoiceShape.Color, viral.scoring?.asks)
     }
 
     @Test
@@ -266,14 +275,14 @@ class DropOfLifeTest {
 
     @Test
     fun faithDeclaresItsChange() {
-        assertEquals(setOf(PlayerInput.FaithColors), card("Faith").scoring?.needs)
-        assertFailsWith<IllegalArgumentException> { FaithChange(Red, Red) }
+        assertEquals(ChoiceShape.ColorChange, card("Faith").scoring?.asks)
+        assertFailsWith<IllegalArgumentException> { Choice.ColorChange(Red, Red) }
     }
 
     @Test
     fun faithMovesTraitsIntoTheColorSentienceCounts() {
         // Green 1 (Bark) without Faith; Sentience and Fangs turn green with it.
-        val choices = Choices(sentience = Green, faith = FaithChange(Red, Green))
+        val choices = classicChoices(sentience = Green, faith = Choice.ColorChange(Red, Green))
         val score = scoresOf(player("Ana", "Faith", "Sentience", "Fangs", "Bark", choices = choices), filler).first()
 
         assertEquals(RuleValue(card("Sentience"), 3, Counted.TraitsOfColor(Green)), score.rule("Sentience"))
@@ -284,8 +293,14 @@ class DropOfLifeTest {
         // Without Faith, Ben has 1 green (Deep Roots) and Cy 2 (Trunk, Woody Stems).
         val scores =
             scoresOf(
-                player("Ana", "Viral", "Leaves", choices = Choices(viral = Green)),
-                player("Ben", "Faith", "Deep Roots", "Quick", choices = Choices(faith = FaithChange(Red, Green))),
+                player("Ana", "Viral", "Leaves", choices = classicChoices(viral = Green)),
+                player(
+                    "Ben",
+                    "Faith",
+                    "Deep Roots",
+                    "Quick",
+                    choices = classicChoices(faith = Choice.ColorChange(Red, Green)),
+                ),
                 player("Cy", "Trunk", "Woody Stems"),
             )
         val viral = card("Viral")
@@ -295,8 +310,14 @@ class DropOfLifeTest {
 
         val out =
             scoresOf(
-                player("Ana", "Viral", "Leaves", choices = Choices(viral = Green)),
-                player("Ben", "Faith", "Deep Roots", "Quick", choices = Choices(faith = FaithChange(Green, Red))),
+                player("Ana", "Viral", "Leaves", choices = classicChoices(viral = Green)),
+                player(
+                    "Ben",
+                    "Faith",
+                    "Deep Roots",
+                    "Quick",
+                    choices = classicChoices(faith = Choice.ColorChange(Green, Red)),
+                ),
             )
 
         assertEquals(RuleValue(viral, 0, Counted.TraitsOfColor(Green), 0), out[1].breakdown.opponentRules.single())
@@ -312,7 +333,7 @@ class DropOfLifeTest {
                 "Symbiosis",
                 "Big Ears",
                 "Woody Stems",
-                choices = Choices(faith = FaithChange(Purple, Green)),
+                choices = classicChoices(faith = Choice.ColorChange(Purple, Green)),
             )
         val score = scoresOf(ana, filler).first()
 
@@ -330,7 +351,7 @@ class DropOfLifeTest {
                 "Fangs",
                 "Bark",
                 "Big Ears",
-                choices = Choices(faith = FaithChange(Purple, Red)),
+                choices = classicChoices(faith = Choice.ColorChange(Purple, Red)),
             )
         val score = scoresOf(ana, filler).first()
 
@@ -346,7 +367,7 @@ class DropOfLifeTest {
                 "Heat Vision",
                 "Overgrowth",
                 "Fangs",
-                choices = Choices(faith = FaithChange(Green, Red)),
+                choices = classicChoices(faith = Choice.ColorChange(Green, Red)),
             )
         val score = scoresOf(ana, filler).first()
 
@@ -357,7 +378,13 @@ class DropOfLifeTest {
     @Test
     fun faithChangesOneColorOfADualColorTraitAndKeepsTheOther() {
         val ana =
-            player("Ana", "Faith", "Egg Clusters", "Heat Vision", choices = Choices(faith = FaithChange(Green, Red)))
+            player(
+                "Ana",
+                "Faith",
+                "Egg Clusters",
+                "Heat Vision",
+                choices = classicChoices(faith = Choice.ColorChange(Green, Red)),
+            )
         val score = scoresOf(ana.copy(pile = ana.pile + blackAndBlue), filler).first()
 
         assertEquals(RuleValue(card("Egg Clusters"), 2, Counted.TraitsOfColor(Blue)), score.rule("Egg Clusters"))
@@ -368,7 +395,7 @@ class DropOfLifeTest {
 
     @Test
     fun aChoiceWithoutItsCardIsIgnored() {
-        val choices = Choices(sentience = Red, viral = Green, faith = FaithChange(Green, Red))
+        val choices = classicChoices(sentience = Red, viral = Green, faith = Choice.ColorChange(Green, Red))
         val scores = scoresOf(player("Ana", "Heat Vision", "Overgrowth", choices = choices), player("Ben", "Bark"))
 
         assertEquals(RuleValue(card("Heat Vision"), 1, Counted.TraitsOfColor(Red)), scores[0].rule("Heat Vision"))

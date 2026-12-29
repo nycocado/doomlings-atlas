@@ -25,7 +25,7 @@ class ClassicGameTest {
         name: String,
         vararg pile: String,
         genePoolSize: Int,
-        choices: Choices = Choices(),
+        choices: Map<String, Choice> = emptyMap(),
     ) = Player(name, pile.map(::card), emptyList(), genePoolSize, 0, choices)
 
     // 3 to 6 players, and every play condition met by the final piles, as no catastrophe here removes traits.
@@ -54,7 +54,7 @@ class ClassicGameTest {
                     "Big Ears",
                     "Fangs",
                     genePoolSize = 5,
-                    choices = Choices(sentience = Purple),
+                    choices = classicChoices(sentience = Purple),
                 ),
             )
         val scores = game.score()
@@ -80,7 +80,7 @@ class ClassicGameTest {
                     "swarm-2",
                     "Gratitude",
                     genePoolSize = 3,
-                    choices = Choices(viral = Blue, prepper = catastrophes.getValue("Super Volcano")),
+                    choices = classicChoices(viral = Blue, prepper = catastrophes.getValue("Super Volcano")),
                 ),
                 player(
                     "Ben",
@@ -91,7 +91,7 @@ class ClassicGameTest {
                     "swarm-3",
                     "Mindful",
                     genePoolSize = 5,
-                    choices = Choices(faith = FaithChange(Blue, Green)),
+                    choices = classicChoices(faith = Choice.ColorChange(Blue, Green)),
                 ),
                 player("Cy", "Immunity", "Automimicry", "Costly Signaling", "Confusion", "Flight", genePoolSize = 5),
                 player("Di", "Tiny", "Echolocation", "Gills", genePoolSize = 5),
@@ -121,7 +121,7 @@ class ClassicGameTest {
                     "Mindful",
                     "Fear",
                     genePoolSize = 7,
-                    choices = Choices(deniedThirdCatastrophe = true),
+                    choices = classicChoices(deniedThirdCatastrophe = true),
                 ),
                 player("Ben", "Optimistic Nihilism", "Flatulence", "Just", "Antlers", genePoolSize = 5),
                 player("Cy", "Gratitude", "Bark", "Adorable", "Quick", genePoolSize = 2),

@@ -1,8 +1,6 @@
 package dev.nycocado.atlas.scoring
 
 import dev.nycocado.atlas.card.CardLibrary
-import dev.nycocado.atlas.card.CardLookup
-import dev.nycocado.atlas.card.Catastrophe
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -14,7 +12,8 @@ import kotlin.time.Instant
 
 // The game in progress, as the players entered it, cards kept by id: what the app saves so the game survives the app
 // being killed. Its changes keep the game's rules: at most 6 players, one Gene Pool card per player, each catastrophe
-// once; a change that would break them, or to a player who isn't there, leaves the game as it is.
+// once, each trait in one place, a Gene Pool of 1 to 8; a change that would break them, or to a player who isn't there,
+// leaves the game as it is. What it means, with its cards, is EnteredGame's.
 @Serializable
 data class SavedGame(
     val players: List<SavedPlayer> = emptyList(),
@@ -43,9 +42,7 @@ data class SavedGame(
         id: Int,
         name: String,
         genePool: String,
-    ): SavedGame =
-        copy(players = players.map { if (it.id == id) it.copy(name = name, genePool = genePool) else it })
-            .takeIf { it.followsTheRules } ?: this
+    ): SavedGame = changePlayer(id) { it.copy(name = name, genePool = genePool) }
 
     fun removePlayer(id: Int): SavedGame = copy(players = players.filterNot { it.id == id })
 
@@ -73,6 +70,86 @@ data class SavedGame(
             )
         }
 
+    fun addToPile(
+        id: Int,
+        card: String,
+        library: CardLibrary,
+    ): SavedGame = place(id, card, library) { it.copy(pile = it.pile + card) }
+
+    fun addToHand(
+        id: Int,
+        card: String,
+        library: CardLibrary,
+    ): SavedGame = place(id, card, library) { it.copy(hand = it.hand + card) }
+
+    // What the card asked for goes with it.
+    fun removeFromPile(
+        id: Int,
+        card: String,
+    ): SavedGame = changePlayer(id) { it.copy(pile = it.pile - card, choices = it.choices - card) }
+
+    fun removeFromHand(
+        id: Int,
+        card: String,
+    ): SavedGame = changePlayer(id) { it.copy(hand = it.hand - card) }
+
+    // The player's answer to the card with that id; null takes it back. An answer to a catastrophe stays when another one
+    // takes its slot, counting for nothing, so that correcting a slot doesn't lose what every player drew.
+    fun choose(
+        id: Int,
+        asking: String,
+        choice: SavedChoice?,
+        library: CardLibrary,
+    ): SavedGame =
+        when (choice) {
+            null -> {
+                changePlayer(id) { it.copy(choices = it.choices - asking) }
+            }
+
+            is SavedChoice.OfTrait -> {
+                place(
+                    id,
+                    choice.id,
+                    library,
+                ) { it.copy(choices = it.choices + (asking to choice)) }
+            }
+
+            else -> {
+                changePlayer(id) { it.copy(choices = it.choices + (asking to choice)) }
+            }
+        }
+
+    fun withGenePoolSize(
+        id: Int,
+        size: Int,
+    ): SavedGame = changePlayer(id) { it.copy(genePoolSize = size) }
+
+    fun withManualAdjustment(
+        id: Int,
+        points: Int,
+    ): SavedGame = changePlayer(id) { it.copy(manualAdjustment = points) }
+
+    private fun changePlayer(
+        id: Int,
+        change: (SavedPlayer) -> SavedPlayer,
+    ): SavedGame =
+        copy(players = players.map { if (it.id == id) change(it) else it })
+            .takeIf { it.followsTheRules } ?: this
+
+    // Puts a trait somewhere, out of any place that no longer counts (EnteredGame.takenCards), which can't be told while the
+    // cards load.
+    private fun place(
+        id: Int,
+        card: String,
+        library: CardLibrary,
+        put: (SavedPlayer) -> SavedPlayer,
+    ): SavedGame =
+        if (library.cards == null || players.none { it.id == id } || card in entered(library).takenCards) {
+            this
+        } else {
+            copy(players = players.map { it.without(card) }).changePlayer(id, put)
+        }
+
     private val followsTheRules: Boolean
         get() =
             players.size <= MAX_PLAYERS &&
@@ -80,23 +157,9 @@ data class SavedGame(
                 players.map { it.id }.let { it.size == it.toSet().size } &&
                 players.all { it.id < nextPlayerId } &&
                 players.map { it.genePool }.let { it.size == it.toSet().size } &&
-                catastrophes.filterNotNull().let { it.size == it.toSet().size }
-
-    // Each player's live score, in player order. Until the game has its players and its 3 catastrophes there is
-    // nothing to score but empty piles, so every score is 0.
-    fun scores(library: CardLibrary): List<Int> {
-        val picked =
-            catastrophes.mapNotNull { id ->
-                id?.let { (library.lookup(it) as? CardLookup.Found)?.card as? Catastrophe }
-            }
-        if (players.size !in MIN_PLAYERS..MAX_PLAYERS || picked.size != CATASTROPHES) return players.map { 0 }
-        // The piles come with the Piles step. With empty piles no rule reads the Gene Pool size (Altruistic and
-        // Random Fertilization do, from a pile), so any valid one scores the same until that step asks for it.
-        return FinishedGame(
-            players.map { Player(it.name, emptyList(), emptyList(), genePoolSize = 1, manualAdjustment = 0) },
-            picked,
-        ).score().map { it.score }
-    }
+                catastrophes.filterNotNull().let { it.size == it.toSet().size } &&
+                players.flatMap { it.traits }.let { it.size == it.toSet().size } &&
+                players.all { it.genePoolSize == null || it.genePoolSize in GENE_POOL_SIZES }
 
     companion object {
         // null for a file that no longer reads or breaks the game's rules, as after a change to SavedGame: it counts
@@ -165,7 +228,23 @@ data class SavedPlayer(
     val name: String,
     // The id of the Gene Pool card in front of the player, which no other player has.
     val genePool: String,
-)
+    // Trait ids, in the order they were added.
+    val pile: List<String> = emptyList(),
+    val hand: List<String> = emptyList(),
+    // null until given.
+    val genePoolSize: Int? = null,
+    val manualAdjustment: Int = 0,
+    // By the id of the card that asks (ADR 0018).
+    val choices: Map<String, SavedChoice> = emptyMap(),
+) {
+    // Everywhere a trait of the player can be.
+    internal val traits: List<String>
+        get() = pile + hand + choices.values.filterIsInstance<SavedChoice.OfTrait>().map { it.id }
+
+    // Without a card in the hand or drawn.
+    internal fun without(card: String) =
+        copy(hand = hand - card, choices = choices.filterValues { it != SavedChoice.OfTrait(card) })
+}
 
 const val MIN_PLAYERS = 2
 const val MAX_PLAYERS = 6

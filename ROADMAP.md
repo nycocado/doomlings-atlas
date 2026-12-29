@@ -62,10 +62,10 @@ Then, right after the repository goes public, since the free plan offers these o
 ## 4. Manual Scoring (In Progress)
 
 - Players added by name at the start of the game, each with the Gene Pool card in front of them.
-- Players enter the full final state: each player's trait pile and hand, catastrophes, World's End.
+- Players enter the full final state: each player's trait pile, catastrophes, World's End. The hand and the Gene Pool size are asked only when a card in play needs them.
 - Score calculated automatically, with a final ranking and a breakdown of where each point came from.
 - Manual adjustment per player for cards missing from the database and house rules.
-- Card picker reuses the compendium's searchable list.
+- Card picker reuses the compendium's searchable list, and lists only the sets whose scoring is done.
 - An in-progress game survives the app being killed; no game history.
 - Tests for every card with a special effect, plus real games with hand-checked scores.
 

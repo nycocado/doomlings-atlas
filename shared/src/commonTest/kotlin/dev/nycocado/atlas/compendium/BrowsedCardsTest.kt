@@ -133,6 +133,35 @@ class BrowsedCardsTest {
         assertEquals(listOf("Grey Goo", "Era Glacial"), names("g", namedInCardLanguage = true).take(2))
     }
 
+    // Opening a group makes the cells again, on the main thread.
+    @Test
+    fun theCellsReadNoTranslation() {
+        val kidneys = (1..2).map { trait("Kidney", "classic", CardColor.Red).copy(id = "kidney-$it") }
+        var read = 0
+        val portuguese =
+            object : Map<String, CardText> by emptyMap() {
+                override fun containsKey(key: String) = true
+
+                override fun get(key: String): CardText {
+                    read++
+                    return CardText(name = "Rim")
+                }
+            }
+        val cards =
+            CardsInLanguage(
+                CardLanguage.Portuguese,
+                CardLibrary.of(kidneys),
+                CardTranslations(mapOf(CardLanguage.Portuguese to portuguese)),
+            )
+        val browsed = cards.browse(CompendiumFilter(), namedInCardLanguage = true)!!
+        val afterTheSearch = read
+
+        val cells = browsed.cells(setOf("Kidney"))
+
+        assertEquals(CardName("Rim", CardLanguage.Portuguese), (cells.last() as GridCell.Variant).shownName)
+        assertEquals(afterTheSearch, read)
+    }
+
     @Test
     fun aGroupShowsItsNameInTheCardLanguageAndOpensByThePrintedOne() {
         val kidneys = (1..2).map { trait("Kidney", "classic", CardColor.Red).copy(id = "kidney-$it") }

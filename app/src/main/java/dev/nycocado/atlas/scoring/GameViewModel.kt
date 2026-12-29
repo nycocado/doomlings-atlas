@@ -1,24 +1,86 @@
 package dev.nycocado.atlas.scoring
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.nycocado.atlas.card.CardSource
 import dev.nycocado.atlas.card.CardsInLanguage
+import dev.nycocado.atlas.card.Catastrophe
+import dev.nycocado.atlas.card.GenePool
+import dev.nycocado.atlas.ui.theme.PlayerCard
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.time.Instant
 
-// Keeps nothing of its own, so each scoring screen can have one: the game and the cards belong to their owners.
+// What the scoring screens show, made once from the game and the cards at each change of either.
+data class ScoringState(
+    // The cards are loading: no screen names a card, or a set, until they have.
+    val loading: Boolean,
+    // The Gene Pool cards a player can have in front of them.
+    val genePools: List<GenePool>,
+    val scoredSetNames: List<String>,
+    // null with no game in progress.
+    val game: GameState?,
+)
+
+data class GameState(
+    // In the order they sit.
+    val players: List<PlayerEntry>,
+    // By slot, null where none is picked or its card isn't in the data.
+    val catastrophes: List<NamedCatastrophe?>,
+    val step: GameStep,
+    // null for a game saved before the app kept it.
+    val startedAt: Instant?,
+    val untouched: Boolean,
+)
+
+private fun scoringState(
+    cards: CardsInLanguage,
+    game: SavedGame?,
+) = ScoringState(
+    cards.loading,
+    cards.library.scoredGenePools.filter { PlayerCard.of(it.id) != null },
+    cards.library.scoredSetNames,
+    game?.run {
+        val entered = entered(cards.library)
+        GameState(
+            entered.players.map { PlayerEntry(it.saved, it.genePool) },
+            entered.catastrophes.map { it?.named(cards) },
+            step,
+            startedAt,
+            untouched,
+        )
+    },
+)
+
+// Catastrophes go by their name and text in the card language, as in the compendium.
+private fun Catastrophe.named(cards: CardsInLanguage) =
+    NamedCatastrophe(id, cards.name(this), image, cards.face(this).effects.firstOrNull())
+
+// Each scoring screen can have one of its own: the game and the cards belong to their owners.
 @HiltViewModel
 class GameViewModel
     @Inject
     constructor(
-        source: CardSource,
+        private val source: CardSource,
         private val inProgress: GameInProgress,
     ) : ViewModel() {
-        val cards: StateFlow<CardsInLanguage> = source.cards
+        private val mutableState = MutableStateFlow(currentState())
 
-        // null with no game in progress.
-        val game: StateFlow<SavedGame?> = inProgress.game
+        // Up to date as soon as a change is made, and also while no screen reads it. Not a combine, which gives the change
+        // later: a seat is animated from the game right after it.
+        val state: StateFlow<ScoringState> = mutableState.asStateFlow()
+
+        init {
+            listOf(source.cards, inProgress.game).forEach { flow ->
+                viewModelScope.launch { flow.collect { mutableState.value = currentState() } }
+            }
+        }
+
+        private fun currentState() = scoringState(source.cards.value, inProgress.game.value)
 
         val saveFailureUntold: StateFlow<Boolean> = inProgress.failureUntold
 

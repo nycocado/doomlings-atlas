@@ -65,7 +65,7 @@ private fun player(
     name: String,
     vararg pile: String,
     genePoolSize: Int = 5,
-    choices: Choices = Choices(),
+    choices: Map<String, Choice> = emptyMap(),
 ) = Player(name, pile.map(::card), emptyList(), genePoolSize, 0, choices)
 
 // The 3rd catastrophe ends the game.
@@ -104,7 +104,8 @@ class WorldsEndTest {
     @Test
     fun iceAgeReadsTheColorsAfterFaith() {
         // Faith turns Antlers and Fangs green: no red left.
-        val ana = player("Ana", "Faith", "Antlers", "Fangs", choices = Choices(faith = FaithChange(Red, Green)))
+        val ana =
+            player("Ana", "Faith", "Antlers", "Fangs", choices = classicChoices(faith = Choice.ColorChange(Red, Green)))
         val score = scoresOf("Ice Age", ana, filler).first()
 
         assertEquals(
@@ -210,7 +211,7 @@ class WorldsEndTest {
                 "Bark",
                 "Egg Clusters",
                 "Fear",
-                choices = Choices(faith = FaithChange(Green, Blue)),
+                choices = classicChoices(faith = Choice.ColorChange(Green, Blue)),
             )
         val score = scoresOf("AI Takeover", ana, filler).first()
 
@@ -251,10 +252,10 @@ class WorldsEndTest {
         val scores =
             scoresOf(
                 "Deus Ex Machina",
-                player("Ana", "Antlers", choices = Choices(drawnTrait = card("Tiny"))),
-                player("Ben", "Bark", choices = Choices(drawnTrait = card("Confusion"))),
-                player("Cy", "Fear", choices = Choices(drawnTrait = card("Kidney"))),
-                player("Di", "Leaves", choices = Choices(drawnTrait = card("Retractable Claws"))),
+                player("Ana", "Antlers", choices = classicChoices(drawnTrait = card("Tiny"))),
+                player("Ben", "Bark", choices = classicChoices(drawnTrait = card("Confusion"))),
+                player("Cy", "Fear", choices = classicChoices(drawnTrait = card("Kidney"))),
+                player("Di", "Leaves", choices = classicChoices(drawnTrait = card("Retractable Claws"))),
                 player("Ed", "Trunk"),
             )
 
@@ -298,7 +299,7 @@ class WorldsEndTest {
         val scores =
             scoresOf(
                 "Grey Goo",
-                player("Ana", "Prepper", "Bark", choices = Choices(prepper = catastrophe("Ice Age"))),
+                player("Ana", "Prepper", "Bark", choices = classicChoices(prepper = catastrophe("Ice Age"))),
                 player("Ben", "Antlers", "Fangs", "Heat Vision"),
                 first = "Ice Age",
             )
@@ -313,7 +314,7 @@ class WorldsEndTest {
 
     @Test
     fun prepperChoiceWithoutPrepperInThePileIsIgnored() {
-        val ana = player("Ana", "Antlers", choices = Choices(prepper = catastrophe("Overpopulation")))
+        val ana = player("Ana", "Antlers", choices = classicChoices(prepper = catastrophe("Overpopulation")))
         val score = scoresOf("Ice Age", ana, filler, first = "Overpopulation").first()
 
         assertEquals(
@@ -325,7 +326,7 @@ class WorldsEndTest {
     @Test
     fun prepperChoiceOutsideTheGamesCatastrophesIsIgnored() {
         // Overpopulation isn't one of the 3, so the game ends on Ice Age, the 3rd.
-        val ana = player("Ana", "Prepper", "Antlers", choices = Choices(prepper = catastrophe("Overpopulation")))
+        val ana = player("Ana", "Prepper", "Antlers", choices = classicChoices(prepper = catastrophe("Overpopulation")))
         val scores = scoresOf("Ice Age", ana, player("Ben", "Bark", "Fear", "Blubber"))
 
         assertEquals(
@@ -339,7 +340,7 @@ class WorldsEndTest {
     @Test
     fun aPlayerExemptedByDenialStillCountsForTheMostTraits() {
         // Ana has the most, 3, so Ben's 2 aren't.
-        val ana = player("Ana", "Denial", "Antlers", "Fangs", choices = Choices(deniedThirdCatastrophe = true))
+        val ana = player("Ana", "Denial", "Antlers", "Fangs", choices = classicChoices(deniedThirdCatastrophe = true))
         val scores = scoresOf("Grey Goo", ana, player("Ben", "Bark", "Quick"))
 
         assertEquals(listOf(8, 4), scores.map { it.score })
@@ -348,7 +349,7 @@ class WorldsEndTest {
     @Test
     fun aPlayerExemptedByDenialStillCountsForTheFewestTraits() {
         // Ana has the fewest, 1, so Ben's 2 aren't.
-        val ana = player("Ana", "Denial", choices = Choices(deniedThirdCatastrophe = true))
+        val ana = player("Ana", "Denial", choices = classicChoices(deniedThirdCatastrophe = true))
         val scores = scoresOf("Overpopulation", ana, player("Ben", "Bark", "Quick"))
 
         assertEquals(listOf(4, 4), scores.map { it.score })
@@ -356,7 +357,7 @@ class WorldsEndTest {
 
     @Test
     fun denialExemptsItsPlayerFromTheThirdCatastrophe() {
-        val ana = player("Ana", "Denial", "Antlers", "Fangs", choices = Choices(deniedThirdCatastrophe = true))
+        val ana = player("Ana", "Denial", "Antlers", "Fangs", choices = classicChoices(deniedThirdCatastrophe = true))
         val scores = scoresOf("Ice Age", ana, player("Ben", "Quick"))
 
         assertEquals(
@@ -375,7 +376,7 @@ class WorldsEndTest {
                 "Altruistic",
                 "Mindful",
                 genePoolSize = 6,
-                choices = Choices(deniedThirdCatastrophe = true),
+                choices = classicChoices(deniedThirdCatastrophe = true),
             )
         val score = scoresOf("AI Takeover", ana, filler).first()
 
@@ -388,7 +389,7 @@ class WorldsEndTest {
         val score =
             scoresOf(
                 "Ice Age",
-                player("Ana", "Antlers", choices = Choices(deniedThirdCatastrophe = true)),
+                player("Ana", "Antlers", choices = classicChoices(deniedThirdCatastrophe = true)),
                 filler,
             ).first()
 
@@ -401,8 +402,8 @@ class WorldsEndTest {
         val scores =
             scoresOf(
                 "Grey Goo",
-                player("Ana", "Denial", "Antlers", choices = Choices(deniedThirdCatastrophe = true)),
-                player("Ben", "Prepper", choices = Choices(prepper = catastrophe("Ice Age"))),
+                player("Ana", "Denial", "Antlers", choices = classicChoices(deniedThirdCatastrophe = true)),
+                player("Ben", "Prepper", choices = classicChoices(prepper = catastrophe("Ice Age"))),
                 first = "Ice Age",
             )
 
@@ -413,10 +414,10 @@ class WorldsEndTest {
     }
 
     @Test
-    fun choicesDeclareWhatTheyNeed() {
-        assertEquals(setOf(PlayerInput.PrepperCatastrophe), card("Prepper").scoring?.needs)
-        assertEquals(setOf(PlayerInput.DenialIgnored), card("Denial").scoring?.needs)
-        assertEquals(setOf(PlayerInput.DrawnTrait), catastrophe("Deus Ex Machina").scoring?.needs)
-        assertEquals(emptySet(), catastrophe("Ice Age").scoring?.needs)
+    fun eachRuleDeclaresTheShapeOfItsChoice() {
+        assertEquals(ChoiceShape.Catastrophe, card("Prepper").scoring?.asks)
+        assertEquals(ChoiceShape.YesNo, card("Denial").scoring?.asks)
+        assertEquals(ChoiceShape.Trait, catastrophe("Deus Ex Machina").scoring?.asks)
+        assertNull(catastrophe("Ice Age").scoring?.asks)
     }
 }

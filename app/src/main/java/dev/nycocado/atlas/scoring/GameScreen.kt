@@ -97,8 +97,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import dev.nycocado.atlas.R
-import dev.nycocado.atlas.card.CardsInLanguage
-import dev.nycocado.atlas.card.Catastrophe
 import dev.nycocado.atlas.card.GenePool
 import dev.nycocado.atlas.card.cardImage
 import dev.nycocado.atlas.ui.component.Announcement
@@ -133,14 +131,10 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlin.math.roundToInt
 
-// Catastrophes go by their name and text in the card language, as in the compendium.
-internal fun Catastrophe.named(cards: CardsInLanguage) =
-    NamedCatastrophe(id, cards.name(this), image, cards.face(this).effects.firstOrNull())
-
 // A screen of the game brought back with no game to show, as when its file no longer reads, gives way to the one below.
 @Composable
 internal fun LeaveWithoutGame(
-    game: SavedGame?,
+    game: GameState?,
     onBack: () -> Unit,
 ) = LifecycleResumeEffect(game == null) {
     if (game == null) onBack()
@@ -156,31 +150,18 @@ fun GameScreen(
     // A screen that is leaving opens no sheet and changes no step.
     inUse: () -> Boolean,
 ) {
-    val game by viewModel.game.collectAsStateWithLifecycle()
-    val cards by viewModel.cards.collectAsStateWithLifecycle()
-    val library = cards.library
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val game = state.game
     val context = LocalContext.current
     val now = nowOnResume()
-    val current = game
     val seats = rememberSaveable(saver = SeatChange.Saver) { SeatChange() }
-    LeaveWithoutGame(current, onBack)
+    LeaveWithoutGame(game, onBack)
     GameContent(
-        current?.step ?: GameStep.Match,
+        game?.step ?: GameStep.Match,
         { if (inUse()) viewModel.openStep(it) },
         onBack,
-        current?.startedAt?.let { gameEyebrow(context, it, now) },
-        current?.let {
-            MatchState(
-                it.players.map { player ->
-                    PlayerEntry(player, library.scoredGenePools.find { pool -> pool.id == player.genePool })
-                },
-                it.catastrophes.map { id ->
-                    library.scoredCatastrophes.find { c -> c.id == id }?.named(cards)
-                },
-                library.scoredGenePools.filter { pool -> PlayerCard.of(pool.id) != null },
-                library.scoredSetNames,
-            )
-        },
+        game?.startedAt?.let { gameEyebrow(context, it, now) },
+        game?.let { MatchState(it.players, it.catastrophes, state.genePools, state.scoredSetNames) },
         MatchActions(
             viewModel::addPlayer,
             viewModel::editPlayer,
@@ -188,7 +169,7 @@ fun GameScreen(
             viewModel::movePlayer,
             onPickCatastrophe,
         ),
-        loading = cards.loading,
+        loading = state.loading,
         inUse = inUse,
         message = { covered, short, modifier -> GameNotSaved(viewModel, covered, short, modifier) },
         seats = seats,

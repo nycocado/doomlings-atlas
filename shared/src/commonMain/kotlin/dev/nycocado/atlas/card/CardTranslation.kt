@@ -41,6 +41,12 @@ class CardTranslations(
         language: CardLanguage,
     ): CardFace = (card as? NamedCard)?.let { translatedFace(it, language) } ?: card.face()
 
+    // Without translating the rest of the card.
+    internal fun translatedName(
+        card: NamedCard,
+        language: CardLanguage,
+    ): String? = byLanguage[language]?.get(card.id)?.name
+
     // null when the card has no translation in that language, without the printed fallback.
     fun translatedFace(
         card: NamedCard,
