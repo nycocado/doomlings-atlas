@@ -1,19 +1,28 @@
 package dev.nycocado.atlas
 
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -108,6 +117,61 @@ class HeaderAfterRailTest : AtlasBehaviorTest() {
         val shown = compose.onNode(scrollingList and !cardPage).fetchSemanticsNode().boundsInRoot
         val below = shown.bottom - card("Appealing").fetchSemanticsNode().boundsInRoot.bottom
         assertTrue("$below", below in 0f..40f)
+    }
+
+    // The cards that aren't traits say only their name.
+    private fun inTheList(name: String) =
+        compose.onAllNodes(described(name, substring = true) and hasClickAction()).onFirst()
+
+    private fun assertWhole(
+        case: String,
+        name: String,
+    ) {
+        val shown = compose.onNode(scrollingList and !cardPage).fetchSemanticsNode().boundsInRoot
+        val node = inTheList(name).fetchSemanticsNode()
+        val top = node.positionInRoot.y - shown.top
+        assertTrue("$case, $name: at $top in ${shown.height}", top >= 0f && top + node.size.height <= shown.height)
+    }
+
+    // At the end of a short list, which goes back up by itself as it gets taller, and in a window where the card only has room
+    // once the header closes.
+    @Test
+    fun aCardThatClosesTheHeaderIsWhole() {
+        listOf(
+            Triple("w852dp-h883dp", R.string.kind_gene_pools, listOf("Green Gene Pool", "Orange Gene Pool")),
+            Triple("w1180dp-h820dp", R.string.kind_catastrophes, listOf("Super Volcano")),
+            Triple("w852dp-h480dp", R.string.kind_traits, listOf("Adorable", "Altruistic", "Antlers")),
+        ).forEach { (window, kind, names) ->
+            RuntimeEnvironment.setQualifiers("$window-mdpi")
+            val scenario = launchPastNotice()
+            compose.onNode(isSelectable() and hasText(string(kind))).performSemanticsAction(SemanticsActions.OnClick)
+            names.forEach { name ->
+                inTheList(name).performSemanticsAction(SemanticsActions.OnClick)
+                title.assertIsNotDisplayed()
+                assertWhole(window, name)
+                pressBack(scenario)
+            }
+            scenario.close()
+            process.restart()
+        }
+    }
+
+    // The card is in sight there without the list going anywhere.
+    @Test
+    fun aCardOpenedWithAKeyboardGivesTheHeaderBackAsItCloses() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        try {
+            RuntimeEnvironment.setQualifiers("w1190dp-h590dp-land-mdpi")
+            val scenario = launchPastNotice()
+            card("Antlers").requestFocus()
+            compose.onRoot().performKeyInput { pressKey(Key.Enter) }
+            assertOpenOnlyAtTheTop("beside")
+            rotate(scenario, "w590dp-h1190dp-port-mdpi")
+            pressBack(scenario)
+            assertOpenOnlyAtTheTop("back")
+        } finally {
+            InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+        }
     }
 
     @Test

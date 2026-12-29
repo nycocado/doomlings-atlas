@@ -348,6 +348,52 @@ class ListTransitionTest : ListFramesTest() {
             back()
         }
 
+    // Lifted with the header halfway, which then closes by itself.
+    @Test
+    @Config(qualifiers = FOLDABLE)
+    fun aHeaderThatClosedByItselfLeavesBeforeTheOpenOneComes() {
+        val scenario = launchPastNotice()
+        card("Adorable").performClick()
+        settle()
+        compose.onNode(scrollingList and !cardPage).performTouchInput {
+            down(Offset(width * 0.3f, height * 0.8f))
+            repeat(8) {
+                moveBy(Offset(0f, -90f / 8))
+                advanceEventTime(100)
+            }
+            advanceEventTime(500)
+            up()
+        }
+        settle()
+
+        assertOldLeavesFirst(change { scenario.back() }, headerCloses = true)
+    }
+
+    // By a finger that stays down as another taps the card.
+    @Test
+    @Config(qualifiers = FOLDABLE)
+    fun aCardOpenedWithTheListHeldByAFingerIsInSight() {
+        launchPastNotice()
+        settle()
+        val list = compose.onNode(scrollingList and !cardPage)
+        list.performTouchInput {
+            down(Offset(width * 0.3f, height * 0.8f))
+            repeat(6) { moveBy(Offset(0f, -15f)) }
+        }
+        frames(3) {}
+        card("Appealing").performSemanticsAction(SemanticsActions.OnClick)
+        settle()
+        val held = arrangement()
+        list.performTouchInput { up() }
+        settle()
+
+        listOf(held, arrangement()).forEach { places ->
+            val (at, size) = places.getValue("list")
+            val (cardAt, cardSize) = places.entries.first { it.key.startsWith("Appealing,") }.value
+            assertTrue("$places", cardAt.y >= at.y && cardAt.y + cardSize.height <= at.y + size.height)
+        }
+    }
+
     // Which closes the header, open at both ends of the change.
     @Test
     @Config(qualifiers = FOLDABLE)
