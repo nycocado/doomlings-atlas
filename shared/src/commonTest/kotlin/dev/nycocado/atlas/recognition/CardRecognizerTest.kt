@@ -5,6 +5,7 @@ import kotlin.math.max
 import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -374,14 +375,23 @@ class CardRecognizerTest {
         CardRecognizer({ maps(corner) }, { similar(0.9) }, sixCards).recognize(draw(1200, 40))
     }
 
-    // A model that goes wrong can answer with what isn't a number, which compares as neither more nor less.
+    // Either would otherwise pass for an answer: a way up that isn't a number is ordered above every similarity.
     @Test
-    fun answersThatAreNotNumbersAreNeverThisCard() {
-        assertIs<Recognition.OneOfThese>(answer(FloatArray(7) { Float.NaN }))
-        val detector = { _: FloatArray -> FloatArray(4 * MAP_SIDE * MAP_SIDE) { Float.NaN } }
-        val answer = CardRecognizer(detector, { similar(0.9) }, sixCards).recognize(draw(64, 64))
-        assertIs<Recognition.NoCard>(answer)
+    fun aModelThatGoesWrongThrows() {
+        val good = similar(0.9)
+        for (wrong in listOf(FloatArray(7) { Float.NaN }, FloatArray(7), good.copyOf(6), good.infinite())) {
+            assertFailsWith<IllegalArgumentException> { answer(wrong, good) }
+            assertFailsWith<IllegalArgumentException> { answer(good, wrong) }
+        }
+        val maps = maps(square)
+        for (wrong in listOf(maps.copyOf().also { it[70] = Float.NaN }, maps.copyOf(9), maps.infinite())) {
+            assertFailsWith<IllegalArgumentException> {
+                CardRecognizer({ wrong }, { good }, sixCards).recognize(draw(64, 64))
+            }
+        }
     }
+
+    private fun FloatArray.infinite() = copyOf().also { it[1] = Float.POSITIVE_INFINITY }
 
     @Test
     fun theFirstCardCanBeSeenBeforeTheShapeAndTheFloorAreAskedFor() {

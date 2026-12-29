@@ -24,6 +24,8 @@ private data class Header(
 //    `dimensions` floats of 32 bits, lowest byte first, normalized to length 1. In numpy: rows.astype("<f4").tobytes()
 //
 // The ids are in the file, and not only their number, so that a row can't end up on another card if the order changes.
+// Nothing here can tell that an id isn't in cards.json or that two are swapped: whoever makes the file has to check that
+// its ids are the ones of cards.json, each on the row of its own card image.
 class CardEmbeddings private constructor(
     val cards: List<String>,
     private val dimensions: Int,
@@ -36,6 +38,7 @@ class CardEmbeddings private constructor(
     ): List<LikelyCard> {
         require(embedding.size == dimensions) { "${embedding.size} values from the image model, not $dimensions" }
         val length = lengthOf(embedding, 0, dimensions)
+        require(length.isFinite() && length > 0) { "An embedding of length $length from the image model" }
         return cards.mapIndexedNotNull { row, card ->
             if (!among(card)) return@mapIndexedNotNull null
             val from = row * dimensions

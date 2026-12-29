@@ -92,6 +92,7 @@ private fun Look.corners(
 ): List<Corner>? {
     val maps = detector(view(photo).rgb())
     require(maps.size == 4 * MAP_SIDE * MAP_SIDE) { "${maps.size} values from the detector" }
+    require(maps.all { it.isFinite() }) { "The detector's maps aren't all numbers" }
     return List(4) { toPhoto(readMap(maps, it * MAP_SIDE * MAP_SIDE)) }.takeIf(::makeACard)
 }
 

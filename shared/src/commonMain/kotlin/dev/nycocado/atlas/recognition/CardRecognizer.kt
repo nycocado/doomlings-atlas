@@ -59,8 +59,12 @@ sealed interface Recognition {
     data object NoCard : Recognition
 }
 
-// From a photo to a card, the same way as the Python of tools/recognition, which the accuracy was measured with. Both
-// models get an image as red, green and blue from 0 to 255, pixel by pixel.
+// From a photo to a card. The views, the corners, the straightening, the comparison and the margin are the ones of the
+// Python of tools/recognition, which the accuracy was measured with. The similarity floor and the shape of the corners
+// are additions that accuracy doesn't include.
+//
+// Both models get an image as red, green and blue from 0 to 255, pixel by pixel. An answer of another size, with a value
+// that isn't a finite number, or an embedding of zeros alone throws IllegalArgumentException.
 class CardRecognizer(
     // From a view of 512 x 512 to 4 maps of 128 x 128, one per corner of the card.
     private val detector: (FloatArray) -> FloatArray,

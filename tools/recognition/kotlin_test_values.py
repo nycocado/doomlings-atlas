@@ -36,9 +36,10 @@ SCENES = {
             [(24.6, 40.3), (102.4, 12.9), (107.8, 87.1), (30.2, 98.5)],
         ],
     ),
-    # The corners of the second look go the wrong way around, so the ones of the first stay.
+    # The corners of the second look go the wrong way around, so the ones of the first stay. The
+    # first one shrinks the photo to exactly a third.
     "second look fails": (
-        (1024, 768),
+        (1920, 1080),
         [
             [(50.4, 40.2), (80.1, 40.9), (79.3, 82.6), (49.8, 81.7)],
             [(24.6, 40.3), (30.2, 98.5), (107.8, 87.1), (102.4, 30.9)],
