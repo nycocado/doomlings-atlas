@@ -73,8 +73,9 @@ Done so far, for the Classic base game ([#268](https://github.com/nycocado/dooml
 
 - The scoring rules in `shared`: compass stars, Drop of Life bonuses and World's End effects, with the ranking and the breakdown of each score.
 - The Score tab with its first step, Match: the players, each with a name and a Gene Pool card, and the three catastrophes. The game in progress survives the app being killed. Release builds show the tab as coming soon.
+- Its second step, Piles: each player's trait pile, built through a search of the traits, what its cards ask for and the manual adjustment, with the score so far.
 
-Still to come: the Piles step ([#273](https://github.com/nycocado/doomlings-atlas/issues/273)), the Result step ([#274](https://github.com/nycocado/doomlings-atlas/issues/274)) and the rules of the expansions.
+Still to come: the Result step ([#274](https://github.com/nycocado/doomlings-atlas/issues/274)) and the rules of the expansions.
 
 ## 5. Card Scanner (Planned)
 

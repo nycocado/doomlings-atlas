@@ -44,6 +44,9 @@ The words this project uses for its concepts, in code, docs, issues and chat. Ga
 - **Score tab**: the dock's tab for scoring a game. It starts a game or sums up the one in progress, and opens its three steps.
 - **Match step**: the first step of entering a game: its players and its 3 catastrophes. _Avoid_: match, for the game itself.
 - **Piles step**: the second step: each player's trait pile, the hand, Gene Pool size and choices their cards ask for, and their manual adjustment.
+- **Missing answer**: a question on the Piles step that a card asks and the player hasn't answered. The score so far counts without it, and nobody is stopped from going on.
+- **Trait picker**: the card browser over the scored sets' traits, where a player's pile or hand is built, or the trait they drew is picked. The **catastrophe picker** is the one the Match step's slots open.
+- **Card's sheet**: what a card does, in a sheet over the step or the picker it was opened from (`CardSheet` in code), with the one thing to do with it there. _Avoid_: card detail, which is the compendium's screen of one card.
 - **Result step**: the last step: the ranking and each player's breakdown.
 - **Player token**: the round picture of a player, with the creature of their Gene Pool card and their name below. _Avoid_: token alone, which is the icon in an effect's text.
 
@@ -77,7 +80,7 @@ Each is explained by the rulesheet of its set, in [`assets/doomlings/rules`](ass
 - **Card group**: the cards of a kind that share a name, from any set; the compendium shows it as a **stack** that opens in place into a collapse cell followed by its variants. A name no other card shares stays a single card. Grouping comes after the filter, so a group holds only what the filter leaves.
 - **Variant**: a card of a card group. Variants of a name count as the same card name, a Kidney as a Kidney from any set, and may differ in color, subspecies or class, not only in art and flavor.
 - **Header**: the dark top of a screen, with the title, the sunset band and, on some, a search or the steps of a game. It **collapses** as the content scrolls, leaving only the search or the steps, and **expands** back at the top, or by itself over content that fits under it. _Avoid_: fold, for this.
-- **Title header**: the header of the screens with a title other than the compendium (the Score tab, a game's steps, the catastrophe picker, About), `TitleHeader` in code: the title, a back button where there is one, what the screen keeps below them, such as the steps, and the sunset band.
+- **Title header**: the header of the screens with a title other than the compendium (the Score tab, a game's steps, the pickers, About), `TitleHeader` in code: the title, a back button where there is one, what the screen keeps below them, such as the steps, and the sunset band.
 - **Fold**: only the hinge of a foldable device.
 - **Frame**: what holds a screen with a dark header together, `ScreenFrame` in code: the header, the content and, on the two tabs, the dock, all clear of Android's bars.
 - **Dock**: the app's floating bar; in the rail layout it becomes the **rail**. _Avoid_: navigation bar, tab bar.
