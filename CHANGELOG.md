@@ -2,6 +2,101 @@
 
 Notable changes in each release of Doomlings Atlas, generated from the commit history by [git-cliff](https://git-cliff.org).
 
+## 0.5.0 (2026-12-29)
+
+### Features
+
+- Scoring core and compass stars ([#285](https://github.com/nycocado/doomlings-atlas/pull/285))
+- Gene Pool creatures and player colors ([#287](https://github.com/nycocado/doomlings-atlas/pull/287))
+- Drop of Life bonuses and trait World's End choices ([#290](https://github.com/nycocado/doomlings-atlas/pull/290))
+- Catastrophes' World's End and full Classic games ([#295](https://github.com/nycocado/doomlings-atlas/pull/295))
+- Synthetic photo generator in tools/synth ([#296](https://github.com/nycocado/doomlings-atlas/pull/296))
+- Render synthetic photos on any device and Blender install ([#297](https://github.com/nycocado/doomlings-atlas/pull/297))
+- Label check, lint and cleanup for the synthetic photo generator ([#299](https://github.com/nycocado/doomlings-atlas/pull/299))
+- Recognition test without training in tools/recognition ([#304](https://github.com/nycocado/doomlings-atlas/pull/304))
+- Score tab with the Match step, player sheet and catastrophe picker ([#298](https://github.com/nycocado/doomlings-atlas/pull/298))
+- Image variations and gallery sizes in the recognition test ([#310](https://github.com/nycocado/doomlings-atlas/pull/310))
+- Card name reading as an identification signal ([#320](https://github.com/nycocado/doomlings-atlas/pull/320))
+- Points circle and frame color as identification signals ([#322](https://github.com/nycocado/doomlings-atlas/pull/322))
+- Combined identification signals against the image alone ([#334](https://github.com/nycocado/doomlings-atlas/pull/334))
+- Corner detection without training and corner error tolerance ([#337](https://github.com/nycocado/doomlings-atlas/pull/337))
+- Score tab shown as coming soon in release builds ([#349](https://github.com/nycocado/doomlings-atlas/pull/349))
+- One template for the pages agents make ([#350](https://github.com/nycocado/doomlings-atlas/pull/350))
+- Search by name first, in every language and off the main thread ([#395](https://github.com/nycocado/doomlings-atlas/pull/395))
+- Players around a table, and a game that says when it isn't saved ([#399](https://github.com/nycocado/doomlings-atlas/pull/399))
+- Update with its size, progress and failures, and one owner for its download ([#398](https://github.com/nycocado/doomlings-atlas/pull/398))
+- Look through cards the same way in the compendium and the catastrophe picker ([#403](https://github.com/nycocado/doomlings-atlas/pull/403))
+- Recognition measured again on the corrected photos ([#352](https://github.com/nycocado/doomlings-atlas/pull/352))
+- Trained corner detector and the way from photo to card ([#410](https://github.com/nycocado/doomlings-atlas/pull/410))
+- Trained card recognition, measured on sets it never saw ([#413](https://github.com/nycocado/doomlings-atlas/pull/413))
+- Lists in facts, webp images, the index on top and pages by hand in the pages tool ([#418](https://github.com/nycocado/doomlings-atlas/pull/418))
+- Recognition models converted to LiteRT, measured on the computer and a phone ([#422](https://github.com/nycocado/doomlings-atlas/pull/422))
+- One folder for everything the recognition tools write ([#433](https://github.com/nycocado/doomlings-atlas/pull/433))
+- Recognition tools on Windows and macOS ([#434](https://github.com/nycocado/doomlings-atlas/pull/434))
+- The Score tab uses the whole width of tablets and phones on their side ([#440](https://github.com/nycocado/doomlings-atlas/pull/440))
+- Change a player's seat, and notes that stay beside their titles ([#445](https://github.com/nycocado/doomlings-atlas/pull/445))
+- Cards end without the unofficial link, and the info button always shows ([#446](https://github.com/nycocado/doomlings-atlas/pull/446))
+- The list fades from how it was as a card opens or closes beside it ([#448](https://github.com/nycocado/doomlings-atlas/pull/448))
+
+### Fixes
+
+- Cards, light and decks of the synthetic photos ([#351](https://github.com/nycocado/doomlings-atlas/pull/351))
+- Update crashes and Android's backup ([#386](https://github.com/nycocado/doomlings-atlas/pull/386))
+- Card data that differs from the printed cards ([#390](https://github.com/nycocado/doomlings-atlas/pull/390))
+- First notice, header, taps after back and Android 8 keyboard ([#389](https://github.com/nycocado/doomlings-atlas/pull/389))
+- A Viral without a color says so, and tests for decided scoring rules ([#394](https://github.com/nycocado/doomlings-atlas/pull/394))
+- Header open over short lists, and the list's place kept ([#397](https://github.com/nycocado/doomlings-atlas/pull/397))
+- Clearer interface texts, and a search that says where it looked ([#401](https://github.com/nycocado/doomlings-atlas/pull/401))
+- One owner for the back stack, so a leaving screen no longer acts on taps ([#402](https://github.com/nycocado/doomlings-atlas/pull/402))
+- Status bar icons that always read, and licenses that keep their place ([#404](https://github.com/nycocado/doomlings-atlas/pull/404))
+- Phones in other languages get whole English, and back shows its preview ([#406](https://github.com/nycocado/doomlings-atlas/pull/406))
+- Controls clear of Android's bars on every side, and a rail that holds its icons ([#407](https://github.com/nycocado/doomlings-atlas/pull/407))
+- Large text and narrow windows keep names, labels and buttons whole ([#411](https://github.com/nycocado/doomlings-atlas/pull/411))
+- A focus ring that always shows, and TalkBack that says what opens and in which language ([#412](https://github.com/nycocado/doomlings-atlas/pull/412))
+- A path that isn't UTF-8 no longer stops a recognition script ([#438](https://github.com/nycocado/doomlings-atlas/pull/438))
+- Small things left by the review, in text, focus and quick taps ([#421](https://github.com/nycocado/doomlings-atlas/pull/421))
+- Closed screens finish their move, and the one below takes the taps ([#429](https://github.com/nycocado/doomlings-atlas/pull/429))
+- The row of kinds slides whole, and fades that grow with what is hidden ([#437](https://github.com/nycocado/doomlings-atlas/pull/437))
+- TalkBack reads every player and catastrophe of the Match step ([#444](https://github.com/nycocado/doomlings-atlas/pull/444))
+- Back closes the keyboard before a sheet, and then the sheet at once ([#449](https://github.com/nycocado/doomlings-atlas/pull/449))
+
+### Refactoring
+
+- One owner of the game in progress and of the card data ([#393](https://github.com/nycocado/doomlings-atlas/pull/393))
+
+### Documentation
+
+- A PR per ticket, specs without a ticket limit ([#266](https://github.com/nycocado/doomlings-atlas/pull/266))
+- PR body from the repo's template ([#286](https://github.com/nycocado/doomlings-atlas/pull/286))
+- Card scanner steps in the roadmap ([#303](https://github.com/nycocado/doomlings-atlas/pull/303))
+- Navigation skills from Google, others up to date ([#330](https://github.com/nycocado/doomlings-atlas/pull/330))
+- Bug review of every PR and of the fixes made after it ([#329](https://github.com/nycocado/doomlings-atlas/pull/329))
+- Own implement skill and copied skills instead of the plugin ([#331](https://github.com/nycocado/doomlings-atlas/pull/331))
+- Architecture before the tickets and mockups before the UI ([#333](https://github.com/nycocado/doomlings-atlas/pull/333))
+- Scanner release before tests on real cards ([#340](https://github.com/nycocado/doomlings-atlas/pull/340))
+- ADR 0015 on scanner photos sent by players ([#343](https://github.com/nycocado/doomlings-atlas/pull/343))
+- Docs that match the app, the cards and the repository ([#392](https://github.com/nycocado/doomlings-atlas/pull/392))
+- ADR 0017 on card recognition with trained models ([#416](https://github.com/nycocado/doomlings-atlas/pull/416))
+
+### Tooling
+
+- Bump actions/setup-java from 6.2.0 to 6.3.0 in the actions group ([#263](https://github.com/nycocado/doomlings-atlas/pull/263))
+- Bump the gradle group with 6 updates ([#264](https://github.com/nycocado/doomlings-atlas/pull/264))
+- Bump actions/dependency-review-action from 5.0.0 to 5.0.1 in the actions group ([#288](https://github.com/nycocado/doomlings-atlas/pull/288))
+- Bump the gradle group with 6 updates ([#289](https://github.com/nycocado/doomlings-atlas/pull/289))
+- Bump transformers from 5.24.1 to 5.25.0 in /tools/recognition ([#316](https://github.com/nycocado/doomlings-atlas/pull/316))
+- Bump the actions group across 1 directory with 4 updates ([#314](https://github.com/nycocado/doomlings-atlas/pull/314))
+- Bump the gradle group across 1 directory with 8 updates ([#315](https://github.com/nycocado/doomlings-atlas/pull/315))
+- Release notes kept out of the signed build's checkout ([#385](https://github.com/nycocado/doomlings-atlas/pull/385))
+- Untagged releases caught, readable crashes, lint on release code ([#387](https://github.com/nycocado/doomlings-atlas/pull/387))
+- Tests and review lines for the bugs that keep coming back ([#391](https://github.com/nycocado/doomlings-atlas/pull/391))
+- The changelog and the dependency graph are made without write access ([#417](https://github.com/nycocado/doomlings-atlas/pull/417))
+- Recognition tests on card data changes, converted models in the roadmap ([#427](https://github.com/nycocado/doomlings-atlas/pull/427))
+- The pages tool in Python, on Linux, macOS and Windows ([#423](https://github.com/nycocado/doomlings-atlas/pull/423))
+- Agents of our own, fewer waits and lighter reviews ([#431](https://github.com/nycocado/doomlings-atlas/pull/431))
+- Fix what Android Studio's analysis of the whole project found ([#450](https://github.com/nycocado/doomlings-atlas/pull/450))
+- A stale workflow name and an unquoted agent description ([#451](https://github.com/nycocado/doomlings-atlas/pull/451))
+
 ## 0.4.1 (2026-11-20)
 
 ### Fixes
