@@ -68,7 +68,6 @@ class TreasureStoryTest : AtlasBehaviorTest() {
                         ArdentGrip,
                         tilt = -3f,
                         onBack = {},
-                        onAboutClick = {},
                         translations = translations,
                         languages = translations.languages(ArdentGrip),
                         language = language,

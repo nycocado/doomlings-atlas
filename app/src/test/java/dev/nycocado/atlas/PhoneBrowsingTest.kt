@@ -172,15 +172,13 @@ class PhoneBrowsingTest : AtlasBehaviorTest() {
     }
 
     @Test
-    fun aboutOpensFromACardAndBackReturnsToTheCard() {
+    fun aCardHasNoUnofficialNotice() {
         launchPastNotice()
+
         card("Adorable").performClick()
 
-        text(R.string.unofficial_notice).performClick()
-
-        text(R.string.about).assertIsDisplayed()
-        button(R.string.back).performClick()
         detailOf("Adorable").assertIsDisplayed()
+        text(R.string.unofficial_notice).assertDoesNotExist()
     }
 
     @Test

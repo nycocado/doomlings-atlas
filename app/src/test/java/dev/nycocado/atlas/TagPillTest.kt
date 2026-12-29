@@ -49,7 +49,6 @@ class TagPillTest : AtlasBehaviorTest() {
                         blackAndBlue,
                         tilt = -3f,
                         onBack = {},
-                        onAboutClick = {},
                         translations = translations,
                         language = language,
                     )

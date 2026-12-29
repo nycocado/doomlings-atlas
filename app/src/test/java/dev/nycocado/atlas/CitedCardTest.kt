@@ -12,7 +12,6 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performFirstLinkClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -88,7 +87,7 @@ class CitedCardTest : AtlasBehaviorTest() {
         launchPastNotice()
         openAgeOfDracula()
         tapVampirism()
-        text(R.string.unofficial_notice).performScrollTo()
+        scrollCardToItsEnd()
         button(R.string.back).assertIsNotDisplayed()
 
         compose.mainClock.autoAdvance = false
@@ -225,7 +224,7 @@ class CitedCardTest : AtlasBehaviorTest() {
         compose.waitUntilDoesNotExist(hasText("Vampirism"))
         detailOf("Age of Dracula").assertIsDisplayed()
         pressBack(scenario)
-        compose.waitUntilDoesNotExist(hasText(string(R.string.unofficial_notice)))
+        compose.waitUntilDoesNotExist(cardPage)
         text(R.string.search_placeholder).assertIsDisplayed()
     }
 }

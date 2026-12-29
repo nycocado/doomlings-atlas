@@ -31,7 +31,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -192,7 +191,11 @@ fun AtlasApp(flags: FeatureFlags) {
     // without this, back leaves the app instead of closing the card.
     BackHandler(enabled = backStack.cardBesideList, onBack = backStack::back)
     val backButtonTaps = remember(backStack) { BackButtonTaps { backStack.keys.size } }
-    SharedTransitionLayout(with(backButtonTaps) { Modifier.dropsTheSecondTap() }.takesFirstFocus()) {
+    SharedTransitionLayout(
+        with(backButtonTaps) {
+            Modifier.dropsTheSecondTap()
+        }.takesFirstFocus(cardPane::waitsForTheFocus),
+    ) {
         CompositionLocalProvider(LocalDockTransition provides this, LocalBackButtonTaps provides backButtonTaps) {
             val app = LocalLifecycleOwner.current
             NavDisplay(
@@ -225,7 +228,7 @@ fun AtlasApp(flags: FeatureFlags) {
                             StatusBarIcons(dark = false)
                             // As a card beside it opens or closes, the library still measures the list once at the width it had, in
                             // the columns it gets. Besides showing for a frame, that crashes the grid under a finger that scrolls it.
-                            Box(Modifier.skipToLookaheadSize { true }.focusRequester(cardPane.list)) {
+                            Box(Modifier.skipToLookaheadSize { true }.then(cardPane.aroundList)) {
                                 CompendiumScreen(
                                     viewModel,
                                     onCardClick = cardPane::open,

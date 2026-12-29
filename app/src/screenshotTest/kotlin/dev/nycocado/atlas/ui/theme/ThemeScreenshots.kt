@@ -26,6 +26,7 @@ import dev.nycocado.atlas.about.AboutUpdatePreview
 import dev.nycocado.atlas.about.NoticePreview
 import dev.nycocado.atlas.carddetail.ActionSmallTokenDetailPreview
 import dev.nycocado.atlas.carddetail.BirthOfLifeDetailPreview
+import dev.nycocado.atlas.carddetail.CardDetailEndPreview
 import dev.nycocado.atlas.carddetail.CardDetailLongNamePreview
 import dev.nycocado.atlas.carddetail.CardDetailPastPanelPreview
 import dev.nycocado.atlas.carddetail.CardDetailPreview
@@ -499,6 +500,13 @@ fun CardDetailScrolledScreenshot() = UnderStatusBar { CardDetailScrolledPreview(
 @Composable
 fun FourColorScrolledScreenshot() = UnderStatusBar { FourColorScrolledPreview() }
 
+// With the bar of Android's three buttons below.
+@PreviewTest
+@ShortWindowPreviews
+@SmallWindowPreviews
+@Composable
+fun CardDetailEndScreenshot() = UnderBars(28.dp, 48.dp) { CardDetailEndPreview() }
+
 @PreviewTest
 @ShortWindowPreviews
 @Composable
@@ -761,6 +769,21 @@ annotation class PanePreviews
 @PanePreviews
 @Composable
 fun CompendiumBesideCardScreenshot() = CompendiumBesideCardPreview()
+
+@PreviewTest
+@Preview(device = PANE, locale = "pt", fontScale = 2f)
+@Composable
+fun CompendiumBesideCardFontScale200Screenshot() = CompendiumBesideCardPreview()
+
+// The narrowest window with room for a card beside the list, 840dp, leaves the list half of it.
+private const val NARROWEST_PANE = "spec:width=420dp,height=700dp,dpi=240"
+
+@PreviewTest
+@Preview(name = "Light", device = NARROWEST_PANE)
+@Preview(name = "Dark", device = NARROWEST_PANE, uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL)
+@Preview(name = "FontScale200", device = NARROWEST_PANE, locale = "es", fontScale = 2f)
+@Composable
+fun CompendiumBesideCardNarrowestScreenshot() = CompendiumBesideCardPreview()
 
 @PreviewTest
 @PanePreviews

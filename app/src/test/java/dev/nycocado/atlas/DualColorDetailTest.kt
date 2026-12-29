@@ -16,7 +16,7 @@ class DualColorDetailTest : AtlasBehaviorTest() {
     fun aDualColorTraitNamesBothColorsAndIsAccessible() {
         launchPastNotice().onActivity {
             it.setContent {
-                AtlasTheme { CardDetailContent(FishCollector, tilt = -3f, onBack = {}, onAboutClick = {}) }
+                AtlasTheme { CardDetailContent(FishCollector, tilt = -3f, onBack = {}) }
             }
         }
 

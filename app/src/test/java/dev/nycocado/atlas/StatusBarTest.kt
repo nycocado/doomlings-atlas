@@ -11,10 +11,11 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
@@ -63,7 +64,7 @@ class StatusBarTest : AtlasBehaviorTest() {
     // Purple asks for light icons, and the page of the light theme for dark ones.
     @Test
     fun aDarkPanelHandsTheIconsToALightPage() {
-        val scenario = open("Vampirism")
+        val scenario = open("Parasitic")
         scenario.assertIcons(dark = false)
 
         scrollBy(PASSING)
@@ -100,7 +101,7 @@ class StatusBarTest : AtlasBehaviorTest() {
         val scenario = launchBehindTheBar()
         scenario.onActivity {
             it.setContent {
-                AtlasTheme { CardDetailContent(FishCollector, tilt = -3f, onBack = {}, onAboutClick = {}) }
+                AtlasTheme { CardDetailContent(FishCollector, tilt = -3f, onBack = {}) }
             }
         }
         compose.waitForIdle()
@@ -119,28 +120,28 @@ class StatusBarTest : AtlasBehaviorTest() {
 
     @Test
     fun aCardThatLeavesWhileItScrollsLeavesTheIconsToTheList() {
-        val scenario = open("Vampirism")
+        val scenario = open("Parasitic")
         compose.mainClock.autoAdvance = false
         button(R.string.back).performClick()
         compose.mainClock.advanceTimeBy(50)
 
         // Its page would ask for dark icons.
         compose
-            .onNode(scrollingCard)
+            .onNode(cardPage)
             .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, PAST) }
         compose.mainClock.advanceTimeBy(50)
-        detailOf("Vampirism").assertExists()
+        detailOf("Parasitic").assertExists()
         scenario.assertIcons(dark = false)
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
 
-        text(R.string.unofficial_notice).assertDoesNotExist()
+        compose.onNode(cardPage).assertDoesNotExist()
         scenario.assertIcons(dark = false)
     }
 
     @Test
     fun aCancelledBackGestureKeepsTheIconsOfAScrolledCard() {
-        val scenario = open("Vampirism")
+        val scenario = open("Parasitic")
         scrollBy(PAST)
         scenario.assertIcons(dark = true)
 
@@ -218,7 +219,7 @@ class StatusBarTest : AtlasBehaviorTest() {
     }
 
     @Test
-    fun aKeyboardGoingBackUpTheCardStopsClearOfTheStrip() = focusStopsClearOfTheStrip("Vampirism")
+    fun aKeyboardGoingBackUpTheCardStopsClearOfTheStrip() = focusStopsClearOfTheStrip("Altruistic")
 
     @Test
     @Config(qualifiers = WIDE)
@@ -229,9 +230,10 @@ class StatusBarTest : AtlasBehaviorTest() {
         try {
             val scenario = open(name)
             scrollCardBy(PAST)
-            // The last control of the page, as the back button can have the focus from the start.
-            text(R.string.unofficial_notice).requestFocus().assertIsFocused()
+            // Another control of the page, as the back button can have the focus from the start.
+            compose.onNode(isSelectable() and hasText("English")).requestFocus().assertIsFocused()
             compose.waitForIdle()
+            button(R.string.back).assertIsNotDisplayed()
 
             button(R.string.back).requestFocus().assertIsFocused()
             compose.waitForIdle()
@@ -244,7 +246,7 @@ class StatusBarTest : AtlasBehaviorTest() {
     }
 
     @Test
-    fun talkBackGoingBackUpTheCardStopsClearOfTheStrip() = talkBackStopsClearOfTheStrip("Vampirism")
+    fun talkBackGoingBackUpTheCardStopsClearOfTheStrip() = talkBackStopsClearOfTheStrip("Parasitic")
 
     @Test
     @Config(qualifiers = WIDE)
@@ -287,7 +289,7 @@ class StatusBarTest : AtlasBehaviorTest() {
         return launchPastNotice()
     }
 
-    // With text large enough for the whole panel to scroll past.
+    // With text large enough, and enough of it, for the whole panel to scroll past.
     private fun open(name: String): ActivityScenario<MainActivity> {
         RuntimeEnvironment.setFontScale(2f)
         val scenario = launchBehindTheBar()
@@ -298,13 +300,8 @@ class StatusBarTest : AtlasBehaviorTest() {
         return scenario
     }
 
-    // The page of the card, which has the footer, and not the list's.
-    private val scrollingCard get() =
-        scrollingList and
-            hasAnyDescendant(hasText(string(R.string.unofficial_notice)))
-
     private fun scrollCardBy(y: Float) {
-        compose.onNode(scrollingCard).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, y) }
+        compose.onNode(cardPage).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, y) }
         compose.waitForIdle()
     }
 

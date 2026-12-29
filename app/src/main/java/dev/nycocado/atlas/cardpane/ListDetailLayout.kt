@@ -31,9 +31,6 @@ class ListDetailLayout(
 
     val cardCoversList = !sideBySide && isCardOpen
 
-    // The card beside the list has its own way to About.
-    val showAbout get() = !besideCard
-
     val centersOnRail get() = !besideCard
 
     // Beside the list, the list's header owns the status bar: its icons and what is behind them.

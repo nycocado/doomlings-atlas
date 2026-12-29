@@ -6,7 +6,6 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performFirstLinkClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Test
@@ -55,7 +54,7 @@ class ThirdCardTest : AtlasBehaviorTest() {
         text(R.string.kind_ages).performClick()
         openInTheList("Age of Dracula")
         button(R.string.back).assertIsDisplayed()
-        text(R.string.unofficial_notice).performScrollTo()
+        scrollCardToItsEnd()
         button(R.string.back).assertIsNotDisplayed()
         compose.onNode(hasText("Vampirism", substring = true)).performFirstLinkClick()
         detailOf("Vampirism").assertExists()

@@ -30,7 +30,8 @@ import org.robolectric.annotation.Config
 
 private const val SIDEWAYS = "w891dp-h411dp-land-xxhdpi"
 
-// What a player reads or taps is clear of Android's bars.
+// What a player reads or taps is clear of Android's bars. The text of Adorable comes from
+// assets/doomlings/classic/cards.json.
 @HiltAndroidTest
 class AndroidBarsTest : AtlasBehaviorTest() {
     @Test
@@ -72,7 +73,7 @@ class AndroidBarsTest : AtlasBehaviorTest() {
         card("Adorable").performClick()
 
         assertClearOfBars()
-        scrollToEnd(hasText(string(R.string.unofficial_notice)))
+        scrollToEnd(hasText("Hey, you look like a sucker", substring = true))
         assertClearOfBars()
     }
 

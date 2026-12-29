@@ -34,13 +34,14 @@ class BackStack internal constructor(
     // On top, or the list with a card beside it.
     fun inUse(screen: NavKey): Boolean = stack.last() == screen || (screen == CompendiumKey && cardBesideList)
 
-    // What the list opens takes the place of the card beside it.
+    // A card opened from the list takes the place of the ones beside it. Any other screen goes over them, and back returns to
+    // both.
     fun open(
         from: NavKey,
         key: NavKey,
     ) {
         if (!inUse(from)) return
-        dropAbove(from)
+        if (key is CardKey) dropAbove(from)
         stack.add(key)
     }
 

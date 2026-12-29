@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.CardLanguage
+import dev.nycocado.atlas.ui.component.readInTurn
 import dev.nycocado.atlas.ui.component.tagged
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
@@ -90,6 +91,7 @@ internal fun LanguageSelector(
                     .weight(1f)
                     .height(30.dp)
                     .widthIn(min = 44.dp)
+                    .readInTurn()
                     .selectable(active, null, FocusRing.inside(), role = Role.RadioButton) { onSelect(language) }
                     .clearAndSetSemantics {
                         text = tagged(language.endonym, language)

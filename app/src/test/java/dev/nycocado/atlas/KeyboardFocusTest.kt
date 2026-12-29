@@ -33,6 +33,7 @@ import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -64,6 +65,10 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter.from
 @HiltAndroidTest
 class KeyboardFocusTest : ScoreBehaviorTest() {
     private val search get() = compose.onNode(hasSetTextAction())
+
+    // The languages of an open card.
+    private val english get() = compose.onNode(isSelectable() and hasText("English"))
+    private val portuguese get() = compose.onNode(isSelectable() and hasText("Português"))
 
     @Before
     fun keyboard() = InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
@@ -726,12 +731,13 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
     @Config(qualifiers = "w1280dp-h800dp-xhdpi")
     fun theLeftArrowGoesFromTheOpenCardToTheOneOfTheList() {
         launchPastNotice()
-        openWithTheKeyboard("Boredom")
-
-        listOf(button(R.string.back), text(R.string.unofficial_notice)).forEach {
-            it.requestFocus()
+        // Boredom has only its back button, and Altruistic its languages too.
+        listOf("Boredom" to button(R.string.back), "Altruistic" to english).forEach { (name, control) ->
+            compose.onNode(scrollingList and !cardPage).performScrollToNode(cardNamed(name))
+            openWithTheKeyboard(name)
+            control.requestFocus()
             press(Key.DirectionLeft)
-            assertInSight("Boredom")
+            assertInSight(name)
         }
     }
 
@@ -743,7 +749,7 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
         card("Boredom").performClick()
         scenario.onActivity { it.window.decorView.requestFocusFromTouch() }
 
-        text(R.string.unofficial_notice).requestFocus()
+        button(R.string.back).requestFocus()
         press(Key.DirectionLeft)
 
         assertInSight("Boredom")
@@ -761,7 +767,7 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
         compose.onNode(hasText("Vampirism", substring = true)).performFirstLinkClick()
         detailOf("Vampirism").assertIsDisplayed()
 
-        text(R.string.unofficial_notice).requestFocus()
+        button(R.string.back).requestFocus()
         press(Key.DirectionLeft)
 
         age.assertIsFocused()
@@ -774,7 +780,7 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
         launchPastNotice()
         openWithTheKeyboard("Adorable")
         text(R.string.kind_ages).performClick()
-        text(R.string.unofficial_notice).requestFocus()
+        english.requestFocus()
 
         press(Key.DirectionLeft)
 
@@ -828,7 +834,7 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
         val scenario = launchPastNotice()
         card("Adorable").requestFocus()
         press(Key.Enter)
-        text(R.string.unofficial_notice).requestFocus().assertIsFocused()
+        english.requestFocus().assertIsFocused()
 
         pressBack(scenario)
 
@@ -842,12 +848,13 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
     fun beforeTheCardClosesTheFocusEntersTheListAsAnywhereElse() {
         launchPastNotice()
         openWithTheKeyboard("Adorable")
-        text(R.string.unofficial_notice).requestFocus().assertIsFocused()
+        // The last control of the card.
+        portuguese.requestFocus().assertIsFocused()
 
         press(Key.Tab)
         search.assertIsFocused()
 
-        text(R.string.unofficial_notice).requestFocus()
+        portuguese.requestFocus()
         text(R.string.kind_ages).requestFocus().assertIsFocused()
     }
 
@@ -856,7 +863,7 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
     fun aControlOfTheListWithTheFocusAsTheCardClosesKeepsIt() {
         val scenario = launchPastNotice()
         openWithTheKeyboard("Adorable")
-        text(R.string.unofficial_notice).requestFocus()
+        english.requestFocus()
         text(R.string.kind_ages).requestFocus().assertIsFocused()
 
         pressBack(scenario)
@@ -929,7 +936,7 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
     fun aClickOfAMouseOnAnotherCardTakesTheFocusFromTheOneAKeyboardOpened() {
         launchPastNotice()
         openWithTheKeyboard("Adorable")
-        text(R.string.unofficial_notice).requestFocus()
+        english.requestFocus()
 
         card("Altruistic").performMouseInput { click() }
         compose.waitForIdle()
@@ -954,6 +961,55 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
             button(R.string.about).assertExists()
             card("Adorable").assertIsNotFocused()
         }
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun theKeyboardGoesFromTheSearchToTheInfoButtonAndThenToTheOpenCard() {
+        launchPastNotice()
+        openWithTheKeyboard("Adorable")
+        search.requestFocus()
+
+        press(Key.DirectionRight)
+        button(R.string.about).assertIsFocused()
+        press(Key.DirectionRight)
+        button(R.string.back).assertIsFocused()
+
+        search.requestFocus()
+        press(Key.Tab)
+        button(R.string.about).assertIsFocused()
+    }
+
+    // Beside a card the header has the title above the search here, and closes.
+    @Test
+    @Config(qualifiers = "w852dp-h883dp-xhdpi")
+    fun theHeaderBesideACardOpensForItsButtonThatTakesTheFocus() {
+        launchPastNotice()
+        openWithTheKeyboard("Adorable")
+        compose.onNode(scrollingList and !cardPage).performTouchInput { swipeUp() }
+        button(R.string.about).assertIsNotDisplayed()
+
+        button(R.string.about).requestFocus()
+
+        button(R.string.about).assertIsFocused().assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun aCardOpenBesideTheListHasTheFocusInTheListAfterAbout() {
+        val scenario = launchPastNotice()
+        openWithTheKeyboard("Adorable")
+        button(R.string.about).requestFocus()
+        press(Key.Enter)
+        text(R.string.about).assertIsDisplayed()
+
+        pressBack(scenario)
+
+        detailOf("Adorable").assertIsDisplayed()
+        card("Adorable").assertIsFocused()
+        pressBack(scenario)
+        compose.onNode(cardPage).assertDoesNotExist()
+        card("Adorable").assertIsFocused()
     }
 
     @Test
@@ -1037,7 +1093,7 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
     }
 
     @Test
-    fun aKeyThatClosesACardOpenedByTouchDoesNotGiveItTheFocus() {
+    fun aKeyThatClosesACardOpenedByTouchGivesItTheFocus() {
         touch()
         val scenario = launchPastNotice()
         card("Adorable").performClick()
@@ -1048,7 +1104,7 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
 
         pressBack(scenario)
 
-        card("Adorable").assertIsDisplayed().assertIsNotFocused()
+        card("Adorable").assertIsDisplayed().assertIsFocused()
     }
 
     @Test

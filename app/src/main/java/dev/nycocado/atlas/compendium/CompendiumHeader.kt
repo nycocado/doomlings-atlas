@@ -80,8 +80,6 @@ internal fun Header(
     collapse: HeaderCollapse,
     rail: Boolean,
     onAboutClick: () -> Unit,
-    // When hidden, the search takes the button's place.
-    showAbout: Boolean,
     bars: WindowInsets = WindowInsets.androidBars,
     onSearchFocusChange: (Boolean) -> Unit,
 ) {
@@ -102,7 +100,7 @@ internal fun Header(
                 logo = { Logo { named } },
                 name = { AppName() },
                 search = { SearchField(search, onSearchFocusChange, placeholder = placeholder) },
-                about = { InfoButton(showAbout, with(collapse) { Modifier.opensForFocus() }, onAboutClick) },
+                about = { InfoButton(with(collapse) { Modifier.opensForFocus() }, onAboutClick) },
             )
         }
     }
@@ -145,11 +143,10 @@ private fun HeaderParts(
     search: @Composable () -> Unit,
     about: @Composable () -> Unit,
 ) = Layout({
-    // Each part is wrapped, so there are always four to measure, even while the info button is hidden.
-    Box { logo() }
-    Box { name() }
-    Box { search() }
-    Box { about() }
+    logo()
+    name()
+    search()
+    about()
 }, modifier) { (logoSlot, nameSlot, searchSlot, aboutSlot), constraints ->
     val width = constraints.maxWidth
     val side = Space.s5.roundToPx()
@@ -161,7 +158,7 @@ private fun HeaderParts(
         val gap = Space.s4.roundToPx()
         val name = nameSlot.measure(loose)
         val about = aboutSlot.measure(loose)
-        val to = width - side - about.width - if (about.width > 0) gap else 0
+        val to = width - side - about.width - gap
         val named = to - (side + toName + name.width + gap) >= leastSearch.roundToPx()
         onNamed(named)
         val from = side + (if (named) toName + name.width else logo.width) + gap
@@ -208,11 +205,9 @@ private fun HeaderParts(
 
 @Composable
 private fun InfoButton(
-    show: Boolean,
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
-    if (!show) return
     // The header clips while collapsing, so it leaves room for the button's shadow.
     RoundButton(
         R.drawable.ic_info,
@@ -359,6 +354,6 @@ private fun HeaderSample(
 ) = AtlasTheme {
     val collapse = remember { HeaderCollapse(initial = collapsed, rail = rail) }
     Box(Modifier.background(AtlasTheme.colors.surface)) {
-        Header(rememberTextFieldState(query), collapse, rail, {}, showAbout = true) {}
+        Header(rememberTextFieldState(query), collapse, rail, {}) {}
     }
 }

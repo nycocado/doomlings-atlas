@@ -27,6 +27,7 @@ import com.android.tools.screenshot.PreviewTest
 import dev.nycocado.atlas.about.AboutOpenLicensePreview
 import dev.nycocado.atlas.about.NoticePreview
 import dev.nycocado.atlas.carddetail.CitedCardDetailPreview
+import dev.nycocado.atlas.carddetail.DualColorDetailPreview
 import dev.nycocado.atlas.carddetail.LanguageSelectorPreview
 import dev.nycocado.atlas.carddetail.TreasureStoryExpandedDetailPreview
 import dev.nycocado.atlas.compendium.CardBrowserPreview
@@ -251,12 +252,7 @@ fun MessageFocusedScreenshot() = Tabbed(1) { MessageStickerPreview() }
 @PreviewTest
 @PreviewLightDark
 @Composable
-fun StoryFocusedScreenshot() = Tabbed(2) { TreasureStoryExpandedDetailPreview() }
-
-@PreviewTest
-@PreviewLightDark
-@Composable
-fun FooterFocusedScreenshot() = Tabbed(3) { CitedCardDetailPreview() }
+fun StoryFocusedScreenshot() = Tabbed(4) { TreasureStoryExpandedDetailPreview() }
 
 @PreviewTest
 @PreviewLightDark
@@ -338,3 +334,26 @@ fun LongestColorNameFocusedScreenshot() = Tabbed(4) { FiltersPreview() }
 @Preview(name = "Widest", device = "spec:width=475dp,height=640dp,dpi=320")
 @Composable
 fun CatastropheFocusedScreenshot() = Tabbed(1) { CardBrowserPreview() }
+
+// A card's texts take the focus only where the page doesn't fit its window.
+@Preview(name = "Light", device = "spec:width=360dp,height=640dp,dpi=320")
+@Preview(name = "Dark", device = "spec:width=360dp,height=640dp,dpi=320", uiMode = UI_MODE_NIGHT_YES)
+@Preview(name = "FontScale200", device = "spec:width=360dp,height=640dp,dpi=320", fontScale = 2f)
+@Preview(
+    name = "DarkFontScale200",
+    device = "spec:width=360dp,height=640dp,dpi=320",
+    fontScale = 2f,
+    uiMode = UI_MODE_NIGHT_YES,
+)
+private annotation class ShortWindow
+
+// Behind the points badge.
+@PreviewTest
+@ShortWindow
+@Composable
+fun CardNameFocusedScreenshot() = Tabbed(2) { DualColorDetailPreview() }
+
+@PreviewTest
+@ShortWindow
+@Composable
+fun CardTextFocusedScreenshot() = Tabbed(3) { DualColorDetailPreview() }

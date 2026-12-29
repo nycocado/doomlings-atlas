@@ -50,9 +50,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -162,8 +166,10 @@ internal fun CardBrowser(
         }
     }
     val grid = rememberLazyGridState()
+    var searchHasFocus by remember { mutableStateOf(false) }
     // The banner's item and the filters'.
-    val opened = rememberOpenedCard(grid, cardOpen, besideCard, results?.cells, above = if (filters != null) 2 else 1)
+    val above = if (filters != null) 2 else 1
+    val opened = rememberOpenedCard(grid, cardOpen, besideCard, results?.cells, above, searchHasFocus)
     val collapse = rememberHeaderCollapse(grid, loaded = results != null, collapsedAtStart)
     // The list comes back to a place down its cards. Seen once: scrolling while the cards load doesn't count.
     val restoredPlace = remember(grid) { grid.firstVisibleItemIndex > 0 || grid.firstVisibleItemScrollOffset > 0 }
@@ -172,7 +178,6 @@ internal fun CardBrowser(
     // outside it, scrolling the list or opening a card. Only the search: the list also scrolls to a card that takes a
     // keyboard's focus.
     val focusManager = LocalFocusManager.current
-    var searchHasFocus by remember { mutableStateOf(false) }
     val leaveSearch = { if (searchHasFocus) focusManager.clearFocus() }
     // With another filter the list goes to its start or keeps other cards in sight. A card group that opens or closes has the
     // same one.
@@ -314,10 +319,10 @@ private fun CardGrid(
         if (hasCards) opened.item()?.let { keepsWhole(it, opened::keepsInSight) }
         onDispose {}
     }
-    val open = { card: Card, focused: Boolean ->
+    val open = { card: Card ->
         // Only a finger stops it before it clicks. Compose's grid can fail when a scroll goes on as it gets other columns.
         if (grid.isScrollInProgress) scope.launch(start = CoroutineStart.UNDISPATCHED) { grid.stopScroll() }
-        opened.keep(card, focused)
+        opened.keep(card)
         onCardClick(card)
     }
     LazyVerticalGrid(
@@ -378,7 +383,7 @@ private fun CardGrid(
                         cell.shownName,
                         mark(cell.card),
                         tiltAt(cell.index),
-                        { open(cell.card, cellFocus.here) },
+                        { open(cell.card) },
                         with(opened) { modifier.refocuses(cell.card) },
                     )
                 }
@@ -402,7 +407,7 @@ private fun CardGrid(
                         cell.shownName,
                         mark(cell.card),
                         tiltAt(cell.position - 1),
-                        { open(cell.card, cellFocus.here) },
+                        { open(cell.card) },
                         with(opened) { modifier.refocuses(cell.card) },
                         cell,
                     )
@@ -421,26 +426,29 @@ private data class ListPlace(
     val offset: Int,
 ) : Serializable
 
-// The card opened from the list. One a keyboard opened has the focus again, once, as it closes, unless a control of the list has
-// it by then. The id is kept here as Compose's focusRestorer forgets the focus of a screen that leaves, and on a phone the open
-// card takes the place of the list.
+// The card opened from the list. With a keyboard in use it has the focus, once, as it closes, whatever opened it, unless a control
+// of the list has it by then. The id is kept here as Compose's focusRestorer forgets the focus of a screen that leaves, and on a
+// phone the open card takes the place of the list.
 private class OpenedCard(
     private val grid: LazyGridState,
     private val id: MutableState<String?>,
-    private val byKeyboard: MutableState<Boolean>,
     // The list's place as the card opened, which it goes back to as the card closes. null once the player has moved the list,
     // which then stays where it is.
     private val before: MutableState<ListPlace?>,
     // Whether the list has been beside the card, or under it.
     private val beside: MutableState<Boolean>,
+    private val input: InputModeManager,
+    searchHadFocus: Boolean,
 ) {
     private val requester = FocusRequester()
     val list = FocusRequester()
     private var inTheList = false
 
     // In a list made again, until it has the focus with its cards there: Android gives it to the first control, not knowing which
-    // one had it.
-    private var comesBack = byKeyboard.value
+    // one had it. The search is the first, and keeps it if it had it.
+    private var isNew = !searchHadFocus
+    private val getsFocus get() = id.value != null && input.inputMode == InputMode.Keyboard
+    private val comesBack get() = isNew && getsFocus
     var columns: Pair<Int, Int>? = null
     private var cardOpen = false
     private var cells: List<GridCell>? = null
@@ -450,15 +458,23 @@ private class OpenedCard(
         private set
 
     fun Modifier.givesTheFocusBack() =
-        onFocusChanged {
+        onPreviewKeyEvent {
+            // By then the focus is where the player took it.
+            isNew = false
+            false
+        }.onFocusChanged {
             inTheList = it.hasFocus
-            if (it.hasFocus && cells != null) comesBack = false
+            if (it.hasFocus && cells != null) isNew = false
         }.focusProperties {
             onEnter = {
-                if (comesBack) {
-                    takesFocus()
-                } else if (cardOpen && requestedFocusDirection == FocusDirection.Left) {
-                    // From the card beside the list, which is at its right.
+                // The direction Android gives it in.
+                val byItself = requestedFocusDirection == FocusDirection.Down
+                // As the card leaves with the focus, or the list is made again beside it, the search would have it for an instant,
+                // which opens the on-screen keyboard.
+                if (!cardOpen) {
+                    if (byItself) takesFocus()
+                } else if ((byItself && isNew) || requestedFocusDirection == FocusDirection.Left) {
+                    // Also from the card beside the list, at its right.
                     if (!requester.requestFocus()) list.requestFocus()
                 }
             }
@@ -468,12 +484,8 @@ private class OpenedCard(
 
     fun isOf(card: Card?) = card != null && card.id == id.value
 
-    fun keep(
-        card: Card,
-        focused: Boolean,
-    ) {
+    fun keep(card: Card) {
         id.value = card.id
-        byKeyboard.value = focused
         if (!beside.value) {
             val item = grid.firstVisibleItemIndex
             before.value =
@@ -532,16 +544,13 @@ private class OpenedCard(
             // One brought into sight is there a frame or two later.
             repeat(2) { if (!takesFocus()) withFrameNanos {} }
             takesFocus()
-            comesBack = false
+            isNew = false
         }
-        if (!cardOpen) {
-            id.value = null
-            byKeyboard.value = false
-        }
+        if (!cardOpen) id.value = null
     }
 
     // Whether there is nothing left to do for it.
-    private fun takesFocus() = !byKeyboard.value || requester.requestFocus()
+    private fun takesFocus() = !getsFocus || requester.requestFocus()
 }
 
 @Composable
@@ -553,13 +562,19 @@ private fun rememberOpenedCard(
     cells: List<GridCell>?,
     // The items of the grid above them.
     above: Int,
+    searchHasFocus: Boolean,
 ): OpenedCard {
     val id = rememberSaveable { mutableStateOf<String?>(null) }
-    val byKeyboard = rememberSaveable { mutableStateOf(false) }
     val before = rememberSaveable { mutableStateOf<ListPlace?>(null) }
     val beside = rememberSaveable { mutableStateOf(false) }
-    val opened = remember { OpenedCard(grid, id, byKeyboard, before, beside) }
-    SideEffect { opened.openOrClosed(cardOpen, besideCard, cells, above) }
+    val searchHadFocus = rememberSaveable { mutableStateOf(false) }
+    val input = LocalInputModeManager.current
+    val opened = remember { OpenedCard(grid, id, before, beside, input, searchHadFocus.value) }
+    SideEffect {
+        // Not as the search loses it because the window goes: nothing is composed after that.
+        searchHadFocus.value = searchHasFocus
+        opened.openOrClosed(cardOpen, besideCard, cells, above)
+    }
     LaunchedEffect(cardOpen, cells != null) {
         if (cells != null) opened.giveBack()
     }
