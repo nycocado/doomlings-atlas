@@ -132,7 +132,7 @@ class PageReading internal constructor(
 
         // As the arrow sees it, which goes toward larger numbers: those of the page, or their opposites on the way up.
         inner class Ahead(
-            val sign: Int,
+            private val sign: Int,
             bounds: Rect,
         ) {
             val stop get() = this@Stop

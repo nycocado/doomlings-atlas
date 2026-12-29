@@ -95,7 +95,7 @@ class SetFilterTest : AtlasBehaviorTest() {
             }
         }
 
-        sets.forEach { setRow(it.name.orEmpty()).assertIsDisplayed() }
+        sets.forEach { setRow(it.name).assertIsDisplayed() }
     }
 
     @Test

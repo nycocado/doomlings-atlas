@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.click
@@ -97,7 +98,7 @@ abstract class AtlasBehaviorTest {
 
     // Empty, so a test can launch the activity more than once.
     @get:Rule(order = 1)
-    val compose = createEmptyComposeRule(animations)
+    val compose = createEmptyComposeRule(ComposeUiTestConfig(animations))
 
     @Inject
     lateinit var process: TestProcess

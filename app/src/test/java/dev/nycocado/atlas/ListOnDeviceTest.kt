@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
@@ -75,10 +76,11 @@ class ListOnDeviceTest : ListFramesTest() {
             if (!drew) window.draw(Canvas(drawn))
             drew = true
         }
-        val listener = {
-            draw()
-            true
-        }
+        val listener =
+            ViewTreeObserver.OnPreDrawListener {
+                draw()
+                true
+            }
         window.viewTreeObserver.addOnPreDrawListener(listener)
         compose.mainClock.scheduler.advanceTimeBy(16)
         compose.mainClock.scheduler.runCurrent()

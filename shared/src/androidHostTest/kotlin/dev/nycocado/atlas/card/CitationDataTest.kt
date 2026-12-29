@@ -15,8 +15,7 @@ class CitationDataTest {
                 val effects =
                     card
                         .face()
-                        ?.blocks
-                        .orEmpty()
+                        .blocks
                         .mapNotNull { it.content as? BlockContent.Effect }
                 effects.flatMapIndexed { index, effect ->
                     effect.text.filterIsInstance<TextPart.Words>().flatMap { words ->

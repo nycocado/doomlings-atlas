@@ -4,7 +4,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -39,7 +38,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 // Card names come from assets/doomlings/classic/cards.json.
-@OptIn(ExperimentalTestApi::class)
 @HiltAndroidTest
 class SearchFieldTest : ScoreBehaviorTest() {
     private val field get() = compose.onNode(hasSetTextAction())

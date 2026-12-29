@@ -43,7 +43,7 @@ abstract class ListFramesTest : AtlasBehaviorTest() {
     protected fun PixelMap.pane() = IntRect(width / 2, 0, width, height)
 
     // How far a frame is from a screen that is fading over the background, by as much as fits the frame best.
-    protected fun PixelMap.farFromFading(
+    private fun PixelMap.farFromFading(
         screen: PixelMap,
         part: IntRect,
         background: Color,

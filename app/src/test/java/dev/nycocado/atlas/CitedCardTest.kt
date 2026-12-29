@@ -3,7 +3,6 @@ package dev.nycocado.atlas
 import androidx.activity.BackEventCompat
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -25,7 +24,6 @@ import org.junit.Test
 import org.robolectric.annotation.Config
 
 // Age of Dracula cites Vampirism (assets/doomlings/classic/cards.json), in Português as well (testPortuguese).
-@OptIn(ExperimentalTestApi::class)
 @HiltAndroidTest
 class CitedCardTest : AtlasBehaviorTest() {
     private fun openAgeOfDracula() {
