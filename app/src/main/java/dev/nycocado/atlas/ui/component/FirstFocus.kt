@@ -33,6 +33,7 @@ internal fun Modifier.takesFirstFocus(waits: (() -> Boolean)? = null): Modifier 
     val inputMode = LocalInputModeManager.current
     val requester = remember { FocusRequester() }
     var holding by remember { mutableStateOf(false) }
+    var inside by remember { mutableStateOf(false) }
     var takes by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     // Compose's arrows go nowhere from what holds everything else.
@@ -42,10 +43,12 @@ internal fun Modifier.takesFirstFocus(waits: (() -> Boolean)? = null): Modifier 
     }.focusRequester(requester)
         .onFocusChanged {
             holding = it.isFocused
+            inside = it.hasFocus && !it.isFocused
             takes = false
         }.focusProperties {
             // Turning this off while it holds the focus would clear the focus, and the window would give it out again.
-            canFocus = holding || takes || (inTouchMode && inputMode.inputMode == InputMode.Touch)
+            // With a control inside in use it is off: a back key would only bring the focus here, and close nothing.
+            canFocus = holding || takes || (inTouchMode && !inside && inputMode.inputMode == InputMode.Touch)
             onEnter = {
                 // The direction Android gives it in.
                 if (!holding && requestedFocusDirection == FocusDirection.Down && waits?.invoke() == true) {

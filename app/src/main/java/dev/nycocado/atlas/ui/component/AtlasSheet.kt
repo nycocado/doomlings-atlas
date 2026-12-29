@@ -48,6 +48,9 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationForwardHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.FocusRing
@@ -109,11 +112,23 @@ fun AtlasSheet(
                         isAppearanceLightNavigationBars = theme.onSurface.luminance() < 0.5f,
                     ),
                 contentWindowInsets = { BottomSheetDefaults.modalWindowInsets.union(barsOverTheSides()) },
-                content = { CompositionLocalProvider(LocalIndication provides indication) { content() } },
+                content = {
+                    KeepsBackBelowTheKeyboard()
+                    CompositionLocalProvider(LocalIndication provides indication) { content() }
+                },
             )
         }
     }
 }
+
+// From Android 13 on, back goes to whoever asked for it last: the keyboard as it shows, or the sheet's window once something in
+// it is enabled. Material's own handler is only from half way up, so a field that takes the focus as the sheet opens could have
+// its keyboard ask first, and every back closed the sheet with the keyboard still open. This one is enabled from the start, so
+// the window asks before any field in it has the focus, and never again. It answers only to forward, which Android doesn't
+// send: back is still Material's, and does nothing until half way up.
+@Composable
+private fun KeepsBackBelowTheKeyboard() =
+    NavigationForwardHandler(rememberNavigationEventState(NavigationEventInfo.None), onForwardCompleted = {})
 
 // The sheet makes its handle a clickable as wide as the sheet itself, and takes its ring from the default one: inside it, clear
 // of what is below and of the sheet's round corners.
