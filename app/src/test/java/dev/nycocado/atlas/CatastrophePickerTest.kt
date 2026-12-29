@@ -20,9 +20,12 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
@@ -125,6 +128,59 @@ class CatastrophePickerTest : ScoreBehaviorTest() {
 
         assertEquals("$places", 1, places.size)
     }
+
+    // Holding a card
+
+    private val sheet get() = button(R.string.close_details)
+
+    @Test
+    fun holdingACatastropheShowsItWithoutPickingIt() {
+        openThePicker()
+        search.performTextInput("Ice Age")
+
+        catastrophe("Ice Age").performTouchInput { longClick() }
+
+        button(string(R.string.choose)).assertIsDisplayed()
+        // What is only true of Prepper's choice.
+        text(R.string.only_worlds_end_counts).assertDoesNotExist()
+        assertAccessible()
+        sheet.performClick()
+        title.assertIsDisplayed()
+
+        catastrophe("Ice Age").performTouchInput { longClick() }
+        button(string(R.string.choose)).performClick()
+
+        title.assertDoesNotExist()
+        slot(1).assert(hasText("Ice Age", substring = true))
+    }
+
+    @Test
+    fun theSheetSwapsAsATapDoesAndSaysWhichIsAlreadyThere() {
+        openScore()
+        startGame()
+        pickCatastrophe(1, "Ice Age")
+        pickCatastrophe(2, "Grey Goo")
+        openPicker(1)
+
+        search.performTextInput("Ice Age")
+        catastrophe("Ice Age").performTouchInput { longClick() }
+        text(R.string.already_chosen).assertIsDisplayed()
+        shown(context.getString(R.string.nth_of_the_game, string(R.string.ordinal_1))).assertIsDisplayed()
+        sheet.performClick()
+
+        search.performTextClearance()
+        search.performTextInput("Grey Goo")
+        val taken = described(context.getString(R.string.catastrophe_taken, "Grey Goo", string(R.string.ordinal_2)))
+        compose.onNode(taken).performTouchInput { longClick() }
+        button("Swap").performClick()
+
+        slot(1).assert(hasText("Grey Goo", substring = true))
+        slot(2).assert(hasText("Ice Age", substring = true))
+    }
+
+    // A control by what it says, whether shown or only spoken.
+    private fun button(says: String) =
+        compose.onNode(hasClickAction() and (hasText(says) or hasContentDescription(says)))
 
     // Nothing found
 

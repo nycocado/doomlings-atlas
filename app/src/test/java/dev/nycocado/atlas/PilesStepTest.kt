@@ -1,0 +1,513 @@
+package dev.nycocado.atlas
+
+import androidx.annotation.StringRes
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.requestFocus
+import androidx.test.platform.app.InstrumentationRegistry
+import dagger.hilt.android.testing.HiltAndroidTest
+import dev.nycocado.atlas.ui.component.pointsText
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.robolectric.RuntimeEnvironment
+
+// The Piles step and the trait picker. Names, face values and rules from assets/doomlings/classic/cards.json: Antlers is red
+// and worth 3, Sentience red and 2, and Ice Age takes 1 for each red trait.
+@HiltAndroidTest
+class PilesStepTest : ScoreBehaviorTest() {
+    private fun string(
+        @StringRes id: Int,
+        vararg args: Any,
+    ) = context.getString(id, *args)
+
+    // A control by what it says, whether shown or only spoken.
+    private fun control(says: String) =
+        compose.onNode(hasClickAction() and (hasText(says) or hasContentDescription(says)))
+
+    private fun control(
+        @StringRes id: Int,
+    ) = control(string(id))
+
+    private fun tab(name: String) =
+        compose.onNode(
+            hasContentDescription("$name, ", substring = true) and
+                SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab),
+        )
+
+    private fun SemanticsNodeInteraction.said() =
+        fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+
+    private fun assertScore(
+        name: String,
+        points: Int,
+    ) = assertTrue(
+        tab(name).said(),
+        ", ${context.resources.pointsText(points)}" in tab(name).said(),
+    )
+
+    private fun toThePiles() = button(R.string.step_piles).performClick()
+
+    // Ana and Bruno, after Ice Age, Grey Goo and the last catastrophe.
+    private fun openThePiles(last: String = "The Big One") =
+        openScore().also {
+            startGame()
+            addPlayer("Ana", R.string.gene_pool_blue)
+            addPlayer("Bruno", R.string.gene_pool_pink)
+            listOf("Ice Age", "Grey Goo", last).forEachIndexed { n, name -> pickCatastrophe(n + 1, name) }
+            toThePiles()
+        }
+
+    private fun openTraits() = control(R.string.add_traits).performScrollTo().performClick()
+
+    private fun find(name: String): SemanticsNodeInteraction {
+        compose.onNode(hasSetTextAction()).run {
+            performTextClearance()
+            performTextInput(name)
+        }
+        return card(name)
+    }
+
+    private fun done(traits: Int) =
+        control(context.resources.getQuantityString(R.plurals.done_traits, traits, traits)).performClick()
+
+    private fun build(vararg names: String) {
+        openTraits()
+        names.forEach { find(it).performClick() }
+        done(names.size)
+    }
+
+    private fun assertPile(size: Int) =
+        shown(
+            if (size == 0) {
+                string(R.string.empty_pile)
+            } else {
+                context.resources.getQuantityString(R.plurals.traits_in_pile, size, size)
+            },
+        ).assertExists()
+
+    private fun SemanticsNodeInteraction.actions() =
+        fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty()
+
+    private fun SemanticsNodeInteraction.seeDetails() {
+        val action = actions().single { it.label == string(R.string.card_details) }
+        compose.runOnIdle { action.action() }
+    }
+
+    // Scrolled out from under the button that ends the page too.
+    private fun SemanticsNodeInteraction.reach() =
+        apply {
+            performScrollTo()
+            compose.onNode(scrollingList).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 400f) }
+            compose.waitForIdle()
+        }
+
+    private val sheet get() = button(R.string.close_details)
+
+    // The pile
+
+    @Test
+    fun aPileIsBuiltThroughTheSearch() {
+        openThePiles()
+        assertPile(0)
+        assertAccessible()
+
+        build("Antlers", "Sentience")
+
+        assertPile(2)
+        card("Antlers").assertExists()
+        assertAccessible()
+    }
+
+    @Test
+    fun aSecondTapInThePickerTakesTheTraitBackOut() {
+        openThePiles()
+        openTraits()
+        find("Antlers").performClick()
+        control(context.resources.getQuantityString(R.plurals.done_traits, 1, 1)).assertExists()
+        assertAccessible()
+
+        card("Antlers").performClick()
+
+        done(0)
+        assertPile(0)
+    }
+
+    @Test
+    fun theScoreFollowsThePile() {
+        openThePiles()
+        assertTrue(string(R.string.no_score_yet) in tab("Ana").said())
+
+        build("Antlers", "Sentience")
+        // 3 and 2, and The Big One takes 2 for each of the three colors the pile has none of.
+        assertScore("Ana", 5 - 2 * 3)
+        control(R.string.color_red).reach().performClick()
+
+        // Sentience gives 1 for each of the two red traits.
+        assertScore("Ana", 5 - 2 * 3 + 2)
+        control(R.string.point_more).reach().performClick()
+        assertScore("Ana", 5 - 2 * 3 + 3)
+    }
+
+    @Test
+    fun aTraitWithAnotherPlayerCanOnlyBeSeen() {
+        openThePiles()
+        build("Antlers")
+        tab("Bruno").performClick()
+        openTraits()
+
+        val antlers = find("Antlers")
+        assertTrue(antlers.actions().any { it.label == string(R.string.card_details) })
+        antlers.performTouchInput {
+            down(center)
+            up()
+        }
+        sheet.assertDoesNotExist()
+        antlers.performTouchInput { longClick() }
+
+        text(R.string.in_pile_of, "Ana").assertIsDisplayed()
+        control(R.string.add_to_pile).assertDoesNotExist()
+        assertAccessible()
+    }
+
+    private fun text(
+        @StringRes id: Int,
+        vararg args: Any,
+    ) = shown(string(id, *args))
+
+    @Test
+    fun aTraitLeavesThePileFromItsSheet() {
+        openThePiles()
+        build("Antlers", "Sentience")
+
+        card("Sentience").reach().performClick()
+        text(R.string.color_question_leaves, "Sentience").assertIsDisplayed()
+        assertAccessible()
+        control(R.string.remove_from_pile).performClick()
+
+        assertPile(1)
+        sheet.assertDoesNotExist()
+        text(R.string.ask_color, "Sentience").assertDoesNotExist()
+    }
+
+    // Six cards share the name.
+    @Test
+    fun aClosedCardGroupSaysHowManyOfItsCardsAreInUse() {
+        openThePiles()
+        openTraits()
+        compose.onNode(hasSetTextAction()).performTextInput("Kidney")
+        compose.onNode(collapsedStack("Kidney", 6)).performClick()
+        compose.onAllNodes(described("Kidney, Red", substring = true)).onFirst().performClick()
+        compose
+            .onNode(
+                described(
+                    context.resources.getQuantityString(R.plurals.card_group_open, 6, "Kidney", 6),
+                    substring = true,
+                ),
+            ).performClick()
+
+        val used = "${context.resources.getQuantityString(
+            R.plurals.card_group_collapsed,
+            6,
+            "Kidney",
+            6,
+        )}, 1 of 6 in use"
+        compose.onNode(described(used)).assertExists()
+        assertAccessible()
+    }
+
+    // Holding a card
+
+    private fun holdingOnlyShows(open: SemanticsNodeInteraction.() -> Unit) {
+        openThePiles()
+        openTraits()
+
+        find("Antlers").open()
+
+        control(R.string.add_to_pile).assertIsDisplayed()
+        assertAccessible()
+        sheet.performClick()
+        done(0)
+        assertPile(0)
+    }
+
+    @Test
+    fun holdingACardInThePickerShowsItWithoutAddingIt() = holdingOnlyShows { performTouchInput { longClick() } }
+
+    @Test
+    fun itsActionShowsItToo() = holdingOnlyShows { seeDetails() }
+
+    @After
+    fun touch() = InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+
+    @Test
+    fun holdingEnterShowsItToo() {
+        // With a finger on the screen nothing takes the focus.
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        holdingOnlyShows {
+            requestFocus()
+            assertIsFocused()
+            performKeyInput { keyDown(Key.Enter) }
+            compose.mainClock.advanceTimeBy(1_000)
+            performKeyInput { keyUp(Key.Enter) }
+        }
+    }
+
+    @Test
+    fun theSheetsButtonAddsTheCard() {
+        openThePiles()
+        openTraits()
+        find("Antlers").performTouchInput { longClick() }
+
+        control(R.string.add_to_pile).performClick()
+
+        sheet.assertDoesNotExist()
+        done(1)
+        assertPile(1)
+    }
+
+    @Test
+    fun holdingAPreppersCatastropheShowsItWithoutChoosingIt() {
+        openThePiles()
+        build("Prepper")
+        val option = compose.onNode(isSelectable() and (hasText("Grey Goo") or hasContentDescription("Grey Goo")))
+        option.reach().assertIsNotSelected()
+
+        option.performTouchInput { longClick() }
+
+        text(R.string.only_worlds_end_counts).assertExists()
+        sheet.performClick()
+        option.assertIsNotSelected()
+
+        option.performTouchInput { longClick() }
+        control(R.string.choose).performClick()
+
+        option.assertIsSelected()
+        option.performTouchInput { longClick() }
+        text(R.string.already_chosen).assertExists()
+        control(R.string.choose).assertDoesNotExist()
+    }
+
+    @Test
+    fun theSmallCardOfAQuestionShowsWhatItDoes() {
+        openThePiles()
+        build("Sentience")
+        text(R.string.ask_color, "Sentience").reach()
+
+        compose.onNode(described("Sentience")).performClick()
+
+        sheet.assertExists()
+        control(R.string.remove_from_pile).assertDoesNotExist()
+    }
+
+    // The questions
+
+    @Test
+    fun theHandAndTheGenePoolSizeAreAskedOnlyForACardThatNeedsThem() {
+        openThePiles()
+        val size = text(R.string.gene_pool_size)
+        val hand = text(R.string.empty_hand)
+        build("Antlers")
+        size.assertDoesNotExist()
+        hand.assertDoesNotExist()
+        text(R.string.what_cards_ask).assertDoesNotExist()
+
+        openTraits()
+        find("Altruistic").performClick()
+        done(2)
+        size.assertExists()
+        hand.assertDoesNotExist()
+
+        openTraits()
+        find("Fortunate").performClick()
+        done(3)
+        hand.assertExists()
+    }
+
+    @Test
+    fun eachChoiceIsAskedOnlyWithItsCard() {
+        openThePiles("Deus Ex Machina")
+        val questions =
+            mapOf(
+                "Sentience" to R.string.ask_color,
+                "Faith" to R.string.ask_color_change,
+                "Prepper" to R.string.ask_worlds_end,
+                "Denial" to R.string.ask_ignored,
+            )
+        build("Antlers")
+        questions.forEach { (name, question) -> text(question, name).assertDoesNotExist() }
+        // Of the last catastrophe, for every player.
+        text(R.string.ask_drawn, "Ana").assertExists()
+
+        openTraits()
+        questions.keys.forEach { find(it).performClick() }
+        done(1 + questions.size)
+
+        questions.forEach { (name, question) -> text(question, name).assertExists() }
+        assertAccessible()
+    }
+
+    @Test
+    fun aHandIsFilledAndEmptied() {
+        openThePiles()
+        build("Fortunate")
+        control(R.string.add_hand_cards).reach().performClick()
+        find("Antlers").performClick()
+        control(context.resources.getQuantityString(R.plurals.done_cards, 1, 1)).performClick()
+        shown(context.resources.getQuantityString(R.plurals.hand_cards, 1, 1)).assertExists()
+
+        card("Antlers").reach().performClick()
+        control(R.string.remove_from_hand).performClick()
+
+        text(R.string.empty_hand).assertExists()
+    }
+
+    @Test
+    fun aDrawnTraitIsPickedOnce() {
+        openThePiles("Deus Ex Machina")
+        build("Antlers")
+        control(R.string.choose_trait).reach().performClick()
+
+        find("Flight").performClick()
+
+        button(R.string.step_piles).assertIsSelected()
+        card("Flight").performScrollTo().assertIsDisplayed()
+        // Antlers and Flight.
+        assertScore("Ana", 3 + 2)
+    }
+
+    // What is missing
+
+    @Test
+    fun aMissingAnswerShowsOnItsFieldAndOnItsPlayer() {
+        openThePiles()
+        build("Sentience")
+        val missing =
+            compose.onNode(
+                hasText(string(R.string.ask_color, "Sentience")) and
+                    hasStateDescription(string(R.string.answer_missing)),
+            )
+        missing.assertExists()
+        assertTrue(string(R.string.something_missing) in tab("Ana").said())
+
+        control(R.string.color_red).reach().performClick()
+
+        missing.assertDoesNotExist()
+        assertTrue(string(R.string.something_missing) !in tab("Ana").said())
+    }
+
+    @Test
+    fun theButtonLeadsToTheMissingAnswer() {
+        openThePiles()
+        build("Sentience", "Antlers", "Fear", "Immunity", "Heat Vision", "Flight", "Scutes", "Appealing")
+        val question = text(R.string.ask_color, "Sentience")
+        val way = control(string(R.string.one_missing, string(R.string.missing_color, "Sentience")))
+        way.assertIsDisplayed()
+        assertAccessible()
+
+        way.performClick()
+
+        question.assertIsDisplayed()
+        question.assertIsFocused()
+        way.assertDoesNotExist()
+    }
+
+    @Test
+    fun aMissingAnswerDoesntStopThePlayer() {
+        openThePiles()
+        build("Sentience")
+
+        control(string(R.string.next_player, "Bruno")).performClick()
+
+        tab("Bruno").assertIsSelected()
+        assertPile(0)
+    }
+
+    // No score
+
+    @Test
+    fun withoutItsCatastrophesAGameSaysWhyItHasNoScore() {
+        openScore()
+        startGame()
+        addPlayer("Ana", R.string.gene_pool_blue)
+        addPlayer("Bruno", R.string.gene_pool_pink)
+        toThePiles()
+
+        shown(context.resources.getQuantityString(R.plurals.no_score_catastrophes, 3, 3)).assertIsDisplayed()
+        build("Antlers")
+        assertTrue(string(R.string.no_score_yet) in tab("Ana").said())
+        control(R.string.back_to_match).reach().performClick()
+
+        slot(1).assertExists()
+    }
+
+    // Android closing the app
+
+    @Test
+    fun theStepComesBackAsItWas() {
+        val scenario = openThePiles()
+        tab("Bruno").performClick()
+        build("Antlers", "Sentience")
+        control(R.string.color_red).reach().performClick()
+        control(R.string.point_less).reach().performClick()
+        val said = tab("Bruno").said()
+
+        killAndRestore(scenario)
+
+        tab("Bruno").assertIsSelected()
+        assertEquals(said, tab("Bruno").said())
+        assertPile(2)
+        control(R.string.color_red).assertIsSelected()
+    }
+
+    @Test
+    fun anOpenSheetComesBack() {
+        val scenario = openThePiles()
+        openTraits()
+        find("Antlers").performTouchInput { longClick() }
+
+        killAndRestore(scenario)
+
+        control(R.string.add_to_pile).assertExists()
+    }
+
+    // The small window
+
+    @Test
+    fun inLargeTextInANarrowWindowEveryAnswerIsInReach() {
+        openThePiles()
+        RuntimeEnvironment.setQualifiers("w320dp-h640dp-xxhdpi")
+        RuntimeEnvironment.setFontScale(2f)
+        build("Sentience")
+
+        control(R.string.color_red).reach().performClick()
+
+        control(R.string.color_red).assertIsSelected()
+        assertAccessible()
+    }
+}
