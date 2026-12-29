@@ -48,6 +48,7 @@ import androidx.navigation3.ui.NavDisplay
 import dev.nycocado.atlas.about.AboutScreen
 import dev.nycocado.atlas.about.NoticeDialog
 import dev.nycocado.atlas.cardpane.CardKey
+import dev.nycocado.atlas.cardpane.fadesFromHowItWas
 import dev.nycocado.atlas.cardpane.rememberCardPane
 import dev.nycocado.atlas.cardpane.rememberListDetailLayout
 import dev.nycocado.atlas.cardpane.sideBySide
@@ -228,7 +229,12 @@ fun AtlasApp(flags: FeatureFlags) {
                             StatusBarIcons(dark = false)
                             // As a card beside it opens or closes, the library still measures the list once at the width it had, in
                             // the columns it gets. Besides showing for a frame, that crashes the grid under a finger that scrolls it.
-                            Box(Modifier.skipToLookaheadSize { true }.then(cardPane.aroundList)) {
+                            Box(
+                                Modifier
+                                    .skipToLookaheadSize { true }
+                                    .fadesFromHowItWas(layout)
+                                    .then(cardPane.aroundList),
+                            ) {
                                 CompendiumScreen(
                                     viewModel,
                                     onCardClick = cardPane::open,
