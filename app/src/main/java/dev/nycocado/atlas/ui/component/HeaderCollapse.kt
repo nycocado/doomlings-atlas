@@ -113,7 +113,7 @@ internal class HeaderCollapse(
 
     // The rail layout's header is a single row with nothing to collapse, so it neither collapses nor scrolls along. The
     // list scrolls without it, so on leaving that layout the header takes at once the state the stacked layout keeps:
-    // expanded only with the list at the top.
+    // expanded only with the list at the top. followsAtOnce does the same where a card that opens takes the list down.
     var rail by mutableStateOf(rail)
         private set
 

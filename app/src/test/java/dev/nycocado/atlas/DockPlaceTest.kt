@@ -217,14 +217,13 @@ class DockPlaceTest : ScoreBehaviorTest() {
 
     // In these windows the dock is a bar beside a card and a rail without one, and changes from one to the other as the screens
     // do. It ends as it is with time in between.
-    private fun changesShapeWithTheScreens(change: ActivityScenario<MainActivity>.() -> Unit) =
-        listOf(850, 1000, 1190).forEach { width ->
-            RuntimeEnvironment.setQualifiers("w${width}dp-h800dp-mdpi")
-            val scenario = launchPastNotice()
-            scenario.change()
-            scenario.close()
-            process.restart()
-        }
+    private fun changesShapeWithTheScreens(
+        width: Int,
+        change: ActivityScenario<MainActivity>.() -> Unit,
+    ) {
+        RuntimeEnvironment.setQualifiers("w${width}dp-h800dp-mdpi")
+        launchPastNotice().change()
+    }
 
     private fun ActivityScenario<MainActivity>.back() = onActivity { it.onBackPressedDispatcher.onBackPressed() }
 
@@ -237,9 +236,8 @@ class DockPlaceTest : ScoreBehaviorTest() {
         compose.waitForIdle()
     }
 
-    @Test
-    fun theScoreTabOpensInTheFrameInWhichACardBesideTheListCloses() =
-        changesShapeWithTheScreens {
+    private fun theScoreTabOpensInTheFrameInWhichACardCloses(width: Int) =
+        changesShapeWithTheScreens(width) {
             button(R.string.dock_score).performClick()
             val rail = dock()
             button(R.string.dock_cards).performClick()
@@ -257,8 +255,16 @@ class DockPlaceTest : ScoreBehaviorTest() {
         }
 
     @Test
-    fun theCardBesideTheListClosesInTheFrameInWhichTheScoreTabOverItDoes() =
-        changesShapeWithTheScreens {
+    fun theScoreTabOpensInTheFrameInWhichACardClosesAt850dp() = theScoreTabOpensInTheFrameInWhichACardCloses(850)
+
+    @Test
+    fun theScoreTabOpensInTheFrameInWhichACardClosesAt1000dp() = theScoreTabOpensInTheFrameInWhichACardCloses(1000)
+
+    @Test
+    fun theScoreTabOpensInTheFrameInWhichACardClosesAt1190dp() = theScoreTabOpensInTheFrameInWhichACardCloses(1190)
+
+    private fun theCardClosesInTheFrameInWhichTheScoreTabOverItDoes(width: Int) =
+        changesShapeWithTheScreens(width) {
             val rail = dock()
             card("Adorable").performClick()
             button(R.string.dock_score).performClick()
@@ -273,8 +279,19 @@ class DockPlaceTest : ScoreBehaviorTest() {
         }
 
     @Test
-    fun aCardOpensBesideTheListAsTheScoreTabCloses() =
-        changesShapeWithTheScreens {
+    fun theCardClosesInTheFrameInWhichTheScoreTabOverItDoesAt850dp() =
+        theCardClosesInTheFrameInWhichTheScoreTabOverItDoes(850)
+
+    @Test
+    fun theCardClosesInTheFrameInWhichTheScoreTabOverItDoesAt1000dp() =
+        theCardClosesInTheFrameInWhichTheScoreTabOverItDoes(1000)
+
+    @Test
+    fun theCardClosesInTheFrameInWhichTheScoreTabOverItDoesAt1190dp() =
+        theCardClosesInTheFrameInWhichTheScoreTabOverItDoes(1190)
+
+    private fun aCardOpensAsTheScoreTabCloses(width: Int) =
+        changesShapeWithTheScreens(width) {
             card("Adorable").performClick()
             val bar = dock()
             back()
@@ -295,4 +312,13 @@ class DockPlaceTest : ScoreBehaviorTest() {
                 back()
             }
         }
+
+    @Test
+    fun aCardOpensAsTheScoreTabClosesAt850dp() = aCardOpensAsTheScoreTabCloses(850)
+
+    @Test
+    fun aCardOpensAsTheScoreTabClosesAt1000dp() = aCardOpensAsTheScoreTabCloses(1000)
+
+    @Test
+    fun aCardOpensAsTheScoreTabClosesAt1190dp() = aCardOpensAsTheScoreTabCloses(1190)
 }

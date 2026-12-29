@@ -183,7 +183,7 @@ private fun DockItems(
         modifier = modifier,
     ) { measurables, constraints ->
         // The open item has what the others leave: its label shrinks to fit there. That is nothing when the bar takes the place of
-        // the rail, or the other way round, as the screens change: it is measured once as narrow as the rail.
+        // the rail, or the other way round, as the screens change: for some frames it is as narrow as the rail.
         val room = (constraints.maxWidth - Sizes.touchTarget.roundToPx() * (measurables.size - 2)).coerceAtLeast(0)
         val loose =
             constraints.copy(
