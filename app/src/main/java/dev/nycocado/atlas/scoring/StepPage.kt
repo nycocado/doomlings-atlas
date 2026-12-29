@@ -49,8 +49,11 @@ private val ButtonSides = Space.s2
 
 // How tall what is over the page's end is, in pixels, written as it is laid out.
 internal class FootSize {
-    // What the page keeps clear for it, at its end.
+    // What is always there.
     var room by mutableIntStateOf(0)
+
+    // With all that it can have.
+    var whole by mutableIntStateOf(0)
 
     // With all that shows, at least the room.
     var height by mutableIntStateOf(0)
@@ -71,8 +74,12 @@ internal fun FootOverPage(
     twoColumns: Boolean = false,
     // Where the second of them ends on the page, with the button's place: TwoColumns.onPlaced.
     secondEnd: () -> Int = { 0 },
-    // As tall as what the page keeps clear, where that isn't the foot itself.
+    // As tall as what is always there, where that isn't the foot itself.
     roomOf: (@Composable () -> Unit)? = null,
+    // As tall as all that it can have, where that is more.
+    wholeOf: (@Composable () -> Unit)? = null,
+    // What the page keeps clear for it, at its end.
+    room: () -> Int = { size.room },
     onPageHeight: (Int) -> Unit = {},
     page: @Composable () -> Unit,
 ) {
@@ -103,14 +110,16 @@ internal fun FootOverPage(
                 Alignment.Center,
             ) { foot?.invoke() }
             Box(Modifier.onlyItsRoom()) { if (roomOf != null) Box(around) { roomOf() } }
+            Box(Modifier.onlyItsRoom()) { if (wholeOf != null) Box(around) { wholeOf() } }
         },
         Modifier.fillMaxSize(),
-    ) { (whole, atTheBottom, asTall), constraints ->
+    ) { (whole, atTheBottom, asTall, asTallAsAll), constraints ->
         val column = if (twoColumns) with(HalfColumns) { on(constraints.maxWidth) } else null
         val width = if (column != null) column.secondWidth + sides.roundToPx() * 2 else constraints.maxWidth
         val loose = constraints.copy(minWidth = 0, maxWidth = width, minHeight = 0)
         val over = atTheBottom.measure(loose)
         size.room = if (roomOf != null) asTall.measure(loose).height else over.height
+        size.whole = maxOf(asTallAsAll.measure(loose).height, size.room)
         size.height = maxOf(over.height, size.room)
         val under = whole.measure(constraints)
         onPageHeight(under.height)
@@ -122,7 +131,7 @@ internal fun FootOverPage(
             } else {
                 // Its place at the end of the column, as far down as the foot of the page.
                 val columnEnd = secondEnd() + (below + Space.s4).roundToPx() - scrolled()
-                over.placeRelative(column.second - sides.roundToPx(), minOf(columnEnd - over.height, end))
+                over.placeRelative(column.second - sides.roundToPx(), minOf(columnEnd - room(), end))
             }
         }
     }
@@ -136,7 +145,8 @@ internal fun WidePage(
     collapse: HeaderCollapse,
     // Kept clear below the columns.
     bottom: Density.() -> Int,
-    foot: FootSize,
+    // For the button, below the second.
+    footRoom: () -> Int,
     messageRoom: Density.() -> Int,
     // How much of that room has the message in it.
     messageOver: Density.() -> Int,
@@ -153,7 +163,7 @@ internal fun WidePage(
     var inSecond by remember { mutableStateOf(false) }
     // What takes the focus stops above the button in one column, and above the message in the other.
     val covered = {
-        with(density) { maxOf(bottom() - Space.s4.roundToPx(), if (inSecond) foot.height else messageOver()) }
+        with(density) { maxOf(bottom() - Space.s4.roundToPx(), if (inSecond) footRoom() else messageOver()) }
     }
     CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(below = covered)) {
         Box(
@@ -178,7 +188,7 @@ internal fun WidePage(
                             Spacer(
                                 Modifier.layout { _, _ ->
                                     val around = Space.s3.roundToPx() + bottom()
-                                    layout(0, (foot.room - around).coerceAtLeast(0)) {}
+                                    layout(0, (footRoom() - around).coerceAtLeast(0)) {}
                                 },
                             )
                         }

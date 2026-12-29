@@ -28,6 +28,7 @@ import dev.nycocado.atlas.card.face
 import dev.nycocado.atlas.cardpane.ListDetailLayout
 import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.CardStack
+import dev.nycocado.atlas.ui.component.Hold
 import dev.nycocado.atlas.ui.component.NameText
 import dev.nycocado.atlas.ui.component.RoundButton
 import dev.nycocado.atlas.ui.component.printed
@@ -81,6 +82,7 @@ internal fun GroupStack(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     mark: CardMark? = null,
+    hold: Hold? = null,
 ) = Box(modifier) {
     val first = cell.variants.first()
     val colors = first.face().colors
@@ -99,6 +101,7 @@ internal fun GroupStack(
         tilt,
         onClick,
         stringResource(R.string.card_group_expand),
+        hold = hold,
         dimmed = mark?.dimmed == true,
     )
     MarkOn(mark)

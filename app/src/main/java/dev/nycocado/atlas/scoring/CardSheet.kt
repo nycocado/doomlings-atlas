@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -34,6 +33,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.BlockContent
@@ -73,6 +73,7 @@ import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
+import dev.nycocado.atlas.ui.theme.endsTogetherInLargeText
 import dev.nycocado.atlas.ui.theme.sticker
 import dev.nycocado.atlas.ui.theme.trait
 
@@ -277,18 +278,14 @@ private fun Facts(
     val style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant)
     val colors = details.face.colors
     if (details.card is Trait) {
-        FlowRow(
-            modifier,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                colors.forEach { TraitGlyph(it, theme.trait(it).ink, 16.dp) }
-            }
+        Row(modifier, Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
+            colors.forEach { TraitGlyph(it, theme.trait(it).ink, 16.dp) }
             BasicText(
                 listOfNotNull(
                     listed(colors.map { stringResource(colorName(it)) }),
-                    details.face.faceValue?.let { stringResource(R.string.face_value_of, signed(it)) },
+                    details.face.faceValue?.let {
+                        stringResource(R.string.face_value_of, signed(it)).endsTogetherInLargeText()
+                    },
                 ).joinToString("\u00A0· "),
                 style = style,
             )
@@ -316,7 +313,11 @@ private fun WorldsEnd(
         Arrangement.spacedBy(Space.s2),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
-            Symbol(R.drawable.ic_symbol_worlds_end, Modifier.height(16.dp))
+            // As tall as in a text.
+            Symbol(
+                R.drawable.ic_symbol_worlds_end,
+                Modifier.height(with(LocalDensity.current) { 16.sp.toDp() }),
+            )
             BasicText(
                 tagged(cardString(R.string.worlds_end, language).uppercase(), language),
                 style = AtlasTypography.labelSm.copy(color = theme.yellowInk),

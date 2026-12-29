@@ -57,6 +57,7 @@ import dev.nycocado.atlas.compendium.browsing
 import dev.nycocado.atlas.compendium.toGridCells
 import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.HeaderBandGap
+import dev.nycocado.atlas.ui.component.LocalSecondTaps
 import dev.nycocado.atlas.ui.component.ScreenFrame
 import dev.nycocado.atlas.ui.component.SheetHandle
 import dev.nycocado.atlas.ui.theme.AtlasTheme
@@ -75,6 +76,7 @@ fun CatastrophePickerScreen(
     onBack: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val taps = LocalSecondTaps.current
     LeaveWithoutGame(state.game, onBack)
     CatastrophePicker(
         slot,
@@ -89,6 +91,8 @@ fun CatastrophePickerScreen(
             if (inUse()) {
                 viewModel.pickCatastrophe(slot, it)
                 onBack()
+                // What is below takes the taps at once.
+                taps.leftWhereTapped()
             }
         },
         onBack = onBack,

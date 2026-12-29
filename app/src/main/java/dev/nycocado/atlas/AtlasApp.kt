@@ -1,6 +1,7 @@
 package dev.nycocado.atlas
 
 import android.content.Context
+import android.view.ViewConfiguration
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.SharedTransitionLayout
@@ -202,7 +203,8 @@ fun AtlasApp(flags: FeatureFlags) {
     // The list and the card share one scene beside each other, which NavDisplay sees as having nothing to go back to:
     // without this, back leaves the app instead of closing the card.
     BackHandler(enabled = backStack.cardBesideList, onBack = backStack::back)
-    val secondTaps = remember(backStack) { SecondTaps { backStack.keys.size } }
+    val slop = ViewConfiguration.get(LocalContext.current).scaledDoubleTapSlop.toFloat()
+    val secondTaps = remember(backStack, slop) { SecondTaps(slop) { backStack.keys.size } }
     SharedTransitionLayout(
         with(secondTaps) {
             Modifier.dropsTheSecondTap()

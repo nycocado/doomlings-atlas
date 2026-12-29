@@ -1,6 +1,13 @@
 package dev.nycocado.atlas
 
+import android.os.SystemClock
+import android.view.KeyEvent
+import android.view.KeyEvent.ACTION_DOWN
+import android.view.KeyEvent.ACTION_UP
+import android.view.KeyEvent.KEYCODE_ENTER
 import androidx.annotation.StringRes
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -9,10 +16,14 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.requestFocus
 import androidx.test.core.app.ActivityScenario
 import java.io.File
 
@@ -79,6 +90,39 @@ abstract class ScoreBehaviorTest : AtlasBehaviorTest() {
         // The picker's search, as the grid only holds the cards in sight.
         compose.onNode(hasSetTextAction()).performTextInput(name)
         compose.onNode(described(name)).performClick()
+    }
+
+    // Enter, held since before this opened: Android goes on repeating it, to whatever has the focus by then.
+    protected fun SemanticsNodeInteraction.letGoOfEnter() {
+        requestFocus()
+        val view = (fetchSemanticsNode().root as ViewRootForTest).view
+        compose.runOnIdle {
+            val down = SystemClock.uptimeMillis()
+            (10..14).forEach { view.dispatchKeyEvent(KeyEvent(down, down, ACTION_DOWN, KEYCODE_ENTER, it)) }
+            view.dispatchKeyEvent(KeyEvent(down, down, ACTION_UP, KEYCODE_ENTER, 0))
+        }
+        compose.waitForIdle()
+    }
+
+    // As far apart as a double tap can be, or close together.
+    protected fun SemanticsNodeInteraction.tapTwice(apart: Long) =
+        tapTwiceAt(fetchSemanticsNode().boundsInRoot.center, apart)
+
+    protected fun tapTwiceAt(
+        at: Offset,
+        apart: Long,
+    ) {
+        compose.mainClock.autoAdvance = false
+        repeat(2) {
+            compose.onAllNodes(isRoot()).onFirst().performTouchInput {
+                down(at)
+                advanceEventTime(30)
+                up()
+            }
+            compose.mainClock.advanceTimeBy(apart)
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
     }
 
     protected fun SemanticsNodeInteraction.assertDescriptionContains(text: String) =

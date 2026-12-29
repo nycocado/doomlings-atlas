@@ -1,6 +1,7 @@
 package dev.nycocado.atlas.scoring
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -73,6 +74,7 @@ import dev.nycocado.atlas.card.CARD_RATIO
 import dev.nycocado.atlas.card.NamedCard
 import dev.nycocado.atlas.card.Trait
 import dev.nycocado.atlas.card.cardImage
+import dev.nycocado.atlas.carddetail.Symbol
 import dev.nycocado.atlas.ui.component.HeaderCollapse
 import dev.nycocado.atlas.ui.component.TraitGlyph
 import dev.nycocado.atlas.ui.component.cardSticker
@@ -96,8 +98,10 @@ import dev.nycocado.atlas.ui.theme.pressSink
 import dev.nycocado.atlas.ui.theme.sinkingSticker
 import dev.nycocado.atlas.ui.theme.sticker
 import dev.nycocado.atlas.ui.theme.trait
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import kotlin.math.roundToInt
 
 // What the Piles step changes. A player goes by their id, and a card by its own.
 class PilesActions(
@@ -296,6 +300,9 @@ private class MissingAnswers {
 // Of a page, for the two buttons over it: in large text on a small phone, it only has them once the header closes.
 private val LeastForMissing = 280.dp
 
+// Of the button to a missing answer, over the one at the foot.
+private val AboveTheFoot = Modifier.padding(bottom = 10.dp)
+
 // The pile of a player, what its cards ask and the manual adjustment, with the way to the next player over its end.
 @Composable
 internal fun Piles(
@@ -328,12 +335,13 @@ internal fun Piles(
     val leads = { asked: Asked, above: Boolean ->
         if (answers()) {
             scope.launch {
-                // With the question whole in sight.
-                if (!above) collapse.close()
-                places.of(asked.key).run {
-                    intoView.bringIntoView()
-                    land()
+                val place = places.of(asked.key)
+                coroutineScope {
+                    // With the question whole in sight. Both at once, or the page would stop halfway.
+                    if (!above) launch { collapse.close() }
+                    place.intoView.bringIntoView()
                 }
+                place.land()
             }
         }
     }
@@ -350,8 +358,12 @@ internal fun Piles(
             )
         }
     }
+    // Also while the button to a missing answer doesn't show: it comes as the page scrolls. Once nothing is missing the room
+    // leaves little by little, not to move the page at once under the finger that answered.
+    val lacks by animateFloatAsState(if (missing.isEmpty()) 0f else 1f, Motion.spec(), label = "room")
+    val footRoom = { foot.room + ((foot.whole - foot.room) * lacks).roundToInt() }
     val covers: Density.(message: Int) -> Int = {
-        if (buttonEndsPage) maxOf(below.roundToPx(), it) else foot.room + it
+        if (buttonEndsPage) maxOf(below.roundToPx(), it) else footRoom() + it
     }
     val endsAbove: Density.() -> Int = {
         if (screenReader) (messageRoom() - Shadow.sticker.roundToPx()).coerceAtLeast(0) else 0
@@ -373,12 +385,20 @@ internal fun Piles(
                     exit = fadeOut(Motion.spec()) + shrinkVertically(Motion.spec()),
                 ) {
                     shown[0]?.let { (asked, above) ->
-                        MissingButton(missing.ifEmpty { listOf(asked) }, above, Modifier.padding(bottom = 10.dp)) {
+                        MissingButton(missing.ifEmpty { listOf(asked) }, above, AboveTheFoot) {
                             leads(asked, above)
                         }
                     }
                 }
             }
+            forward()
+        }
+    }
+    val lastMissing = remember { arrayOf(missing) }
+    if (missing.isNotEmpty()) lastMissing[0] = missing
+    val withMissing: @Composable () -> Unit = {
+        Column {
+            if (lastMissing[0].isNotEmpty()) MissingButton(lastMissing[0], above = true, AboveTheFoot) {}
             forward()
         }
     }
@@ -419,6 +439,8 @@ internal fun Piles(
             twoColumns,
             { columnEnd.intValue },
             forward.takeIf { !buttonEndsPage },
+            withMissing.takeIf { !buttonEndsPage },
+            footRoom,
         ) {
             if (twoColumns) {
                 WidePage(
@@ -426,7 +448,7 @@ internal fun Piles(
                     scroll,
                     collapse,
                     { (below + Space.s4).roundToPx() },
-                    foot,
+                    footRoom,
                     messageRoom,
                     messageRoom,
                     end = endButton.takeIf { buttonEndsPage },
@@ -576,6 +598,17 @@ internal fun CardRows(
     }
 }
 
+// The compass star that the card has in the place of its points. Light in both themes, so its outline is ink in both.
+@Composable
+internal fun NoFaceValue() {
+    val size = if (LocalDensity.current.fontScale >= LARGE_TEXT) 26.dp else 20.dp
+    Symbol(
+        R.drawable.ic_symbol_compass_star,
+        Modifier.size(size),
+        outline = AtlasTheme.colors.traitColorless.onFill,
+    )
+}
+
 // The colors and the face value stand for a name, which doesn't fit in four columns.
 @Composable
 private fun PileCard(
@@ -612,12 +645,7 @@ private fun PileCard(
             colors.forEach { TraitGlyph(it, theme.trait(it).ink, 16.dp) }
             val points = card.card.points
             if (points == null) {
-                val large = LocalDensity.current.fontScale >= LARGE_TEXT
-                Image(
-                    painterResource(R.drawable.ic_symbol_compass_star),
-                    null,
-                    Modifier.size(if (large) 26.dp else 20.dp),
-                )
+                NoFaceValue()
             } else {
                 // Between two sizes of the scale: narrower than the numbers alone, and larger than a name.
                 BasicText(

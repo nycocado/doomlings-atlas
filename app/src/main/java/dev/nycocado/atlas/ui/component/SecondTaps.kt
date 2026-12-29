@@ -10,16 +10,19 @@ import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 
-val LocalSecondTaps = staticCompositionLocalOf { SecondTaps { 0 } }
+val LocalSecondTaps = staticCompositionLocalOf { SecondTaps(0f) { 0 } }
 
 // Drops the second tap of a double tap on a button that puts something else under the finger: another screen, step or player.
 // Times are those of the touches, so a click by a key or by TalkBack makes no tap wait.
 class SecondTaps(
+    // How far from the first tap a second one can be, in pixels.
+    private val slop: Float,
     private val openScreens: () -> Int,
 ) {
     private var button = Rect.Zero
     private var leftAt: Long? = null
     private var lastUp: Long? = null
+    private var lastPlace = Offset.Zero
 
     // The button of a screen that is covered or still arrives may close nothing, and then no tap waits.
     internal fun closing(
@@ -37,8 +40,8 @@ class SecondTaps(
         leftAt = lastUp
     }
 
-    // Of what was tapped, wherever it was.
-    internal fun leftAnywhere() = left(Rect(0f, 0f, Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY))
+    // For a card, which may be anywhere on the screen. Only near it: a tap farther away is on something else, seen there.
+    internal fun leftWhereTapped() = left(Rect(lastPlace, slop))
 
     private fun isSecondTap(
         position: Offset,
@@ -55,7 +58,10 @@ class SecondTaps(
                     awaitPointerEvent(PointerEventPass.Initial).changes.forEach {
                         val timeout = viewConfiguration.doubleTapTimeoutMillis
                         if (it.changedToDown() && isSecondTap(it.position, it.uptimeMillis, timeout)) dropped += it.id
-                        if (it.changedToUp()) lastUp = it.uptimeMillis
+                        if (it.changedToUp()) {
+                            lastUp = it.uptimeMillis
+                            lastPlace = it.position
+                        }
                         if (it.id in dropped) it.consume()
                         if (!it.pressed) dropped -= it.id
                     }

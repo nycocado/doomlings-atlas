@@ -119,7 +119,7 @@ internal fun TraitPicker(
     fun leave() {
         onBack()
         // What is below takes the taps at once.
-        taps.leftAnywhere()
+        taps.leftWhereTapped()
     }
 
     fun put(card: NamedCard) {
@@ -233,7 +233,7 @@ internal fun TraitPicker(
         },
         onCardHold = { if (inUse()) held = it.id },
         banner = holdBanner(browsing),
-        end = done.takeIf { endsList },
+        end = done?.takeIf { endsList }?.let { { Box(Modifier.fillMaxWidth(), Alignment.Center) { it() } } },
         covered = { if (endsList) 0 else foot.room },
         collapsedAtStart = collapsedAtStart,
     )

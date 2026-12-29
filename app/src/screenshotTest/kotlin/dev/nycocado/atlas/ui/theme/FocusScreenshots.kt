@@ -60,7 +60,7 @@ import kotlinx.coroutines.launch
 // The controls with a keyboard's focus, one image for each kind of place a ring goes in.
 
 // The preview after pressing Tab this many times. A preview is drawn as it first composes, before anything can take the focus,
-// so its content gets a composition of its own whose frames are played here.
+// so its content gets a composition of its own whose frames are played here. With none, only the frames.
 @Composable
 internal fun Tabbed(
     times: Int,
@@ -69,7 +69,7 @@ internal fun Tabbed(
 
 private class TabbedView(
     context: Context,
-    private var times: Int,
+    private var times: Int?,
     content: @Composable () -> Unit,
 ) : FrameLayout(context) {
     private val clock = BroadcastFrameClock()
@@ -107,8 +107,9 @@ private class TabbedView(
         bottom: Int,
     ) {
         super.onLayout(changed, left, top, right, bottom)
-        val presses = times
-        times = 0
+        val presses = times ?: return
+        times = null
+        if (presses == 0) play(left, top, right, bottom)
         repeat(presses) {
             focus.moveFocus(FocusDirection.Next)
             play(left, top, right, bottom)

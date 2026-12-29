@@ -13,6 +13,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
@@ -219,9 +220,34 @@ class CatastrophePickerTest : ScoreBehaviorTest() {
             requestFocus()
             performKeyInput { keyDown(Key.Enter) }
             compose.mainClock.advanceTimeBy(1_000)
-            performKeyInput { keyUp(Key.Enter) }
+            sheet.letGoOfEnter()
         }
     }
+
+    // The picker leaves at the first tap, and the second falls on the step.
+    private fun aDoubleTapOnlyPicksIt(apart: Long) {
+        openThePicker()
+        // Where the button that builds the piles is.
+        button(R.string.back).performClick()
+        val button = button(string(R.string.build_piles)).fetchSemanticsNode().boundsInRoot
+        openPicker(1)
+        val card =
+            compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().first {
+                val place = it.boundsInRoot.intersect(button)
+                !place.isEmpty && place.height > 20 && it.config.getOrNull(SemanticsProperties.Text) != null
+            }
+        val at = card.boundsInRoot.intersect(button).center
+
+        tapTwiceAt(at, apart)
+
+        slot(1).assert(hasText(card.config[SemanticsProperties.Text].single().text, substring = true))
+    }
+
+    @Test
+    fun aDoubleTapOnACatastropheOnlyPicksIt() = aDoubleTapOnlyPicksIt(apart = 60)
+
+    @Test
+    fun aSlowOneToo() = aDoubleTapOnlyPicksIt(apart = 260)
 
     @Test
     fun itsSheetComesBackAfterAndroidClosesTheApp() {

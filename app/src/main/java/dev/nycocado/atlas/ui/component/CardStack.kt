@@ -31,8 +31,9 @@ fun CardStack(
     onClick: () -> Unit,
     onClickLabel: String,
     modifier: Modifier = Modifier,
+    hold: Hold? = null,
     dimmed: Boolean = false,
-) = CardThumb(image, name, colors, description, tilt, onClick, modifier, onClickLabel, dimmed = dimmed) { sink ->
+) = CardThumb(image, name, colors, description, tilt, onClick, modifier, onClickLabel, hold, dimmed) { sink ->
     // Offset and tilt stay within the margin the compendium leaves around each card.
     Silhouette(3.dp, -2.dp, 2.5f, sink)
     Silhouette(-3.dp, -1.dp, -2.5f, sink)

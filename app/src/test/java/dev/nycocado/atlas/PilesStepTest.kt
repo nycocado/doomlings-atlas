@@ -33,6 +33,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.Lifecycle
@@ -45,6 +46,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 // The Piles step and the trait picker. Names, face values and rules from assets/doomlings/classic/cards.json: Antlers is red
 // and worth 3, Sentience red and 2, and Ice Age takes 1 for each red trait.
@@ -250,6 +252,49 @@ class PilesStepTest : ScoreBehaviorTest() {
         assertAccessible()
     }
 
+    // With TalkBack
+
+    @Test
+    fun talkBackGetsToTheCardsOfThePickerAndToDone() {
+        turnTalkBackOn()
+        openThePiles()
+        openTraits()
+
+        fun search(name: String) =
+            compose.onNode(hasSetTextAction()).run {
+                performTextClearance()
+                performTextInput(name)
+            }
+
+        search("Antlers")
+        val done = control(context.resources.getQuantityString(R.plurals.done_traits, 0, 0))
+        listOf(card("Antlers"), done, shown(string(R.string.hold_for_details))).forEach {
+            assertTrue(it.fetchSemanticsNode().getsToTalkBack())
+        }
+        assertAccessible()
+
+        card("Antlers").performClick()
+        // What it says meanwhile covers nothing either.
+        assertTrue(card("Antlers").fetchSemanticsNode().getsToTalkBack())
+    }
+
+    // On a phone on its side
+
+    @Test
+    fun doneIsInTheMiddleOfAPhoneOnItsSide() {
+        openThePiles()
+        openTraits()
+        RuntimeEnvironment.setQualifiers("w891dp-h411dp-land-xxhdpi")
+        compose.waitForIdle()
+        compose.onNode(scrollingList).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }
+        compose.waitForIdle()
+
+        val done = control(context.resources.getQuantityString(R.plurals.done_traits, 0, 0)).place()
+        val window = compose.onAllNodes(isRoot()).onFirst().place()
+
+        assertEquals(window.center.x, done.center.x, 1f)
+    }
+
     // Holding a card
 
     private fun holdingOnlyShows(open: SemanticsNodeInteraction.() -> Unit) {
@@ -283,8 +328,43 @@ class PilesStepTest : ScoreBehaviorTest() {
             assertIsFocused()
             performKeyInput { keyDown(Key.Enter) }
             compose.mainClock.advanceTimeBy(1_000)
-            performKeyInput { keyUp(Key.Enter) }
+            sheet.letGoOfEnter()
         }
+    }
+
+    @Test
+    fun holdingEnterShowsACatastropheToChooseToo() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        openThePiles()
+        build("Prepper")
+        val option = compose.onNode(isSelectable() and hasText("Grey Goo")).reach()
+
+        option.requestFocus()
+        option.performKeyInput { keyDown(Key.Enter) }
+        compose.mainClock.advanceTimeBy(1_000)
+        sheet.letGoOfEnter()
+
+        control(R.string.choose).assertIsDisplayed()
+        option.assertIsNotSelected()
+        // Enter works as ever from there.
+        sheet.performKeyInput { pressKey(Key.Enter) }
+        sheet.assertDoesNotExist()
+    }
+
+    @Test
+    fun holdingAClosedCardGroupDoesNothing() {
+        openThePiles()
+        openTraits()
+        compose.onNode(hasSetTextAction()).performTextInput("Kidney")
+        val group = compose.onNode(collapsedStack("Kidney", 6))
+
+        group.performTouchInput { longClick() }
+
+        group.assertExists()
+        assertEquals(emptyList<Any>(), group.actions())
+        sheet.assertDoesNotExist()
+        group.performClick()
+        group.assertDoesNotExist()
     }
 
     // The list takes the finger from the card, however long it stays down.
@@ -474,22 +554,6 @@ class PilesStepTest : ScoreBehaviorTest() {
 
     private fun SemanticsNodeInteraction.middle() = fetchSemanticsNode().boundsInRoot.center
 
-    // As far apart as a double tap can be, or close together.
-    private fun SemanticsNodeInteraction.tapTwice(apart: Long) {
-        val at = middle()
-        compose.mainClock.autoAdvance = false
-        repeat(2) {
-            touch {
-                down(at)
-                advanceEventTime(30)
-                up()
-            }
-            compose.mainClock.advanceTimeBy(apart)
-        }
-        compose.mainClock.autoAdvance = true
-        compose.waitForIdle()
-    }
-
     private val next get() = control(string(R.string.next_player, "Bruno"))
 
     private fun skipsNoOne(apart: Long) {
@@ -545,12 +609,7 @@ class PilesStepTest : ScoreBehaviorTest() {
         build("Antlers")
         val onNext = next.middle()
         control(R.string.choose_trait).reach().performClick()
-        println(
-            compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().map {
-                it.config.getOrNull(SemanticsProperties.ContentDescription) to
-                    it.boundsInRoot
-            },
-        )
+        compose.waitForIdle()
         // Where the button for the next player is, on one of the two columns of cards.
         val at = Offset(onNext.x / 2, onNext.y)
 
@@ -706,6 +765,63 @@ class PilesStepTest : ScoreBehaviorTest() {
         question.assertIsDisplayed()
         question.assertIsFocused()
         way.assertDoesNotExist()
+    }
+
+    private val missingColor get() =
+        control(string(R.string.one_missing, string(R.string.missing_color, "Sentience")))
+
+    private fun SemanticsNodeInteraction.place() = fetchSemanticsNode().boundsInRoot
+
+    // The first question is the only one without its answer.
+    private fun buildWithOneMissing() = build("Sentience", "Faith", "Denial", "Fortunate")
+
+    private fun theEndIsClearOfTheButton(turn: () -> Unit = {}) {
+        openThePiles()
+        turn()
+        buildWithOneMissing()
+
+        compose.onNode(scrollingList).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }
+        compose.waitForIdle()
+
+        val way = missingColor.assertIsDisplayed().place()
+        listOf(R.string.point_less, R.string.point_more).forEach {
+            assertTrue("$way", control(it).place().bottom <= way.top)
+        }
+        assertAccessible()
+    }
+
+    @Test
+    fun theEndOfThePageIsClearOfTheButtonToAMissingAnswer() = theEndIsClearOfTheButton()
+
+    @Test
+    fun soIsItInLargeText() =
+        theEndIsClearOfTheButton {
+            RuntimeEnvironment.setQualifiers("w360dp-h800dp-xxhdpi")
+            RuntimeEnvironment.setFontScale(2f)
+        }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h600dp-land-xhdpi")
+    fun soIsItInTwoColumns() = theEndIsClearOfTheButton()
+
+    @Test
+    fun aCardOfTheHandWithTheFocusIsClearOfTheButtons() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        openThePiles()
+        RuntimeEnvironment.setQualifiers("w360dp-h640dp-xxhdpi")
+        buildWithOneMissing()
+        control(R.string.add_hand_cards).reach().performClick()
+        find("Antlers").performClick()
+        control(context.resources.getQuantityString(R.plurals.done_cards, 1, 1)).performClick()
+        compose.onNode(scrollingList).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -100_000f) }
+        compose.waitForIdle()
+
+        val card = card("Antlers")
+        card.requestFocus()
+        compose.waitForIdle()
+
+        card.assertIsFocused()
+        assertTrue(card.place().bottom < missingColor.assertIsDisplayed().place().top)
     }
 
     @Test

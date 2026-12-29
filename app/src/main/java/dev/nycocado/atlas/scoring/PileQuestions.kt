@@ -6,7 +6,6 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -62,6 +61,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -99,7 +99,6 @@ import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
-import dev.nycocado.atlas.ui.theme.Stroke
 import dev.nycocado.atlas.ui.theme.doubleRing
 import dev.nycocado.atlas.ui.theme.endsTogetherInLargeText
 import dev.nycocado.atlas.ui.theme.evenInLargeText
@@ -550,7 +549,7 @@ private fun Segments(
             Segment(label, chosen == value, modifier, wraps = true) { if (chosen != value) onChange(value) }
         }
         val room = with(LocalDensity.current) { ((maxWidth - SegmentGap) / 2 - SegmentSides * 2).toPx() }
-        if (widest("$no $yes".split(' '), AtlasTypography.labelLg) <= room) {
+        if (widest(listOf(no, yes), AtlasTypography.labelLg) <= room) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(SegmentGap),
                 verticalAlignment = Alignment.CenterVertically,
@@ -559,7 +558,7 @@ private fun Segments(
                 segment(yes, true, Modifier.weight(1f))
             }
         } else {
-            // Side by side, large text would break their words.
+            // Side by side, one of them would take two lines in large text.
             Column {
                 segment(no, false, Modifier.fillMaxWidth())
                 segment(yes, true, Modifier.fillMaxWidth())
@@ -711,9 +710,12 @@ private fun Drawn(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     colors.forEach { TraitGlyph(it, theme.trait(it).ink, 16.dp) }
-                    trait.card.points?.let {
+                    val points = trait.card.points
+                    if (points == null) {
+                        NoFaceValue()
+                    } else {
                         BasicText(
-                            stringResource(R.string.face_value_of, signed(it)).endsTogetherInLargeText(),
+                            stringResource(R.string.face_value_of, signed(points)).endsTogetherInLargeText(),
                             style = more,
                         )
                     }
@@ -753,7 +755,7 @@ private fun Sizes(
                         ).selectable(
                             on,
                             null,
-                            FocusRing.inside(border = Stroke.sticker),
+                            SizeRing,
                             role = Role.RadioButton,
                         ) { onSize(size) },
                     Alignment.Center,
@@ -771,6 +773,9 @@ private fun Sizes(
         }
     }
 }
+
+// Clear of the next one, space-2 away. Inside, its ink would only thicken the outline by day.
+private val SizeRing = FocusRing(Dp.Infinity, sides = 7.dp)
 
 // The cards of a hand, as those of a pile but smaller, and the place for more.
 @Composable
@@ -959,6 +964,9 @@ private fun QuestionsSample(answered: Boolean) =
                         sampleTrait("denial") to Choice.YesNo(true),
                         sampleCatastrophe("deus-ex-machina") to SavedChoice.OfTrait(sampleTrait("adorable")),
                     )
+                // One with no points.
+                val drawnToo =
+                    mapOf(sampleCatastrophe("deus-ex-machina") to SavedChoice.OfTrait(sampleTrait("boredom")))
                 val shown =
                     samplePiles(
                         SamplePlayers,
@@ -976,12 +984,13 @@ private fun QuestionsSample(answered: Boolean) =
                             }
                         },
                         { copy(pile = pile.filter { "denial" in it }, choices = if (answered) answers else mapOf()) },
+                        { copy(choices = if (answered) drawnToo else mapOf()) },
                     )
                 shown
-                    .take(2)
+                    .take(3)
                     .flatMap { pile ->
                         pile.asked.map { pile to it }
-                    }.distinctBy { (_, it) -> it.key }
+                    }.distinctBy { (_, it) -> it.key to (it as? Asked.Choice)?.drawn }
                     .forEach { (pile, asked) ->
                         Question(asked, pile.player, Answers({ _, _ -> }, {}, {}, {}))
                     }
@@ -996,7 +1005,7 @@ private fun QuestionsSample(answered: Boolean) =
 @Composable
 internal fun PileQuestionsPreview() = QuestionsSample(answered = false)
 
-@Preview(heightDp = 2040)
-@Preview(heightDp = 2040, uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL)
+@Preview(heightDp = 2240)
+@Preview(heightDp = 2240, uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL)
 @Composable
 internal fun PileAnswersPreview() = QuestionsSample(answered = true)

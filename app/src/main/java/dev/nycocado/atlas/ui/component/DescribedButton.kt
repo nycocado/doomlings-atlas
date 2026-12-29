@@ -22,9 +22,14 @@ import dev.nycocado.atlas.ui.theme.FocusRing
 
 // What holding a control does, beside a tap. label says it to TalkBack, in its menu of actions too: a gesture isn't the only way.
 class Hold(
-    val label: String,
+    val label: String?,
     val act: () -> Unit,
-)
+) {
+    companion object {
+        // For one with nothing to show, among others that have: letting go isn't a tap there either.
+        val None = Hold(null) {}
+    }
+}
 
 // Holding a card where a tap already chooses it or adds it.
 @Composable
@@ -57,6 +62,7 @@ fun Modifier.describedButton(
                 enabled = enabled,
                 onClickLabel = onClickLabel,
                 onLongClickLabel = hold.label,
+                hapticFeedbackEnabled = hold != Hold.None,
                 onLongClick = hold.act,
                 onClick = click,
             )
@@ -70,8 +76,9 @@ fun Modifier.describedButton(
         } else if (onClick != null) {
             onClick(onClickLabel) { onClick().let { true } }
         }
-        if (enabled && hold != null) {
-            customActions = listOf(CustomAccessibilityAction(hold.label) { hold.act().let { true } })
+        val holding = hold?.label
+        if (enabled && holding != null) {
+            customActions = listOf(CustomAccessibilityAction(holding) { hold.act().let { true } })
         }
     }
 }

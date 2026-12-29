@@ -14,6 +14,7 @@ import dev.nycocado.atlas.scoring.CardSheetTraitsPreview
 import dev.nycocado.atlas.scoring.CatastropheSheetsPreview
 import dev.nycocado.atlas.scoring.GamePilesEmptyPreview
 import dev.nycocado.atlas.scoring.GamePilesFullPreview
+import dev.nycocado.atlas.scoring.GamePilesFullScrolledPreview
 import dev.nycocado.atlas.scoring.GamePilesMissingPreview
 import dev.nycocado.atlas.scoring.GamePilesNoPlayersPreview
 import dev.nycocado.atlas.scoring.GamePilesNoScorePreview
@@ -48,17 +49,26 @@ fun GamePilesScreenshot() = GamePilesPreview()
 fun GamePilesMissingScreenshot() = GamePilesMissingPreview()
 
 @PreviewTest
-@PreviewLightDark
-@SmallWindowPreviews
-@Composable
-fun GamePilesScrolledScreenshot() = GamePilesScrolledPreview()
-
-@PreviewTest
 @Preview(name = "Light", device = WHOLE, locale = "pt")
 @Preview(name = "Dark", device = WHOLE, uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL)
 @Preview(name = "FontScale200", device = "spec:width=360dp,height=5000dp,dpi=160", fontScale = 2f, locale = "pt")
 @Composable
 fun GamePilesFullScreenshot() = GamePilesFullPreview()
+
+// The button that leads to the missing answers waits for the first layout, so the frames after it are played.
+
+@PreviewTest
+@PreviewLightDark
+@SmallWindowPreviews
+@Composable
+fun GamePilesScrolledScreenshot() = Tabbed(0) { GamePilesScrolledPreview() }
+
+@PreviewTest
+@PreviewLightDark
+@Preview(name = "FontScale200", device = "spec:width=360dp,height=800dp,dpi=240", fontScale = 2f, locale = "pt")
+@Preview(name = "Tablet", device = "spec:width=1280dp,height=800dp,dpi=160")
+@Composable
+fun GamePilesMissingAtTheEndScreenshot() = Tabbed(0) { GamePilesFullScrolledPreview() }
 
 @PreviewTest
 @PreviewLightDark
@@ -125,9 +135,9 @@ fun PlayerTabsScreenshot() = PlayerTabsPreview()
 fun PileQuestionsScreenshot() = PileQuestionsPreview()
 
 @PreviewTest
-@Preview(name = "Light", heightDp = 2040)
-@Preview(name = "Dark", heightDp = 2040, uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL)
-@Preview(name = "FontScale200", device = "spec:width=360dp,height=3700dp,dpi=160", fontScale = 2f, locale = "pt")
+@Preview(name = "Light", heightDp = 2240)
+@Preview(name = "Dark", heightDp = 2240, uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL)
+@Preview(name = "FontScale200", device = "spec:width=360dp,height=4000dp,dpi=160", fontScale = 2f, locale = "pt")
 @Composable
 fun PileAnswersScreenshot() = PileAnswersPreview()
 

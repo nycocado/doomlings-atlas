@@ -83,6 +83,7 @@ import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.CardThumb
 import dev.nycocado.atlas.ui.component.FrameScope
 import dev.nycocado.atlas.ui.component.HeaderCollapse
+import dev.nycocado.atlas.ui.component.Hold
 import dev.nycocado.atlas.ui.component.ScreenFrame
 import dev.nycocado.atlas.ui.component.atTop
 import dev.nycocado.atlas.ui.component.holdForDetails
@@ -451,6 +452,7 @@ private fun CardGrid(
                         cellFocus.kept { onGroupToggle(cell.name) },
                         modifier.padding(CardMargin),
                         groupMark(cell.variants),
+                        Hold.None.takeIf { onCardHold != null },
                     )
                 }
 

@@ -40,6 +40,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.layout.layout
@@ -103,7 +108,10 @@ fun AtlasSheet(
                 // the screen below, so they stay light.
                 // No pointer input here: Material moves the sheet down inside it, so it would take the touches of the darkened
                 // area above the sheet, which close it, and miss the ones of its lower part.
-                modifier = Modifier.windowInsetsPadding(WindowInsets.androidBars.only(WindowInsetsSides.Top)),
+                modifier =
+                    Modifier
+                        .windowInsetsPadding(WindowInsets.androidBars.only(WindowInsetsSides.Top))
+                        .ignoresKeysHeldBefore(),
                 sheetState = state,
                 shape = Radius.lg.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize),
                 containerColor = theme.surface,
@@ -185,6 +193,29 @@ private class IdleBackHandler :
     NavigationEventHandler<NavigationEventInfo>(NavigationEventInfo.None, isBackEnabled = true) {
     // The library throws without it.
     override fun onBackCompleted() = Unit
+}
+
+// A key that was already down as the sheet opened, as Enter held on a card, belongs to what opened it. Android goes on repeating
+// it to the sheet, which would take its end as a press of what has the focus: the handle, which closes it.
+@Composable
+private fun Modifier.ignoresKeysHeldBefore(): Modifier {
+    val pressedHere = remember { mutableSetOf<Key>() }
+    return onPreviewKeyEvent {
+        when (it.type) {
+            KeyEventType.KeyDown -> {
+                if (it.nativeKeyEvent.repeatCount == 0) pressedHere += it.key
+                it.key !in pressedHere
+            }
+
+            KeyEventType.KeyUp -> {
+                !pressedHere.remove(it.key)
+            }
+
+            else -> {
+                false
+            }
+        }
+    }
 }
 
 // Around what the sheet holds.

@@ -700,7 +700,7 @@ private fun Match(
             twoColumns,
             { columnEnd.intValue },
             asTall.takeIf { !buttonEndsPage && choosing },
-            { pageHeight.intValue = it },
+            onPageHeight = { pageHeight.intValue = it },
         ) {
             if (twoColumns) {
                 val growth = remember { mutableFloatStateOf(0f) }
@@ -709,7 +709,7 @@ private fun Match(
                     scroll,
                     collapse,
                     { (below + Space.s4).roundToPx() },
-                    foot,
+                    { foot.room },
                     messageRoom,
                     messageOver,
                     end = endButton.takeIf { buttonEndsPage },
@@ -1109,6 +1109,11 @@ internal fun GamePilesScrolledPreview() = GamePilesSample(MissingSample, scroll 
 @PreviewLightDark
 @Composable
 internal fun GamePilesFullPreview() = GamePilesSample(FullSample)
+
+// At its end, with an answer missing above.
+@PreviewLightDark
+@Composable
+internal fun GamePilesFullScrolledPreview() = GamePilesSample(FullSample, scroll = 10_000, collapsedAtStart = 1f)
 
 @PreviewLightDark
 @Composable
