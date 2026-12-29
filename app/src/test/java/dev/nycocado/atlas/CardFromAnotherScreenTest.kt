@@ -122,8 +122,8 @@ class CardFromAnotherScreenTest : AtlasBehaviorTest() {
     }
 
     @Test
-    fun theCompendiumUnderACardOfAnotherScreenTakesNoTaps() {
-        launchPastNotice()
+    fun theCompendiumUnderACardOfAnotherScreenTakesNoTapsAndOpensNothing() {
+        val scenario = launchPastNotice()
         val inTheList = card("Appealing").getBoundsInRoot()
         openOtherScreen()
         openFromOtherScreen(ADORABLE)
@@ -131,10 +131,14 @@ class CardFromAnotherScreenTest : AtlasBehaviorTest() {
         compose.onAllNodes(isRoot()).onFirst().performTouchInput {
             click(Offset(inTheList.left.toPx() + 20f, inTheList.top.toPx() + 20f))
         }
+        // Nor does it count as in use, as it does beside a card of its own.
+        compose.runOnIdle { cardPane.open(CompendiumKey, APPEALING) }
 
         detailOf("Adorable").assertIsDisplayed()
         detailOf("Appealing").assertDoesNotExist()
         text(R.string.search_placeholder).assertDoesNotExist()
+        pressBack(scenario)
+        shown(OTHER_SCREEN).assertIsDisplayed()
     }
 
     // How far down its page the open card is.
