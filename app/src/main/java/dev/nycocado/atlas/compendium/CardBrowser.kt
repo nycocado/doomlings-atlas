@@ -327,10 +327,11 @@ private fun CardGrid(
     val bars = WindowInsets.androidBars
     val density = LocalDensity.current
     val open = { card: Card ->
-        // Only a finger stops it before it clicks. Compose's grid can fail when a scroll goes on as it gets other columns.
-        if (grid.isScrollInProgress) scope.launch(start = CoroutineStart.UNDISPATCHED) { grid.stopScroll() }
         opened.keep(card)
         onCardClick(card)
+        // Only a finger stops it before it clicks. Compose's grid can fail when a scroll goes on as it gets other columns. Last, as
+        // the header asks whether it goes on.
+        if (grid.isScrollInProgress) scope.launch(start = CoroutineStart.UNDISPATCHED) { grid.stopScroll() }
     }
     LazyVerticalGrid(
         state = grid,

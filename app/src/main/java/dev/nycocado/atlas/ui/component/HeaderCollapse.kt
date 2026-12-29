@@ -94,8 +94,12 @@ internal class HeaderCollapse(
     // The one animation of the header, which a drag stops.
     private var moving: Job? = null
 
-    // Where it takes the header, for one saved halfway to come back there. One under a finger comes back at its end.
+    // Where it takes the header.
     private var goal: Float? = null
+
+    // For one saved or stopped halfway to come back there. One under a finger comes back at its end, and one that nothing moves
+    // stays where a mouse wheel left it, which has no end.
+    private val onItsWayTo get() = goal ?: end.takeIf { content?.isScrollInProgress == true }
 
     // The height each part that collapses gives to the content, written as the header is laid out, before the content.
     private var titleGives by mutableIntStateOf(0)
@@ -121,7 +125,7 @@ internal class HeaderCollapse(
         // With the layout it was in, so a rotation out of the rail layout still counts as leaving it.
         fun saver(distance: Float) =
             listSaver<HeaderCollapse, Any?>(
-                { listOf(it.goal ?: it.end ?: it.collapsed, it.rail, it.gaveRoom, it.titleStays) },
+                { listOf(it.onItsWayTo ?: it.collapsed, it.rail, it.gaveRoom, it.titleStays) },
                 {
                     HeaderCollapse(
                         distance,
@@ -344,7 +348,7 @@ internal class HeaderCollapse(
     // For a scroll that something other than the player stops, which has no end of its fling. At once, as the screen may be
     // leaving.
     fun settles() {
-        val end = end ?: return
+        val end = onItsWayTo ?: return
         moving?.cancel()
         collapsed = end
     }
