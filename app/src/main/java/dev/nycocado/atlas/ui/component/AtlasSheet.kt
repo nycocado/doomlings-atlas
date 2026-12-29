@@ -37,13 +37,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -71,9 +74,11 @@ fun AtlasSheet(
     // if it closes before it had opened: an animation runs then, unlike in one about to open. None is said to run as it
     // settles from a drag either, which reads just as a sheet that a finger holds past half way. Nothing in Material tells them
     // apart, hence the finger followed here.
-    var touched by remember { mutableStateOf(false) }
+    var handleTouched by remember { mutableStateOf(false) }
+    var contentTouched by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        val leaves = state.isAnimationRunning || (state.currentValue != SheetValue.Hidden && !touched)
+        val leaves =
+            state.isAnimationRunning || (state.currentValue != SheetValue.Hidden && !handleTouched && !contentTouched)
         if (state.targetValue == SheetValue.Hidden && leaves) onDismiss()
     }
     val theme = AtlasTheme.colors
@@ -87,32 +92,58 @@ fun AtlasSheet(
                 onDismissRequest = onDismiss,
                 // However tall, it stops under the status bar: what is behind the icons is always the darkened header of
                 // the screen below, so they stay light.
-                modifier =
-                    Modifier
-                        .windowInsetsPadding(WindowInsets.androidBars.only(WindowInsetsSides.Top))
-                        .pointerInput(Unit) {
-                            awaitPointerEventScope {
-                                while (true) {
-                                    touched = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }
-                                }
-                            }
-                        },
+                // No pointer input here: Material moves the sheet down inside it, so it would take the touches of the darkened
+                // area above the sheet, which close it, and miss the ones of its lower part.
+                modifier = Modifier.windowInsetsPadding(WindowInsets.androidBars.only(WindowInsetsSides.Top)),
                 sheetState = state,
                 shape = Radius.lg.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize),
                 containerColor = theme.surface,
                 contentColor = theme.onSurface,
                 scrimColor = theme.inverseSurface.copy(alpha = 0.5f),
-                dragHandle = { SheetHandle(closeLabel) },
+                dragHandle = { Box(Touched { handleTouched = it }) { SheetHandle(closeLabel) } },
                 properties =
                     ModalBottomSheetProperties(
                         isAppearanceLightStatusBars = false,
                         isAppearanceLightNavigationBars = theme.onSurface.luminance() < 0.5f,
                     ),
                 contentWindowInsets = { BottomSheetDefaults.modalWindowInsets.union(barsOverTheSides()) },
-                content = { CompositionLocalProvider(LocalIndication provides indication) { content() } },
+                content = {
+                    CompositionLocalProvider(LocalIndication provides indication) {
+                        Column(Touched { contentTouched = it }, content = content)
+                    }
+                },
             )
         }
     }
+}
+
+// Whether a finger is on what it holds.
+// Handwritten: pointerInput doesn't hear of a finger on what is placed outside its bounds, as a page over the handle's end is.
+private data class Touched(
+    val onChange: (Boolean) -> Unit,
+) : ModifierNodeElement<TouchedNode>() {
+    override fun create() = TouchedNode(onChange)
+
+    override fun update(node: TouchedNode) {
+        node.onChange = onChange
+    }
+}
+
+private class TouchedNode(
+    var onChange: (Boolean) -> Unit,
+) : Modifier.Node(),
+    PointerInputModifierNode {
+    override fun interceptOutOfBoundsChildEvents() = true
+
+    override fun onPointerEvent(
+        pointerEvent: PointerEvent,
+        pass: PointerEventPass,
+        bounds: IntSize,
+    ) {
+        if (pass == PointerEventPass.Initial) onChange(pointerEvent.changes.any { it.pressed })
+    }
+
+    override fun onCancelPointerInput() = onChange(false)
 }
 
 // The sheet makes its handle a clickable as wide as the sheet itself, and takes its ring from the default one: inside it, clear

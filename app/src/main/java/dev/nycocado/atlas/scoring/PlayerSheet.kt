@@ -2,6 +2,7 @@ package dev.nycocado.atlas.scoring
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -113,6 +116,7 @@ internal fun PlayerSheet(
             onSave = { name, pool -> close { onSave(name, pool) } },
             onRemove = { close(onRemove) },
             onChangeSeat = onChangeSeat?.let { { name, pool -> close { it(name, pool) } } },
+            onHandle = { close(onDismiss) },
         )
     }
 }
@@ -125,6 +129,8 @@ internal fun PlayerForm(
     onSave: (name: String, genePool: String) -> Unit,
     onRemove: () -> Unit,
     onChangeSeat: ((name: String, genePool: String) -> Unit)? = null,
+    // A tap on the end of the sheet's handle, where the page is over it.
+    onHandle: () -> Unit = {},
 ) {
     val theme = AtlasTheme.colors
     val name = rememberTextFieldState(player?.name.orEmpty())
@@ -134,6 +140,7 @@ internal fun PlayerForm(
 
     fun submit(save: (name: String, genePool: String) -> Unit) = chosen?.let { save(name.text.trim().toString(), it) }
     val reach = if (onChangeSeat != null) TitleLinkReach else 0.dp
+    val handle by rememberUpdatedState(onHandle)
     Column(
         Modifier
             .overTheHandle(reach)
@@ -141,6 +148,7 @@ internal fun PlayerForm(
             .fillMaxWidth()
             .imePadding()
             .verticalScroll(rememberScrollState())
+            .pointerInput(reach) { detectTapGestures { if (it.y < reach.toPx()) handle() } }
             .padding(start = Space.s5, end = Space.s5, top = reach, bottom = Space.s6),
     ) {
         SectionTitle(
