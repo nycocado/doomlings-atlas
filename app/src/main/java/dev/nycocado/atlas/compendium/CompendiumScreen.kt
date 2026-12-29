@@ -134,7 +134,7 @@ fun CompendiumContent(
             ScreenFrame(
                 header = { _, rail, bars ->
                     SideEffect { collapse.layout(rail) }
-                    val resized = Modifier.onSizeChanged { onHeaderResize(it.height, collapse.fraction() == 1f) }
+                    val resized = Modifier.onSizeChanged { onHeaderResize(it.height, collapse.closed) }
                     Header(search, collapse, rail, opening(onAboutClick), resized, bars) {
                         this@CardBrowser.onSearchFocusChange(it)
                         onSearchFocusChange(it)
