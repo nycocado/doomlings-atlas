@@ -149,14 +149,33 @@ internal fun ForwardButton(
     }
 }
 
-// The outlined pill under a forward button, for the other way out.
+// The outlined pill under a forward button, for the other way out, or for what takes something away.
 @Composable
 internal fun QuietButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    ink: Color = AtlasTheme.colors.onSurface,
+) = PillButton(label, onClick, AtlasTheme.colors.surfaceSticker, ink, modifier)
+
+// The filled pill of what a part of a page, or a sheet, is for.
+@Composable
+internal fun PrimaryButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    @DrawableRes icon: Int? = null,
+) = PillButton(label, onClick, AtlasTheme.colors.primary, AtlasTheme.colors.onPrimary, modifier, icon)
+
+@Composable
+private fun PillButton(
+    label: String,
+    onClick: () -> Unit,
+    fill: Color,
+    ink: Color,
+    modifier: Modifier,
+    @DrawableRes icon: Int? = null,
 ) {
-    val theme = AtlasTheme.colors
     val interactions = remember { MutableInteractionSource() }
     val sink = pressSink(interactions, Shadow.sticker)
     Box(
@@ -166,18 +185,20 @@ internal fun QuietButton(
             .describedButton(label, interactions, ring = FocusRing.around(), onClick = onClick),
         propagateMinConstraints = true,
     ) {
-        Box(
+        Row(
             Modifier
-                .sinkingSticker(sink, CircleShape, theme.surfaceSticker, theme.outline, Shadow.sticker),
-            contentAlignment = Alignment.Center,
+                .sinkingSticker(sink, CircleShape, fill, AtlasTheme.colors.outline, Shadow.sticker)
+                .padding(horizontal = Space.s4, vertical = Space.s3),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (icon != null) {
+                Image(painterResource(icon), null, Modifier.size(20.dp), colorFilter = ColorFilter.tint(ink))
+            }
             BasicText(
                 label,
-                Modifier.padding(horizontal = Space.s4, vertical = Space.s3),
-                style =
-                    AtlasTypography.labelLg
-                        .copy(color = theme.onSurface, textAlign = TextAlign.Center)
-                        .evenInLargeText(),
+                Modifier.weight(1f, fill = false),
+                style = AtlasTypography.labelLg.copy(color = ink, textAlign = TextAlign.Center).evenInLargeText(),
             )
         }
     }
@@ -365,9 +386,9 @@ internal fun DiscNumber(
     )
 }
 
-// The sticker label of the catastrophe that ends the game, tilted.
+// A sticker label over the top edge of what it is about, tilted: the catastrophe that ends the game, an answer still missing.
 @Composable
-internal fun WorldsEndBadge(
+internal fun StickerLabel(
     text: String,
     modifier: Modifier = Modifier,
 ) {
@@ -382,17 +403,23 @@ internal fun WorldsEndBadge(
     )
 }
 
-// An empty place for a card: a dashed outline with a plus.
+// How far large text makes that label taller than its line at 100%: as far as it reaches into what it is over.
+@Composable
+internal fun stickerLabelClearance(): Dp =
+    with(LocalDensity.current) {
+        val line = AtlasTypography.labelSm.lineHeight
+        (line.toDp() - line.value.dp).coerceAtLeast(0.dp)
+    }
+
+// An empty place for a card, as large as the modifier says: a dashed outline, with a plus where a tap fills it.
 @Composable
 internal fun EmptyCardPlace(
-    width: Dp,
-    height: Dp,
-    modifier: Modifier = Modifier,
+    modifier: Modifier,
+    plus: Boolean = true,
 ) {
     val theme = AtlasTheme.colors
     Box(
         modifier
-            .size(width, height)
             .background(theme.surfaceSunk, Radius.cardSm)
             .drawBehind {
                 val stroke = Stroke.sticker.toPx()
@@ -411,6 +438,7 @@ internal fun EmptyCardPlace(
                             pathEffect = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 5.dp.toPx())),
                         ),
                 )
+                if (!plus) return@drawBehind
                 val arm = 7.dp.toPx()
                 listOf(Offset(arm, 0f), Offset(0f, arm)).forEach {
                     drawLine(theme.onSurfaceVariant, center - it, center + it, 2.dp.toPx())
@@ -433,13 +461,14 @@ internal fun ScorePartsPreview() =
             ForwardButton("Build the piles", {})
             ForwardButton("Add", {}, icon = R.drawable.ic_check, enabled = false)
             QuietButton("End it and start another", {})
+            PrimaryButton("Add traits", {}, icon = R.drawable.ic_search)
             DashedRule()
             Row(
                 horizontalArrangement = Arrangement.spacedBy(Space.s4),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                EmptyCardPlace(52.dp, 72.dp)
-                WorldsEndBadge("World's End")
+                EmptyCardPlace(Modifier.size(52.dp, 72.dp))
+                StickerLabel("World's End")
             }
             InfoLine("The count covers the Classic set.")
         }

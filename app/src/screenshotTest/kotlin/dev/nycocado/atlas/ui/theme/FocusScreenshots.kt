@@ -31,7 +31,6 @@ import dev.nycocado.atlas.carddetail.DualColorDetailPreview
 import dev.nycocado.atlas.carddetail.LanguageSelectorPreview
 import dev.nycocado.atlas.carddetail.TreasureStoryExpandedDetailPreview
 import dev.nycocado.atlas.compendium.CardBrowserPreview
-import dev.nycocado.atlas.compendium.ColorDiscPreview
 import dev.nycocado.atlas.compendium.FiltersPreview
 import dev.nycocado.atlas.compendium.FiltersTwoColorsPreview
 import dev.nycocado.atlas.compendium.HeaderPreview
@@ -45,6 +44,7 @@ import dev.nycocado.atlas.scoring.PlayerFormEditPreview
 import dev.nycocado.atlas.scoring.PlayerFormLongNamePreview
 import dev.nycocado.atlas.scoring.StepsHeaderPreview
 import dev.nycocado.atlas.ui.component.CardThumbPreview
+import dev.nycocado.atlas.ui.component.ColorDiscPreview
 import dev.nycocado.atlas.ui.component.DockPreview
 import dev.nycocado.atlas.ui.component.PlayerTokenPreview
 import dev.nycocado.atlas.ui.component.SheetHandlePreview

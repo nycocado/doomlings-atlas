@@ -2,17 +2,12 @@ package dev.nycocado.atlas.compendium
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -23,12 +18,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
@@ -38,53 +31,40 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.PreviewLightDark
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.CardColor
 import dev.nycocado.atlas.card.CardKind
 import dev.nycocado.atlas.card.CardSet
+import dev.nycocado.atlas.ui.component.ColorDisc
+import dev.nycocado.atlas.ui.component.ColorDiscWidth
+import dev.nycocado.atlas.ui.component.Segment
 import dev.nycocado.atlas.ui.component.TraitColorOptions
-import dev.nycocado.atlas.ui.component.TraitGlyph
 import dev.nycocado.atlas.ui.component.WholeWordsText
-import dev.nycocado.atlas.ui.component.colorName
-import dev.nycocado.atlas.ui.component.largestFitting
+import dev.nycocado.atlas.ui.component.colorNamesThatFit
 import dev.nycocado.atlas.ui.component.marginFade
-import dev.nycocado.atlas.ui.component.minLabelSize
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
-import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.FocusRingReach
 import dev.nycocado.atlas.ui.theme.MaxWidth
 import dev.nycocado.atlas.ui.theme.Motion
-import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.Stroke
 import dev.nycocado.atlas.ui.theme.endsTogetherInLargeText
 import dev.nycocado.atlas.ui.theme.evenInLargeText
 import dev.nycocado.atlas.ui.theme.focusInView
 import dev.nycocado.atlas.ui.theme.sticker
-import dev.nycocado.atlas.ui.theme.trait
 
 @Composable
 internal fun Filters(
@@ -148,76 +128,12 @@ private fun ColorRow(
     onToggle: (CardColor?) -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = Space.s4)) {
     // Narrower than their 64dp only when the row can't fit them, as beside a card on a foldable.
-    val width = minOf(DiscWidth, maxWidth / TraitColorOptions.size)
-    val labels = labelsThatFit(width - Space.s1)
+    val width = minOf(ColorDiscWidth, maxWidth / TraitColorOptions.size)
+    val labels = colorNamesThatFit(width - Space.s1, TraitColorOptions)
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
         TraitColorOptions.forEach { color ->
             ColorDisc(color, color in chosen, labels, Modifier.width(width)) { onToggle(color) }
         }
-    }
-}
-
-private val DiscWidth = 64.dp
-
-// The one size of all the colors' names: the largest at which the longest fits in width.
-@Composable
-private fun labelsThatFit(width: Dp): TextStyle {
-    val names = TraitColorOptions.map { stringResource(colorName(it)) }
-    val measurer = rememberTextMeasurer(names.size)
-    val room = with(LocalDensity.current) { width.toPx() }
-    val least = minLabelSize
-    val style = AtlasTypography.labelSm
-    return remember(names, measurer, room, least) {
-        val size =
-            largestFitting(style.fontSize, least) { size ->
-                names.all { measurer.measure(it, style.copy(fontSize = size)).size.width <= room }
-            }
-        style.copy(fontSize = size)
-    }
-}
-
-@Composable
-private fun ColorDisc(
-    color: CardColor?,
-    selected: Boolean,
-    label: TextStyle,
-    modifier: Modifier,
-    onClick: () -> Unit,
-) {
-    val theme = AtlasTheme.colors
-    val name = stringResource(colorName(color))
-    // With no gap, as the next color starts right beside. Around a chosen one it clears the outline that has, even where it then
-    // touches a chosen neighbor's: its own would be cut in three places. MdRadius would cut the ends of the longest name,
-    // "Vermelho" on a narrow phone.
-    val pastTheOutline = rememberUpdatedState(if (selected) 2.dp else 0.dp)
-    val focusRing = FocusRing(16.dp, sides = 3.dp, top = 5.dp, bottom = 8.dp, more = pastTheOutline)
-    Column(
-        modifier
-            .selectable(selected, null, focusRing, role = Role.Checkbox, onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        val ring by animateFloatAsState(
-            if (selected) 1f else 0f,
-            spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-            label = "ring",
-        )
-        Box(Modifier.size(60.dp), contentAlignment = Alignment.Center) {
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .graphicsLayer {
-                        scaleX = 0.8f + 0.2f * ring
-                        scaleY = 0.8f + 0.2f * ring
-                        alpha = ring.coerceIn(0f, 1f)
-                    }.border(Stroke.strong, theme.outline, CircleShape),
-            )
-            Box(
-                Modifier.size(48.dp).sticker(CircleShape, theme.trait(color).fill, theme.outline),
-                contentAlignment = Alignment.Center,
-            ) { TraitGlyph(color, theme.trait(color).onFill) }
-        }
-        BasicText(name, style = label.copy(color = theme.onSurface), maxLines = 1, softWrap = false)
     }
 }
 
@@ -297,7 +213,7 @@ private fun KindSegments(
                         .padding(horizontal = TrackEnd),
                     horizontalArrangement = Arrangement.spacedBy(SegmentGap, Alignment.CenterHorizontally),
                 ) {
-                    kinds.forEach { kind -> KindSegment(kind, kind == selected) { onSelect(kind) } }
+                    kinds.forEach { kind -> Segment(stringResource(kind.label), kind == selected) { onSelect(kind) } }
                 }
             }
         }
@@ -317,55 +233,6 @@ private fun Modifier.overTheMargins() =
         val row = measurable.measure(constraints.offset(vertical = room * 2).copy(minWidth = width, maxWidth = width))
         layout(row.width - margin * 2, row.height - room * 2) { row.place(-margin, -room) }
     }
-
-@Composable
-private fun KindSegment(
-    kind: CardKind,
-    active: Boolean,
-    onClick: () -> Unit,
-) {
-    val theme = AtlasTheme.colors
-    val textColor by animateColorAsState(
-        if (active) theme.onPrimary else theme.onSurface,
-        Motion.spec(),
-        label = "segment text",
-    )
-    val fill by animateColorAsState(
-        if (active) theme.primary else Color.Transparent,
-        Motion.spec(),
-        label = "segment fill",
-    )
-    Box(
-        Modifier
-            // Taller than the selected segment's 40dp, up to the minimum touch target.
-            .heightIn(min = Sizes.touchTarget)
-            // Drawn, so it follows the segment's height with large text.
-            .drawBehind {
-                val inset = Space.s1.toPx()
-                val height = size.height - inset * 2
-                drawRoundRect(
-                    fill,
-                    Offset(0f, inset),
-                    Size(size.width, height),
-                    CornerRadius(height / 2),
-                )
-            }.selectable(
-                active,
-                null,
-                // On the edge of what is drawn.
-                FocusRing(Dp.Infinity, sides = 0.dp, top = -Space.s1),
-                role = Role.RadioButton,
-                onClick = onClick,
-            ).padding(horizontal = Space.s4),
-        contentAlignment = Alignment.Center,
-    ) {
-        BasicText(
-            stringResource(kind.label),
-            style = AtlasTypography.labelLg.copy(color = textColor),
-            maxLines = 1,
-        )
-    }
-}
 
 // How far the row is scrolled for the chosen segment, in pixels: clear of the margin, with the end of the one before it in view.
 // One too long for that stops nearer the start, so that its own end is clear too, or in the middle. The row itself stops at its
@@ -428,19 +295,6 @@ internal fun KindSegmentsClassicPreview() =
                 listOf(CardKind.Trait, CardKind.Age, CardKind.Catastrophe, CardKind.GenePool),
                 CardKind.GenePool,
             ) {}
-        }
-    }
-
-@PreviewLightDark
-@Composable
-internal fun ColorDiscPreview() =
-    AtlasTheme {
-        Row(
-            Modifier.background(AtlasTheme.colors.surface).padding(Space.s4),
-            horizontalArrangement = Arrangement.spacedBy(Space.s4),
-        ) {
-            ColorDisc(CardColor.Blue, selected = false, AtlasTypography.labelSm, Modifier.width(DiscWidth)) {}
-            ColorDisc(CardColor.Green, selected = true, AtlasTypography.labelSm, Modifier.width(DiscWidth)) {}
         }
     }
 

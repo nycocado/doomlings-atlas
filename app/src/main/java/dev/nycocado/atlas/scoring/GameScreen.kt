@@ -18,7 +18,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,15 +33,12 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.getValue
@@ -61,14 +57,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
@@ -79,9 +71,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.isTraversalGroup
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -123,7 +112,6 @@ import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.Stroke
 import dev.nycocado.atlas.ui.theme.evenInLargeText
-import dev.nycocado.atlas.ui.theme.focusInView
 import dev.nycocado.atlas.ui.theme.pressSink
 import dev.nycocado.atlas.ui.theme.sinkingSticker
 import kotlinx.coroutines.delay
@@ -190,9 +178,6 @@ class MatchActions(
     val move: (id: Int, seat: Int) -> Unit,
     val pickCatastrophe: (slot: Int) -> Unit,
 )
-
-// The World's End label's line height, in labelSm.
-private val BadgeLine = AtlasTypography.labelSm.lineHeight
 
 @Composable
 fun GameContent(
@@ -279,7 +264,7 @@ fun GameContent(
             collapsedAtStart,
         )
     val screenReader by rememberTouchExploration()
-    val buttonRoom = remember { mutableIntStateOf(0) }
+    val foot = remember { FootSize() }
     var messageRoom by remember { mutableIntStateOf(0) }
     // While a player is held the message leaves, but its room stays, for nothing to move under the finger. And until they are
     // surely in their seat, by when the message is back.
@@ -354,7 +339,7 @@ fun GameContent(
                                 buttonEndsPage,
                                 twoColumns,
                                 screenReader,
-                                buttonRoom,
+                                foot,
                                 titleRoom,
                                 // Over the button, lifted from it too.
                                 {
@@ -389,7 +374,7 @@ fun GameContent(
                 // and has it back when the message leaves, also with the phone turned.
                 LaunchedEffect(overPlayers, overButton) {
                     snapshotFlow { messageRoom > 0 }.collect { shows ->
-                        val left = pageHeight - messageRoom - if (overButton) buttonRoom.intValue else 0
+                        val left = pageHeight - messageRoom - if (overButton) foot.room else 0
                         if (!shows) {
                             collapse.takesRoomBack()
                         } else if (overPlayers && left < titleRoom.intValue) {
@@ -402,9 +387,9 @@ fun GameContent(
                         .align(Alignment.BottomCenter)
                         // Lifted here and not by the message itself, whose fade cuts off what is outside its bounds.
                         .offset {
-                            val lift = if (overButton) buttonRoom.intValue + Space.s2.roundToPx() else 0
+                            val lift = if (overButton) foot.height + Space.s2.roundToPx() else 0
                             IntOffset(0, -lift)
-                        }.then(if (inColumn) Modifier.overFirstColumn(MatchColumns) else Modifier)
+                        }.then(if (inColumn) Modifier.overFirstColumn(HalfColumns) else Modifier)
                         .onSizeChanged { messageRoom = it.height }
                         .layout { measurable, constraints ->
                             val placeable = measurable.measure(constraints)
@@ -484,12 +469,6 @@ private fun ComingSoon(step: GameStep) =
         )
     }
 
-// Half of the page each.
-private val MatchColumns = ColumnWidths { room -> room / 2 to room / 2 }
-
-// Around the button over the list's end, for the list to fade out behind its shadow too.
-private val ButtonSides = Space.s2
-
 @Composable
 private fun Match(
     match: MatchState,
@@ -506,15 +485,14 @@ private fun Match(
     buttonEndsPage: Boolean,
     twoColumns: Boolean,
     screenReader: Boolean,
-    // The height of the button over the list's end, written here: 0 where it is the end of the list.
-    buttonRoom: MutableIntState,
+    // Of the button over the list's end: 0 where it is the end of the list.
+    foot: FootSize,
     titleRoom: MutableIntState,
     // The height of the message over the button, 0 while none shows.
     messageRoom: Density.() -> Int,
     onEditing: (Editing) -> Unit,
     onBuildPiles: () -> Unit,
 ) {
-    val theme = AtlasTheme.colors
     // As wide as the list, inside its margins.
     val asTheList = Modifier.widthIn(max = MaxWidth.content - Space.s5 * 2)
     val buildPiles: @Composable () -> Unit = {
@@ -536,11 +514,17 @@ private fun Match(
             if (choosing) Box(Modifier.onlyItsRoom()) { buildPiles() }
         }
     }
+    val asTall: @Composable () -> Unit = {
+        Box {
+            button()
+            buildPiles()
+        }
+    }
     // What covers the end of the one column, with this much of the message.
     val covers: Density.(message: Int) -> Int = {
-        if (buttonEndsPage) maxOf(below.roundToPx(), it) else buttonRoom.intValue + it
+        if (buttonEndsPage) maxOf(below.roundToPx(), it) else foot.room + it
     }
-    // Kept clear there, and above what: endsAbove of MatchList.
+    // Kept clear there, and above what: endsAbove of NarrowPage.
     val room: Density.() -> Int = { covers(messageRoom()) }
     val endsAbove: Density.() -> Int = {
         // To the message's own edge, below its room's by its shadow: a gap would show what is past the list's end.
@@ -589,86 +573,46 @@ private fun Match(
                 growth,
             )
         }
-        val sides = if (twoColumns) ButtonSides else Space.s5
         // Where the second of two columns ends on the page, with the button's place.
         val columnEnd = remember { mutableIntStateOf(0) }
-        // Handwritten, as a Box measures its list before the button on top of it: the button goes first, so the list has its
-        // room from the first frame. Without it the list would seem to fit, and its place would be cut short.
-        Layout(
-            {
-                if (twoColumns) {
-                    WideMatch(
-                        match,
-                        table,
-                        changingSeat = choosing,
-                        onPickCatastrophe,
-                        scroll,
-                        collapse,
-                        { (below + Space.s4).roundToPx() },
-                        buttonRoom,
-                        titleRoom,
-                        columnEnd,
-                        messageRoom,
-                        messageOver,
-                        end = endButton.takeIf { buttonEndsPage },
-                    )
-                } else {
-                    MatchList(
-                        match,
-                        table,
-                        changingSeat = choosing,
-                        onPickCatastrophe,
-                        scroll,
-                        collapse,
-                        titleRoom,
-                        room,
-                        { covers(messageOver()) },
-                        endsAbove,
-                        end = { if (buttonEndsPage) Box(Modifier.padding(top = Space.s5)) { endButton() } },
-                    )
-                }
-                // Sticky at the bottom, the list fading out behind it.
-                val around = Modifier.padding(start = sides, end = sides, top = Space.s3, bottom = below + Space.s4)
-                Box(
-                    if (buttonEndsPage) {
-                        Modifier
-                    } else {
-                        // After both columns, though it is beside the first.
-                        (
-                            if (twoColumns) {
-                                Modifier.semantics {
-                                    traversalIndex = 1f
-                                    isTraversalGroup = true
-                                }
-                            } else {
-                                Modifier
-                            }
-                        ).fillMaxWidth()
-                            .background(Brush.verticalGradient(0f to Color.Transparent, 0.3f to theme.surface))
-                            .then(around)
+        FootOverPage(
+            foot,
+            below,
+            twoColumns,
+            scroll,
+            { columnEnd.intValue },
+            button.takeIf { !buttonEndsPage },
+            asTall.takeIf { !buttonEndsPage && choosing },
+            { pageHeight.intValue = it },
+        ) {
+            if (twoColumns) {
+                val growth = remember { mutableFloatStateOf(0f) }
+                WidePage(
+                    ColumnsAlign.AsRoomAllows,
+                    scroll,
+                    collapse,
+                    { (below + Space.s4).roundToPx() },
+                    foot,
+                    messageRoom,
+                    messageOver,
+                    end = endButton.takeIf { buttonEndsPage },
+                    title = { WhoPlayedTitle() },
+                    onRoom = { growth.floatValue = tableGrowth(it - Space.s3.roundToPx()) },
+                    onPlaced = { title, second ->
+                        titleRoom.intValue = title
+                        columnEnd.intValue = second
                     },
-                    Alignment.Center,
-                ) { if (!buttonEndsPage) button() }
-                Box(Modifier.onlyItsRoom()) { if (!buttonEndsPage && choosing) Box(around) { buildPiles() } }
-            },
-            Modifier.fillMaxSize(),
-        ) { (list, atTheBottom, tallest), constraints ->
-            val column = if (twoColumns) with(MatchColumns) { on(constraints.maxWidth) } else null
-            val width = if (column != null) column.secondWidth + sides.roundToPx() * 2 else constraints.maxWidth
-            val loose = constraints.copy(minWidth = 0, maxWidth = width, minHeight = 0)
-            val over = atTheBottom.measure(loose)
-            buttonRoom.intValue = maxOf(over.height, tallest.measure(loose).height)
-            val under = list.measure(constraints)
-            pageHeight.intValue = under.height
-            layout(under.width, under.height) {
-                under.place(0, 0)
-                val foot = under.height - over.height
-                if (column == null) {
-                    over.place(0, foot)
-                } else {
-                    // Its place at the end of the column, as far down as the foot of the page.
-                    val end = columnEnd.intValue + (below + Space.s4).roundToPx() - scroll.value
-                    over.placeRelative(column.second - sides.roundToPx(), minOf(end - over.height, foot))
+                    second = {
+                        Catastrophes(match, choosing, Space.s1, onPickCatastrophe)
+                        Spacer(Modifier.height(Space.s5))
+                    },
+                ) { table(Space.s6) { growth.floatValue } }
+            } else {
+                NarrowPage(scroll, collapse, room, { covers(messageOver()) }, endsAbove) {
+                    WhoPlayedTitle(Modifier.onPlaced { titleRoom.intValue = it.boundsInParent().bottom.roundToInt() })
+                    table(Space.s3) { 0f }
+                    Catastrophes(match, choosing, Space.s2, onPickCatastrophe)
+                    if (buttonEndsPage) Box(Modifier.padding(top = Space.s5)) { endButton() }
                 }
             }
         }
@@ -681,118 +625,6 @@ private fun Modifier.cutAboveAndBelow() =
     drawWithContent {
         clipRect(left = -size.width, right = size.width * 2) { this@drawWithContent.drawContent() }
     }
-
-@Composable
-private fun WideMatch(
-    match: MatchState,
-    table: @Composable ColumnScope.(atLeastBottom: Dp, growth: () -> Float) -> Unit,
-    changingSeat: Boolean,
-    onPickCatastrophe: (slot: Int) -> Unit,
-    scroll: ScrollState,
-    collapse: HeaderCollapse,
-    // Kept clear below the columns.
-    bottom: Density.() -> Int,
-    buttonRoom: MutableIntState,
-    titleRoom: MutableIntState,
-    columnEnd: MutableIntState,
-    messageRoom: Density.() -> Int,
-    // How much of that room has the message in it.
-    messageOver: Density.() -> Int,
-    // The button, where the second column ends with it; null where the column leaves it its place.
-    end: (@Composable () -> Unit)?,
-) {
-    val density = LocalDensity.current
-    var inSecond by remember { mutableStateOf(false) }
-    val growth = remember { mutableFloatStateOf(0f) }
-    // What takes the focus stops above the button in one column, and above the message in the other.
-    val covered = {
-        with(density) { maxOf(bottom() - Space.s4.roundToPx(), if (inSecond) buttonRoom.intValue else messageOver()) }
-    }
-    CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(covered)) {
-        Box(
-            Modifier.fillMaxSize().verticalScroll(scroll).then(with(collapse) { Modifier.page() }),
-            propagateMinConstraints = true,
-        ) {
-            TwoColumns(
-                MatchColumns,
-                ColumnsAlign.AsRoomAllows,
-                bottom,
-                belowFirst = { (messageRoom() - bottom()).coerceAtLeast(0) },
-                title = { WhoPlayedTitle() },
-                onRoom = { growth.floatValue = tableGrowth(it - Space.s3.roundToPx()) },
-                onPlaced = { title, second ->
-                    titleRoom.intValue = title
-                    columnEnd.intValue = second
-                },
-                second = {
-                    Column(Modifier.onFocusChanged { inSecond = it.hasFocus }) {
-                        Catastrophes(match, changingSeat, Space.s1, onPickCatastrophe)
-                        Spacer(Modifier.height(Space.s5))
-                        if (end != null) {
-                            end()
-                        } else {
-                            // The button's own height, without what is around it.
-                            Spacer(
-                                Modifier.layout { _, _ ->
-                                    val around = Space.s3.roundToPx() + bottom()
-                                    layout(0, (buttonRoom.intValue - around).coerceAtLeast(0)) {}
-                                },
-                            )
-                        }
-                    }
-                },
-            ) { table(Space.s6) { growth.floatValue } }
-        }
-    }
-}
-
-@Composable
-private fun MatchList(
-    match: MatchState,
-    table: @Composable ColumnScope.(atLeastBottom: Dp, growth: () -> Float) -> Unit,
-    changingSeat: Boolean,
-    onPickCatastrophe: (slot: Int) -> Unit,
-    scroll: ScrollState,
-    collapse: HeaderCollapse,
-    titleRoom: MutableIntState,
-    // Kept clear at the end.
-    room: Density.() -> Int,
-    // How much of that room is covered.
-    covered: Density.() -> Int,
-    // How much of it the list ends above instead of running under it, for TalkBack: it has the list bring what it
-    // reads into its bounds, which would leave a player behind the message.
-    endsAbove: Density.() -> Int,
-    end: @Composable () -> Unit,
-) {
-    val density = LocalDensity.current
-    // endsAbove, but never more than half of the page: written before what is in the list is measured.
-    val ended = remember { mutableIntStateOf(0) }
-    val left = { with(density) { covered() - ended.intValue } }
-    // What takes the focus stops above whatever covers the list's end: the button, the message or Android's bar.
-    CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(left)) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .layout { measurable, constraints ->
-                    ended.intValue = endsAbove().coerceAtMost(constraints.maxHeight / 2)
-                    val height = constraints.maxHeight - ended.intValue
-                    val list = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
-                    layout(list.width, constraints.maxHeight) { list.place(0, 0) }
-                }.verticalScroll(scroll)
-                .then(with(collapse) { Modifier.page() })
-                .wrapContentWidth()
-                .widthIn(max = MaxWidth.content)
-                .fillMaxWidth()
-                .padding(horizontal = Space.s5, vertical = Space.s4),
-        ) {
-            WhoPlayedTitle(Modifier.onPlaced { titleRoom.intValue = it.boundsInParent().bottom.roundToInt() })
-            table(Space.s3) { 0f }
-            Catastrophes(match, changingSeat, Space.s2, onPickCatastrophe)
-            end()
-            Spacer(Modifier.layout { _, _ -> layout(0, room() - ended.intValue) {} })
-        }
-    }
-}
 
 @Composable
 private fun WhoPlayedTitle(modifier: Modifier = Modifier) =
@@ -896,14 +728,7 @@ private fun CatastropheSlot(
     val interactions = remember { MutableInteractionSource() }
     val sink = pressSink(interactions, Shadow.stickerLg)
     // The label reaches into the row as far as large text makes it taller than its line at 100%.
-    val clearance =
-        if (ends) {
-            with(LocalDensity.current) {
-                (BadgeLine.toDp() - BadgeLine.value.dp).coerceAtLeast(0.dp)
-            }
-        } else {
-            0.dp
-        }
+    val clearance = if (ends) stickerLabelClearance() else 0.dp
     Box(modifier.fillMaxWidth()) {
         Row(
             Modifier
@@ -937,7 +762,7 @@ private fun CatastropheSlot(
             }
         }
         if (ends) {
-            WorldsEndBadge(
+            StickerLabel(
                 stringResource(R.string.worlds_end),
                 Modifier.align(Alignment.TopEnd).offset(x = -Space.s4, y = -Space.s3),
             )
@@ -950,7 +775,7 @@ private fun SlotFace(catastrophe: NamedCatastrophe?) {
     val theme = AtlasTheme.colors
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s3)) {
         if (catastrophe == null) {
-            EmptyCardPlace(52.dp, 72.dp)
+            EmptyCardPlace(Modifier.size(52.dp, 72.dp))
         } else {
             AsyncImage(
                 cardImage(catastrophe.image),

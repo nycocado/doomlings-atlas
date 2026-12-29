@@ -1,0 +1,231 @@
+package dev.nycocado.atlas.scoring
+
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import dev.nycocado.atlas.ui.component.HeaderCollapse
+import dev.nycocado.atlas.ui.theme.AtlasTheme
+import dev.nycocado.atlas.ui.theme.MaxWidth
+import dev.nycocado.atlas.ui.theme.Space
+import dev.nycocado.atlas.ui.theme.focusInView
+
+// The parts a step's page is laid out with, whatever is on it.
+
+// Half of the page each.
+internal val HalfColumns = ColumnWidths { room -> room / 2 to room / 2 }
+
+// Around the button over the page's end, for the page to fade out behind its shadow too.
+private val ButtonSides = Space.s2
+
+// How tall what is over the page's end is, in pixels, written as it is laid out.
+internal class FootSize {
+    // What the page keeps clear for it, at its end.
+    var room by mutableIntStateOf(0)
+
+    // With all that shows, at least the room.
+    var height by mutableIntStateOf(0)
+}
+
+// A page with its button over its end, or in two columns over that of the second, the page fading out behind it.
+// Handwritten, as a Box measures its page before the button on top of it: the button goes first, so the page has its room
+// from the first frame. Without it the page would seem to fit, and its place would be cut short.
+@Composable
+internal fun FootOverPage(
+    size: FootSize,
+    // As the frame's.
+    below: Dp,
+    twoColumns: Boolean,
+    scroll: ScrollState,
+    // Where the second of two columns ends on the page, with the button's place: TwoColumns.onPlaced.
+    secondEnd: () -> Int,
+    // null where the page ends with it, or has none.
+    foot: (@Composable () -> Unit)?,
+    // As tall as what the page keeps clear, where that isn't the foot itself.
+    roomOf: (@Composable () -> Unit)? = null,
+    onPageHeight: (Int) -> Unit = {},
+    page: @Composable () -> Unit,
+) {
+    val theme = AtlasTheme.colors
+    val sides = if (twoColumns) ButtonSides else Space.s5
+    val around = Modifier.padding(start = sides, end = sides, top = Space.s3, bottom = below + Space.s4)
+    Layout(
+        {
+            Box(propagateMinConstraints = true) { page() }
+            Box(
+                if (foot == null) {
+                    Modifier
+                } else {
+                    // After both columns, though it is beside the first.
+                    (
+                        if (twoColumns) {
+                            Modifier.semantics {
+                                traversalIndex = 1f
+                                isTraversalGroup = true
+                            }
+                        } else {
+                            Modifier
+                        }
+                    ).fillMaxWidth()
+                        .background(Brush.verticalGradient(0f to Color.Transparent, 0.3f to theme.surface))
+                        .then(around)
+                },
+                Alignment.Center,
+            ) { foot?.invoke() }
+            Box(Modifier.onlyItsRoom()) { if (roomOf != null) Box(around) { roomOf() } }
+        },
+        Modifier.fillMaxSize(),
+    ) { (whole, atTheBottom, asTall), constraints ->
+        val column = if (twoColumns) with(HalfColumns) { on(constraints.maxWidth) } else null
+        val width = if (column != null) column.secondWidth + sides.roundToPx() * 2 else constraints.maxWidth
+        val loose = constraints.copy(minWidth = 0, maxWidth = width, minHeight = 0)
+        val over = atTheBottom.measure(loose)
+        size.room = if (roomOf != null) asTall.measure(loose).height else over.height
+        size.height = maxOf(over.height, size.room)
+        val under = whole.measure(constraints)
+        onPageHeight(under.height)
+        layout(under.width, under.height) {
+            under.place(0, 0)
+            val end = under.height - over.height
+            if (column == null) {
+                over.place(0, end)
+            } else {
+                // Its place at the end of the column, as far down as the foot of the page.
+                val columnEnd = secondEnd() + (below + Space.s4).roundToPx() - scroll.value
+                over.placeRelative(column.second - sides.roundToPx(), minOf(columnEnd - over.height, end))
+            }
+        }
+    }
+}
+
+// The page in two columns, with the room of the button at the end of the second.
+@Composable
+internal fun WidePage(
+    align: ColumnsAlign,
+    scroll: ScrollState,
+    collapse: HeaderCollapse,
+    // Kept clear below the columns.
+    bottom: Density.() -> Int,
+    foot: FootSize,
+    messageRoom: Density.() -> Int,
+    // How much of that room has the message in it.
+    messageOver: Density.() -> Int,
+    // The button, where the second column ends with it; null where the column leaves it its place.
+    end: (@Composable () -> Unit)?,
+    // TwoColumns' own.
+    title: @Composable () -> Unit = {},
+    onRoom: Density.(Int) -> Unit = {},
+    onPlaced: (titleEnd: Int, secondEnd: Int) -> Unit,
+    second: @Composable ColumnScope.() -> Unit,
+    first: @Composable ColumnScope.() -> Unit,
+) {
+    val density = LocalDensity.current
+    var inSecond by remember { mutableStateOf(false) }
+    // What takes the focus stops above the button in one column, and above the message in the other.
+    val covered = {
+        with(density) { maxOf(bottom() - Space.s4.roundToPx(), if (inSecond) foot.height else messageOver()) }
+    }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(covered)) {
+        Box(
+            Modifier.fillMaxSize().verticalScroll(scroll).then(with(collapse) { Modifier.page() }),
+            propagateMinConstraints = true,
+        ) {
+            TwoColumns(
+                HalfColumns,
+                align,
+                bottom,
+                belowFirst = { (messageRoom() - bottom()).coerceAtLeast(0) },
+                title = title,
+                onRoom = onRoom,
+                onPlaced = onPlaced,
+                second = {
+                    Column(Modifier.onFocusChanged { inSecond = it.hasFocus }) {
+                        second()
+                        if (end != null) {
+                            end()
+                        } else {
+                            // The button's own height, without what is around it.
+                            Spacer(
+                                Modifier.layout { _, _ ->
+                                    val around = Space.s3.roundToPx() + bottom()
+                                    layout(0, (foot.room - around).coerceAtLeast(0)) {}
+                                },
+                            )
+                        }
+                    }
+                },
+                first = first,
+            )
+        }
+    }
+}
+
+// The page in one column, as wide as the content.
+@Composable
+internal fun NarrowPage(
+    scroll: ScrollState,
+    collapse: HeaderCollapse,
+    // Kept clear at the end.
+    room: Density.() -> Int,
+    // How much of that room is covered.
+    covered: Density.() -> Int,
+    // How much of it the page ends above instead of running under it, for TalkBack: it has the page bring what it
+    // reads into its bounds, which would leave a player behind the message.
+    endsAbove: Density.() -> Int,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val density = LocalDensity.current
+    // endsAbove, but never more than half of the page: written before what is on the page is measured.
+    val ended = remember { mutableIntStateOf(0) }
+    val left = { with(density) { covered() - ended.intValue } }
+    // What takes the focus stops above whatever covers the page's end: the button, the message or Android's bar.
+    CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(left)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .layout { measurable, constraints ->
+                    ended.intValue = endsAbove().coerceAtMost(constraints.maxHeight / 2)
+                    val height = constraints.maxHeight - ended.intValue
+                    val page = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+                    layout(page.width, constraints.maxHeight) { page.place(0, 0) }
+                }.verticalScroll(scroll)
+                .then(with(collapse) { Modifier.page() })
+                .wrapContentWidth()
+                .widthIn(max = MaxWidth.content)
+                .fillMaxWidth()
+                .padding(horizontal = Space.s5, vertical = Space.s4),
+        ) {
+            content()
+            Spacer(Modifier.layout { _, _ -> layout(0, room() - ended.intValue) {} })
+        }
+    }
+}

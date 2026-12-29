@@ -627,9 +627,9 @@ private fun Minis(
             ) {
                 if (catastrophe == null) {
                     EmptyCardPlace(
-                        width,
-                        height,
-                        Modifier.hardShadow(Radius.cardSm, theme.highlight, if (ends) Shadow.stickerLg else 0.dp),
+                        Modifier
+                            .hardShadow(Radius.cardSm, theme.highlight, if (ends) Shadow.stickerLg else 0.dp)
+                            .size(width, height),
                     )
                 } else {
                     AsyncImage(
@@ -647,7 +647,7 @@ private fun Minis(
                     )
                 }
                 if (ends && label != null) {
-                    WorldsEndBadge(label, Modifier.align(Alignment.TopEnd).offset(8.dp, (-12).dp))
+                    StickerLabel(label, Modifier.align(Alignment.TopEnd).offset(8.dp, (-12).dp))
                 }
             }
         }
