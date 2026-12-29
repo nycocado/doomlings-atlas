@@ -53,6 +53,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LocalPinnableContainer
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -316,6 +317,7 @@ private fun CardGrid(
         if (hasCards) opened.item()?.let { keepsWhole(it, opened::keepsInSight) }
         onDispose {}
     }
+    val placed = remember(grid) { PlacedColumns() }
     val open = { card: Card, focused: Boolean ->
         // Only a finger stops it before it clicks. Compose's grid can fail when a scroll goes on as it gets other columns.
         if (grid.isScrollInProgress) scope.launch(start = CoroutineStart.UNDISPATCHED) { grid.stopScroll() }
@@ -331,7 +333,12 @@ private fun CardGrid(
                 .widthIn(max = MaxWidth.wide)
                 .fillMaxSize()
                 .clipScrollableContainer(Orientation.Vertical)
-                .focusRequester(opened.list),
+                .focusRequester(opened.list)
+                .onGloballyPositioned {
+                    if (!placed.areOther(grid.columns)) return@onGloballyPositioned
+                    val item = opened.item()?.takeIf { opened.keepsInSight() }
+                    if (item == null || grid.showsWhole(item, intoView)) placed.done()
+                },
         contentPadding =
             PaddingValues(
                 start = GridSidePadding,
@@ -623,6 +630,27 @@ private fun OnOtherColumns(
         if (laidOut[0] != null && laidOut[0] != columns) act()
         laidOut[0] = columns
         onDispose {}
+    }
+}
+
+// Knows of other columns once the list is laid out in them and before it is drawn, a frame earlier than the composition: a card
+// opened from down the list would be out of sight, or in another place, for that frame.
+private class PlacedColumns {
+    private var columns: Pair<Int, Int>? = null
+
+    // The second is for a card that the list only lays out with the first.
+    private var triesLeft = 0
+
+    fun areOther(now: Pair<Int, Int>?): Boolean {
+        if (columns != null && columns != now) triesLeft = 2
+        columns = now
+        if (triesLeft == 0) return false
+        triesLeft--
+        return true
+    }
+
+    fun done() {
+        triesLeft = 0
     }
 }
 
