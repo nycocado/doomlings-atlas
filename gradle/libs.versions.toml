@@ -21,6 +21,10 @@ adaptive = "1.3.0"
 aboutLibraries = "15.3.0"
 robolectric = "4.18.1"
 junit = "4.13.2"
+# Of libraries that only the build tools bring in: build.gradle.kts says why.
+bouncycastle = "1.86"
+guava = "33.7.2-jre"
+httpclient = "4.5.14"
 
 [libraries]
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
@@ -50,6 +54,10 @@ kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 kt-string-similarity = { group = "ca.solo-studios", name = "kt-string-similarity", version.ref = "ktStringSimilarity" }
 # Not a dependency: Spotless runs ktlint by version. Listed so Dependabot keeps "ktlint" updated.
 ktlint-cli = { group = "com.pinterest.ktlint", name = "ktlint-cli", version.ref = "ktlint" }
+bouncycastle-pkix = { group = "org.bouncycastle", name = "bcpkix-jdk18on", version.ref = "bouncycastle" }
+bouncycastle-prov = { group = "org.bouncycastle", name = "bcprov-jdk18on", version.ref = "bouncycastle" }
+guava = { group = "com.google.guava", name = "guava", version.ref = "guava" }
+httpclient = { group = "org.apache.httpcomponents", name = "httpclient", version.ref = "httpclient" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
