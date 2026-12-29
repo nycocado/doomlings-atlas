@@ -1,6 +1,7 @@
 package dev.nycocado.atlas.compendium
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clipScrollableContainer
 import androidx.compose.foundation.focusGroup
@@ -95,6 +96,7 @@ import dev.nycocado.atlas.ui.theme.MaxWidth
 import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.focusInView
+import dev.nycocado.atlas.ui.theme.inSight
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
@@ -678,14 +680,33 @@ private suspend fun LazyGridState.goesTo(
     spec: BringIntoViewSpec,
     headerFollows: () -> Unit,
 ) {
-    val first = offsetToShow(index, spec) ?: return
-    scrollToItem(index, first)
+    // A finger that holds the list would refuse all of it.
+    if (isScrollInProgress) stopScroll(MutatePriority.PreventUserInput)
+
+    suspend fun shows() = offsetToShow(index, spec)?.let { scrollToItem(index, it) }
+    shows()
     // The first was with the height of another cell if the list hadn't laid out this one.
-    offsetToShow(index, spec)?.let { scrollToItem(index, it) }
+    shows()
+    val room = layoutInfo.viewportSize.height
     headerFollows()
-    // Where it can't be whole, its name is in sight.
-    if ((cell(index)?.size?.height ?: 0) > layoutInfo.viewportSize.height) {
+    // What the header gives as it closes goes above the card, but for a list that would be back at its top, where it is open.
+    val given = layoutInfo.viewportSize.height - room
+    val at = cell(index)?.offset?.y
+    if (given > 0 && at != null) {
+        scrollToItem(index, -at - given)
+        if (atTop) scrollToItem(index, -at)
+        // Too far down at the end of the list, which goes up by itself as it gets taller, or if it only has room now.
+        shows()
+    }
+    val height = cell(index)?.size?.height ?: return
+    val view = layoutInfo.viewportSize.height
+    val sight = spec.inSight(view.toFloat())
+    if (height > view) {
+        // It can't be whole, so its name is in sight.
         offsetToShow(index, spec, fromTop = true)?.let { scrollToItem(index, it) }
+    } else if (height > sight.endInclusive - sight.start) {
+        // Whole, in the middle of the little that is left over.
+        scrollToItem(index, -(view - height) / 2 - layoutInfo.viewportStartOffset)
     }
 }
 

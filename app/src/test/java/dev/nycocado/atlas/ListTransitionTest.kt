@@ -348,6 +348,72 @@ class ListTransitionTest : ListFramesTest() {
             back()
         }
 
+    // Lifted with the header halfway, which then closes by itself.
+    @Test
+    @Config(qualifiers = FOLDABLE)
+    fun aHeaderThatClosedByItselfLeavesBeforeTheOpenOneComes() {
+        val scenario = launchPastNotice()
+        card("Adorable").performClick()
+        settle()
+        compose.onNode(scrollingList and !cardPage).performTouchInput {
+            down(Offset(width * 0.3f, height * 0.8f))
+            repeat(8) {
+                moveBy(Offset(0f, -90f / 8))
+                advanceEventTime(100)
+            }
+            advanceEventTime(500)
+            up()
+        }
+        settle()
+
+        assertOldLeavesFirst(change { scenario.back() }, headerCloses = true)
+    }
+
+    // By a finger that stays down as another taps the card.
+    @Test
+    @Config(qualifiers = FOLDABLE)
+    fun aCardOpenedWithTheListHeldByAFingerIsInSight() {
+        launchPastNotice()
+        settle()
+        val list = compose.onNode(scrollingList and !cardPage)
+        list.performTouchInput {
+            down(Offset(width * 0.3f, height * 0.8f))
+            repeat(6) { moveBy(Offset(0f, -15f)) }
+        }
+        frames(3) {}
+        card("Appealing").performSemanticsAction(SemanticsActions.OnClick)
+        settle()
+        val held = arrangement()
+        list.performTouchInput { up() }
+        settle()
+
+        listOf(held, arrangement()).forEach { places ->
+            val (at, size) = places.getValue("list")
+            val (cardAt, cardSize) = places.entries.first { it.key.startsWith("Appealing,") }.value
+            assertTrue("$places", cardAt.y >= at.y && cardAt.y + cardSize.height <= at.y + size.height)
+        }
+    }
+
+    // Which closes the header, open at both ends of the change.
+    @Test
+    @Config(qualifiers = FOLDABLE)
+    fun aScrollAsTheListChangesDoesntFlashTheHeader() {
+        launchPastNotice()
+        settle()
+        card("Adorable").performClick()
+        frames(7, ::screen)
+        val list = compose.onNode(scrollingList and !cardPage)
+        list.performTouchInput { down(Offset(width * 0.3f, height * 0.8f)) }
+        val shown =
+            frames(20) {
+                list.performTouchInput { moveBy(Offset(0f, -30f)) }
+                screen()
+            }
+        // Closed by the fourth frame, most of its search is there and goes on coming.
+        val left = difference(shown[3], shown.last(), IntRect(0, 0, shown[3].width / 2, 72))
+        assertTrue("The search went again: $left", left < 0.12)
+    }
+
     @Test
     @Config(qualifiers = FOLDABLE)
     fun aCardTappedAsTheListChangesOpens() {
@@ -445,7 +511,7 @@ class ListTransitionTest : ListFramesTest() {
             settle()
 
             assertEquals(listOf(card("Antlers").fetchSemanticsNode().description), focused.distinct())
-            assertOldLeavesFirst(Change(before, frames, screen()))
+            assertOldLeavesFirst(Change(before, frames, screen()), headerCloses = true)
         } finally {
             InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
         }

@@ -150,6 +150,9 @@ internal class HeaderCollapse(
         collapsed = 0f
     }
 
+    // To the pixel, as its height is: the last of the way there changes nothing in sight.
+    val closed get() = given > 0 && given == titleLeaves + bandLeaves
+
     fun fraction() = if (rail) 0f else collapsed
 
     // Content that fits only because the header collapsed doesn't count: opening it would hide the end again.

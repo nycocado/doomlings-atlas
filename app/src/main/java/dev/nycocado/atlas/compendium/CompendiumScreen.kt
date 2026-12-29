@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,6 +51,7 @@ fun CompendiumScreen(
     showSets: Boolean,
     onShowSetsChange: (Boolean) -> Unit,
     onSearchFocusChange: (Boolean) -> Unit,
+    onHeaderResize: (height: Int, closed: Boolean) -> Unit,
     dockHighlight: Float = 0f,
 ) {
     val filter by viewModel.filter.collectAsStateWithLifecycle()
@@ -77,6 +79,7 @@ fun CompendiumScreen(
         showSets = showSets,
         onShowSetsChange = onShowSetsChange,
         onSearchFocusChange = onSearchFocusChange,
+        onHeaderResize = onHeaderResize,
     )
 }
 
@@ -104,6 +107,7 @@ fun CompendiumContent(
     showSets: Boolean = false,
     onShowSetsChange: (Boolean) -> Unit = {},
     onSearchFocusChange: (Boolean) -> Unit = {},
+    onHeaderResize: (height: Int, closed: Boolean) -> Unit = { _, _ -> },
 ) {
     // None to show while the cards load.
     if (showSets && sets.isNotEmpty()) {
@@ -130,7 +134,8 @@ fun CompendiumContent(
             ScreenFrame(
                 header = { _, rail, bars ->
                     SideEffect { collapse.layout(rail) }
-                    Header(search, collapse, rail, opening(onAboutClick), bars) {
+                    val resized = Modifier.onSizeChanged { onHeaderResize(it.height, collapse.closed) }
+                    Header(search, collapse, rail, opening(onAboutClick), resized, bars) {
                         this@CardBrowser.onSearchFocusChange(it)
                         onSearchFocusChange(it)
                     }

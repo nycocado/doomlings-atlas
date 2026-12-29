@@ -48,6 +48,7 @@ import androidx.navigation3.ui.NavDisplay
 import dev.nycocado.atlas.about.AboutScreen
 import dev.nycocado.atlas.about.NoticeDialog
 import dev.nycocado.atlas.cardpane.CardKey
+import dev.nycocado.atlas.cardpane.ListHeader
 import dev.nycocado.atlas.cardpane.fadesFromHowItWas
 import dev.nycocado.atlas.cardpane.rememberCardPane
 import dev.nycocado.atlas.cardpane.rememberListDetailLayout
@@ -232,7 +233,7 @@ fun AtlasApp(flags: FeatureFlags) {
                             Box(
                                 Modifier
                                     .skipToLookaheadSize { true }
-                                    .fadesFromHowItWas(layout)
+                                    .fadesFromHowItWas(layout) { cardPane.listHeader }
                                     .then(cardPane.aroundList),
                             ) {
                                 CompendiumScreen(
@@ -250,6 +251,9 @@ fun AtlasApp(flags: FeatureFlags) {
                                     showSets = showSets,
                                     onShowSetsChange = { showSets = it },
                                     onSearchFocusChange = { cardPane.searchHasFocus = it },
+                                    onHeaderResize = { height, closed ->
+                                        cardPane.listHeader = ListHeader(height, closed)
+                                    },
                                     dockHighlight = dockHighlight.value,
                                 )
                             }

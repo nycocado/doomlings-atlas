@@ -80,6 +80,7 @@ internal fun Header(
     collapse: HeaderCollapse,
     rail: Boolean,
     onAboutClick: () -> Unit,
+    modifier: Modifier = Modifier,
     bars: WindowInsets = WindowInsets.androidBars,
     onSearchFocusChange: (Boolean) -> Unit,
 ) {
@@ -89,7 +90,7 @@ internal fun Header(
     var named by remember { mutableStateOf(true) }
     val placeholder = stringResource(R.string.search_placeholder)
     val leastSearch = leastSearchWidth(placeholder)
-    HeaderSurface(collapse, HeaderBandGap, bars) {
+    HeaderSurface(collapse, HeaderBandGap, bars, modifier) {
         Box(with(collapse) { Modifier.collapsingTitle { titleHeight } }) {
             HeaderParts(
                 rail,
