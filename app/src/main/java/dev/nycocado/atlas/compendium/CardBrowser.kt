@@ -189,7 +189,7 @@ internal fun CardBrowser(
     // same one.
     val listed = remember { arrayOf(results?.filter) }
     SideEffect {
-        if (listed[0] != null && listed[0] != results?.filter) opened.listMoved()
+        if (listed[0] != null && listed[0] != results?.filter) opened.listsOthers()
         listed[0] = results?.filter
     }
     LaunchedEffect(grid) {
@@ -207,7 +207,7 @@ internal fun CardBrowser(
     SideEffect {
         if (results != null && results.filter.query != answered) {
             answered = results.filter.query
-            opened.listMoved()
+            opened.listsOthers()
             grid.requestScrollToItem(0)
             scope.launch { collapse.expand() }
         }
@@ -438,36 +438,50 @@ private fun CardGrid(
     }
 }
 
-// Where the list was: the first cell in sight, with the columns and the offset of its row. In a card group that opens or closes
-// above it, or in its row, it has another index. No cell when what was in sight is above the cards.
+// Where the list was: the first cell in sight, with the columns and the offset of its row, in dp as the pixels of another density
+// are another place. In a card group that opens or closes above it, or in its row, it has another index. What is above the cards
+// is in none of them.
 private data class ListPlace(
     val cell: String?,
     val item: Int,
     val columns: Int,
-    val offset: Int,
+    val offset: Float,
 ) : Serializable
 
+private fun LazyGridState.place(density: Float) =
+    ListPlace(
+        cell(firstVisibleItemIndex)?.key as String?,
+        firstVisibleItemIndex,
+        layoutInfo.maxSpan,
+        firstVisibleItemScrollOffset / density,
+    )
+
 // Where the player left the list beside a card, for the list of another window to start from. Each window only moves it as far as
-// the open card needs to be in sight, which would add up over the windows in between, and Compose saves its place in pixels,
-// which are others in another density.
+// the open card needs to be in sight, which would add up over the windows in between.
 private class PlaceBesideCard(
     private val grid: LazyGridState,
-    private val density: Float,
-    // The first item in sight, and how far up it is, in dp. null in a list that hasn't been in another window.
-    private var left: Pair<Int, Float>?,
+    val density: Float,
+    // As it was saved, until the player moves the list. null in one that never was, or that shows other cards since.
+    private var left: ListPlace?,
 ) {
-    // Where this window put the list by itself. null before its first layout.
+    // Where this window put the list, coming back to `left`. null until it did.
     private var put: Pair<Int, Int>? = null
     private val at get() = grid.firstVisibleItemIndex to grid.firstVisibleItemScrollOffset
     private val unmoved get() = put == null || put == at
 
-    fun now() = left?.takeIf { unmoved } ?: at.let { (item, offset) -> item to offset / density }
+    fun now() = left?.takeIf { unmoved } ?: grid.place(density)
 
     // As the list is laid out in this window, and in other columns until the player moves it.
-    suspend fun comesBack(settles: suspend () -> Unit) {
-        val (item, up) = left?.takeIf { unmoved } ?: return settles()
-        val offset = (up * density).roundToInt()
-        if (at != item to offset) grid.scrollToItem(item, offset)
+    suspend fun comesBack(
+        itemOf: (ListPlace) -> Int,
+        settles: suspend () -> Unit,
+    ) {
+        val left = left?.takeIf { unmoved } ?: return settles()
+        val there = itemOf(left) to (left.offset * density).roundToInt()
+        if (at != there) {
+            grid.stopsForThis()
+            grid.scrollToItem(there.first, there.second)
+        }
         settles()
         put = at
     }
@@ -482,7 +496,7 @@ private fun rememberPlaceBesideCard(grid: LazyGridState): PlaceBesideCard {
     val density = LocalDensity.current.density
     val saver =
         remember(grid, density) {
-            Saver<PlaceBesideCard, Pair<Int, Float>>({ it.now() }, { PlaceBesideCard(grid, density, it) })
+            Saver<PlaceBesideCard, ListPlace>({ it.now() }, { PlaceBesideCard(grid, density, it) })
         }
     return rememberSaveable(saver = saver) { PlaceBesideCard(grid, density, left = null) }
 }
@@ -549,14 +563,7 @@ private class OpenedCard(
     fun keep(card: Card) {
         id.value = card.id
         if (!beside.value) {
-            val item = grid.firstVisibleItemIndex
-            before.value =
-                ListPlace(
-                    cells?.getOrNull(item - above)?.gridKey as String?,
-                    item,
-                    grid.layoutInfo.maxSpan,
-                    grid.firstVisibleItemScrollOffset,
-                )
+            before.value = grid.place(place.density)
         }
     }
 
@@ -567,13 +574,19 @@ private class OpenedCard(
     fun keepsInSight() = before.value != null && (cardOpen || comesBack)
 
     suspend fun comesBackToItsPlace(settles: suspend () -> Unit) {
-        if (cardOpen) return place.comesBack(settles)
+        if (cardOpen) return place.comesBack({ cellOf(it)?.plus(above) ?: it.item }, settles)
         place.forget()
         settles()
     }
 
     fun listMoved() {
         before.value = null
+    }
+
+    // The place it had was among other cards.
+    fun listsOthers() {
+        listMoved()
+        place.forget()
     }
 
     // Before the list is laid out in the columns it had.
@@ -593,13 +606,16 @@ private class OpenedCard(
     fun putsTheListBack(columns: Int) {
         val before = before.value
         if (cardOpen || before == null) return
-        val cells = cells.orEmpty()
-        val cell = cells.indexOfFirst { before.cell != null && it.isOrHolds(before.cell) }
+        val cell = cellOf(before)
         // As the card closes, the list is still laid out once in fewer columns, where the first of this row may start none: the
         // list would keep the row before it. The last one of the row is always past it.
-        val item = if (cell < 0) before.item else above + minOf(cell - cell % columns + columns - 1, cells.lastIndex)
-        grid.requestScrollToItem(item, before.offset)
+        val last = cell?.let { minOf(it - it % columns + columns - 1, cells.orEmpty().lastIndex) }
+        grid.requestScrollToItem(last?.plus(above) ?: before.item, (before.offset * place.density).roundToInt())
     }
+
+    // null when the place is above the cards, or its cell is gone.
+    private fun cellOf(place: ListPlace) =
+        place.cell?.let { cell -> cells?.indexOfFirst { it.isOrHolds(cell) }?.takeIf { it >= 0 } }
 
     private fun GridCell.isOrHolds(cell: String) =
         gridKey == cell || (this is GridCell.Stack && variants.any { it.id == cell })
@@ -728,14 +744,18 @@ private fun LazyGridState.showsWhole(
     return cell(index) != null
 }
 
+// A finger that holds the list would refuse a scroll of the app's.
+private suspend fun LazyGridState.stopsForThis() {
+    if (isScrollInProgress) stopScroll(MutatePriority.PreventUserInput)
+}
+
 // The same for the open card, with the list laid out again at each step and not in the next frame.
 private suspend fun LazyGridState.goesTo(
     index: Int,
     spec: BringIntoViewSpec,
     headerFollows: () -> Unit,
 ) {
-    // A finger that holds the list would refuse all of it.
-    if (isScrollInProgress) stopScroll(MutatePriority.PreventUserInput)
+    stopsForThis()
 
     suspend fun shows() = offsetToShow(index, spec)?.let { scrollToItem(index, it) }
     shows()

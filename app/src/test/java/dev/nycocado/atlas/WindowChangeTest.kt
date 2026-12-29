@@ -1,11 +1,18 @@
 package dev.nycocado.atlas
 
+import androidx.activity.BackEventCompat
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
@@ -24,6 +31,12 @@ private const val WIDE_SMALL = "w1920dp-h900dp-land-mdpi"
 private const val TALL = "w720dp-h933dp-port-hdpi"
 private const val NARROW = "w411dp-h533dp-port-420dpi"
 
+// All the gene pools fit in it.
+private const val ALL_FITS = "w1920dp-h1400dp-land-mdpi"
+
+private const val PHONE = "w411dp-h891dp-port-420dpi"
+private const val PHONE_LARGE = "w411dp-h891dp-port-xxxhdpi"
+
 // The window changes its size, its density or both, as a tablet's does with another display size or a foldable's on its other
 // screen, and the card and the list beside it are where the player was reading.
 @HiltAndroidTest
@@ -31,11 +44,19 @@ private const val NARROW = "w411dp-h533dp-port-420dpi"
 class WindowChangeTest : AtlasBehaviorTest() {
     private val ageOfDracula get() = compose.onNode(described("Age of Dracula"))
 
+    private val list get() = compose.onNode(scrollingList and !cardPage)
+    private val cards
+        get() =
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button) and
+                hasAnyAncestor(scrollingList and !cardPage)
+
+    private var beforeOpen = 0f
+
     private fun open(listAt: Float = 0f): ActivityScenario<MainActivity> {
         val scenario = launchPastNotice()
         text(R.string.kind_ages).performClick()
-        compose.onNode(scrollingList).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, listAt) }
-        compose.waitForIdle()
+        scrollListBy(listAt)
+        beforeOpen = placeOf(described("Age of Dracula"))
         ageOfDracula.performClick()
         compose.waitForIdle()
         return scenario
@@ -52,6 +73,26 @@ class WindowChangeTest : AtlasBehaviorTest() {
         compose.onNode(cardPage).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, y) }
         compose.waitForIdle()
     }
+
+    private fun scrollListBy(y: Float) {
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, y) }
+        compose.waitForIdle()
+    }
+
+    // By Compose's own count, which is 0 only at the top.
+    private fun listScroll() =
+        list
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.VerticalScrollAxisRange]
+            .value()
+
+    // How far down the window a card of the list is, in dp.
+    private fun placeOf(card: SemanticsMatcher): Float =
+        compose
+            .onNode(card)
+            .assertIsDisplayed()
+            .fetchSemanticsNode()
+            .run { positionInRoot.y / layoutInfo.density.density }
 
     // In dp, as the pixels of another density aren't the same place.
     private fun cardPlace(): Float =
@@ -77,15 +118,17 @@ class WindowChangeTest : AtlasBehaviorTest() {
     }
 
     @Test
-    fun theCardStaysWhereItWasScrolledInTheWindowInBetween() {
+    fun theCardGoesOnFromWhereItWasScrolledInTheWindowInBetween() {
         val scenario = open()
         scrollCardBy(90f)
         scenario.goThrough(NARROW)
         scrollCardBy(-10_000f)
+        // 40dp there.
+        scrollCardBy(105f)
 
         scenario.goThrough(WIDE)
 
-        assertEquals(0f, cardPlace())
+        assertEquals(40f, cardPlace(), 0.5f)
     }
 
     @Test
@@ -108,16 +151,102 @@ class WindowChangeTest : AtlasBehaviorTest() {
     }
 
     @Test
-    fun theListScrolledInTheWindowInBetweenStaysThere() {
-        val scenario = open()
+    fun theListScrolledInTheWindowInBetweenComesBackToThatPlace() {
+        for (by in listOf(100f, 200f, 300f)) {
+            RuntimeEnvironment.setQualifiers(WIDE)
+            val scenario = open(listAt = 90f)
+            scenario.goThrough(WIDE_SMALL)
+            scrollListBy(by)
+            val scrolled = listPlace()
+
+            scenario.goThrough(WIDE, WIDE_SMALL)
+
+            assertEquals("$by", scrolled, listPlace())
+            scenario.close()
+        }
+    }
+
+    @Test
+    fun anotherListStartsAtItsTopInTheNextWindowToo() {
+        for (search in listOf(false, true)) {
+            RuntimeEnvironment.setQualifiers(WIDE)
+            val scenario = launchPastNotice()
+            text(R.string.kind_gene_pools).performClick()
+            scrollListBy(100_000f)
+            compose.onAllNodes(cards).onLast().performClick()
+            scrollListBy(100_000f)
+            assertNotEquals(0f, listScroll())
+            scenario.goThrough(ALL_FITS)
+            assertEquals(0f, listScroll())
+
+            text(R.string.kind_traits).performClick()
+            if (search) compose.onNode(hasSetTextAction()).performTextInput("a")
+            compose.waitForIdle()
+            scenario.goThrough(WIDE)
+
+            assertEquals("search: $search", 0f, listScroll())
+            scenario.close()
+        }
+    }
+
+    @Test
+    fun aCardGroupOpenedInTheWindowInBetweenLeavesTheListAtTheSameCard() {
+        val scenario = launchPastNotice()
+        val kidney = collapsedStack("Kidney", 6)
+        scrollListTo(kidney)
+        scrollListBy(100f)
+        card("Leaves").performClick()
+        scrollListBy(710f)
+        val before = placeOf(cardNamed("Memory"))
         scenario.goThrough(WIDE_SMALL)
-        val list = compose.onNode(scrollingList and !cardPage)
-        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100f) }
+
+        compose.onNode(kidney).performClick()
         compose.waitForIdle()
-        val scrolled = listPlace()
+        compose.onNode(openGroup("Kidney", 6)).assertIsDisplayed()
+        scenario.goThrough(WIDE)
 
-        scenario.goThrough(WIDE, WIDE_SMALL)
+        // With another tilt, as it has another place in its row.
+        assertEquals(before, placeOf(cardNamed("Memory")), 8f)
+    }
 
-        assertEquals(scrolled, listPlace())
+    @Test
+    fun theListIsBackInItsPlaceAsTheCardClosesInAnotherDensity() {
+        for (window in listOf(WIDE_LARGE, WIDE_SMALL)) {
+            RuntimeEnvironment.setQualifiers(WIDE)
+            val scenario = open(listAt = 90f)
+            val before = beforeOpen
+            scenario.goThrough(window)
+
+            button(R.string.back).performClick()
+            compose.waitForIdle()
+
+            assertEquals(window, before, placeOf(described("Age of Dracula")), 1f)
+            scenario.close()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun theListUnderTheBackGestureStaysInItsPlaceAsItIsLetGoInAnotherDensity() {
+        // Past the header, which closes first.
+        val scenario = open(listAt = 400f)
+        val before = beforeOpen
+        scenario.goThrough(PHONE_LARGE)
+
+        scenario.onActivity {
+            it.onBackPressedDispatcher.dispatchOnBackStarted(
+                BackEventCompat(0.1f, 0.5f, 0.1f, BackEventCompat.EDGE_LEFT),
+            )
+            it.onBackPressedDispatcher.dispatchOnBackProgressed(
+                BackEventCompat(0.8f, 0.5f, 0.7f, BackEventCompat.EDGE_LEFT),
+            )
+        }
+        compose.waitForIdle()
+        val held = listScroll()
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+
+        assertEquals(held, listScroll())
+        assertEquals(before, placeOf(described("Age of Dracula")), 1f)
     }
 }
