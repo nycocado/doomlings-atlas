@@ -78,8 +78,8 @@ Each is explained by the rulesheet of its set, in [`assets/doomlings/rules`](ass
 - **Card image**: the picture of a card that ships with the app. Their embeddings are made on a computer and come in one file, `CardEmbeddings` in `shared`.
 - **Similarity**: how alike the embeddings of the straightened card and of a card image are, from -1 to 1. _Avoid_: score, certainty.
 - **Margin**: how far the first card's similarity has to be ahead of the second's for the app to be sure of it.
-- **Similarity floor**: the similarity under which what is in the photo counts as no card.
-- **Recognized**: what a card is when the answer to an image is **this card**, `Recognition` in code. The other two answers are the 5 **likely cards**, among which a card isn't recognized, and **no card**.
+- **Similarity floor**: the similarity under which the app is never sure of the first card, however far ahead it is.
+- **Recognized**: what a card is when the answer to an image is **this card**, `Recognition` in code. The other two answers are the 5 **likely cards**, among which a card isn't recognized, and **no card**, when the photo has no corners or theirs isn't the shape of a card.
 - **Agreement**: two images in a row that recognize the same card while pointing, which opens it, `ImageAgreement` in code.
 - **Held back**: what the last card opened is while pointing, so that it doesn't open again by itself: until it has gone 2 seconds, and at least two images, without being recognized.
 

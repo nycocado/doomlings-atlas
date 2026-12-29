@@ -12,7 +12,7 @@ private const val IMAGE_HEIGHT = 308
 // How far ahead of the second card the first has to be to be sure of it (ADR 0017).
 private const val MARGIN = 0.08f
 
-// Under this similarity, what is in the photo is taken for no card.
+// Under this similarity, the app is never sure of the first card, however far ahead it is.
 private const val SIMILARITY_FLOOR = 0.60f
 
 // The shape of a card seen in perspective: its short sides over its long ones, 0.72 seen from the front, and a side over
@@ -35,26 +35,28 @@ class SeenCard(
     val straightened: Picture,
     // The most similar first, 5 at most.
     val likely: List<LikelyCard>,
-)
+) {
+    val cardShaped: Boolean get() = cardShaped(corners)
+
+    val overFloor: Boolean get() = likely.isNotEmpty() && likely[0].similarity >= SIMILARITY_FLOOR
+
+    // Never with one card alone: with nothing to compare it to, it can't be told from another.
+    val aheadByMargin: Boolean get() = likely.size > 1 && likely[0].similarity - likely[1].similarity >= MARGIN
+}
 
 sealed interface Recognition {
-    // What was found in the photo.
-    val seen: SeenCard?
-
     class ThisCard(
-        override val seen: SeenCard,
+        val seen: SeenCard,
     ) : Recognition {
         val card: String get() = seen.likely.first().id
     }
 
     class OneOfThese(
-        override val seen: SeenCard,
+        val seen: SeenCard,
     ) : Recognition
 
-    // With nothing seen when the corners make no card or haven't the shape of one, and otherwise with what isn't similar enough to any card.
-    class NoCard(
-        override val seen: SeenCard?,
-    ) : Recognition
+    // No corners in the photo, or none with the shape of a card.
+    data object NoCard : Recognition
 }
 
 // From a photo to a card, the same way as the Python of tools/recognition, which the accuracy was measured with. Both
@@ -66,26 +68,28 @@ class CardRecognizer(
     private val imageModel: (FloatArray) -> FloatArray,
     private val cardImages: CardEmbeddings,
 ) {
-    // The photo is upright or on any side. among: the ids of the cards to look at. With one alone there is no margin, so
-    // the answer is never sure of it.
+    // The photo can be on any side. among: which cards to look at, by their ids.
     fun recognize(
         photo: Picture,
         among: (String) -> Boolean = { true },
     ): Recognition {
-        if (cardImages.cards.none(among)) return Recognition.NoCard(null)
-        val corners = findCorners(photo, detector)?.takeIf(::cardShaped) ?: return Recognition.NoCard(null)
-        val seen = waysUp(corners).map { compare(photo, it, among) }.maxBy { it.likely.first().similarity }
-        val first = seen.likely.first().similarity
-        val second = seen.likely.getOrNull(1)?.similarity
-        return when {
-            // Not "less than the floor", which isn't true of a similarity that isn't a number.
-            !(first >= SIMILARITY_FLOOR) -> Recognition.NoCard(seen)
-
-            second != null && first - second >= MARGIN -> Recognition.ThisCard(seen)
-
-            else -> Recognition.OneOfThese(seen)
-        }
+        // Asked for before the image model runs, which takes most of the time.
+        val corners = findCorners(photo, detector)?.takeIf(::cardShaped) ?: return Recognition.NoCard
+        val seen = compareBothWaysUp(photo, corners, among)
+        return if (seen.overFloor && seen.aheadByMargin) Recognition.ThisCard(seen) else Recognition.OneOfThese(seen)
     }
+
+    // What the photo gives before any limit is asked for, to measure them: null only when no corners close.
+    fun see(
+        photo: Picture,
+        among: (String) -> Boolean = { true },
+    ): SeenCard? = findCorners(photo, detector)?.let { compareBothWaysUp(photo, it, among) }
+
+    private fun compareBothWaysUp(
+        photo: Picture,
+        corners: List<Corner>,
+        among: (String) -> Boolean,
+    ) = waysUp(corners).map { compare(photo, it, among) }.maxBy { it.likely.firstOrNull()?.similarity ?: 0f }
 
     private fun compare(
         photo: Picture,

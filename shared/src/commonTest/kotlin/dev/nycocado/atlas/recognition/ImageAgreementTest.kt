@@ -16,7 +16,7 @@ class ImageAgreementTest {
 
     private fun sureOf(id: String) = Recognition.ThisCard(seen(id))
 
-    private val noCard = Recognition.NoCard(null)
+    private val noCard = Recognition.NoCard
 
     // What opens at each image, with the seconds since the image before.
     private fun ImageAgreement.opens(vararg images: Pair<Double, Recognition>) =

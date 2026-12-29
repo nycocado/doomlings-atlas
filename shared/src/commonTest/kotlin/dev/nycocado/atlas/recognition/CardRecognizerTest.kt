@@ -91,7 +91,7 @@ class CardRecognizerTest {
     }
 
     // Python and OpenCV compute in 32 bits, and Kotlin places the pixels in 64, so a value that falls next to a half can
-    // round to the other side: on real photos, in less than 2 of 10,000. Anything else, such as a pixel's corner taken
+    // round to the other side: on real photos, in about 4 of 10,000. Anything else, such as a pixel's corner taken
     // for its center or another rule for halves, changes far more of them or by more than 1.
     private fun assertSamples(
         expected: String,
@@ -126,23 +126,21 @@ class CardRecognizerTest {
         }
     }
 
-    private fun recognize(
+    private fun see(
         scene: Scene,
         imageModel: (FloatArray) -> FloatArray = ::describe,
         cards: CardEmbeddings = drawnCards,
     ): SeenCard {
         var look = 0
-        val answer =
-            CardRecognizer({ maps(scene.looks[look++]) }, imageModel, cards)
-                .recognize(draw(scene.width, scene.height))
-        return checkNotNull(answer.seen)
+        val recognizer = CardRecognizer({ maps(scene.looks[look++]) }, imageModel, cards)
+        return checkNotNull(recognizer.see(draw(scene.width, scene.height)))
     }
 
     // The maps are in 32 bits, which moves a corner by less than a thousandth of a pixel.
     @Test
     fun theCornersAreTheOnesPythonReads() {
         for (scene in recognitionScenes) {
-            for ((expected, corner) in scene.corners.zip(recognize(scene).corners)) {
+            for ((expected, corner) in scene.corners.zip(see(scene).corners)) {
                 assertEquals(expected.first, corner.x, 0.001, scene.name)
                 assertEquals(expected.second, corner.y, 0.001, scene.name)
             }
@@ -159,7 +157,7 @@ class CardRecognizerTest {
                     shrunk += card
                     if (shrunk.size - 1 == better) floatArrayOf(1f, 0f) else floatArrayOf(1f, 1f)
                 }
-                val straightened = recognize(scene, imageModel, cards).straightened
+                val straightened = see(scene, imageModel, cards).straightened
                 assertEquals(541, straightened.width)
                 assertSamples(scene.straightened[better], straightened.rgb(), 541, "${scene.name}, way up $better")
                 assertEquals(2, shrunk.size)
@@ -172,7 +170,7 @@ class CardRecognizerTest {
     @Test
     fun theCardsComeInPythonsOrder() {
         for (scene in recognitionScenes) {
-            val seen = recognize(scene)
+            val seen = see(scene)
             assertEquals(scene.likely.map { it.first }, seen.likely.map { it.id }, scene.name)
             for ((expected, card) in scene.likely.zip(seen.likely)) {
                 assertEquals(expected.second, card.similarity.toDouble(), 0.0001, scene.name)
@@ -217,14 +215,13 @@ class CardRecognizerTest {
     }
 
     @Test
-    fun aCardUnderTheFloorIsNoCardHoweverFarAhead() {
-        val answer = assertIs<Recognition.NoCard>(answer(similar(0.599, 0.1)))
+    fun aCardUnderTheFloorIsNeverThisCardHoweverFarAhead() {
+        val answer = assertIs<Recognition.OneOfThese>(answer(similar(0.599, 0.1)))
         assertEquals(
             "card 0",
-            answer.seen
-                ?.likely
-                ?.first()
-                ?.id,
+            answer.seen.likely
+                .first()
+                .id,
         )
         assertIs<Recognition.ThisCard>(answer(similar(0.601, 0.1)))
     }
@@ -260,12 +257,14 @@ class CardRecognizerTest {
     fun oneCardAloneIsNeverSure() {
         val answer = assertIs<Recognition.OneOfThese>(answer(similar(0.9)) { it == "card 0" })
         assertEquals(listOf("card 0"), answer.seen.likely.map { it.id })
-        assertIs<Recognition.NoCard>(answer(similar(0.5)) { it == "card 0" })
     }
 
+    // Its corners are still those of a card.
     @Test
-    fun amongNoCardsThereIsNoCard() {
-        assertNull(assertIs<Recognition.NoCard>(answer(similar(0.9)) { false }).seen)
+    fun amongNoCardsThereAreNoLikelyOnes() {
+        val answer = assertIs<Recognition.OneOfThese>(answer(similar(0.9)) { false })
+        assertEquals(emptyList(), answer.seen.likely)
+        assertEquals(4, answer.seen.corners.size)
     }
 
     @Test
@@ -286,7 +285,7 @@ class CardRecognizerTest {
             }
             val answer =
                 CardRecognizer(detector, { error("nothing to straighten") }, sixCards).recognize(draw(64, 64))
-            assertNull(assertIs<Recognition.NoCard>(answer, name).seen, name)
+            assertIs<Recognition.NoCard>(answer, name)
             assertEquals(1, looks, name)
         }
     }
@@ -330,7 +329,7 @@ class CardRecognizerTest {
             if (isCard) {
                 assertIs<Recognition.ThisCard>(answer, "$shape")
             } else {
-                assertNull(assertIs<Recognition.NoCard>(answer, "$shape").seen, "$shape")
+                assertIs<Recognition.NoCard>(answer, "$shape")
             }
             assertEquals(2, looks, "$shape")
             assertEquals(if (isCard) 2 else 0, straightened, "$shape")
@@ -359,7 +358,7 @@ class CardRecognizerTest {
                 .recognize(draw(512, 512))
         // A cell of the map is 4 pixels of the photo here.
         val corners = listOf(Corner(161.5, 121.5), Corner(321.5, 121.5), Corner(321.5, 361.5), Corner(161.5, 361.5))
-        for ((expected, corner) in corners.zip(checkNotNull(answer.seen).corners)) {
+        for ((expected, corner) in corners.zip(assertIs<Recognition.ThisCard>(answer).seen.corners)) {
             assertEquals(expected.x, corner.x, 0.001)
             assertEquals(expected.y, corner.y, 0.001)
         }
@@ -377,10 +376,31 @@ class CardRecognizerTest {
 
     // A model that goes wrong can answer with what isn't a number, which compares as neither more nor less.
     @Test
-    fun answersThatAreNotNumbersAreNoCard() {
-        assertIs<Recognition.NoCard>(answer(FloatArray(7) { Float.NaN }))
+    fun answersThatAreNotNumbersAreNeverThisCard() {
+        assertIs<Recognition.OneOfThese>(answer(FloatArray(7) { Float.NaN }))
         val detector = { _: FloatArray -> FloatArray(4 * MAP_SIDE * MAP_SIDE) { Float.NaN } }
         val answer = CardRecognizer(detector, { similar(0.9) }, sixCards).recognize(draw(64, 64))
         assertIs<Recognition.NoCard>(answer)
+    }
+
+    @Test
+    fun theFirstCardCanBeSeenBeforeTheShapeAndTheFloorAreAskedFor() {
+        fun see(
+            corners: List<Pair<Double, Double>>,
+            image: FloatArray,
+        ) = CardRecognizer({ maps(corners) }, { image }, sixCards).see(draw(64, 64))
+
+        val thin = listOf(40.0 to 30.0, 60.0 to 30.0, 60.0 to 90.0, 40.0 to 90.0)
+        val refused = checkNotNull(see(thin, similar(0.1, 0.5, 0.2)))
+        assertEquals("card 1", refused.likely.first().id)
+        assertEquals(0.3f, refused.likely[0].similarity - refused.likely[1].similarity, 0.0001f)
+        assertEquals(listOf(false, false, true), listOf(refused.cardShaped, refused.overFloor, refused.aheadByMargin))
+
+        val sure = checkNotNull(see(square, similar(0.9)))
+        assertEquals(listOf(true, true, true), listOf(sure.cardShaped, sure.overFloor, sure.aheadByMargin))
+        val close = checkNotNull(see(square, similar(0.7, 0.65)))
+        assertEquals(listOf(true, true, false), listOf(close.cardShaped, close.overFloor, close.aheadByMargin))
+
+        assertNull(see(square.reversed(), similar(0.9)))
     }
 }
