@@ -1,0 +1,109 @@
+package dev.nycocado.atlas
+
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.test.core.app.ActivityScenario
+import dagger.hilt.android.testing.HiltAndroidTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Test
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+private const val SHORT = "w600dp-h300dp-land-xhdpi"
+
+// The same window with everything larger, and one where the whole page fits.
+private const val SHORT_LARGE = "w450dp-h225dp-land-420dpi"
+private const val TALL = "w600dp-h2400dp-port-xhdpi"
+
+// The pages that scroll besides a card's (WindowChangeTest) come back to where the player left them as the window changes.
+@HiltAndroidTest
+@Config(qualifiers = SHORT)
+class PagePlaceTest : AtlasBehaviorTest() {
+    private fun ActivityScenario<MainActivity>.goThrough(vararg windows: String) =
+        windows.forEach {
+            RuntimeEnvironment.setQualifiers(it)
+            recreate()
+            compose.waitForIdle()
+        }
+
+    private fun scrollBy(y: Float) {
+        compose.onNode(scrollingList).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, y) }
+        compose.waitForIdle()
+    }
+
+    // How far down the window something of the page is, in dp.
+    private fun placeOf(matcher: SemanticsMatcher) =
+        compose.onAllNodes(matcher).onFirst().fetchSemanticsNode().run {
+            positionInRoot.y / layoutInfo.density.density
+        }
+
+    private fun openScoreHome(): ActivityScenario<MainActivity> {
+        val scenario = launchPastNotice()
+        compose.onAllNodes(hasContentDescription(string(R.string.dock_score))).onFirst().performClick()
+        compose.waitForIdle()
+        return scenario
+    }
+
+    private fun scoreScroll() =
+        compose.onNode(scrollingList).fetchSemanticsNode().run {
+            config[SemanticsProperties.VerticalScrollAxisRange].value() / layoutInfo.density.density
+        }
+
+    @Test
+    fun theScoreHomeStaysInItsPlaceInAnotherDensity() {
+        val scenario = openScoreHome()
+        scrollBy(400f)
+        val before = scoreScroll()
+        assertNotEquals(0f, before)
+
+        scenario.goThrough(SHORT_LARGE)
+
+        assertEquals(before, scoreScroll(), 0.5f)
+    }
+
+    @Test
+    fun theScoreHomeStaysInItsPlaceThroughAWindowWhereItAllFits() {
+        val scenario = openScoreHome()
+        scrollBy(400f)
+        val before = scoreScroll()
+
+        scenario.goThrough(TALL, SHORT)
+
+        assertEquals(before, scoreScroll())
+    }
+
+    @Test
+    fun aboutStaysInItsPlaceInAnotherDensity() {
+        val scenario = launchPastNotice()
+        button(R.string.about).performClick()
+        compose.waitForIdle()
+        scrollBy(400f)
+        val notice = hasText(string(R.string.unofficial_notice))
+        val before = placeOf(notice)
+
+        scenario.goThrough(SHORT_LARGE)
+
+        assertEquals(before, placeOf(notice), 0.5f)
+    }
+
+    @Test
+    fun aboutStaysInItsPlaceThroughATallWindow() {
+        val scenario = launchPastNotice()
+        button(R.string.about).performClick()
+        compose.waitForIdle()
+        scrollBy(400f)
+        val notice = hasText(string(R.string.unofficial_notice))
+        val before = placeOf(notice)
+
+        scenario.goThrough(SHORT_LARGE, TALL, SHORT)
+
+        assertEquals(before, placeOf(notice))
+    }
+}

@@ -2,10 +2,12 @@ package dev.nycocado.atlas.ui.component
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.findRootCoordinates
@@ -56,4 +58,19 @@ internal class PagePlace(
             put = scroll.value
         }
     }
+}
+
+// The place of a list whose content no window shows whole: its first item in sight and how far up that one is, in dp, as Compose's
+// own is in pixels.
+@Composable
+internal fun rememberListPlace(firstItem: Int = 0): LazyListState {
+    val density = LocalDensity.current.density
+    val saver =
+        remember(density) {
+            listSaver<LazyListState, Any>(
+                { listOf(it.firstVisibleItemIndex, it.firstVisibleItemScrollOffset / density) },
+                { LazyListState(it[0] as Int, ((it[1] as Float) * density).roundToInt()) },
+            )
+        }
+    return rememberSaveable(saver = saver) { LazyListState(firstItem) }
 }

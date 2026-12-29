@@ -79,6 +79,7 @@ import dev.nycocado.atlas.ui.component.TokenSize
 import dev.nycocado.atlas.ui.component.WideWindow
 import dev.nycocado.atlas.ui.component.logoRow
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
+import dev.nycocado.atlas.ui.component.rememberPagePlace
 import dev.nycocado.atlas.ui.component.roomForNames
 import dev.nycocado.atlas.ui.component.scrollFade
 import dev.nycocado.atlas.ui.component.scrollsWithTheKeyboard
@@ -189,7 +190,8 @@ fun ScoreHomeContent(
     message: @Composable (covered: Boolean, short: Boolean, modifier: Modifier) -> Unit = { _, _, _ -> },
 ) {
     var confirming by rememberSaveable { mutableStateOf(confirmingAtStart) }
-    val scroll = rememberScrollState()
+    val place = rememberPagePlace()
+    val scroll = place.scroll
     var messageRoom by remember { mutableIntStateOf(0) }
     val collapse = rememberHeaderCollapse(scroll, loaded = !loading)
     ScreenFrame(
@@ -211,9 +213,15 @@ fun ScoreHomeContent(
                 // What takes the focus stops above the message, which on a wide window is only over what takes none.
                 val covered = with(LocalDensity.current) { if (wide) 0.dp else messageRoom.toDp() }
                 CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(covered)) {
+                    val keepsPlace = with(place) { Modifier.keepsPlace() }
                     if (wide) {
                         Box(
-                            Modifier.fillMaxSize().verticalScroll(scroll).then(with(collapse) { Modifier.page() }),
+                            Modifier
+                                .fillMaxSize()
+                                .verticalScroll(
+                                    scroll,
+                                ).then(keepsPlace)
+                                .then(with(collapse) { Modifier.page() }),
                             propagateMinConstraints = true,
                         ) {
                             if (summary == null) {
@@ -230,6 +238,7 @@ fun ScoreHomeContent(
                         Modifier
                             .fillMaxSize()
                             .verticalScroll(scroll)
+                            .then(keepsPlace)
                             // The invitation keeps its button down by the dock, and scrolls only when it doesn't fit.
                             .then(
                                 with(collapse) {
