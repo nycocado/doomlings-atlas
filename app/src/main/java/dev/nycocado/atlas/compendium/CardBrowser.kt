@@ -81,6 +81,7 @@ import dev.nycocado.atlas.ui.component.CardThumb
 import dev.nycocado.atlas.ui.component.FrameScope
 import dev.nycocado.atlas.ui.component.HeaderCollapse
 import dev.nycocado.atlas.ui.component.ScreenFrame
+import dev.nycocado.atlas.ui.component.atTop
 import dev.nycocado.atlas.ui.component.colorName
 import dev.nycocado.atlas.ui.component.pointsText
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
@@ -251,7 +252,7 @@ internal fun CardBrowser(
                                 collapse.settles()
                                 onCardClick(it)
                             },
-                            givesRoom = collapse::closesAtOnce,
+                            headerFollows = collapse::followsAtOnce,
                             onGroupToggle = {
                                 leaveSearch()
                                 browsing.onGroupToggle(it)
@@ -288,8 +289,8 @@ private fun CardGrid(
     grid: LazyGridState,
     opened: OpenedCard,
     onCardClick: (Card) -> Unit,
-    // For a card that doesn't fit. false when there is no more to give.
-    givesRoom: () -> Boolean,
+    // As the list goes down to the card opened, or back to where it was.
+    headerFollows: () -> Unit,
     onGroupToggle: (String) -> Unit,
     mark: (Card) -> CardMark?,
     slide: Boolean,
@@ -317,13 +318,7 @@ private fun CardGrid(
     }
     // A card closed as soon as it opened has the list in fewer columns only after it closed.
     OnOtherColumns(columns) { columns?.let { (count) -> opened.putsTheListBack(count) } }
-    // A list made again in another width can have the card out of sight, and not laid out.
-    val hasCards = columns != null && cells.isNotEmpty()
-    DisposableEffect(hasCards) {
-        if (hasCards) opened.item()?.let { keepsWhole(it, opened::keepsInSight) }
-        onDispose {}
-    }
-    val placed = remember(grid) { PlacedColumns() }
+    val placedIn = remember(grid) { arrayOf<Pair<Int, Int>?>(null) }
     val open = { card: Card ->
         // Only a finger stops it before it clicks. Compose's grid can fail when a scroll goes on as it gets other columns.
         if (grid.isScrollInProgress) scope.launch(start = CoroutineStart.UNDISPATCHED) { grid.stopScroll() }
@@ -341,13 +336,16 @@ private fun CardGrid(
                 .clipScrollableContainer(Orientation.Vertical)
                 .focusRequester(opened.list)
                 .onGloballyPositioned {
-                    if (!placed.areOther(grid.columns)) return@onGloballyPositioned
+                    // Once the list is laid out in other columns, or made again, and before it is drawn: composed, it would only
+                    // go to the open card some frames later.
+                    if (cells.isEmpty() || placedIn[0] == grid.columns) return@onGloballyPositioned
+                    placedIn[0] = grid.columns
                     val item = opened.item()?.takeIf { opened.keepsInSight() }
-                    if (item == null) return@onGloballyPositioned placed.done()
-                    val tooTall = grid.hasNoRoomFor(item)
-                    // Then it is laid out in that room, and comes here again.
-                    if (tooTall && givesRoom()) return@onGloballyPositioned
-                    if (grid.showsWhole(item, intoView, fromTop = tooTall)) placed.done()
+                    if (item != null) {
+                        scope.launch(start = CoroutineStart.UNDISPATCHED) { grid.goesTo(item, intoView, headerFollows) }
+                    } else if (grid.atTop) {
+                        headerFollows()
+                    }
                 },
         contentPadding =
             PaddingValues(
@@ -638,38 +636,15 @@ private fun OnOtherColumns(
     }
 }
 
-// Knows of other columns once the list is laid out in them and before it is drawn, a frame earlier than the composition: a card
-// opened from down the list would be out of sight, or in another place, for that frame.
-private class PlacedColumns {
-    private var columns: Pair<Int, Int>? = null
-
-    // Two for a card that the list only lays out with the first, and as many again in the room the header gives it.
-    private var triesLeft = 0
-
-    fun areOther(now: Pair<Int, Int>?): Boolean {
-        if (columns != null && columns != now) triesLeft = 4
-        columns = now
-        if (triesLeft == 0) return false
-        triesLeft--
-        return true
-    }
-
-    fun done() {
-        triesLeft = 0
-    }
-}
-
 // In a list that gets other columns, as with a card open beside it, the cell with the focus and the one of the open card move too,
 // and stay in sight: Compose only does that when the list gets shorter. At once, as Compose's grid can fail when an animation
-// scrolls it meanwhile. false when the cell wasn't laid out yet: its height is a guess, so it may still not be whole.
-private fun LazyGridState.showsWhole(
+// scrolls it meanwhile. null where it already is.
+private fun LazyGridState.offsetToShow(
     index: Int,
     spec: BringIntoViewSpec,
-    // Where it can't be whole, for its name to be in sight.
     fromTop: Boolean = false,
-): Boolean {
-    val shown = layoutInfo.visibleItemsInfo
-    val cell = shown.find { it.index == index }
+): Int? {
+    val cell = cell(index)
     // Past either end, any place there does. From below, it comes into sight by its top.
     val at =
         when {
@@ -680,16 +655,39 @@ private fun LazyGridState.showsWhole(
     val by =
         spec.calculateScrollDistance(
             (at - layoutInfo.viewportStartOffset).toFloat(),
-            (cell?.size?.height ?: shown.maxOfOrNull { it.size.height } ?: 0).toFloat(),
+            (cell ?: layoutInfo.visibleItemsInfo.maxByOrNull { it.size.height })?.size?.height?.toFloat() ?: 0f,
             layoutInfo.viewportSize.height.toFloat(),
         )
-    if (by != 0f) requestScrollToItem(index, by.roundToInt() - at)
-    return cell != null
+    return if (by == 0f) null else by.roundToInt() - at
 }
 
-// Only of a cell that was laid out.
-private fun LazyGridState.hasNoRoomFor(index: Int) =
-    layoutInfo.run { visibleItemsInfo.any { it.index == index && it.size.height > viewportSize.height } }
+private fun LazyGridState.cell(index: Int) = layoutInfo.visibleItemsInfo.find { it.index == index }
+
+// false when the cell wasn't laid out yet: its height is a guess, so it may still not be whole.
+private fun LazyGridState.showsWhole(
+    index: Int,
+    spec: BringIntoViewSpec,
+): Boolean {
+    offsetToShow(index, spec)?.let { requestScrollToItem(index, it) }
+    return cell(index) != null
+}
+
+// The same for the open card, with the list laid out again at each step and not in the next frame.
+private suspend fun LazyGridState.goesTo(
+    index: Int,
+    spec: BringIntoViewSpec,
+    headerFollows: () -> Unit,
+) {
+    val first = offsetToShow(index, spec) ?: return
+    scrollToItem(index, first)
+    // The first was with the height of another cell if the list hadn't laid out this one.
+    offsetToShow(index, spec)?.let { scrollToItem(index, it) }
+    headerFollows()
+    // Where it can't be whole, its name is in sight.
+    if ((cell(index)?.size?.height ?: 0) > layoutInfo.viewportSize.height) {
+        offsetToShow(index, spec, fromTop = true)?.let { scrollToItem(index, it) }
+    }
+}
 
 private const val FAR = 1_000_000
 

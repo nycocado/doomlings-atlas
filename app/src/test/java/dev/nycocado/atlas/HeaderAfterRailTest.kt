@@ -1,5 +1,7 @@
 package dev.nycocado.atlas
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -8,10 +10,12 @@ import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
 
@@ -63,6 +67,49 @@ class HeaderAfterRailTest : AtlasBehaviorTest() {
         // It collapses as the switch to the stacked layout reaches the screen.
         compose.waitUntil { !title.isDisplayed() }
         title.assertIsNotDisplayed()
+    }
+
+    private fun assertOpenOnlyAtTheTop(case: String) {
+        val list = compose.onNode(scrollingList and !cardPage).fetchSemanticsNode()
+        val atTop = list.config[SemanticsProperties.VerticalScrollAxisRange].value() == 0f
+        assertEquals("$case, at the top: $atTop", atTop, title.isDisplayed())
+    }
+
+    // Also when it is the card that takes the list down.
+    @Test
+    fun aCardOpeningBesideTheListAtItsTopLeavesTheHeaderOpenOnlyThere() {
+        listOf("w852dp-h883dp", "w900dp-h1200dp", "w1000dp-h700dp", "w891dp-h411dp-land").forEach { window ->
+            RuntimeEnvironment.setQualifiers("$window-mdpi")
+            val scenario = launchPastNotice()
+            compose.waitForIdle()
+            listOf("Adorable", "Antlers", "Appealing", "Bad", "Big Ears", "Boredom").forEach { name ->
+                val inTheList = compose.onAllNodes(cardNamed(name)).fetchSemanticsNodes()
+                if (inTheList.none { it.layoutInfo.isPlaced }) return@forEach
+                card(name).performSemanticsAction(SemanticsActions.OnClick)
+                assertOpenOnlyAtTheTop("$window, $name")
+                pressBack(scenario)
+                title.assertIsDisplayed()
+            }
+            scenario.close()
+            process.restart()
+        }
+    }
+
+    @Test
+    fun aPhoneTurnedOnItsSideWithACardOpenLeavesTheHeaderOpenOnlyAtTheTop() {
+        listOf("Adorable", "Altruistic", "Antlers").forEach { name ->
+            RuntimeEnvironment.setQualifiers(UPRIGHT)
+            val scenario = launchPastNotice()
+            card(name).performClick()
+            rotate(scenario, SIDEWAYS)
+            assertOpenOnlyAtTheTop(name)
+
+            rotate(scenario, UPRIGHT)
+            pressBack(scenario)
+            assertOpenOnlyAtTheTop("$name, back")
+            scenario.close()
+            process.restart()
+        }
     }
 
     private val list get() = compose.onNode(scrollingList)

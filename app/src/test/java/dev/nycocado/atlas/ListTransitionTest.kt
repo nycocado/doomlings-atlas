@@ -2,7 +2,6 @@ package dev.nycocado.atlas
 
 import androidx.activity.BackEventCompat
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
@@ -35,15 +34,10 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.annotation.Config
-import kotlin.math.abs
 
-private const val FOLDABLE = "w852dp-h883dp-mdpi"
-private const val PHONE_ON_ITS_SIDE = "w891dp-h411dp-land-mdpi"
-private const val TABLET = "w1280dp-h800dp-mdpi"
-
-// The list as a card opens or closes beside it, frame by frame. Card names come from assets/doomlings/classic/cards.json.
+// As a card opens or closes beside the list, frame by frame. Card names come from assets/doomlings/classic/cards.json.
 @HiltAndroidTest
-class ListTransitionTest : AtlasBehaviorTest() {
+class ListTransitionTest : ListFramesTest() {
     private val isCard = SemanticsMatcher("is a card in the list") { ", " in it.description }
 
     private val SemanticsNode.place get() = positionInRoot.round() to size
@@ -75,8 +69,6 @@ class ListTransitionTest : AtlasBehaviorTest() {
         screen()
         compose.mainClock.autoAdvance = false
     }
-
-    private fun ActivityScenario<MainActivity>.back() = onActivity { it.onBackPressedDispatcher.onBackPressed() }
 
     private fun goesStraight(
         name: String = "Adorable",
@@ -149,43 +141,6 @@ class ListTransitionTest : AtlasBehaviorTest() {
             .captureToImage()
             .toPixelMap()
 
-    // A part of the screen in dp, as in these windows one is a pixel.
-    private fun PixelMap.colors(part: IntRect): List<Color> =
-        (part.left until part.right step 6).flatMap { x -> (part.top until part.bottom step 6).map { y -> this[x, y] } }
-
-    private fun Color.isFrom(other: Color) =
-        (abs(red - other.red) + abs(green - other.green) + abs(blue - other.blue)) / 3
-
-    private fun difference(
-        a: PixelMap,
-        b: PixelMap,
-        part: IntRect,
-    ) = a.colors(part).zip(b.colors(part)) { one, other -> one.isFrom(other) }.average()
-
-    // The half of the window the list always has, and the other.
-    private fun PixelMap.list(from: Int = 0) = IntRect(0, from, width / 2, height)
-
-    private fun PixelMap.pane() = IntRect(width / 2, 0, width, height)
-
-    // How far a frame is from a screen that is fading over the background, by as much as fits the frame best.
-    private fun PixelMap.farFromFading(
-        screen: PixelMap,
-        part: IntRect,
-        background: Color,
-    ): Double {
-        fun Color.over() = listOf(red - background.red, green - background.green, blue - background.blue)
-        val now = colors(part).flatMap { it.over() }
-        val then = screen.colors(part).flatMap { it.over() }
-        val shown = now.zip(then) { a, b -> a * b }.sum() / then.sumOf { (it * it).toDouble() }
-        return now.zip(then) { a, b -> abs(a - b * shown.coerceIn(0.0, 1.0)) }.average()
-    }
-
-    private class Change(
-        val before: PixelMap,
-        val frames: List<PixelMap>,
-        val after: PixelMap,
-    )
-
     private fun change(act: () -> Unit): Change {
         val before = screen()
         act()
@@ -193,36 +148,6 @@ class ListTransitionTest : AtlasBehaviorTest() {
         settle()
         return Change(before, frames, screen())
     }
-
-    private fun assertOldLeavesFirst(change: Change) =
-        with(change) {
-            val list = before.list(from = ONE_ROW_HEADER)
-            val background = before[2, before.height - 2]
-            assertTrue(difference(before, after, list) > 0.05)
-
-            val ofTheOld = frames.map { it.farFromFading(before, list, background) }
-            val ofTheNew = frames.map { it.farFromFading(after, list, background) }
-            val firstNew = ofTheNew.zip(ofTheOld).indexOfFirst { (new, old) -> new < old }
-            ofTheOld.zip(ofTheNew).forEachIndexed { i, (old, new) ->
-                assertTrue("Frame $i has both: $old and $new", minOf(old, new) < 0.004)
-                assertTrue("Frame $i has the old one again", i < firstNew || new <= old)
-            }
-            // The old one has about a third of the time, and there are frames of both on the way.
-            assertTrue("The new one comes at frame $firstNew", firstNew in 8..12)
-            assertTrue(difference(before, frames[firstNew - 3], list) > 0.02)
-            assertTrue(difference(after, frames[firstNew + 3], list) > 0.02)
-
-            // Dark in both, at the left edge of the header.
-            frames.forEachIndexed { i, frame ->
-                assertTrue("The header flashes at frame $i", frame[4, 4].isFrom(before[4, 4]) < 0.01f)
-            }
-            // Nothing jumps as it starts, also in the card's half, nor as it ends.
-            val whole = IntRect(0, 0, before.width, before.height)
-            (listOf(before) + frames + after).zipWithNext().forEachIndexed { i, (one, next) ->
-                assertTrue("Frame $i jumps", difference(one, next, whole) < 0.06)
-            }
-            assertEquals(0.0, difference(frames.last(), after, whole), 0.0)
-        }
 
     private fun fadesFromOneToTheOther() {
         animations.scaleFactor = 0f
@@ -255,17 +180,6 @@ class ListTransitionTest : AtlasBehaviorTest() {
     @Test
     @Config(qualifiers = TABLET)
     fun andItDoesOnATablet() = fadesFromOneToTheOther()
-
-    private fun PixelMap.whole() = IntRect(0, 0, width, height)
-
-    private fun assertNothingJumps(
-        case: String,
-        frames: List<PixelMap>,
-        part: PixelMap.() -> IntRect,
-    ) = frames.zipWithNext().forEachIndexed { i, (one, next) ->
-        val by = difference(one, next, one.part())
-        assertTrue("$case: frame $i jumps by $by", by < 0.06)
-    }
 
     // Closed as it opens, and another opened as that one closes.
     @Test
@@ -304,6 +218,31 @@ class ListTransitionTest : AtlasBehaviorTest() {
             assertNothingJumps("$opening, $closing, the end", listOf(screen()) + frames(look = ::screen)) { whole() }
             settle()
             assertEquals("$opening, $closing", 0.0, difference(alone, screen(), alone.whole()), 0.001)
+        }
+    }
+
+    // The first is still fading in.
+    @Test
+    @Config(qualifiers = FOLDABLE)
+    fun anotherCardOpenedAsTheFirstOpensLeavesNoPictureAndDoesntFlash() {
+        val scenario = launchPastNotice()
+        listOf(2, 3, 8, 14, 20).forEach { opening ->
+            settle()
+            val before = screen()
+            card("Adorable").performClick()
+            val opened = frames(opening, ::screen)
+            card("Altruistic").performSemanticsAction(SemanticsActions.OnClick)
+            val swapped = frames(look = ::screen)
+            settle()
+            val after = screen()
+
+            val all = listOf(before) + opened + swapped + after
+            assertNothingJumps("$opening", all) { list() }
+            val swaps = all.zipWithNext().count { (a, b) -> difference(a, b, a.pane()) >= 0.06 }
+            assertTrue("$opening: $swaps swaps", swaps <= 1)
+            compose.onNode(cardPage and hasAnyDescendant(hasText("Altruistic"))).assertExists()
+            assertEquals("$opening", 0.0, difference(swapped.last(), after, after.whole()), 0.0)
+            scenario.back()
         }
     }
 
@@ -486,7 +425,8 @@ class ListTransitionTest : AtlasBehaviorTest() {
             val change = change { act() }
             change.frames.forEachIndexed { i, frame ->
                 val from = listOf(change.before, change.after).map { difference(it, frame, frame.part()) }
-                assertEquals("Frame $i: $from", 0.0, from.min(), 0.0)
+                // The image of a card can still be loading. A list without its cards is at 0.09.
+                assertEquals("Frame $i: $from", 0.0, from.min(), 0.005)
             }
         }
     }
@@ -503,5 +443,3 @@ class ListTransitionTest : AtlasBehaviorTest() {
     @Config(sdk = [26], qualifiers = FOLDABLE)
     fun norIsThereOnAndroid8() = changesAtOnce { list() }
 }
-
-private const val ONE_ROW_HEADER = 100
