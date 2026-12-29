@@ -17,6 +17,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
@@ -327,5 +330,34 @@ class WindowChangeTest : AtlasBehaviorTest() {
         compose.waitForIdle()
 
         assertEquals(held, cards.places())
+    }
+
+    // Android first lays the new window out with the bars of the old density, and then takes them to their size.
+    @Test
+    fun theListAndTheCardStayInTheirPlacesAsTheBarsArriveLate() {
+        showBars(NavigationBarSide.Gestures)
+        val scenario = open(listAt = 90f, card = "Age of Reason")
+        // To its end, which a taller bar brings nearer.
+        scrollCardBy(10_000f)
+        val before = cards.places()
+        val card = cardPlace()
+
+        showBars(NavigationBarSide.Below)
+        scenario.goThrough(NARROW, WIDE)
+        assertNotEquals(before, cards.places())
+        scenario.onActivity {
+            val window = it.window.decorView
+            val bars =
+                WindowInsetsCompat
+                    .Builder(checkNotNull(ViewCompat.getRootWindowInsets(window)))
+                    // The thinner bar's 24dp.
+                    .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, 36))
+                    .build()
+            ViewCompat.dispatchApplyWindowInsets(window, bars)
+        }
+        compose.waitForIdle()
+
+        assertEquals(before, cards.places())
+        assertEquals(card, cardPlace(), 0.5f)
     }
 }
