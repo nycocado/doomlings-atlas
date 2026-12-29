@@ -711,6 +711,3 @@ private fun MissingButton(
         )
     }
 }
-
-internal val NoPilesActions =
-    PilesActions({}, { _, _ -> }, { _, _, _ -> }, { _, _ -> }, { _, _ -> }, { SampleCards.details(it) })

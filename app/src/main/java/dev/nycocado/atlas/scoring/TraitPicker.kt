@@ -94,8 +94,8 @@ internal fun TraitPicker(
     onPut: (String) -> Unit,
     onTake: (String) -> Unit,
     onBack: () -> Unit,
+    details: (NamedCard) -> CardDetails,
     collapsedAtStart: Float = 0f,
-    details: (NamedCard) -> CardDetails = SampleCards::details,
 ) {
     val player = players.find { it.player.id == place.player }
     val name = player?.player?.name.orEmpty()
@@ -386,6 +386,7 @@ private fun TraitPickerSample(
             {},
             {},
             {},
+            SampleCards::details,
             collapsedAtStart,
         )
     }

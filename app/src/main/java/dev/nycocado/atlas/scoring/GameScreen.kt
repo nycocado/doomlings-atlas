@@ -202,6 +202,7 @@ fun GameContent(
     // null with no game in progress.
     match: MatchState?,
     actions: MatchActions,
+    pilesActions: PilesActions,
     // The cards are loading: nothing shows until they can name the game's cards.
     loading: Boolean = false,
     inUse: () -> Boolean = { true },
@@ -212,7 +213,6 @@ fun GameContent(
     collapsedAtStart: Float = 0f,
     seats: SeatChange = rememberSaveable(saver = SeatChange.Saver) { SeatChange() },
     piles: List<PlayerPile> = emptyList(),
-    pilesActions: PilesActions = NoPilesActions,
     // Of the Piles step.
     pileScroll: ScrollState? = null,
     chosenAtStart: Int? = null,
@@ -952,6 +952,7 @@ internal fun GameMatchPreview() =
                 stringResource(R.string.game_today, sampleTime()),
                 SampleMatch,
                 NoActions,
+                NoPilesActions,
             )
         }
     }
@@ -968,6 +969,7 @@ internal fun GameMatchScrolledPreview() =
                 stringResource(R.string.game_today, sampleTime()),
                 SampleMatch,
                 NoActions,
+                NoPilesActions,
                 // Past the end, where it stops.
                 scroll = rememberScrollState(10_000),
             )
@@ -986,6 +988,7 @@ internal fun GameMatchChoosingSeatPreview() =
                 stringResource(R.string.game_today, sampleTime()),
                 SampleMatch.copy(players = SixPlayers.take(5)),
                 NoActions,
+                NoPilesActions,
                 seats = remember { SeatChange(FIFTH) },
             )
         }
@@ -1021,6 +1024,7 @@ private fun GameMatchFullSample(
             stringResource(R.string.game_today, sampleTime()),
             SampleMatch.copy(players = LongNamedPlayers, catastrophes = AllSampleCatastrophes),
             NoActions,
+            NoPilesActions,
             scroll = scroll,
             message = message,
             collapsedAtStart = collapsedAtStart,
@@ -1052,6 +1056,7 @@ private fun GameNotSavedSample(collapsedAtStart: Float = 0f) =
                 stringResource(R.string.game_today, sampleTime()),
                 SampleMatch,
                 NoActions,
+                NoPilesActions,
                 message = { _, short, modifier ->
                     MessageSticker(stringResource(R.string.game_not_saved), {}, short, modifier)
                 },
@@ -1077,6 +1082,7 @@ private fun GamePilesSample(
             stringResource(R.string.game_today, sampleTime()),
             SampleMatch.copy(players = piles.map { it.entry }, catastrophes = catastrophes),
             NoActions,
+            NoPilesActions,
             message = message,
             piles = piles,
             pileScroll = rememberScrollState(scroll),
