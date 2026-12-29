@@ -69,8 +69,13 @@ class CardPane internal constructor(
     // beside the list, and clearing it at the wrong frame would empty the pane mid-fade.
     internal var lastCard by mutableStateOf<CardKey?>(null)
 
+    private val fade = CardPaneFade()
+
     // Whether the list's search is in use, which only matters while the list is beside the card.
     internal var searchHasFocus = false
+
+    // For the picture of the list as it was.
+    internal var listHeader by mutableStateOf(ListHeader())
 
     private val list = FocusRequester()
 
@@ -136,7 +141,11 @@ class CardPane internal constructor(
     fun Detail(
         key: CardKey,
         layout: ListDetailLayout,
-    ) = Box(Modifier.fadesInPlace(), propagateMinConstraints = true) { contentAt(key.depth)(key, layout) }
+        // Around the card, at its place.
+        modifier: Modifier = Modifier,
+    ) = Box(Modifier.fadesInPlace(fade, drawnOver = modifier), propagateMinConstraints = true) {
+        contentAt(key.depth)(key, layout)
+    }
 
     @Composable
     fun DetailPlaceholder(
@@ -144,7 +153,7 @@ class CardPane internal constructor(
         // Around the card, at its place.
         modifier: Modifier = Modifier,
     ) {
-        Box(Modifier.fadesInPlace(drawnOver = modifier), propagateMinConstraints = true) {
+        Box(Modifier.fadesInPlace(fade, drawnOver = modifier), propagateMinConstraints = true) {
             lastCard?.let { contentAt(it.depth)(it, layout) }
         }
     }

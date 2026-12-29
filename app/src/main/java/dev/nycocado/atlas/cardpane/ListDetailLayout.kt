@@ -57,15 +57,16 @@ class ListDetailLayout(
             shouldAutoFocusCurrentDestination = false,
         )
 
-    // For the list. The scaffold only widens it a frame after the card closed: until then it stays laid out as beside the card, or
-    // it would go through other columns, where the cards have no image yet.
+    // For the list. The scaffold only gives it another width a frame or two after the card opened or closed: until then it stays
+    // laid out as it was, or it would go through other columns, where the cards have no image yet.
     @OptIn(ExperimentalMaterial3AdaptiveApi::class)
     @Composable
     fun asTheListIsShown(): ListDetailLayout {
         val scaffold = LocalListDetailSceneScope.current?.scaffoldTransitionScope
         val card = scaffold?.scaffoldStateTransition?.targetState?.get(ListDetailPaneScaffoldRole.Detail)
-        val narrow = sideBySide && card != null && card != PaneAdaptedValue.Hidden
-        return if (besideCard || !narrow) this else rememberListDetailLayout(windowDirective, isCardOpen = true)
+        if (!sideBySide || card == null) return this
+        val narrow = card != PaneAdaptedValue.Hidden
+        return if (besideCard == narrow) this else rememberListDetailLayout(windowDirective, isCardOpen = narrow)
     }
 
     companion object {
