@@ -96,7 +96,7 @@ android {
 }
 
 // Gradle's 512 MB run out halfway through the screenshot tests, which draw each of their hundreds of images in one process.
-tasks.withType<Test>().configureEach { if (name.endsWith("ScreenshotTest")) maxHeapSize = "1g" }
+tasks.withType<Test>().configureEach { if (name.endsWith("ScreenshotTest")) maxHeapSize = "1536m" }
 
 dependencies {
     implementation(project(":shared"))

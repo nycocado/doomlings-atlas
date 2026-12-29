@@ -62,7 +62,7 @@ import kotlinx.coroutines.launch
 // The preview after pressing Tab this many times. A preview is drawn as it first composes, before anything can take the focus,
 // so its content gets a composition of its own whose frames are played here.
 @Composable
-private fun Tabbed(
+internal fun Tabbed(
     times: Int,
     content: @Composable () -> Unit,
 ) = AndroidView({ TabbedView(it, times, content) })
