@@ -1,6 +1,7 @@
 package dev.nycocado.atlas.cardpane
 
 import android.os.Build
+import androidx.compose.animation.EnterExitState.Visible
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.runtime.Composable
@@ -25,6 +26,7 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import dev.nycocado.atlas.ui.component.OneRowHeader
 import dev.nycocado.atlas.ui.component.androidBars
 import dev.nycocado.atlas.ui.theme.AtlasTheme
@@ -50,7 +52,13 @@ internal fun Modifier.fadesFromHowItWas(layout: ListDetailLayout): Modifier {
     val drawn = rememberGraphicsLayer()
     val scope = rememberCoroutineScope()
     val old = remember { ListPicture(drawn, scope, besideCard, window) }
-    val atOnce = animationsAreOff()
+    // A list that is still fading in from another screen has no dock in its picture: it is drawn over both screens until then.
+    val arrives =
+        LocalNavAnimatedContentScope.current.transition.run {
+            targetState == Visible &&
+                currentState != Visible
+        }
+    val atOnce = animationsAreOff() || arrives
     // Before the list is laid out again, so the layer still has it as it was.
     SideEffect { old.listIs(besideCard, window, atOnce) }
     LifecycleStartEffect(old) { onStopOrDispose { old.letGo() } }

@@ -221,6 +221,28 @@ class ListTransitionTest : ListFramesTest() {
         }
     }
 
+    // At the end, and not only on the way there.
+    @Test
+    @Config(qualifiers = FOLDABLE)
+    fun aCardOpenedAsOneClosedInAHurryLeavesIsThereToStay() {
+        val scenario = launchPastNotice()
+        card("Antlers").performClick()
+        settle()
+        val beside = screen()
+        scenario.back()
+        settle()
+
+        card("Adorable").performClick()
+        frames(8) {}
+        scenario.back()
+        frames(6) {}
+        card("Antlers").performSemanticsAction(SemanticsActions.OnClick)
+        settle()
+
+        // The card is tilted anew each time it opens.
+        assertTrue(difference(beside, screen(), beside.pane()) < 0.05)
+    }
+
     // The first is still fading in.
     @Test
     @Config(qualifiers = FOLDABLE)
@@ -243,6 +265,35 @@ class ListTransitionTest : ListFramesTest() {
             compose.onNode(cardPage and hasAnyDescendant(hasText("Altruistic"))).assertExists()
             assertEquals("$opening", 0.0, difference(swapped.last(), after, after.whole()), 0.0)
             scenario.back()
+        }
+    }
+
+    // The list is still fading in from the Score tab.
+    @Test
+    @Config(qualifiers = FOLDABLE)
+    fun aCardOpenedAsTheListArrivesKeepsTheDockInSight() {
+        launchPastNotice()
+        button(R.string.dock_score).performClick()
+        settle()
+        button(R.string.dock_cards).performSemanticsAction(SemanticsActions.OnClick)
+        while (compose.onAllNodes(cardNamed("Adorable")).fetchSemanticsNodes().isEmpty()) frames(1) {}
+        card("Adorable").performSemanticsAction(SemanticsActions.OnClick)
+
+        val frames = frames(look = ::screen)
+        settle()
+        val after = screen()
+
+        // Where the dock ends up, next to its first item. It comes in with the list around it.
+        val dock = IntRect(30, 800, 200, 860)
+        val header = IntRect(0, 0, 200, 60)
+        val background = after[2, after.height - 2]
+        frames.drop(3).forEachIndexed { i, frame ->
+            val shown = frame.colors(header).map { it.isFrom(background) }.average()
+            if (shown >
+                0.2
+            ) {
+                assertTrue("No dock at ${i + 3}", frame.colors(dock).map { it.isFrom(background) }.average() > 0.1)
+            }
         }
     }
 
