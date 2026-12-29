@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.unit.IntRect
 import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -70,6 +71,7 @@ class ListOnDeviceTest : ListFramesTest() {
 
     private fun find(name: String) = nodes().find { it.description.startsWith("$name,") }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun frame(): PixelMap {
         var drew = false
         val draw = {
