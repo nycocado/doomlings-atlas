@@ -276,8 +276,14 @@ class PageReading internal constructor(
         if (longer && around != null) {
             around.stop.takeFocus(FocusDirection.Down)
         } else {
-            arrows.to(at + (if (now.near < start) now.near - start else minOf(now.far - end, now.near - start)).toInt())
+            arrows.to(at + now.outOfSight())
         }
+    }
+
+    // How far to scroll down for it to be whole in sight, or for its start where it doesn't fit.
+    private fun Stop.Ahead.outOfSight(): Int {
+        val (start, end) = window(1)
+        return (if (near < start) near - start else minOf(maxOf(far - end, 0f), near - start)).toInt()
     }
 
     internal suspend fun keepsWhatHasTheFocusInSight() {
@@ -303,9 +309,16 @@ class PageReading internal constructor(
         if (!places.isAwaitedBy(id)) return
         val place = places[id] ?: return
         if (!keyboard) return places.leave()
-        val stops = ahead(1).map { it.stop }
+        val stops = ahead(1)
         // A text doesn't take it where the page now fits.
-        if (stops.getOrNull(place)?.requester?.requestFocus() != true) stops.firstOrNull()?.requester?.requestFocus()
+        val requesters = stops.map { it.stop.requester }
+        if (requesters.getOrNull(place)?.requestFocus() != true) requesters.firstOrNull()?.requestFocus()
+        // Compose brings only what takes the focus into sight, which can leave the text around it cut. A text longer than the
+        // window stays where it was read.
+        val now = stops.lastOrNull { it.stop.hasFocus } ?: return
+        val (start, end) = window(1)
+        val whole = stops.filter { now in it || it === now }.firstOrNull { it.far - it.near <= end - start }
+        if (whole != null) arrows.to(at + whole.outOfSight())
     }
 
     private fun onKey(event: KeyEvent): Boolean {

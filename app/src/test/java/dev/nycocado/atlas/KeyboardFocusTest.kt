@@ -1093,7 +1093,7 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
     }
 
     @Test
-    fun aKeyThatClosesACardOpenedByTouchDoesNotGiveItTheFocus() {
+    fun aKeyThatClosesACardOpenedByTouchGivesItTheFocus() {
         touch()
         val scenario = launchPastNotice()
         card("Adorable").performClick()
@@ -1104,7 +1104,7 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
 
         pressBack(scenario)
 
-        card("Adorable").assertIsDisplayed().assertIsNotFocused()
+        card("Adorable").assertIsDisplayed().assertIsFocused()
     }
 
     @Test

@@ -785,6 +785,50 @@ class CardReadingTest : AtlasBehaviorTest() {
         compose.onNode(described("Age of Dracula")).assertIsFocused()
     }
 
+    // What counts is what the player has in hand as the card closes, not what opened it.
+    @Test
+    fun aCardOpenedByTouchAndLeftWithTheKeyboardGivesTheFocusToItsPlaceInTheList() {
+        listOf("w891dp-h411dp-land", "w1280dp-h800dp", "w360dp-h560dp").forEach { window ->
+            listOf(false, true).forEach { throughVampirism ->
+                RuntimeEnvironment.setQualifiers("$window-xhdpi")
+                touch()
+                val scenario = launchPastNotice()
+                text(R.string.kind_ages).performClick()
+                compose.onNode(described("Age of Dracula")).performClick()
+                tellTouchMode(scenario, false)
+                linkToVampirism.requestFocus()
+                if (throughVampirism) {
+                    press(Key.Enter)
+                    pressBack(scenario)
+                    linkToVampirism.assertIsFocused()
+                }
+
+                theSearchStaysOutOfIt { scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
+
+                compose.onNode(described("Age of Dracula")).assertIsFocused()
+                scenario.close()
+                process.restart()
+            }
+        }
+    }
+
+    @Test
+    fun aCardOpenedAndClosedByTouchLeavesTheListWithoutARing() {
+        listOf("w891dp-h411dp-land", "w1280dp-h800dp", "w360dp-h560dp").forEach { window ->
+            RuntimeEnvironment.setQualifiers("$window-xhdpi")
+            touch()
+            val scenario = launchPastNotice()
+            text(R.string.kind_ages).performClick()
+            compose.onNode(described("Age of Dracula")).performClick()
+
+            theSearchStaysOutOfIt { scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
+
+            compose.onNode(isFocused()).assertDoesNotExist()
+            scenario.close()
+            process.restart()
+        }
+    }
+
     private fun assertBackGoesToTheLink(back: () -> Unit) {
         back()
         linkToVampirism.assertIsFocused()
@@ -823,9 +867,9 @@ class CardReadingTest : AtlasBehaviorTest() {
     ) {
         InstrumentationRegistry.getInstrumentation().setInTouchMode(on)
         scenario.onActivity {
-            ReflectionHelpers.callInstanceMethod<Unit>(
-                it.window.decorView.viewTreeObserver,
-                "dispatchOnTouchModeChanged",
+            ReflectionHelpers.callInstanceMethod<Boolean>(
+                ReflectionHelpers.callInstanceMethod<Any>(it.window.decorView, "getViewRootImpl"),
+                "ensureTouchModeLocally",
                 ClassParameter.from(Boolean::class.javaPrimitiveType, on),
             )
         }
@@ -1056,6 +1100,44 @@ class CardReadingTest : AtlasBehaviorTest() {
             scenario.close()
             process.restart()
         }
+    }
+
+    // Coming back to the window it was read in, the page is where it was in the other one.
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
+    fun aCitedNameComesBackWithTheRestOfItsTextAsThePhoneTurnsAndTurnsBack() {
+        val scenario = launchPastNotice()
+        open("Age of Dracula")
+        repeat(9) { if (focused() != "link") press(Key.DirectionDown) }
+
+        listOf("w411dp-h891dp-port-xhdpi", "w891dp-h411dp-land-xhdpi").forEach { window ->
+            RuntimeEnvironment.setQualifiers(window)
+            scenario.recreate()
+            compose.waitForIdle()
+
+            assertEquals("link", focused())
+            val text = texts.last()
+            assertTrue(window, text.positionInRoot.y + text.size.height + px(8) <= page.boundsInRoot.bottom)
+        }
+    }
+
+    @Test
+    fun aTextLongerThanTheWindowIsWhereItWasReadAsTheCardIsMadeAgain() {
+        RuntimeEnvironment.setFontScale(2f)
+        val scenario = launchPastNotice()
+        open("Age of Dracula")
+        RuntimeEnvironment.setQualifiers("w360dp-h160dp-land-xhdpi")
+        scenario.recreate()
+        compose.waitForIdle()
+        repeat(40) { if (focused() != "If" || texts.last().positionInRoot.y > -px(60)) press(Key.DirectionDown) }
+        val before = scroll.value()
+
+        scenario.recreate()
+        compose.waitForIdle()
+
+        assertEquals("If", focused())
+        // Compose keeps its end by the edge of the window.
+        assertEquals(before, scroll.value(), px(8))
     }
 
     @Test
