@@ -60,7 +60,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
@@ -69,6 +68,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -94,6 +94,7 @@ import dev.nycocado.atlas.ui.component.HeaderCollapse
 import dev.nycocado.atlas.ui.component.NameText
 import dev.nycocado.atlas.ui.component.SAYING_MILLIS
 import dev.nycocado.atlas.ui.component.ScreenFrame
+import dev.nycocado.atlas.ui.component.ShortWindow
 import dev.nycocado.atlas.ui.component.describedButton
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.component.rememberTouchExploration
@@ -112,6 +113,7 @@ import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.Stroke
 import dev.nycocado.atlas.ui.theme.evenInLargeText
+import dev.nycocado.atlas.ui.theme.fadedWhole
 import dev.nycocado.atlas.ui.theme.pressSink
 import dev.nycocado.atlas.ui.theme.sinkingSticker
 import kotlinx.coroutines.delay
@@ -135,6 +137,7 @@ fun GameScreen(
     viewModel: GameViewModel,
     onBack: () -> Unit,
     onPickCatastrophe: (slot: Int) -> Unit,
+    onPickTraits: (TraitPlace) -> Unit,
     // A screen that is leaving opens no sheet and changes no step.
     inUse: () -> Boolean,
 ) {
@@ -161,6 +164,16 @@ fun GameScreen(
         inUse = inUse,
         message = { covered, short, modifier -> GameNotSaved(viewModel, covered, short, modifier) },
         seats = seats,
+        piles = game?.piles.orEmpty(),
+        pilesActions =
+            PilesActions(
+                onPickTraits,
+                viewModel::takeTrait,
+                viewModel::choose,
+                viewModel::setGenePoolSize,
+                viewModel::setManualAdjustment,
+                viewModel::details,
+            ),
     )
 }
 
@@ -198,13 +211,27 @@ fun GameContent(
     scroll: ScrollState = rememberScrollState(),
     collapsedAtStart: Float = 0f,
     seats: SeatChange = rememberSaveable(saver = SeatChange.Saver) { SeatChange() },
+    piles: List<PlayerPile> = emptyList(),
+    pilesActions: PilesActions = NoPilesActions,
+    // Of the Piles step.
+    pileScroll: ScrollState? = null,
+    chosenAtStart: Int? = null,
 ) {
+    // Whose pile shows: the first player's until another is chosen.
+    var chosen by rememberSaveable { mutableStateOf(chosenAtStart) }
+    val seat = piles.indexOfFirst { it.player.id == chosen }.coerceAtLeast(0)
+    val pile = piles.getOrNull(seat)
+    val page = GamePage(step, pile?.player?.id.takeIf { step == GameStep.Piles })
+    var openCard by rememberSerializable { mutableStateOf<OpenCard?>(null) }
+    val shownCard = openCard
+    // One that is no longer there has no sheet.
+    val card = shownCard?.takeIf { step == GameStep.Piles }?.let { piles.cardOf(it) }
     // null with the sheet closed.
     var editing by rememberSerializable { mutableStateOf<Editing?>(null) }
     val open = editing
     val player = match?.players?.find { open == Editing.Existing(it.player.id) }?.player
     // A player who is no longer in the game has no sheet.
-    val sheetShows = open == Editing.New || player != null
+    val sheetShows = open == Editing.New || player != null || card != null
     val choosing = seats.choosing
     val changingSeat = choosing != null || seats.held != null
     // The choice of seat as it was a double tap ago. What its start or its end brings is under the second tap: a player where
@@ -218,7 +245,7 @@ fun GameContent(
     // A tap right after the one that opens a sheet still finds the page as it was, and opens nothing over it. Nor does one of
     // another finger while a player is held.
     val answers = {
-        inUse() && editing == open && !sheetShows && seats.held == null &&
+        inUse() && editing == open && openCard == shownCard && !sheetShows && seats.held == null &&
             seats.choosing == choosing && settled == choosing
     }
     val opensMore = { answers() && choosing == null }
@@ -257,14 +284,23 @@ fun GameContent(
             saying = resources.getString(R.string.player_moved, after[seat].name, left, right)
         }
     }
+    // Another player's pile opens at its top.
+    val pagesScroll =
+        pileScroll ?: rememberSaveable(page.player, saver = ScrollState.Saver) { ScrollState(initial = 0) }
     val collapse =
         rememberHeaderCollapse(
-            scroll.takeIf { step == GameStep.Match },
+            when (step) {
+                GameStep.Match -> scroll
+                GameStep.Piles -> pagesScroll
+                GameStep.Result -> null
+            },
             loaded = match != null && !loading,
             collapsedAtStart,
         )
     val screenReader by rememberTouchExploration()
-    val foot = remember { FootSize() }
+    // Of each page: while one slides out and another in, both are there, and their buttons may differ in height.
+    val feet = remember { mutableMapOf<GamePage, FootSize>() }
+    val foot = feet.getOrPut(page, ::FootSize)
     var messageRoom by remember { mutableIntStateOf(0) }
     // While a player is held the message leaves, but its room stays, for nothing to move under the finger. And until they are
     // surely in their seat, by when the message is back.
@@ -275,13 +311,16 @@ fun GameContent(
         roomStays = holding
     }
     var pageHeight by remember { mutableIntStateOf(0) }
+    // Of the players in the header, who leave it little by little on the way to another step.
+    val tabsHeight = remember { mutableIntStateOf(0) }
     // The height of who played's title, with what is above it.
     val titleRoom = remember { mutableIntStateOf(0) }
-    // Another step opens with the header whole. The same one, back from the picker or a rotation, stays as it was.
-    var opened by rememberSaveable { mutableStateOf(step) }
-    LaunchedEffect(step) {
-        if (step == opened) return@LaunchedEffect
-        opened = step
+    // Another step, or another player's pile, opens with the header whole. The same one, back from a picker or a rotation,
+    // stays as it was.
+    var opened by rememberSerializable { mutableStateOf(page) }
+    LaunchedEffect(page) {
+        if (page == opened) return@LaunchedEffect
+        opened = page
         collapse.expand()
     }
     ScreenFrame(
@@ -299,7 +338,16 @@ fun GameContent(
                 collapse,
                 width,
                 bars,
-            )
+            ) {
+                AnimatedVisibility(
+                    pile != null && step == GameStep.Piles && !loading,
+                    Modifier.onSizeChanged { tabsHeight.intValue = it.height },
+                    enter = expandVertically(Motion.spec()) + fadeIn(Motion.spec()),
+                    exit = shrinkVertically(Motion.spec()) + fadeOut(Motion.spec()),
+                ) {
+                    PlayerTabs(piles, pile?.player?.id, { if (answers()) chosen = it }, flat = isShortWindow())
+                }
+            }
         },
         collapse,
     ) {
@@ -312,9 +360,11 @@ fun GameContent(
         if (match != null && !loading) {
             Box(Modifier.onSizeChanged { pageHeight = it.height }) {
                 AnimatedContent(
-                    step,
+                    page,
                     transitionSpec = {
-                        val forward = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                        val seats = piles.map { it.player.id }
+                        val order = compareBy<GamePage>({ it.step }, { seats.indexOf(it.player) })
+                        val forward = if (order.compare(targetState, initialState) > 0) 1 else -1
                         val spec = Motion.spec<IntOffset>()
                         (slideInHorizontally(spec) { it / 5 * forward } + fadeIn(Motion.spec())) togetherWith
                             (slideOutHorizontally(spec) { -it / 5 * forward } + fadeOut(Motion.spec()))
@@ -323,7 +373,16 @@ fun GameContent(
                 ) { shown ->
                     // The step that slides out takes taps until it is gone.
                     val stays = { transition.targetState == EnterExitState.Visible }
-                    when (shown) {
+                    val ownFoot = feet.getOrPut(shown, ::FootSize)
+                    // A page on its way out keeps the place it had.
+                    val ownScroll = remember { arrayOf(pagesScroll) }
+                    if (shown == page) ownScroll[0] = pagesScroll
+                    // Over the button, lifted from it too.
+                    val messageOverButton: Density.() -> Int = {
+                        val lift = if (messageRoom > 0 && buttonOverList) Space.s2.roundToPx() else 0
+                        messageRoom + lift
+                    }
+                    when (shown.step) {
                         GameStep.Match -> {
                             Match(
                                 match,
@@ -339,13 +398,9 @@ fun GameContent(
                                 buttonEndsPage,
                                 twoColumns,
                                 screenReader,
-                                foot,
+                                ownFoot,
                                 titleRoom,
-                                // Over the button, lifted from it too.
-                                {
-                                    val lift = if (messageRoom > 0 && buttonOverList) Space.s2.roundToPx() else 0
-                                    messageRoom + lift
-                                },
+                                messageOverButton,
                                 { tapped ->
                                     if (!stays()) {
                                         // On its way out.
@@ -361,20 +416,53 @@ fun GameContent(
                             }
                         }
 
-                        else -> {
-                            ComingSoon(shown)
+                        GameStep.Piles -> {
+                            val shownSeat = piles.indexOfFirst { it.player.id == shown.player }
+                            val next = piles.getOrNull(shownSeat + 1)?.entry
+                            Piles(
+                                piles.getOrNull(shownSeat),
+                                next,
+                                match,
+                                { stays() && answers() },
+                                pilesActions,
+                                { openCard = it },
+                                {
+                                    if (next == null) {
+                                        onStep(GameStep.Result)
+                                    } else {
+                                        chosen = next.player.id
+                                        saying = resources.getString(R.string.pile_of, next.player.name)
+                                    }
+                                },
+                                { onStep(GameStep.Match) },
+                                ownScroll[0],
+                                collapse,
+                                below,
+                                buttonEndsPage,
+                                twoColumns,
+                                screenReader,
+                                ownFoot,
+                                messageOverButton,
+                            )
+                        }
+
+                        GameStep.Result -> {
+                            ComingSoon(shown.step)
                         }
                     }
                 }
+                val hasPage = step == GameStep.Match || (step == GameStep.Piles && pile != null)
                 // Its columns leave the button clear of it, at the foot of the first.
-                val inColumn = step == GameStep.Match && twoColumns
-                val overButton = step == GameStep.Match && buttonOverList
+                val inColumn = hasPage && twoColumns
+                val overButton = hasPage && buttonOverList
                 val overPlayers = step == GameStep.Match && !short
                 // Large text on a small phone leaves the message no room but over the title: the header gives it its own,
                 // and has it back when the message leaves, also with the phone turned.
                 LaunchedEffect(overPlayers, overButton) {
                     snapshotFlow { messageRoom > 0 }.collect { shows ->
-                        val left = pageHeight - messageRoom - if (overButton) foot.room else 0
+                        // Once the players of the Piles step are gone from the header.
+                        val page = pageHeight + tabsHeight.intValue
+                        val left = page - messageRoom - if (overButton) foot.room else 0
                         if (!shows) {
                             collapse.takesRoomBack()
                         } else if (overPlayers && left < titleRoom.intValue) {
@@ -398,7 +486,7 @@ fun GameContent(
                         },
                 ) {
                     // As wide as the list while a screen reader is on: what is past the list's end would be read beside it.
-                    val asTheList = short || (step == GameStep.Match && screenReader)
+                    val asTheList = short || (hasPage && screenReader)
                     message(
                         sheetShows || holding,
                         short,
@@ -411,7 +499,18 @@ fun GameContent(
             }
         }
     }
-    if (match != null && open != null && sheetShows) {
+    if (match != null && shownCard != null && card != null) {
+        key(shownCard) {
+            PilesCardSheet(
+                shownCard,
+                card,
+                piles,
+                match.catastrophes.map { it?.id },
+                pilesActions,
+            ) { openCard = null }
+        }
+    }
+    if (match != null && open != null && (open == Editing.New || player != null)) {
         key(open) {
             PlayerSheet(
                 player,
@@ -447,6 +546,22 @@ fun GameContent(
         }
     }
 }
+
+// What shows under the header: a step, and on the Piles one a player's pile.
+@Serializable
+private data class GamePage(
+    val step: GameStep,
+    // null in a game without players.
+    val player: Int?,
+)
+
+// As the frame's.
+@Composable
+private fun isShortWindow() =
+    with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.height
+            .toDp()
+    } < ShortWindow
 
 // Whose sheet is open.
 @Serializable
@@ -578,10 +693,10 @@ private fun Match(
         FootOverPage(
             foot,
             below,
-            twoColumns,
-            scroll,
-            { columnEnd.intValue },
             button.takeIf { !buttonEndsPage },
+            { scroll.value },
+            twoColumns,
+            { columnEnd.intValue },
             asTall.takeIf { !buttonEndsPage && choosing },
             { pageHeight.intValue = it },
         ) {
@@ -681,7 +796,7 @@ private fun Catastrophes(
     changingSeat: Boolean,
     top: Dp,
     onPick: (slot: Int) -> Unit,
-) = Column(if (changingSeat) Modifier.fadedWhole() else Modifier) {
+) = Column(if (changingSeat) Modifier.fadedWhole(FADED) else Modifier) {
     SectionTitle(
         stringResource(R.string.kind_catastrophes),
         Modifier.padding(top = top, bottom = Space.s3),
@@ -701,15 +816,6 @@ private fun Catastrophes(
         )
     }
 }
-
-// Faded as one picture, which a layer cuts at its edges: they go this far past the content's, for the shadows at its sides.
-private fun Modifier.fadedWhole() =
-    layout { measurable, constraints ->
-        val past = Space.s2.roundToPx()
-        val placeable = measurable.measure(constraints.offset(horizontal = past * 2))
-        layout(placeable.width - past * 2, placeable.height) { placeable.place(-past, 0) }
-    }.graphicsLayer { alpha = FADED }
-        .padding(horizontal = Space.s2)
 
 // A catastrophe of the game in its place: a sticker row of equal height whether picked or not. The third one wears
 // the World's End label over its top edge, outside the layout, so all three rows and their gaps stay the same.
@@ -952,9 +1058,77 @@ private fun GameNotSavedSample(collapsedAtStart: Float = 0f) =
         }
     }
 
+@Composable
+private fun GamePilesSample(
+    piles: List<PlayerPile>,
+    catastrophes: List<NamedCatastrophe?> = AllSampleCatastrophes,
+    chosen: Int = 0,
+    scroll: Int = 0,
+    collapsedAtStart: Float = 0f,
+    message: @Composable (Boolean, Boolean, Modifier) -> Unit = { _, _, _ -> },
+) = AtlasTheme {
+    BlankCardImages {
+        GameContent(
+            GameStep.Piles,
+            {},
+            {},
+            stringResource(R.string.game_today, sampleTime()),
+            SampleMatch.copy(players = piles.map { it.entry }, catastrophes = catastrophes),
+            NoActions,
+            message = message,
+            piles = piles,
+            pileScroll = rememberScrollState(scroll),
+            chosenAtStart = piles.getOrNull(chosen)?.player?.id,
+            collapsedAtStart = collapsedAtStart,
+        )
+    }
+}
+
 @PreviewLightDark
 @Composable
-internal fun GamePilesPreview() =
-    AtlasTheme {
-        GameContent(GameStep.Piles, {}, {}, stringResource(R.string.game_today, sampleTime()), SampleMatch, NoActions)
+internal fun GamePilesPreview() = GamePilesSample(PlainSample)
+
+@PreviewLightDark
+@Composable
+internal fun GamePilesMissingPreview() = GamePilesSample(MissingSample)
+
+// Past the end, where it stops.
+@PreviewLightDark
+@Composable
+internal fun GamePilesScrolledPreview() = GamePilesSample(MissingSample, scroll = 10_000, collapsedAtStart = 1f)
+
+// As much as a pile asks.
+@PreviewLightDark
+@Composable
+internal fun GamePilesFullPreview() = GamePilesSample(FullSample)
+
+@PreviewLightDark
+@Composable
+internal fun GamePilesSixPlayersPreview() = GamePilesSample(SixPilesSample, chosen = 5)
+
+@PreviewLightDark
+@Composable
+internal fun GamePilesEmptyPreview() = GamePilesSample(samplePiles(SamplePlayers.take(2), SampleGame))
+
+@PreviewLightDark
+@Composable
+internal fun GamePilesNoScorePreview() =
+    GamePilesSample(
+        samplePiles(
+            SamplePlayers.take(3),
+            listOf("ice-age", null, null),
+            { copy(pile = traits("adorable antlers scutes")) },
+        ),
+        listOf(SampleCatastrophes.first(), null, null),
+    )
+
+@PreviewLightDark
+@Composable
+internal fun GamePilesNoPlayersPreview() = GamePilesSample(emptyList(), listOf(null, null, null))
+
+@PreviewLightDark
+@Composable
+internal fun GamePilesNotSavedPreview() =
+    GamePilesSample(MissingSample) { _, short, modifier ->
+        MessageSticker(stringResource(R.string.game_not_saved), {}, short, modifier)
     }

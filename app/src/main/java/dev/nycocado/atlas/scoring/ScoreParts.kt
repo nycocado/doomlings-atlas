@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -22,7 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.PathEffect
@@ -55,7 +58,6 @@ import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.CardSmRadius
 import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.PlayerCard
-import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
@@ -67,6 +69,7 @@ import dev.nycocado.atlas.ui.theme.sinkingSticker
 import dev.nycocado.atlas.ui.theme.sticker
 import kotlin.math.ceil
 import kotlin.math.roundToInt
+import androidx.compose.ui.graphics.drawscope.Stroke as StrokeStyle
 
 // A catastrophe as the game shows it: its name and first effect in the card language.
 data class NamedCatastrophe(
@@ -416,35 +419,38 @@ internal fun stickerLabelClearance(): Dp =
 internal fun EmptyCardPlace(
     modifier: Modifier,
     plus: Boolean = true,
+    corner: Dp = CardSmRadius,
 ) {
-    val theme = AtlasTheme.colors
+    val color = AtlasTheme.colors.onSurfaceVariant
     Box(
-        modifier
-            .background(theme.surfaceSunk, Radius.cardSm)
-            .drawBehind {
-                val stroke = Stroke.sticker.toPx()
-                drawRoundRect(
-                    theme.onSurfaceVariant,
-                    topLeft = Offset(stroke / 2, stroke / 2),
-                    size =
-                        androidx.compose.ui.geometry
-                            .Size(size.width - stroke, size.height - stroke),
-                    cornerRadius =
-                        androidx.compose.ui.geometry
-                            .CornerRadius(CardSmRadius.toPx()),
-                    style =
-                        androidx.compose.ui.graphics.drawscope.Stroke(
-                            stroke,
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 5.dp.toPx())),
-                        ),
-                )
-                if (!plus) return@drawBehind
-                val arm = 7.dp.toPx()
-                listOf(Offset(arm, 0f), Offset(0f, arm)).forEach {
-                    drawLine(theme.onSurfaceVariant, center - it, center + it, 2.dp.toPx())
-                }
-            },
+        modifier.dashedPlace(corner).drawBehind {
+            if (!plus) return@drawBehind
+            val arm = 7.dp.toPx()
+            listOf(Offset(arm, 0f), Offset(0f, arm)).forEach {
+                drawLine(color, center - it, center + it, 2.dp.toPx())
+            }
+        },
     )
+}
+
+// Where there is nothing yet.
+@Composable
+internal fun Modifier.dashedPlace(corner: Dp): Modifier {
+    val theme = AtlasTheme.colors
+    return background(theme.surfaceSunk, RoundedCornerShape(corner)).drawBehind {
+        val stroke = Stroke.sticker.toPx()
+        drawRoundRect(
+            theme.onSurfaceVariant,
+            topLeft = Offset(stroke / 2, stroke / 2),
+            size = Size(size.width - stroke, size.height - stroke),
+            cornerRadius = CornerRadius(corner.toPx()),
+            style =
+                StrokeStyle(
+                    stroke,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 5.dp.toPx())),
+                ),
+        )
+    }
 }
 
 @PreviewLightDark

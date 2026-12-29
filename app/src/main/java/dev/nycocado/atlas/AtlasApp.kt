@@ -58,6 +58,9 @@ import dev.nycocado.atlas.compendium.CompendiumViewModel
 import dev.nycocado.atlas.scoring.CatastrophePickerScreen
 import dev.nycocado.atlas.scoring.GameScreen
 import dev.nycocado.atlas.scoring.ScoreHomeScreen
+import dev.nycocado.atlas.scoring.TraitPickerScreen
+import dev.nycocado.atlas.scoring.TraitPlace
+import dev.nycocado.atlas.scoring.TraitSpot
 import dev.nycocado.atlas.ui.component.BackButtonTaps
 import dev.nycocado.atlas.ui.component.DockTab
 import dev.nycocado.atlas.ui.component.LocalBackButtonTaps
@@ -91,6 +94,13 @@ data object GameKey : NavKey
 @Serializable
 data class CatastropheKey(
     val slot: Int,
+) : NavKey
+
+// Adding traits to a pile or a hand, or choosing the one a player drew, pushed over the flow too.
+@Serializable
+data class TraitsKey(
+    val player: Int,
+    val spot: TraitSpot,
 ) : NavKey
 
 // The list's share of the window when a card opens beside it.
@@ -298,6 +308,7 @@ fun AtlasApp(flags: FeatureFlags) {
                                 hiltViewModel(),
                                 onBack = { backStack.leave(GameKey) },
                                 onPickCatastrophe = { backStack.open(GameKey, CatastropheKey(it)) },
+                                onPickTraits = { backStack.open(GameKey, TraitsKey(it.player, it.spot)) },
                                 inUse = { backStack.inUse(GameKey) },
                             )
                         }
@@ -308,6 +319,17 @@ fun AtlasApp(flags: FeatureFlags) {
                                     hiltViewModel(),
                                     hiltViewModel(owner),
                                     key.slot,
+                                    inUse = { backStack.inUse(key) },
+                                ) { backStack.leave(key) }
+                            }
+                        }
+                        entry<TraitsKey>(metadata = Push) { key ->
+                            StatusBarIcons(dark = false)
+                            WithOwnViewModels(app) { owner ->
+                                TraitPickerScreen(
+                                    hiltViewModel(),
+                                    hiltViewModel(owner),
+                                    TraitPlace(key.player, key.spot),
                                     inUse = { backStack.inUse(key) },
                                 ) { backStack.leave(key) }
                             }

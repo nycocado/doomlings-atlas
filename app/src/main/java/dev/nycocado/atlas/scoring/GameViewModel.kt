@@ -7,6 +7,7 @@ import dev.nycocado.atlas.card.CardSource
 import dev.nycocado.atlas.card.CardsInLanguage
 import dev.nycocado.atlas.card.Catastrophe
 import dev.nycocado.atlas.card.GenePool
+import dev.nycocado.atlas.card.NamedCard
 import dev.nycocado.atlas.ui.theme.PlayerCard
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -120,6 +121,9 @@ class GameViewModel
             slot: Int,
             id: String,
         ) = inProgress.change { it.pickCatastrophe(slot, id) }
+
+        // For its sheet.
+        fun details(card: NamedCard): CardDetails = source.cards.value.details(card)
 
         fun putTrait(
             place: TraitPlace,

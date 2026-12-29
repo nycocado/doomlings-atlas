@@ -57,9 +57,9 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -68,8 +68,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.Card
 import dev.nycocado.atlas.card.CardKind
@@ -83,10 +85,10 @@ import dev.nycocado.atlas.ui.component.FrameScope
 import dev.nycocado.atlas.ui.component.HeaderCollapse
 import dev.nycocado.atlas.ui.component.ScreenFrame
 import dev.nycocado.atlas.ui.component.atTop
-import dev.nycocado.atlas.ui.component.colorName
-import dev.nycocado.atlas.ui.component.pointsText
+import dev.nycocado.atlas.ui.component.holdForDetails
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.component.shownName
+import dev.nycocado.atlas.ui.component.spokenCard
 import dev.nycocado.atlas.ui.component.spokenName
 import dev.nycocado.atlas.ui.component.tagged
 import dev.nycocado.atlas.ui.component.within
@@ -135,6 +137,8 @@ internal class CardMark(
     val described: @Composable (String) -> String,
     // What TalkBack says a double tap does, when it isn't what it does on the other cards.
     val onClickLabel: String? = null,
+    // One that can't be taken from here: a tap does nothing. A card group still opens.
+    val dimmed: Boolean = false,
 )
 
 // Cards to look through, filling the screen. The browser owns the search, the open card groups, the
@@ -147,12 +151,20 @@ internal fun CardBrowser(
     // The screen's ScreenFrame, around the list it gets.
     frame: @Composable CardBrowserScope.(list: @Composable FrameScope.() -> Unit) -> Unit,
     mark: (Card) -> CardMark? = { null },
+    // On a card group that is closed.
+    groupMark: (List<Card>) -> CardMark? = { null },
+    // null where holding a card does nothing. What it does is also in TalkBack's menu, as its details.
+    onCardHold: ((Card) -> Unit)? = null,
     // Scrolls with the cards, above everything. It can come and go, and moves nothing the player sees further down.
     banner: (@Composable () -> Unit)? = null,
     // Scrolls with the cards, right above them.
     filters: (@Composable () -> Unit)? = null,
     // Below what the browser says when nothing is found, and read out with it.
     nothingFoundNote: (@Composable () -> Unit)? = null,
+    // The end of the list, after its cards.
+    end: (@Composable () -> Unit)? = null,
+    // What the frame has over the list's end, in pixels, Android's bar included. Read as the list is laid out.
+    covered: () -> Int = { 0 },
     // Beside the list or over it.
     cardOpen: Boolean = false,
     // Whether the list has the width it has beside a card, which it keeps a little longer than the card is open.
@@ -242,8 +254,11 @@ internal fun CardBrowser(
                 // comes back to, and one with nothing would have its first cards fade in.
                 if (results != null || (filters != null && !restoredPlace)) {
                     // Compose looks for room for the card and its ring as if they weren't tilted.
+                    val density = LocalDensity.current
+                    val margin = with(density) { CardMargin.roundToPx() }
+                    val coveredEnd = { maxOf(with(density) { below.roundToPx() }, covered()) }
                     CompositionLocalProvider(
-                        LocalBringIntoViewSpec provides focusInView(below + CardMargin, CardMargin),
+                        LocalBringIntoViewSpec provides focusInView(CardMargin) { coveredEnd() + margin },
                     ) {
                         CardGrid(
                             results,
@@ -260,17 +275,40 @@ internal fun CardBrowser(
                                 browsing.onGroupToggle(it)
                             },
                             mark,
+                            groupMark,
+                            onCardHold?.let {
+                                { card ->
+                                    leaveSearch()
+                                    it(card)
+                                }
+                            },
                             slide,
                             banner,
                             filters,
                             nothingFoundNote,
-                            below,
+                            end,
+                            coveredEnd,
                         )
                     }
                 }
             }
         }
     }
+}
+
+// Handwritten for its end, which Compose's own takes before anything is laid out: here it is known by the time the list asks.
+private class ListPadding(
+    private val top: Dp,
+    private val density: Density,
+    private val covered: () -> Int,
+) : PaddingValues {
+    override fun calculateLeftPadding(layoutDirection: LayoutDirection) = GridSidePadding
+
+    override fun calculateRightPadding(layoutDirection: LayoutDirection) = GridSidePadding
+
+    override fun calculateTopPadding() = top
+
+    override fun calculateBottomPadding() = with(density) { covered().toDp() } + Space.s5 - CardMargin
 }
 
 // Cards slide to their places only when what is listed changes. When only the layout does, as with the banner, they would
@@ -295,11 +333,14 @@ private fun CardGrid(
     headerFollows: () -> Unit,
     onGroupToggle: (String) -> Unit,
     mark: (Card) -> CardMark?,
+    groupMark: (List<Card>) -> CardMark?,
+    onCardHold: ((Card) -> Unit)?,
     slide: Boolean,
     banner: (@Composable () -> Unit)?,
     filters: (@Composable () -> Unit)?,
     nothingFoundNote: (@Composable () -> Unit)?,
-    below: Dp,
+    end: (@Composable () -> Unit)?,
+    covered: () -> Int,
 ) {
     val columns by remember(grid) { derivedStateOf { grid.columns } }
     SideEffect { opened.columns = columns }
@@ -350,12 +391,11 @@ private fun CardGrid(
                     }
                 },
         contentPadding =
-            PaddingValues(
-                start = GridSidePadding,
-                end = GridSidePadding,
+            ListPadding(
                 // The banner's item always takes the gap below it.
                 top = (if (filters != null) Space.s4 else GridTopRoom - CardMargin) - CellGapDown,
-                bottom = below + Space.s5 - CardMargin,
+                LocalDensity.current,
+                covered,
             ),
         horizontalArrangement = Arrangement.spacedBy(CellGapAcross),
         verticalArrangement = Arrangement.spacedBy(CellGapDown),
@@ -400,6 +440,7 @@ private fun CardGrid(
                         tiltAt(cell.index),
                         { open(cell.card) },
                         with(opened) { modifier.refocuses(cell.card) },
+                        onCardHold,
                     )
                 }
 
@@ -409,6 +450,7 @@ private fun CardGrid(
                         tiltAt(cell.index),
                         cellFocus.kept { onGroupToggle(cell.name) },
                         modifier.padding(CardMargin),
+                        groupMark(cell.variants),
                     )
                 }
 
@@ -424,11 +466,13 @@ private fun CardGrid(
                         tiltAt(cell.position - 1),
                         { open(cell.card) },
                         with(opened) { modifier.refocuses(cell.card) },
+                        onCardHold,
                         cell,
                     )
                 }
             }
         }
+        if (end != null && results != null) fullWidth("end") { end() }
     }
 }
 
@@ -815,17 +859,14 @@ private fun BrowserCard(
     tilt: Float,
     onClick: () -> Unit,
     modifier: Modifier,
+    onHold: ((Card) -> Unit)?,
     variant: GridCell.Variant? = null,
 ) {
     val face = card.face()
     val name = shownName ?: card.shownName()
     val spokenName = if (card is GenePool) card.spokenName() else name.tagged()
     val described =
-        buildList {
-            add(spokenName.text)
-            face.colors.forEach { add(stringResource(colorName(it))) }
-            face.faceValue?.let { add(LocalResources.current.pointsText(it)) }
-        }.joinToString(", ").let { described ->
+        spokenCard(spokenName.text, face.colors, face.faceValue).let { described ->
             variant?.let { stringResource(R.string.card_variant_position, described, it.position, it.count) }
                 ?: described
         }
@@ -836,14 +877,19 @@ private fun BrowserCard(
             face.colors,
             spokenName.within(mark?.described?.invoke(described) ?: described),
             tilt,
-            onClick,
+            onClick.takeUnless { mark?.dimmed == true },
             onClickLabel = mark?.onClickLabel,
+            hold = onHold?.let { holdForDetails { it(card) } },
+            dimmed = mark?.dimmed == true,
         )
-        if (mark != null) {
-            // The card's description already says it.
-            Box(Modifier.clearAndSetSemantics {}) { mark.chip() }
-        }
+        MarkOn(mark)
     }
+}
+
+@Composable
+internal fun MarkOn(mark: CardMark?) {
+    // The card's description already says it.
+    if (mark != null) Box(Modifier.clearAndSetSemantics {}) { mark.chip() }
 }
 
 // Alone, with the least a screen gives it: the cards and a header. One card has a mark.

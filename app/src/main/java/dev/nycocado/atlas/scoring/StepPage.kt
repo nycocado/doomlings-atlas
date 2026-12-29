@@ -64,12 +64,13 @@ internal fun FootOverPage(
     size: FootSize,
     // As the frame's.
     below: Dp,
-    twoColumns: Boolean,
-    scroll: ScrollState,
-    // Where the second of two columns ends on the page, with the button's place: TwoColumns.onPlaced.
-    secondEnd: () -> Int,
     // null where the page ends with it, or has none.
     foot: (@Composable () -> Unit)?,
+    // How far down the page two columns are.
+    scrolled: () -> Int = { 0 },
+    twoColumns: Boolean = false,
+    // Where the second of them ends on the page, with the button's place: TwoColumns.onPlaced.
+    secondEnd: () -> Int = { 0 },
     // As tall as what the page keeps clear, where that isn't the foot itself.
     roomOf: (@Composable () -> Unit)? = null,
     onPageHeight: (Int) -> Unit = {},
@@ -120,7 +121,7 @@ internal fun FootOverPage(
                 over.place(0, end)
             } else {
                 // Its place at the end of the column, as far down as the foot of the page.
-                val columnEnd = secondEnd() + (below + Space.s4).roundToPx() - scroll.value
+                val columnEnd = secondEnd() + (below + Space.s4).roundToPx() - scrolled()
                 over.placeRelative(column.second - sides.roundToPx(), minOf(columnEnd - over.height, end))
             }
         }
@@ -154,7 +155,7 @@ internal fun WidePage(
     val covered = {
         with(density) { maxOf(bottom() - Space.s4.roundToPx(), if (inSecond) foot.height else messageOver()) }
     }
-    CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(covered)) {
+    CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(below = covered)) {
         Box(
             Modifier.fillMaxSize().verticalScroll(scroll).then(with(collapse) { Modifier.page() }),
             propagateMinConstraints = true,
@@ -208,7 +209,7 @@ internal fun NarrowPage(
     val ended = remember { mutableIntStateOf(0) }
     val left = { with(density) { covered() - ended.intValue } }
     // What takes the focus stops above whatever covers the page's end: the button, the message or Android's bar.
-    CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(left)) {
+    CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(below = left)) {
         Column(
             Modifier
                 .fillMaxSize()

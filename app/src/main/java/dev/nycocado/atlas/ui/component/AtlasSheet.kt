@@ -35,6 +35,7 @@ import androidx.compose.runtime.RememberObserver
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +65,7 @@ import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Space
+import kotlinx.coroutines.launch
 
 // The app's bottom sheet: Material 3's, as tall as its content, in surface with the panel's radius and a short handle.
 @OptIn(ExperimentalMaterial3Api::class)
@@ -121,6 +123,37 @@ fun AtlasSheet(
                     }
                 },
             )
+        }
+    }
+}
+
+// A sheet with buttons of its own: it slides away before what they do happens, and they still answer a keyboard or TalkBack
+// meanwhile. Only the first press counts, and once, also when the sheet is dismissed meanwhile.
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ActingSheet(
+    onDismiss: () -> Unit,
+    closeLabel: String,
+    content: @Composable ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit,
+) {
+    val state = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
+    val scope = rememberCoroutineScope()
+    var pressed by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var done by remember { mutableStateOf(false) }
+    val finish = {
+        if (!done) {
+            done = true
+            (pressed ?: onDismiss)()
+        }
+    }
+    // Pressed right before Android stops the app: the sheet may not have started to move.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (pressed != null) finish() }
+    AtlasSheet(finish, closeLabel, state) {
+        content { then ->
+            if (pressed == null) {
+                pressed = then
+                scope.launch { state.hide() }.invokeOnCompletion { finish() }
+            }
         }
     }
 }

@@ -372,13 +372,16 @@ private val Token.placeholder: Placeholder
 // An effect's text with its tokens as symbols in the line, tagged with its language, and the card names it cites as
 // links. A small span is in smaller type, in the same text.
 @Composable
-private fun EffectText(
+internal fun EffectText(
     parts: List<TextPart>,
     language: CardLanguage,
     card: Card,
-    library: CardLibrary,
-    onCardClick: (String) -> Unit,
     actionColors: List<Color>,
+    // Of the citations: none while it loads.
+    library: CardLibrary = CardLibrary.loading,
+    onCardClick: (String) -> Unit = {},
+    style: TextStyle = AtlasTypography.bodyLg,
+    color: Color = AtlasTheme.colors.onSurface,
 ) = BoxWithConstraints {
     val room = constraints.maxWidth
     val measurer = rememberTextMeasurer()
@@ -491,7 +494,7 @@ private fun EffectText(
                     }.forEach { drawFocused(it, layout, theme.surfaceSticker) }
             }
         },
-        style = AtlasTypography.bodyLg.copy(color = theme.onSurface),
+        style = style.copy(color = color),
         onTextLayout = { layout ->
             laidOut = layout
             gradients.forEach { (span, brush) ->

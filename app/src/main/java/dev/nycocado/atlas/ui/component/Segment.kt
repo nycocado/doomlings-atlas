@@ -70,7 +70,7 @@ internal fun Segment(
                 FocusRing(Dp.Infinity, sides = 0.dp, top = -Space.s1),
                 role = Role.RadioButton,
                 onClick = onClick,
-            ).padding(horizontal = Space.s4),
+            ).padding(horizontal = SegmentSides),
         contentAlignment = Alignment.Center,
     ) {
         BasicText(
@@ -84,3 +84,6 @@ internal fun Segment(
         )
     }
 }
+
+// Between a label and the ends of its segment.
+internal val SegmentSides = Space.s4
