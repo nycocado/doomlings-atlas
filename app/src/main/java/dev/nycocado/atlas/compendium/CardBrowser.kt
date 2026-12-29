@@ -682,7 +682,15 @@ private suspend fun LazyGridState.goesTo(
     scrollToItem(index, first)
     // The first was with the height of another cell if the list hadn't laid out this one.
     offsetToShow(index, spec)?.let { scrollToItem(index, it) }
+    val room = layoutInfo.viewportSize.height
     headerFollows()
+    // What the header gives as it closes goes above the card, but for a list that would be back at its top, where it is open.
+    val given = layoutInfo.viewportSize.height - room
+    val at = cell(index)?.offset?.y
+    if (given > 0 && at != null) {
+        scrollToItem(index, -at - given)
+        if (atTop) scrollToItem(index, -at)
+    }
     // Where it can't be whole, its name is in sight.
     if ((cell(index)?.size?.height ?: 0) > layoutInfo.viewportSize.height) {
         offsetToShow(index, spec, fromTop = true)?.let { scrollToItem(index, it) }

@@ -16,6 +16,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
 
@@ -93,6 +94,20 @@ class HeaderAfterRailTest : AtlasBehaviorTest() {
             scenario.close()
             process.restart()
         }
+    }
+
+    // What the header gives as it closes goes above the card, where the row before it still is.
+    @Test
+    fun aCardThatClosesTheHeaderStaysAtTheEndOfTheList() {
+        RuntimeEnvironment.setQualifiers("w852dp-h883dp-mdpi")
+        launchPastNotice()
+
+        card("Appealing").performClick()
+
+        title.assertIsNotDisplayed()
+        val shown = compose.onNode(scrollingList and !cardPage).fetchSemanticsNode().boundsInRoot
+        val below = shown.bottom - card("Appealing").fetchSemanticsNode().boundsInRoot.bottom
+        assertTrue("$below", below in 0f..40f)
     }
 
     @Test
