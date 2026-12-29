@@ -75,7 +75,9 @@ class GameViewModel
         private val source: CardSource,
         private val inProgress: GameInProgress,
     ) : ViewModel() {
-        private val mutableState = MutableStateFlow(currentState())
+        private var cards = source.cards.value
+        private var game = inProgress.game.value
+        private val mutableState = MutableStateFlow(scoringState(cards, game))
 
         // Up to date as soon as a change is made, and also while no screen reads it. Not a combine, which gives the change
         // later: a seat is animated from the game right after it.
@@ -83,11 +85,17 @@ class GameViewModel
 
         init {
             listOf(source.cards, inProgress.game).forEach { flow ->
-                viewModelScope.launch { flow.collect { mutableState.value = currentState() } }
+                viewModelScope.launch { flow.collect { follow() } }
             }
         }
 
-        private fun currentState() = scoringState(source.cards.value, inProgress.game.value)
+        // Each of the two starts by giving what it already had.
+        private fun follow() {
+            if (cards === source.cards.value && game === inProgress.game.value) return
+            cards = source.cards.value
+            game = inProgress.game.value
+            mutableState.value = scoringState(cards, game)
+        }
 
         val saveFailureUntold: StateFlow<Boolean> = inProgress.failureUntold
 
