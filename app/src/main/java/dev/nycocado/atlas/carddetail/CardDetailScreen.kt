@@ -118,8 +118,8 @@ import dev.nycocado.atlas.ui.component.androidBars
 import dev.nycocado.atlas.ui.component.pointsText
 import dev.nycocado.atlas.ui.component.readInTurn
 import dev.nycocado.atlas.ui.component.readsText
+import dev.nycocado.atlas.ui.component.rememberPagePlace
 import dev.nycocado.atlas.ui.component.rememberPageReading
-import dev.nycocado.atlas.ui.component.rememberPageScroll
 import dev.nycocado.atlas.ui.component.shownName
 import dev.nycocado.atlas.ui.component.signed
 import dev.nycocado.atlas.ui.component.spokenName
@@ -167,7 +167,7 @@ fun CardDetailScreen(
     // A new angle each time the card opens, kept while it stays open, rotation included. Never within 1.5° of
     // straight, where the card stops looking like it lies on the table. The scroll starts at the top the same way. Both
     // under a key, as rememberSaveable gives back what another opening saved whatever its inputs.
-    val (tilt, reading) =
+    val (tilt, place) =
         key(opening) {
             val tilt =
                 rememberSaveable {
@@ -177,8 +177,9 @@ fun CardDetailScreen(
                         lerp(1.5f, 2.5f, Random.nextFloat())
                     }
                 }
-            tilt to rememberPageReading(rememberPageScroll(), inUse, atLeft, places, opening)
+            tilt to rememberPagePlace()
         }
+    val reading = key(opening) { rememberPageReading(place.scroll, inUse, atLeft, places, opening) }
     ReadsCitedPictures(card, library)
     // A card without the chosen language shows its printed text; the choice itself stays.
     val languages = (card as? NamedCard)?.let { translations.languages(it) }.orEmpty()
@@ -202,6 +203,7 @@ fun CardDetailScreen(
             library = library,
             onCardClick = onCardClick,
             stays = screenStays(),
+            page = with(place) { Modifier.keepsPlace() },
         )
     }
 }
@@ -250,6 +252,8 @@ fun CardDetailContent(
     reading: PageReading = rememberPageReading(),
     // Not on its way out, as when the back gesture shows the screen below.
     stays: Boolean = true,
+    // On what scrolls.
+    page: Modifier = Modifier,
 ) {
     val theme = AtlasTheme.colors
     val scroll = reading.scroll
@@ -269,7 +273,7 @@ fun CardDetailContent(
             reading,
             // Under a short card too, or a tap there as it opens would go to the screen below.
             Modifier.endsUnderStatusBar(statusBarEdge(layout), scroll).fillMaxSize(),
-            Modifier
+            page
                 .windowInsetsPadding(WindowInsets.androidBars.only(WindowInsetsSides.Bottom))
                 .padding(bottom = Space.s5),
         ) {

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -40,7 +41,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -57,6 +57,7 @@ import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LocalPinnableContainer
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -84,6 +85,7 @@ import dev.nycocado.atlas.ui.component.CardThumb
 import dev.nycocado.atlas.ui.component.FrameScope
 import dev.nycocado.atlas.ui.component.HeaderCollapse
 import dev.nycocado.atlas.ui.component.ScreenFrame
+import dev.nycocado.atlas.ui.component.androidBars
 import dev.nycocado.atlas.ui.component.atTop
 import dev.nycocado.atlas.ui.component.colorName
 import dev.nycocado.atlas.ui.component.pointsText
@@ -322,7 +324,8 @@ private fun CardGrid(
     }
     // A card closed as soon as it opened has the list in fewer columns only after it closed.
     OnOtherColumns(columns) { columns?.let { (count) -> opened.putsTheListBack(count) } }
-    val placedIn = remember(grid) { arrayOf<Pair<Int, Int>?>(null) }
+    val bars = WindowInsets.androidBars
+    val density = LocalDensity.current
     val open = { card: Card ->
         // Only a finger stops it before it clicks. Compose's grid can fail when a scroll goes on as it gets other columns.
         if (grid.isScrollInProgress) scope.launch(start = CoroutineStart.UNDISPATCHED) { grid.stopScroll() }
@@ -340,13 +343,12 @@ private fun CardGrid(
                 .clipScrollableContainer(Orientation.Vertical)
                 .focusRequester(opened.list)
                 .onGloballyPositioned {
-                    // Once the list is laid out in other columns, or made again, and before it is drawn: composed, it would only
-                    // go to the open card some frames later.
-                    if (cells.isEmpty() || placedIn[0] == grid.columns) return@onGloballyPositioned
-                    placedIn[0] = grid.columns
-                    val item = opened.item()?.takeIf { opened.keepsInSight() }
+                    // Composed, it would only go to its place some frames later.
+                    if (cells.isEmpty() || grid.columns == null) return@onGloballyPositioned
+                    val window = it.findRootCoordinates().size to (bars.getTop(density) to bars.getBottom(density))
                     scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                        opened.comesBackToItsPlace {
+                        opened.laidOut(window) {
+                            val item = opened.item()?.takeIf { opened.keepsInSight() }
                             if (item != null) {
                                 grid.goesTo(item, intoView, headerFollows)
                             } else if (grid.atTop) {
@@ -456,51 +458,6 @@ private fun LazyGridState.place(density: Float) =
         firstVisibleItemScrollOffset / density,
     )
 
-// Where the player left the list beside a card, for the list of another window to start from. Each window only moves it as far as
-// the open card needs to be in sight, which would add up over the windows in between.
-private class PlaceBesideCard(
-    private val grid: LazyGridState,
-    val density: Float,
-    // As it was saved, until the player moves the list. null in one that never was, or that shows other cards since.
-    private var left: ListPlace?,
-) {
-    // Where this window put the list, coming back to `left`. null until it did.
-    private var put: Pair<Int, Int>? = null
-    private val at get() = grid.firstVisibleItemIndex to grid.firstVisibleItemScrollOffset
-    private val unmoved get() = put == null || put == at
-
-    fun now() = left?.takeIf { unmoved } ?: grid.place(density)
-
-    // As the list is laid out in this window, and in other columns until the player moves it.
-    suspend fun comesBack(
-        itemOf: (ListPlace) -> Int,
-        settles: suspend () -> Unit,
-    ) {
-        val left = left?.takeIf { unmoved } ?: return settles()
-        val there = itemOf(left) to (left.offset * density).roundToInt()
-        if (at != there) {
-            grid.stopsForThis()
-            grid.scrollToItem(there.first, there.second)
-        }
-        settles()
-        put = at
-    }
-
-    fun forget() {
-        left = null
-    }
-}
-
-@Composable
-private fun rememberPlaceBesideCard(grid: LazyGridState): PlaceBesideCard {
-    val density = LocalDensity.current.density
-    val saver =
-        remember(grid, density) {
-            Saver<PlaceBesideCard, ListPlace>({ it.now() }, { PlaceBesideCard(grid, density, it) })
-        }
-    return rememberSaveable(saver = saver) { PlaceBesideCard(grid, density, left = null) }
-}
-
 // The card opened from the list. With a keyboard in use it has the focus, once, as it closes, whatever opened it, unless a control
 // of the list has it by then. The id is kept here as Compose's focusRestorer forgets the focus of a screen that leaves, and on a
 // phone the open card takes the place of the list.
@@ -512,7 +469,10 @@ private class OpenedCard(
     private val before: MutableState<ListPlace?>,
     // Whether the list has been beside the card, or under it.
     private val beside: MutableState<Boolean>,
-    private val place: PlaceBesideCard,
+    // Where the list belongs whatever the window: where the player left it, or where it went for the card beside it. Each window
+    // can show it elsewhere, for lack of room or for the card to be in sight, and changes nothing here.
+    private val place: MutableState<ListPlace?>,
+    private val density: Float,
     private val input: InputModeManager,
     searchHadFocus: Boolean,
 ) {
@@ -527,6 +487,14 @@ private class OpenedCard(
     private val comesBack get() = isNew && getsFocus
     var columns: Pair<Int, Int>? = null
     private var cardOpen = false
+    private var isBesideCard = false
+
+    // What the list was last laid out in, and where it was put there. In the same one, any other place is the player's.
+    private var laidOutIn: Any? = null
+    private var placedIn: Pair<Int, Int>? = null
+    private var put: Pair<Int, Int>? = null
+    private var isMoving = false
+    private val at get() = grid.firstVisibleItemIndex to grid.firstVisibleItemScrollOffset
     private var cells: List<GridCell>? = null
 
     // The items of the grid above the cards.
@@ -563,20 +531,49 @@ private class OpenedCard(
     fun keep(card: Card) {
         id.value = card.id
         if (!beside.value) {
-            before.value = grid.place(place.density)
+            before.value = place.value ?: grid.place(density)
         }
     }
 
     // The opened card's, null when the list doesn't have it.
     fun item() = cells?.indexOfFirst { isOf(it.ownCard) }?.takeIf { it >= 0 }?.plus(above)
 
-    // Also once it closed, in a list made again whose focus goes back to it.
-    fun keepsInSight() = before.value != null && (cardOpen || comesBack)
+    // Not under it, where a back gesture shows the list as it will be. Also once it closed, in a list made again whose focus goes
+    // back to it.
+    fun keepsInSight() = before.value != null && (isBesideCard || comesBack)
 
-    suspend fun comesBackToItsPlace(settles: suspend () -> Unit) {
-        if (cardOpen) return place.comesBack({ cellOf(it)?.plus(above) ?: it.item }, settles)
-        place.forget()
-        settles()
+    // Once the list is laid out, and before it is drawn. window is all that can change its room besides the app.
+    suspend fun laidOut(
+        window: Any,
+        settles: suspend () -> Unit,
+    ) {
+        if (isMoving) return
+        val sameWindow = laidOutIn == window
+        if (sameWindow && placedIn == grid.columns) {
+            if (at != put) place.value = grid.place(density)
+            put = at
+            return
+        }
+        isMoving = true
+        try {
+            val goes = before.value?.takeIf { !isBesideCard } ?: place.value
+            if (goes != null) {
+                val item = cellOf(goes)?.plus(above) ?: goes.item
+                val offset = (goes.offset * density).roundToInt()
+                if (at != item to offset) {
+                    grid.stopsForThis()
+                    grid.scrollToItem(item, offset)
+                }
+            }
+            settles()
+            // Another width in the same window is from a card that opened or closed.
+            if (sameWindow || goes == null) place.value = goes.takeIf { !isBesideCard } ?: grid.place(density)
+        } finally {
+            isMoving = false
+            laidOutIn = window
+            placedIn = grid.columns
+            put = at
+        }
     }
 
     fun listMoved() {
@@ -586,7 +583,8 @@ private class OpenedCard(
     // The place it had was among other cards.
     fun listsOthers() {
         listMoved()
-        place.forget()
+        place.value = null
+        put = null
     }
 
     // Before the list is laid out in the columns it had.
@@ -597,6 +595,7 @@ private class OpenedCard(
         above: Int,
     ) {
         this.cardOpen = cardOpen
+        isBesideCard = besideCard
         this.cells = cells
         this.above = above
         if (beside.value && !besideCard) before.value?.let { putsTheListBack(it.columns) }
@@ -610,7 +609,7 @@ private class OpenedCard(
         // As the card closes, the list is still laid out once in fewer columns, where the first of this row may start none: the
         // list would keep the row before it. The last one of the row is always past it.
         val last = cell?.let { minOf(it - it % columns + columns - 1, cells.orEmpty().lastIndex) }
-        grid.requestScrollToItem(last?.plus(above) ?: before.item, (before.offset * place.density).roundToInt())
+        grid.requestScrollToItem(last?.plus(above) ?: before.item, (before.offset * density).roundToInt())
     }
 
     // null when the place is above the cards, or its cell is gone.
@@ -653,8 +652,10 @@ private fun rememberOpenedCard(
     val beside = rememberSaveable { mutableStateOf(false) }
     val searchHadFocus = rememberSaveable { mutableStateOf(false) }
     val input = LocalInputModeManager.current
-    val place = rememberPlaceBesideCard(grid)
-    val opened = remember { OpenedCard(grid, id, before, beside, place, input, searchHadFocus.value) }
+    val place = rememberSaveable { mutableStateOf<ListPlace?>(null) }
+    val density = LocalDensity.current.density
+    val opened =
+        remember(density) { OpenedCard(grid, id, before, beside, place, density, input, searchHadFocus.value) }
     SideEffect {
         // Not as the search loses it because the window goes: nothing is composed after that.
         searchHadFocus.value = searchHasFocus

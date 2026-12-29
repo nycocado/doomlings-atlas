@@ -1,5 +1,7 @@
 package dev.nycocado.atlas
 
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.activity.BackEventCompat
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.Role
@@ -8,9 +10,11 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
@@ -35,6 +39,9 @@ private const val NARROW = "w411dp-h533dp-port-420dpi"
 private const val ALL_FITS = "w1920dp-h1400dp-land-mdpi"
 
 private const val PHONE = "w411dp-h891dp-port-420dpi"
+
+// Three columns, not two.
+private const val PHONE_SMALL = "w540dp-h1200dp-port-xhdpi"
 private const val PHONE_LARGE = "w411dp-h891dp-port-xxxhdpi"
 
 // The window changes its size, its density or both, as a tablet's does with another display size or a foldable's on its other
@@ -52,12 +59,15 @@ class WindowChangeTest : AtlasBehaviorTest() {
 
     private var beforeOpen = 0f
 
-    private fun open(listAt: Float = 0f): ActivityScenario<MainActivity> {
+    private fun open(
+        listAt: Float = 0f,
+        card: String = "Age of Dracula",
+    ): ActivityScenario<MainActivity> {
         val scenario = launchPastNotice()
         text(R.string.kind_ages).performClick()
         scrollListBy(listAt)
-        beforeOpen = placeOf(described("Age of Dracula"))
-        ageOfDracula.performClick()
+        beforeOpen = placeOf(described(card))
+        compose.onNode(described(card)).performClick()
         compose.waitForIdle()
         return scenario
     }
@@ -68,6 +78,38 @@ class WindowChangeTest : AtlasBehaviorTest() {
             recreate()
             compose.waitForIdle()
         }
+
+    // In pixels, of the window's own at the start.
+    private fun ActivityScenario<MainActivity>.resize(
+        width: Int,
+        height: Int,
+    ) {
+        onActivity {
+            val app = it.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+            app.layoutParams = FrameLayout.LayoutParams(width, height)
+        }
+        compose.waitForIdle()
+    }
+
+    private fun ActivityScenario<MainActivity>.holdBack() {
+        onActivity {
+            it.onBackPressedDispatcher.dispatchOnBackStarted(
+                BackEventCompat(0.1f, 0.5f, 0.1f, BackEventCompat.EDGE_LEFT),
+            )
+            it.onBackPressedDispatcher.dispatchOnBackProgressed(
+                BackEventCompat(0.8f, 0.5f, 0.7f, BackEventCompat.EDGE_LEFT),
+            )
+        }
+        compose.waitForIdle()
+    }
+
+    // Of those in sight, by what they are called.
+    private fun SemanticsMatcher.places() =
+        compose
+            .onAllNodes(this)
+            .fetchSemanticsNodes()
+            .filter { it.layoutInfo.isPlaced && !it.boundsInRoot.isEmpty }
+            .associate { it.description to it.positionInRoot }
 
     private fun scrollCardBy(y: Float) {
         compose.onNode(cardPage).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, y) }
@@ -233,20 +275,57 @@ class WindowChangeTest : AtlasBehaviorTest() {
         val before = beforeOpen
         scenario.goThrough(PHONE_LARGE)
 
-        scenario.onActivity {
-            it.onBackPressedDispatcher.dispatchOnBackStarted(
-                BackEventCompat(0.1f, 0.5f, 0.1f, BackEventCompat.EDGE_LEFT),
-            )
-            it.onBackPressedDispatcher.dispatchOnBackProgressed(
-                BackEventCompat(0.8f, 0.5f, 0.7f, BackEventCompat.EDGE_LEFT),
-            )
-        }
-        compose.waitForIdle()
+        scenario.holdBack()
         val held = listScroll()
         scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
 
         assertEquals(held, listScroll())
         assertEquals(before, placeOf(described("Age of Dracula")), 1f)
+    }
+
+    @Test
+    fun andIsStillInItBackInTheFirstWindow() {
+        for (window in listOf(WIDE_LARGE, WIDE_SMALL, NARROW)) {
+            RuntimeEnvironment.setQualifiers(WIDE)
+            val scenario = open(listAt = 90f)
+            scenario.goThrough(window)
+            compose.onNode(cardPage).performScrollToNode(hasContentDescription(string(R.string.back)))
+            button(R.string.back).performClick()
+            compose.waitForIdle()
+
+            scenario.goThrough(WIDE)
+
+            assertEquals(window, beforeOpen, placeOf(described("Age of Dracula")))
+            scenario.close()
+        }
+    }
+
+    // Android makes the activity again only for some sizes: for the others its views get another size, and nothing is saved.
+    @Test
+    fun theCardStaysWhereItWasReadThroughALargerWindowOfTheSameActivity() {
+        val scenario = open()
+        scrollCardBy(90f)
+
+        scenario.resize(1920, 1400)
+        assertEquals(0f, cardPlace())
+        scenario.resize(1920, 900)
+
+        assertEquals(60f, cardPlace())
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun theListUnderTheBackGestureStaysInItsPlaceWithMoreColumns() {
+        // Of the second row, and then of the first, which the top of the list cuts.
+        val scenario = open(listAt = 900f, card = "Age of Peace")
+        scenario.goThrough(PHONE_SMALL)
+
+        scenario.holdBack()
+        val held = cards.places()
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+
+        assertEquals(held, cards.places())
     }
 }

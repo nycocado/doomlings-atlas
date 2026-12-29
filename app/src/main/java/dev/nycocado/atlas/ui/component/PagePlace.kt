@@ -1,32 +1,59 @@
 package dev.nycocado.atlas.ui.component
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-// The scroll of a page that comes back to where the player was reading as the window changes. Compose's own saves the pixels,
-// which are another place in another density, and only those the last window had room for: none after one where the page fits.
+// The scroll of a page that comes back to where the player was reading as the window changes, made again for it or not. Compose's
+// own is in pixels, which are another place in another density, and stays where the window with the least to scroll left it: at the
+// top after one where the page fits.
 @Composable
-internal fun rememberPageScroll(): ScrollState {
+internal fun rememberPagePlace(): PagePlace {
     val density = LocalDensity.current
-    val saver = remember(density) { Saver<PagePlace, Float>({ it.now(density) }, { PagePlace(it, density) }) }
-    return rememberSaveable(saver = saver) { PagePlace(0f, density) }.scroll
+    val saver = remember(density) { Saver<PagePlace, Float>({ it.place }, { PagePlace(it, density) }) }
+    return rememberSaveable(saver = saver) { PagePlace(0f, density) }
 }
 
-private class PagePlace(
-    // In dp from the top, as the player left it in the window before.
-    private val left: Float,
-    density: Density,
+internal class PagePlace(
+    // In dp from the top, as the player left it: a window with less to scroll shows another and changes nothing here.
+    place: Float,
+    private val density: Density,
 ) {
-    private val start = (left * density.density).roundToInt()
+    var place = place
+        private set
+    private val start get() = (place * density.density).roundToInt()
     val scroll = ScrollState(start)
+    private var laidOutIn: Any? = null
+    private var put = start
 
-    // Not moved in this window, the page is where it was left, or as near as it goes.
-    fun now(density: Density) =
-        if (scroll.value == minOf(start, scroll.maxValue)) left else scroll.value / density.density
+    // On what scrolls.
+    @Composable
+    fun Modifier.keepsPlace(): Modifier {
+        val bars = WindowInsets.androidBars
+        val scope = rememberCoroutineScope()
+        return onGloballyPositioned {
+            val window =
+                listOf(it.findRootCoordinates().size, it.size.width, bars.getTop(density), bars.getBottom(density))
+            if (window != laidOutIn) {
+                laidOutIn = window
+                // Before it is drawn.
+                scope.launch(start = CoroutineStart.UNDISPATCHED) { scroll.scrollTo(start) }
+            } else if (scroll.value != put) {
+                place = scroll.value / density.density
+            }
+            put = scroll.value
+        }
+    }
 }
