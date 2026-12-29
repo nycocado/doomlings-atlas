@@ -219,7 +219,10 @@ internal fun CardBrowser(
     var hadBanner by remember { mutableStateOf(true) }
     SideEffect {
         if (results == null) return@SideEffect
-        if (hadBanner && banner == null && grid.firstVisibleItemIndex == 0) grid.requestScrollToItem(0)
+        if (hadBanner && banner == null && grid.firstVisibleItemIndex == 0) {
+            opened.bannerGone()
+            grid.requestScrollToItem(0)
+        }
         hadBanner = banner != null
     }
     val slide = listingChanged(results?.cells)
@@ -586,6 +589,11 @@ private class OpenedCard(
         listMoved()
         place.value = null
         put = null
+    }
+
+    // The banner is the first item. One further down is still the list's place, though this window shows its start.
+    fun bannerGone() {
+        if (place.value?.item == 0) place.value = null
     }
 
     // Before the list is laid out in the columns it had.

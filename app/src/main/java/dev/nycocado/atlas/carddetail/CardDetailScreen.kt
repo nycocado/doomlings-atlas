@@ -112,6 +112,7 @@ import dev.nycocado.atlas.ui.component.BackButton
 import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.FocusPlaces
 import dev.nycocado.atlas.ui.component.NameText
+import dev.nycocado.atlas.ui.component.PagePlace
 import dev.nycocado.atlas.ui.component.PageReading
 import dev.nycocado.atlas.ui.component.ReadingColumn
 import dev.nycocado.atlas.ui.component.androidBars
@@ -203,7 +204,7 @@ fun CardDetailScreen(
             library = library,
             onCardClick = onCardClick,
             stays = screenStays(),
-            page = with(place) { Modifier.keepsPlace() },
+            place = place,
         )
     }
 }
@@ -252,8 +253,8 @@ fun CardDetailContent(
     reading: PageReading = rememberPageReading(),
     // Not on its way out, as when the back gesture shows the screen below.
     stays: Boolean = true,
-    // On what scrolls.
-    page: Modifier = Modifier,
+    // Of the reading's scroll.
+    place: PagePlace? = null,
 ) {
     val theme = AtlasTheme.colors
     val scroll = reading.scroll
@@ -273,7 +274,7 @@ fun CardDetailContent(
             reading,
             // Under a short card too, or a tap there as it opens would go to the screen below.
             Modifier.endsUnderStatusBar(statusBarEdge(layout), scroll).fillMaxSize(),
-            page
+            (place?.run { Modifier.keepsPlace() } ?: Modifier)
                 .windowInsetsPadding(WindowInsets.androidBars.only(WindowInsetsSides.Bottom))
                 .padding(bottom = Space.s5),
         ) {

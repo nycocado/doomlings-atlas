@@ -28,7 +28,7 @@ internal fun rememberPagePlace(): PagePlace {
     return rememberSaveable(saver = saver) { PagePlace(0f, density) }
 }
 
-internal class PagePlace(
+class PagePlace internal constructor(
     // In dp from the top, as the player left it: a window with less to scroll shows another and changes nothing here.
     place: Float,
     private val density: Density,
