@@ -16,7 +16,8 @@ data class EnteredGame(
     val catastrophes: List<Catastrophe?>,
 ) {
     // What scoring reads; null until the game has its players and its 3 catastrophes. An answer still missing doesn't hold
-    // it back: its card counts nothing meanwhile, and a Prepper without a choice ends the game on the 3rd.
+    // it back: its card's rule counts nothing meanwhile, only its face value, and a Prepper without a choice ends the game
+    // on the 3rd.
     val finished: FinishedGame? by lazy {
         val picked = catastrophes.filterNotNull()
         if (players.size in MIN_PLAYERS..MAX_PLAYERS && picked.size == CATASTROPHES) {
