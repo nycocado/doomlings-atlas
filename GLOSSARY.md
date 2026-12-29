@@ -81,7 +81,7 @@ Each is explained by the rulesheet of its set, in [`assets/doomlings/rules`](ass
 - **Similarity floor**: the similarity under which the app is never sure of the first card, however far ahead it is.
 - **Recognized**: what a card is when the answer to an image is **this card**, `Recognition` in code. The other two answers are the 5 **likely cards**, among which a card isn't recognized, and **no card**, when the photo has no corners or theirs isn't the shape of a card.
 - **Agreement**: two images in a row that recognize the same card while pointing, which opens it, `ImageAgreement` in code.
-- **Held back**: what the last card opened is while pointing, so that it doesn't open again by itself: until it has gone 2 seconds, and at least two images, without being recognized.
+- **Held back**: what the last card opened is while pointing, so that it doesn't open again by itself: until it has gone 2 seconds, and at least three images, without being recognized.
 
 ## The App
 

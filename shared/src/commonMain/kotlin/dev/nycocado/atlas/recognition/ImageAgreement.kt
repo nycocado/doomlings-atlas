@@ -4,7 +4,10 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 private val HELD_BACK_FOR = 2.seconds
-private const val IMAGES_WITHOUT_TO_LET_GO = 2
+
+// On a slow phone, at 1.7 s per image, two bad images in a row already take longer than that, and would open again a card
+// still in front of the camera. On a fast one, more than three fit in it.
+private const val IMAGES_WITHOUT_TO_LET_GO = 3
 
 // What the images agree on while the player points the camera. A new one starts each time the camera opens, and with it
 // the 2 seconds, so the time spent reading a card doesn't count.

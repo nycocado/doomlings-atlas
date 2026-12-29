@@ -62,7 +62,7 @@ class ImageAgreementTest {
     @Test
     fun theCardJustOpenedOpensAgainAfterTwoSecondsWithoutBeingRecognized() {
         val agreement = agreement("Swarm")
-        agreement.opens(1.0 to noCard, 1.0 to noCard)
+        agreement.opens(0.7 to noCard, 0.7 to noCard, 0.7 to noCard)
         assertEquals(listOf(null, "Swarm"), agreement.opens(0.1 to sureOf("Swarm"), 0.1 to sureOf("Swarm")))
     }
 
@@ -73,17 +73,25 @@ class ImageAgreementTest {
         assertEquals(listOf<String?>(null, null), agreement.opens(0.1 to sureOf("Swarm"), 0.1 to sureOf("Swarm")))
     }
 
+    // As far apart as on a slow phone, where the 2 seconds are over by the second image.
     @Test
-    fun oneImageWithoutItIsNotEnoughHoweverLongItTook() {
-        val agreement = agreement("Swarm")
-        agreement.opens(5.0 to noCard)
-        assertEquals(listOf<String?>(null, null), agreement.opens(1.7 to sureOf("Swarm"), 1.7 to sureOf("Swarm")))
+    fun twoImagesWithoutItAreNotEnoughHoweverLongTheyTookAndThreeAre() {
+        val two = agreement("Swarm")
+        two.opens(1.7 to noCard, 1.7 to noCard)
+        assertEquals(listOf<String?>(null, null), two.opens(1.7 to sureOf("Swarm"), 1.7 to sureOf("Swarm")))
+
+        val three = agreement("Swarm")
+        three.opens(1.7 to noCard, 1.7 to noCard, 1.7 to noCard)
+        assertEquals(listOf(null, "Swarm"), three.opens(1.7 to sureOf("Swarm"), 1.7 to sureOf("Swarm")))
     }
 
     @Test
     fun beingRecognizedStartsTheTwoSecondsOver() {
         val agreement = agreement("Swarm")
-        agreement.opens(1.0 to noCard, 0.9 to noCard, 0.05 to sureOf("Swarm"), 1.0 to noCard, 0.9 to noCard)
+        repeat(2) {
+            agreement.opens(0.6 to noCard, 0.6 to noCard, 0.6 to noCard, 0.1 to sureOf("Swarm"))
+        }
+        agreement.opens(0.6 to noCard, 0.6 to noCard, 0.6 to noCard)
         assertEquals(listOf<String?>(null, null), agreement.opens(0.05 to sureOf("Swarm"), 0.1 to sureOf("Swarm")))
     }
 
@@ -91,7 +99,7 @@ class ImageAgreementTest {
     fun beingOnlyAmongTheLikelyCardsIsNotBeingRecognized() {
         val agreement = agreement("Swarm")
         val unsure = Recognition.OneOfThese(seen("Swarm", "Kidney"))
-        agreement.opens(1.0 to unsure, 1.0 to unsure)
+        agreement.opens(0.7 to unsure, 0.7 to unsure, 0.7 to unsure)
         assertEquals(listOf(null, "Swarm"), agreement.opens(0.1 to sureOf("Swarm"), 0.1 to sureOf("Swarm")))
     }
 
@@ -106,7 +114,7 @@ class ImageAgreementTest {
     @Test
     fun aSureImageFromBeforeTheHeldCardWasLetGoDoesNotCount() {
         val agreement = agreement("Swarm")
-        agreement.opens(0.1 to sureOf("Swarm"), 1.0 to noCard, 1.0 to noCard)
+        agreement.opens(0.1 to sureOf("Swarm"), 0.7 to noCard, 0.7 to noCard, 0.7 to noCard)
         assertNull(agreement.opens(0.1 to sureOf("Swarm")).single())
     }
 }
