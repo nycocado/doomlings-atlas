@@ -261,7 +261,14 @@ fun AtlasApp(flags: FeatureFlags) {
                                         boundsAnimationSpec = snap(),
                                     ),
                         ) { key ->
-                            cardPane.Detail(key, layout)
+                            // As the placeholder it takes the place of when it opens as another card closes, while the list still
+                            // has the whole window.
+                            val listIsOver = layout.besideCard && !layout.asTheListIsShown().besideCard
+                            cardPane.Detail(
+                                key,
+                                layout,
+                                Modifier.renderInSharedTransitionScopeOverlay { listIsOver },
+                            )
                         }
                         entry<ScoreKey>(metadata = TabSwitch) {
                             StatusBarIcons(dark = false)
