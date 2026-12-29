@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
@@ -25,6 +26,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.robolectric.annotation.Config
+
+private const val FIRST_FRAMES = 8
 
 // The picture of a card that opens, before Coil has read it. Age of Dracula cites Vampirism
 // (assets/doomlings/classic/cards.json).
@@ -59,7 +62,6 @@ class CardPictureTest : AtlasBehaviorTest() {
 
     // Whether the middle of the open card has one color, as its sticker does without a picture.
     private fun isBlank(): Boolean {
-        compose.waitForIdle()
         val page = compose.onNode(cardPage).fetchSemanticsNode().boundsInRoot
         val screen =
             compose
@@ -83,38 +85,39 @@ class CardPictureTest : AtlasBehaviorTest() {
         card("Adorable").performClick()
         awaitRead("classic/traits/appealing.webp")
         awaitRead("classic/traits/adorable.webp")
+        compose.waitForIdle()
         assertFalse(isBlank())
 
         held.value = true
+        compose.mainClock.autoAdvance = false
         card("Appealing").performClick()
+        compose.mainClock.advanceTimeUntil {
+            detailOf("Appealing").isDisplayed()
+        }
 
-        detailOf("Appealing").assertIsDisplayed()
-        assertFalse(isBlank())
+        repeat(FIRST_FRAMES) {
+            assertFalse("blank in frame $it", isBlank())
+            compose.mainClock.advanceTimeByFrame()
+        }
     }
 
     @Test
     fun aCitedCardOpensWithItsPicture() {
+        held.value = true
         launchPastNotice()
         text(R.string.kind_ages).performClick()
         compose.onNode(described("Age of Dracula")).performClick()
+        compose.waitForIdle()
+        // Without a picture anywhere, the card opens all the same.
+        assertTrue(isBlank())
+        held.value = false
         awaitRead("classic/traits/vampirism.webp")
 
         held.value = true
         compose.onNode(hasText("Vampirism", substring = true)).performFirstLinkClick()
 
         detailOf("Vampirism").assertIsDisplayed()
+        compose.waitForIdle()
         assertFalse(isBlank())
-    }
-
-    // For the two tests above: without a picture anywhere, the card opens all the same.
-    @Test
-    fun aCardWhosePictureWasNeverReadOpensWithoutIt() {
-        held.value = true
-        launchPastNotice()
-
-        card("Adorable").performClick()
-
-        detailOf("Adorable").assertIsDisplayed()
-        assertTrue(isBlank())
     }
 }
