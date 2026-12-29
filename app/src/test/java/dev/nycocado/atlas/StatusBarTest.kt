@@ -161,6 +161,31 @@ class StatusBarTest : AtlasBehaviorTest() {
         scenario.assertIcons(dark = false)
     }
 
+    // Before the card has gone all the way back to its place, which on a slow phone shows.
+    @Test
+    fun aCancelledBackGestureGivesTheIconsBackToTheCardAtOnce() {
+        val scenario = open("Apex Predator")
+        scenario.assertIcons(dark = true)
+        scenario.onActivity {
+            val back = it.onBackPressedDispatcher
+            back.dispatchOnBackStarted(BackEventCompat(0.1f, 0.5f, 0.2f, BackEventCompat.EDGE_LEFT))
+            back.dispatchOnBackProgressed(BackEventCompat(0.8f, 0.5f, 0.9f, BackEventCompat.EDGE_LEFT))
+        }
+        compose.waitForIdle()
+        scenario.assertIcons(dark = false)
+
+        compose.mainClock.autoAdvance = false
+        scenario.onActivity { it.onBackPressedDispatcher.dispatchOnBackCancelled() }
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+
+        // Still on its way.
+        text(R.string.search_placeholder).assertExists()
+        scenario.assertIcons(dark = true)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        scenario.assertIcons(dark = true)
+    }
+
     @Test
     fun theIconsReadOverTheShadeOfASheetAndComeBackWithTheList() {
         val scenario = launchBehindTheBar()

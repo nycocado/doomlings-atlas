@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -23,6 +24,7 @@ import androidx.navigation3.scene.SceneStrategy
 import androidx.navigation3.scene.SceneStrategyScope
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
+import dev.nycocado.atlas.ui.theme.LocalSceneOnTop
 import dev.nycocado.atlas.ui.theme.Motion
 
 // The scenes of another strategy, in which a closed screen finishes its move over the one below, whichever way it is closed,
@@ -50,12 +52,14 @@ private class ClosingScene(
     private val backStack: BackStack,
 ) : Scene<NavKey> by scene {
     override val content: @Composable () -> Unit = {
-        Closing(
-            // A list is still open once the card beside it was closed.
-            isOpen = keys.takeLast(scene.entries.size).any { it in backStack.keys },
-            fades = NavDisplay.PredictivePopTransitionKey !in scene.metadata,
-            scene.content,
-        )
+        CompositionLocalProvider(LocalSceneOnTop provides (keys == backStack.keys)) {
+            Closing(
+                // A list is still open once the card beside it was closed.
+                isOpen = keys.takeLast(scene.entries.size).any { it in backStack.keys },
+                fades = NavDisplay.PredictivePopTransitionKey !in scene.metadata,
+                scene.content,
+            )
+        }
     }
 
     override fun equals(other: Any?) =
