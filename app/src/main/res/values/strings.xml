@@ -157,9 +157,15 @@
     <string name="next_to_the_left">Next is whoever sits to the left</string>
     <string name="player_to_the_left">%1$s is to the left</string>
     <string name="edit_player">Edit player</string>
+    <string name="change_seat">Change seat</string>
+    <string name="tap_new_seat">Tap the new seat</string>
+    <string name="drop_on_new_seat">Drop on the new seat</string>
+    <string name="choose_new_seat">Choose the new seat for %1$s</string>
+    <string name="seat_here">seat %1$s here</string>
+    <string name="changing_seat">changing seat</string>
+    <string name="player_moved">%1$s moved: %2$s is to the left, %3$s is to the right</string>
     <string name="player_name">Name</string>
     <string name="at_least_two_players">A game has 2 to 6 players: add at least 2.</string>
-    <string name="catastrophes_in_order">Catastrophes, in order</string>
     <string name="third_ends">the 3rd ends it</string>
     <string name="catastrophe_slot">Catastrophe %1$d</string>
     <string name="catastrophe_missing">not picked yet</string>

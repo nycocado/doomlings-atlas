@@ -29,15 +29,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -62,7 +60,9 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.isUnspecified
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import coil3.compose.rememberAsyncImagePainter
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
@@ -101,20 +101,23 @@ fun PlayerDisc(
     ringed: Boolean = false,
     // A Gene Pool card another player has: faded and grayed.
     dimmed: Boolean = false,
+    // From 0, lying on the table, to 1, held over it: larger, with more shadow.
+    lift: () -> Float = { 0f },
 ) {
     val theme = AtlasTheme.colors
     val colors = PlayerCard.of(genePoolId)?.colors?.takeIf { genePoolImage != null }
     val painter = genePoolImage?.let { rememberAsyncImagePainter(creatureImage(it)) }
+    // Given to each thing drawn: a faded layer would cut the creature and the shadow where they leave the disc.
+    val shown = if (dimmed) DIMMED else 1f
     Box(
         modifier
             .size(size)
-            // Faded draw by draw: an offscreen layer would clip the creature where it leaves the disc.
             .graphicsLayer {
-                alpha = if (dimmed) 0.35f else 1f
-                compositingStrategy = CompositingStrategy.ModulateAlpha
+                scaleX = lerp(1f, LIFTED, lift())
+                scaleY = scaleX
             }.drawBehind {
                 val stroke = Stroke.sticker.toPx()
-                val shadow = Shadow.sticker.toPx()
+                val shadow = lerp(Shadow.sticker, Shadow.stickerLg, lift()).toPx()
                 val radius = this.size.minDimension / 2
                 if (ringed) {
                     val ring = 3.dp.toPx()
@@ -122,16 +125,16 @@ fun PlayerDisc(
                     drawCircle(theme.outline, radius + ring * 2)
                     drawCircle(theme.surface, radius + ring)
                 } else {
-                    drawShadow(theme.outline, radius, shadow, dimmed)
+                    drawShadow(theme.outline.copy(alpha = shown), radius, shadow, dimmed)
                 }
                 if (colors == null) {
-                    drawCircle(theme.surfaceSticker, radius)
+                    drawCircle(theme.surfaceSticker, radius, alpha = shown)
                 } else if (dimmed) {
                     drawFadedDisc(colors, radius - stroke / 2, radius - stroke)
                 } else {
                     drawDisc(colors, radius - stroke / 2)
                 }
-                drawCircle(theme.outline, radius - stroke / 2, style = StrokeStyle(stroke))
+                drawCircle(theme.outline, radius - stroke / 2, alpha = shown, style = StrokeStyle(stroke))
             },
     ) {
         if (colors != null && painter != null) {
@@ -153,6 +156,7 @@ fun PlayerDisc(
                                 }
                             }
                         },
+                alpha = shown,
                 colorFilter = if (dimmed) Grayed else null,
             )
         }
@@ -160,6 +164,10 @@ fun PlayerDisc(
 }
 
 private const val CREATURE = 1.04f
+
+private const val LIFTED = 1.12f
+
+private const val DIMMED = 0.35f
 
 // Ink at 35%, the creature's shadow on its disc in both themes.
 private val CreatureShade = Color(0x5923173B)
@@ -197,10 +205,11 @@ private fun DrawScope.drawFadedDisc(
             useCenter = false,
             topLeft = center - Offset(middle, middle),
             size = Size(middle * 2, middle * 2),
+            alpha = DIMMED,
             style = StrokeStyle(edge - from),
         )
     }
-    drawCircle(colors.center.grayed(), from)
+    drawCircle(colors.center.grayed(), from, alpha = DIMMED)
 }
 
 private inline fun PlayerColors.forEachBlock(draw: (color: Color, start: Float, sweep: Float) -> Unit) {
@@ -219,8 +228,10 @@ private fun DrawScope.drawShadow(
 ) {
     val at = center + Offset(offset, offset)
     if (dimmed) {
+        // As a shape: on Android 8 clipping the disc away cuts the shadow at the disc's box too.
+        val shadow = Path().apply { addOval(Rect(at, radius)) }
         val disc = Path().apply { addOval(Rect(center, radius)) }
-        clipPath(disc, ClipOp.Difference) { drawCircle(color, radius, at) }
+        drawPath(Path.combine(PathOperation.Difference, shadow, disc), color)
     } else {
         drawCircle(color, radius, at)
     }
@@ -253,6 +264,8 @@ fun PlayerToken(
     onClickLabel: String? = null,
     // The size of its name, when it shares one with others.
     nameSize: TextUnit = TextUnit.Unspecified,
+    // Of its disc.
+    lift: () -> Float = { 0f },
 ) {
     val theme = AtlasTheme.colors
     val interactions = remember { MutableInteractionSource() }
@@ -280,7 +293,7 @@ fun PlayerToken(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Space.s2),
     ) {
-        PlayerDisc(genePoolId, genePoolImage, size, ringed = editing)
+        PlayerDisc(genePoolId, genePoolImage, size, ringed = editing, lift = lift)
         TokenName(name, theme.onSurface, size = nameSize)
     }
 }
@@ -438,7 +451,7 @@ fun AddPlayerToken(
     label: String,
     // What TalkBack says: the label is short, to fit in large text.
     description: String,
-    // null for one that is leaving, which lets taps through.
+    // null for one that is leaving, which lets taps through, or that waits for something else to end.
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     size: Dp = TokenSize.match,
@@ -451,7 +464,7 @@ fun AddPlayerToken(
             .clearAndSetSemantics {
                 contentDescription = description
                 role = Role.Button
-                if (onClick != null) onClick { onClick().let { true } }
+                if (onClick != null) onClick { onClick().let { true } } else disabled()
             },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Space.s2),

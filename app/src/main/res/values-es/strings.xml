@@ -141,9 +141,15 @@
     <string name="next_to_the_left">Sigue quien está a la izquierda</string>
     <string name="player_to_the_left">a la izquierda está %1$s</string>
     <string name="edit_player">Editar jugador</string>
+    <string name="change_seat">Cambiar de lugar</string>
+    <string name="tap_new_seat">Toca el nuevo lugar</string>
+    <string name="drop_on_new_seat">Suelta en el nuevo lugar</string>
+    <string name="choose_new_seat">Elige el nuevo lugar de %1$s</string>
+    <string name="seat_here">poner a %1$s en este lugar</string>
+    <string name="changing_seat">cambiando de lugar</string>
+    <string name="player_moved">%1$s cambió de lugar: a la izquierda está %2$s, a la derecha está %3$s</string>
     <string name="player_name">Nombre</string>
     <string name="at_least_two_players">Una partida tiene de 2 a 6 jugadores: añade al menos 2.</string>
-    <string name="catastrophes_in_order">Catastrophes, en orden</string>
     <string name="third_ends">la 3.ª termina la partida</string>
     <string name="catastrophe_slot">Catastrophe %1$d</string>
     <string name="catastrophe_missing">todavía sin elegir</string>

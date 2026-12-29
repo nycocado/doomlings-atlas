@@ -49,6 +49,12 @@ data class SavedGame(
 
     fun removePlayer(id: Int): SavedGame = copy(players = players.filterNot { it.id == id })
 
+    // To the seat at that place in the list, whoever has it.
+    fun movePlayer(
+        id: Int,
+        seat: Int,
+    ): SavedGame = copy(players = players.withSeatTaken(players.indexOfFirst { it.id == id }, seat))
+
     // A card another slot has changes places with this slot's, or leaves its own empty when this one was.
     fun pickCatastrophe(
         slot: Int,
@@ -126,6 +132,28 @@ data class SavedGame(
         }
     }
 }
+
+// The players in the order they sit, once one of them takes the seat of another: those between the two seats move over by
+// one, along the list. The first and the last are side by side, so they swap: moving everyone else over instead would
+// leave each player beside the same people. Two players always are, so between them there is no move, nor is there one
+// from or to a seat that isn't a player's.
+fun <T> List<T>.withSeatTaken(
+    from: Int,
+    to: Int,
+): List<T> {
+    if (from == to || from !in indices || to !in indices || !seatsMatter(size)) return this
+    val moved = toMutableList()
+    if (minOf(from, to) == 0 && maxOf(from, to) == lastIndex) {
+        moved[from] = this[to]
+        moved[to] = this[from]
+    } else {
+        moved.add(to, moved.removeAt(from))
+    }
+    return moved
+}
+
+// Whether who sits where changes anything among this many players.
+fun seatsMatter(players: Int) = players > 2
 
 @Serializable
 enum class GameStep { Match, Piles, Result }

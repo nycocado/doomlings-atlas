@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
@@ -26,19 +27,33 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.FocusRing
@@ -50,12 +65,25 @@ import dev.nycocado.atlas.ui.theme.Space
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AtlasSheet(
+    // Can come twice.
     onDismiss: () -> Unit,
     // What the handle says it does: it closes the sheet.
     closeLabel: String,
     state: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // One that Android stops on its way out is dismissed there and then: right after, Android saves what is on the screen, to
+    // make the activity again, and the sheet would come back. Its value is the open one until it is out of sight, or none
+    // if it closes before it had opened: an animation runs then, unlike in one about to open. None is said to run as it
+    // settles from a drag either, which reads just as a sheet that a finger holds past half way. Nothing in Material tells them
+    // apart, hence the finger followed here.
+    var handleTouched by remember { mutableStateOf(false) }
+    var contentTouched by remember { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        val leaves =
+            state.isAnimationRunning || (state.currentValue != SheetValue.Hidden && !handleTouched && !contentTouched)
+        if (state.targetValue == SheetValue.Hidden && leaves) onDismiss()
+    }
     val theme = AtlasTheme.colors
     val indication = LocalIndication.current
     val selection = LocalTextSelectionColors.current
@@ -67,23 +95,76 @@ fun AtlasSheet(
                 onDismissRequest = onDismiss,
                 // However tall, it stops under the status bar: what is behind the icons is always the darkened header of
                 // the screen below, so they stay light.
+                // No pointer input here: Material moves the sheet down inside it, so it would take the touches of the darkened
+                // area above the sheet, which close it, and miss the ones of its lower part.
                 modifier = Modifier.windowInsetsPadding(WindowInsets.androidBars.only(WindowInsetsSides.Top)),
                 sheetState = state,
                 shape = Radius.lg.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize),
                 containerColor = theme.surface,
                 contentColor = theme.onSurface,
                 scrimColor = theme.inverseSurface.copy(alpha = 0.5f),
-                dragHandle = { SheetHandle(closeLabel) },
+                dragHandle = { Box(Modifier.touched { handleTouched = it }) { SheetHandle(closeLabel) } },
                 properties =
                     ModalBottomSheetProperties(
                         isAppearanceLightStatusBars = false,
                         isAppearanceLightNavigationBars = theme.onSurface.luminance() < 0.5f,
                     ),
-                contentWindowInsets = { BottomSheetDefaults.modalWindowInsets.union(barsOverTheSides()) },
-                content = { CompositionLocalProvider(LocalIndication provides indication) { content() } },
+                contentWindowInsets = { sheetPadding() },
+                content = {
+                    CompositionLocalProvider(LocalIndication provides indication) {
+                        Column(Modifier.touched { contentTouched = it }, content = content)
+                    }
+                },
             )
         }
     }
+}
+
+// Around what the sheet holds.
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun sheetPadding() = BottomSheetDefaults.modalWindowInsets.union(barsOverTheSides())
+
+// Whether a finger is on what it holds, or on the sheet's padding beside it: as wide as the sheet, with the padding inside
+// instead of around it.
+@Composable
+private fun Modifier.touched(onChange: (Boolean) -> Unit): Modifier {
+    val sides = sheetPadding().only(WindowInsetsSides.Horizontal)
+    return layout { measurable, constraints ->
+        val left = sides.getLeft(this, layoutDirection)
+        val both = left + sides.getRight(this, layoutDirection)
+        val placeable = measurable.measure(constraints.offset(horizontal = both))
+        layout(placeable.width - both, placeable.height) { placeable.place(-left, 0) }
+    }.then(Touched(onChange)).padding(sides.asPaddingValues())
+}
+
+// Handwritten: pointerInput can hear of a finger on what is placed outside its bounds too, as a page over the handle's end is,
+// but only once its block runs, which starts with the first touch it gets. That one it would miss.
+private data class Touched(
+    val onChange: (Boolean) -> Unit,
+) : ModifierNodeElement<TouchedNode>() {
+    override fun create() = TouchedNode(onChange)
+
+    override fun update(node: TouchedNode) {
+        node.onChange = onChange
+    }
+}
+
+private class TouchedNode(
+    var onChange: (Boolean) -> Unit,
+) : Modifier.Node(),
+    PointerInputModifierNode {
+    override fun interceptOutOfBoundsChildEvents() = true
+
+    override fun onPointerEvent(
+        pointerEvent: PointerEvent,
+        pass: PointerEventPass,
+        bounds: IntSize,
+    ) {
+        if (pass == PointerEventPass.Initial) onChange(pointerEvent.changes.any { it.pressed })
+    }
+
+    override fun onCancelPointerInput() = onChange(false)
 }
 
 // The sheet makes its handle a clickable as wide as the sheet itself, and takes its ring from the default one: inside it, clear

@@ -43,6 +43,11 @@ class GameViewModel
 
         fun removePlayer(id: Int) = inProgress.change { it.removePlayer(id) }
 
+        fun movePlayer(
+            id: Int,
+            seat: Int,
+        ) = inProgress.change { it.movePlayer(id, seat) }
+
         fun pickCatastrophe(
             slot: Int,
             id: String,

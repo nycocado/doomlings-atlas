@@ -6,21 +6,20 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
@@ -28,10 +27,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -41,6 +42,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -55,6 +57,7 @@ import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.PlayerCard
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
+import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.Stroke
 import dev.nycocado.atlas.ui.theme.endsTogetherInLargeText
@@ -180,41 +183,97 @@ internal fun QuietButton(
     }
 }
 
-// A section's title, with a hint on the right on its baseline.
+// A section's title, with a hint or a link at the end of its line. What doesn't fit there whole goes below the title: the
+// hint starts under it, as a subtitle, and the link stays at the end.
+// Handwritten, as a FlowRow can't place an item by whether it wrapped.
 @Composable
 internal fun SectionTitle(
     title: String,
     modifier: Modifier = Modifier,
     hint: String? = null,
+    link: (@Composable () -> Unit)? = null,
     small: Boolean = false,
 ) {
     val theme = AtlasTheme.colors
-    // The hint goes below the title when the line can't hold both whole. A word too long for the line breaks with a hyphen,
-    // never bare.
-    FlowRow(
-        modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(Space.s3, Alignment.Start),
-        itemVerticalAlignment = Alignment.Bottom,
-    ) {
-        BasicText(
-            // Its lines aren't evened, as Android would break a word for it.
-            title.endsTogetherInLargeText(),
-            Modifier.semantics { heading() },
-            style =
-                (if (small) AtlasTypography.titleMd else AtlasTypography.titleLg)
-                    .copy(color = theme.onSurface, hyphens = Hyphens.Auto),
-        )
-        if (hint != null) {
-            Box(Modifier.weight(1f), Alignment.BottomEnd) {
+    Layout(
+        {
+            BasicText(
+                // Its lines aren't evened, as Android would break a word for it.
+                title.endsTogetherInLargeText(),
+                Modifier.semantics { heading() },
+                // A word too long for the line breaks with a hyphen, never bare.
+                style =
+                    (if (small) AtlasTypography.titleMd else AtlasTypography.titleLg)
+                        .copy(color = theme.onSurface, hyphens = Hyphens.Auto),
+            )
+            if (link != null) {
+                link()
+            } else if (hint != null) {
                 BasicText(
                     hint,
-                    Modifier.width(IntrinsicSize.Max),
                     style = AtlasTypography.bodySm.copy(color = theme.onSurfaceVariant).evenInLargeText(),
                 )
             }
+        },
+        modifier.fillMaxWidth(),
+    ) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val heading = measurables.first().measure(loose)
+        val other = measurables.getOrNull(1)?.measure(loose)
+        val width = constraints.maxWidth
+        val beside = other == null || heading.width + Space.s3.roundToPx() + other.width <= width
+        // Under it, a link's focus ring is clear of the title.
+        val gap = if (link == null) 0.dp else (TitleLinkRing - other!!.height.toDp() / 2).coerceAtLeast(0.dp) + Space.s1
+        val height =
+            if (beside) maxOf(heading.height, other?.height ?: 0) else heading.height + gap.roundToPx() + other.height
+        layout(width, height) {
+            heading.placeRelative(0, if (beside) height - heading.height else 0)
+            // Beside the title, a hint ends level with it and a link is in the middle of its line.
+            val lift = if (beside && link != null) (height - other!!.height) / 2 else 0
+            other?.placeRelative(
+                if (beside || link != null) width - other.width else 0,
+                height - other.height - lift,
+            )
         }
     }
 }
+
+// An underlined text that acts as a button, at the end of a section's title. No taller than the title, and with a touch target
+// that reaches past it.
+@Composable
+internal fun TitleLink(
+    label: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+) {
+    Box(Modifier.alpha(if (enabled) 1f else FADED), Alignment.Center) {
+        BasicText(
+            label,
+            // The target's description already says it.
+            Modifier.clearAndSetSemantics {},
+            style =
+                AtlasTypography.labelLg.copy(
+                    color = AtlasTheme.colors.onSurface,
+                    textDecoration = TextDecoration.Underline,
+                ),
+        )
+        Box(
+            Modifier.matchParentSize().requiredHeight(Sizes.touchTarget).describedButton(
+                label,
+                remember { MutableInteractionSource() },
+                ring = FocusRing.AroundText,
+                enabled = enabled,
+                onClick = onClick,
+            ),
+        )
+    }
+}
+
+// How far the focus ring of a TitleLink reaches from the middle of its text.
+private val TitleLinkRing = 20.dp
+
+// How far the target of a TitleLink reaches above a title at 100%, whose line is about 26dp tall.
+internal val TitleLinkReach = 11.dp
 
 // A line of fine print with an info glyph: what the count covers.
 @Composable
@@ -368,7 +427,9 @@ internal fun ScorePartsPreview() =
             Modifier.background(AtlasTheme.colors.surface).padding(Space.s5),
             verticalArrangement = Arrangement.spacedBy(Space.s4),
         ) {
-            SectionTitle("Catastrophes, in order", hint = "the 3rd ends it")
+            SectionTitle("Catastrophes", hint = "the 3rd ends it")
+            SectionTitle("Edit player", link = { TitleLink("Change seat", {}) })
+            SectionTitle("Edit player", link = { TitleLink("Change seat", {}, enabled = false) })
             ForwardButton("Build the piles", {})
             ForwardButton("Add", {}, icon = R.drawable.ic_check, enabled = false)
             QuietButton("End it and start another", {})

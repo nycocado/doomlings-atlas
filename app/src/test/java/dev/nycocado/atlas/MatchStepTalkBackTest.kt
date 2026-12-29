@@ -269,7 +269,7 @@ class MatchStepTalkBackTest : WideScoreTest() {
                 names,
             )
             // Then what each stretch of the page has, as it scrolls.
-            val title = listOf(string(R.string.catastrophes_in_order))
+            val title = listOf(string(R.string.kind_catastrophes))
             scrollBy(with(compose.density) { (place(this@MatchStepTalkBackTest.title).bottom - pageEnd).toPx() })
             assertInThisOrder(talkBackOrder(), names, title)
             scrollBy(with(compose.density) { (place(this@MatchStepTalkBackTest.title).top - pageTop).toPx() })

@@ -118,6 +118,80 @@ class SavedGameTest {
         assertEquals(withoutAna, withoutAna.removePlayer(ana))
     }
 
+    private val cards = listOf("blue", "black", "rainbow", "pink", "green", "orange").map { "classic/gene-pools/$it" }
+
+    private fun seated(vararg names: String) =
+        names.zip(cards).fold(SavedGame()) { game, (name, card) -> game.withPlayer(name, card) }
+
+    private fun SavedGame.moved(
+        name: String,
+        seat: Int,
+    ) = movePlayer(players.single { it.name == name }.id, seat)
+
+    private val SavedGame.names get() = players.map { it.name }
+
+    // Whoever sits to each one's left, wherever the list starts.
+    private fun <T> List<T>.around() = zip(drop(1) + take(1)).toSet()
+
+    // The approved mockup of #400: Bruno was entered last, and sits to Ana's left.
+    @Test
+    fun aPlayerTakesTheSeatAndWhoeverIsOnTheWayMovesOver() {
+        val game = seated("Ana", "Bartolomeu", "Duda", "Christopher", "Bruno")
+
+        assertEquals(listOf("Ana", "Bruno", "Bartolomeu", "Duda", "Christopher"), game.moved("Bruno", 1).names)
+        assertEquals(listOf("Ana", "Duda", "Christopher", "Bartolomeu", "Bruno"), game.moved("Bartolomeu", 3).names)
+    }
+
+    @Test
+    fun aPlayerWhoTakesTheSeatOfANeighborSwapsWithThem() {
+        val game = seated("Ana", "Bruno", "Carla", "Davi")
+
+        assertEquals(listOf("Ana", "Carla", "Bruno", "Davi"), game.moved("Bruno", 2).names)
+        // The first and the last are neighbors too. Only shifting the rest over would leave everyone beside the same people.
+        assertEquals(listOf("Davi", "Bruno", "Carla", "Ana"), game.moved("Davi", 0).names)
+        assertEquals(listOf("Davi", "Bruno", "Carla", "Ana"), game.moved("Ana", 3).names)
+    }
+
+    @Test
+    fun aMoveKeepsEveryonesDataAndTheOrderOfTheOthersAroundTheTable() {
+        val all = arrayOf("Ana", "Bruno", "Carla", "Davi", "Eva", "Fernanda")
+        (3..6).forEach { count ->
+            val game = seated(*all.take(count).toTypedArray())
+            (0 until count).forEach { from ->
+                (0 until count).filter { it != from }.forEach { to ->
+                    val mover = game.players[from]
+                    val moved = game.movePlayer(mover.id, to)
+
+                    val move = "$count players, from $from to $to"
+                    assertEquals(mover, moved.players[to], move)
+                    assertEquals(game.players.toSet(), moved.players.toSet(), move)
+                    assertEquals((game.players - mover).around(), (moved.players - mover).around(), move)
+                    assertTrue(game.players.around() != moved.players.around(), move)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun aPlayerMovedToTheLastSeatAndBackLeavesTheTableAsItWas() {
+        val game = seated("Ana", "Bruno", "Carla", "Davi")
+
+        assertEquals(game, game.moved("Ana", 3).moved("Ana", 0))
+        assertEquals(game, game.moved("Bruno", 3).moved("Bruno", 1))
+    }
+
+    @Test
+    fun aMoveThatIsNoMoveLeavesTheGameAsItIs() {
+        val three = seated("Ana", "Bruno", "Carla")
+
+        assertEquals(three, three.moved("Bruno", 1))
+        assertEquals(three, three.moved("Bruno", 3))
+        assertEquals(three, three.moved("Bruno", -1))
+        assertEquals(three, three.movePlayer(99, 0))
+        // Two players are always beside each other.
+        assertEquals(anaAndBruno, anaAndBruno.moved("Ana", 1))
+    }
+
     @Test
     fun pickingTheCardOfAnotherSlotSwapsTheTwo() {
         val game = SavedGame(catastrophes = ended)
