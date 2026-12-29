@@ -135,11 +135,13 @@ def crop(img, box):
     return img[round(box[1] * h) : round(box[3] * h), round(box[0] * w) : round(box[2] * w)]
 
 
-def to_tensor(rgb, box=None):
-    if box is not None:
-        rgb = crop(rgb, box)
-    x = cv2.resize(rgb, input_size(box), interpolation=cv2.INTER_AREA).astype(np.float32) / 255
+def to_size(rgb, size):
+    x = cv2.resize(rgb, size, interpolation=cv2.INTER_AREA).astype(np.float32) / 255
     return torch.from_numpy(((x - MEAN) / STD).astype(np.float32)).permute(2, 0, 1)
+
+
+def to_tensor(rgb, box=None):
+    return to_size(rgb if box is None else crop(rgb, box), input_size(box))
 
 
 def gallery_images(cards, box=None):

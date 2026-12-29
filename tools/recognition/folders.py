@@ -21,6 +21,8 @@ NAMES = {
     "photo_to_card": "photo-to-card",
     "train_corners": "training/corners",
     "trained_recognition": "training/cards",
+    "train_card_model": "training/card-model",
+    "bad_and_covered": "bad-and-covered",
     "convert_models": "litert",
     "converted_models": "litert/measured",
     "phone_check": "litert/phone",

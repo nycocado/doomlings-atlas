@@ -2,7 +2,7 @@
 
 Step 1 of the card scanner plan (#300, #302): how well do off-the-shelf image models identify a card once it is straightened? It measures identification alone, without a corner detector, on the synthetic photos of [tools/synth](../synth/README.md).
 
-The later steps have sections of their own below. Only the two tests of trained models, the [Trained Corner Detector](#trained-corner-detector) and [Trained Recognition](#trained-recognition), train anything.
+The later steps have sections of their own below. Only three train anything: the [Trained Corner Detector](#trained-corner-detector), [Trained Recognition](#trained-recognition) and [Bad Photos and Covered Cards](#bad-photos-and-covered-cards), which trains the image model of the app.
 
 ## The Assets
 
@@ -31,11 +31,13 @@ Everything the scripts write goes to `tools/recognition/out`, which Git ignores.
 | `photo-to-card` | `photo_to_card.py` |
 | `training/corners` | `train_corners.py` |
 | `training/cards` | `trained_recognition.py` |
+| `training/card-model` | `train_card_model.py` |
+| `bad-and-covered` | `bad_and_covered.py` |
 | `litert` | `convert_models.py` |
 | `litert/measured` | `converted_models.py` |
 | `litert/phone-build`, `litert/phone`, `litert/here` | `phone_check.py`: what it downloads and builds, and the measurements with `--phone` and with `--here` |
 
-- **Options win:** `--out` says where one run writes, and `--weights`, `--corners`, `--cards`, `--models` and `--measured` where it reads.
+- **Options win:** `--out` says where one run writes, and `--weights`, `--corners`, `--cards`, `--today`, `--new`, `--models` and `--measured` where it reads.
 - **In a worktree** `out` is a new, empty folder that goes away with the worktree. A training stops there before it begins, unless `ATLAS_RECOGNITION` or `--out` says where the weights go. The other scripts can write there, and one that doesn't find the weights or the converted models says where it looked. A worktree has no venv and no photos either: run the scripts with the Python of the main checkout's venv, `<main checkout>/tools/recognition/.venv/bin/python` (`.venv\Scripts\python` on Windows, and `.venv-litert` for the [phone models](#models-for-the-phone)), and give `--data <main checkout>/tools/synth/out` to every one that reads the photos, which is all but `convert_models.py`.
 - **Trainings from before #425** are in `~/.cache/atlas-recognition`. With `ATLAS_RECOGNITION` set to that folder, the scripts find them. The weights downloaded then are there too: `HF_HOME` set to its `hf`, `TORCH_HOME` to its `torch` and `EASYOCR_MODULE_PATH` to its `easyocr` avoid downloading them again.
 - **Weights downloaded ready-made** aren't in this folder, since they can be downloaded again: each library keeps its own ([How to Run](#how-to-run)).
@@ -278,7 +280,7 @@ The second test of trained models (#339): both image models trained on our cards
 - **A group left out teaches nothing:** no card image of it, not even as a wrong answer, and no photo that shows one of its cards in the crop, neither to train nor to decide when to stop. A card behind or beside the main one is painted over; one that lies on top of it rules the photo out.
 - **Cards in more than one set:** Kidney and Swarm are in several sets, with nearly the same drawing, so leaving a group out leaves out all cards with a name it has. Nightflower Island and Mokoko Village print the same drawing of Silence, Honor and an Age, so they share a group. The script stops if two groups have the same drawing under different names.
 - **The exception is the art area:** its box per card type is measured on the card images of every group. It is measured, not learned, so a new set only needs it measured again, without training, and every model gets the same box. Without group 2 the top edge of the traits' box moves from 0.284 to 0.295 of the height, and without group 3 its right edge from 0.889 to 0.825 of the width. The boxes of Ages and Catastrophes move by up to 0.08, and Merchants, Trinkets and Treasures exist only in group 3, and Meanings of Life, Gene Pools and Birth of Life only in group 1.
-- **Checks:** before the first epoch the script checks all of this. Each weights file lists the photos it learned from, the cards in their crops and the card images. The measurement refuses one that saw a card left out or any measured photo.
+- **Checks:** before the first epoch the script checks all of this, and stops if a photo that teaches is a measured one, table photos included. Each weights file lists the photos it learned from, the cards in their crops and the card images. The measurement refuses one that saw a card left out or any measured photo.
 
 **Measurement,** on the check half, with labelled corners and the whole gallery of 902 cards, image alone and all signals, by scene and by group:
 
@@ -306,9 +308,63 @@ First it opens every photo and card image, and stops with the names of the damag
 - **Time:** 103 minutes in all on an RTX 4060 Laptop, 82 of them for the 8 trainings.
 - **For a quick try:** `--photos 64 --epochs 2 --every 40`, with another `--out`.
 
+## Bad Photos and Covered Cards
+
+The image model of the app (#464): one model for whole cards, bad photos and the covered cards of a trait pile. The one of [Trained Recognition](#trained-recognition) learned only from good photos of whole cards. One command trains, and another measures the new model against that one:
+
+```sh
+python tools/recognition/train_card_model.py --extra <folder>
+python tools/recognition/bad_and_covered.py
+```
+
+**The first stage** is the training of [Trained Recognition](#trained-recognition) for the small model, with the same photos, checks and settings, and half of the crops spoiled (`bad_photos.py`). Every other photo held out is spoiled too, so that they also decide when to stop. A spoiled crop has one of these defects, and 3 in 10 of them have two:
+
+- **Shaken:** the blur of a curved path, 2% to 15% of the card's width long.
+- **Out of focus:** each point becomes a disc, with a radius of 0.6% to 3% of the card's width.
+- **Glare:** one to three bands, polygons or spots of light, from faint to blown out.
+- **Few pixels:** a card 38 to 160 pixels wide, enlarged again.
+
+**The second stage** goes on from those weights, with whole cards and strips together (`train_card_model.py`, `covered_cards.py`):
+
+- **A strip** is one end of the card, as tall as what shows under the next card of a pile: 45%, 35%, 28%, 22% or 17% of its height. The bottom has the face value, and the top the name. It keeps the width of 224 pixels, so it reaches the model as a wider image than a whole card.
+- **Where they come from:** the same photos of single cards. A photo of a trait teaches its whole card 40% of the time, a bottom 34% and a top 26%. The other cards never lie in a pile, so they always teach whole. 4 in 10 crops are spoiled, as in the first stage.
+- **As in a pile:** a strip is up to 2% of the card taller or shorter than its height says, and 6 in 10 have a flat color over up to 14% of the hidden side, like the edge of the next card.
+- **What it is compared with:** the same part of the card images, never the whole ones.
+- **The loss embeds every card image anew.** The one of the first stage compares with card images remembered from earlier steps. With strips it falls while the model only moves away from what is remembered, without learning to tell the strips apart. Here each part of the batch is compared with its own cards, the 6 that look the most like each one and 24 at random, all embedded in that step. Besides its own cards, that is at most 80, so that it fits in 8 GB: the look-alikes go first.
+- **When to stop:** the mean of three losses on the photos held out, of whole cards, bottoms and tops. Up to 24 epochs (`--strip-epochs`), ending after 6 without a better one.
+
+**Four trainings of two stages each:** with every set, which is the model of the app, and without each [group of sets](#trained-recognition). The weights are the `best.pt` of the folders `with-strips-...`, and the ones of the first stage are in `bad-photos-...`.
+
+- **After an interruption:** the same command, which goes on from the last whole epoch of the stage that was cut off, and ends as it would have. A second stage is refused if its first stage was trained again: delete its folder too.
+- **For a quick try:** `--photos 96 --epochs 2 --strip-epochs 2`, with another `--out`.
+- **Other options:** the ones of `trained_recognition.py`. `--workers` is 3 by default.
+
+**What it measures** (`bad_and_covered.py`), always with the image alone and with four models for each photo: today's and the new one, each trained with the photo's set and without it.
+
+- **Whole cards,** from the photo to the card, as in [From Photo to Card](#from-photo-to-card): the trained detector finds the corners, in the spoiled photo too, and the card is compared both ways up. On the check half.
+- **Six defects in three strengths** (`bad_photos.py`). They spoil the whole photo, not the crop, with other shapes and strengths than the ones that teach. Two never teach: darkness and compression, which tell a tougher model from one that knows the defects it trained on.
+
+| Defect | How | weak | medium | strong |
+| --- | --- | --- | --- | --- |
+| blur | the camera moves in a straight line, in pixels of a photo with 2000 on its long side | 12 | 25 | 45 |
+| focus | a Gaussian blur, by its standard deviation in the same pixels | 3 | 6 | 11 |
+| darkness | the light left, with the noise of few photons, brightened again | 35% | 15% | 5% |
+| glare | the share of the card that a white ellipse covers | 15% | 35% | 60% |
+| few pixels | the card's width in pixels | 110 | 65 | 40 |
+| compression | the JPEG quality | 30 | 12 | 5 |
+
+- **Covered cards** (`covered_cards.py`), of the table photos, scene C: 80 of each kind of shot, drawn once, and in them the whole trait piles of 3 cards or more, inside the photo and with cards mostly from 150 pixels wide. The labels say which card lies right over each one, and so which end is in sight and how much of it. With the labelled corners, by the tallest strip that fits in what shows, and by every shorter one, which is what a tighter pile would leave. Only traits are compared, since a pile has nothing else.
+- **The margin** for opening a card, by the rule of ADR 0017: the smallest that keeps the wrong cards at 0.5% or less of the ones opened, on the original photos of the tuning half. The report says what opens with it and with the 0.0806 of the ADR, on the good photos and on the bad ones.
+- **Yes or no:** a no if, on the original photos, the new model puts the right card first less often than today's by more than chance, with the whole 95% interval below zero.
+- **Refused:** weights of another training, and any that saw a measured photo, table photos included, or a card left out.
+- **The intervals take each card as drawn by itself.** The covered ones come in piles, and several photos show one table, so theirs are narrower than they should be.
+- **Options:** `--data`, `--out`, `--corners` (the weights of the detector), `--today` and `--new` (the folders of the two trainings), `--workers` and `--every` (every n-th pair of photos and pile, for a quick try, in a folder of its own inside `--out`). An interrupted run goes on from the last defect it finished. What it saved is refused if it came from other photos, labels, weights or card images.
+
+**No sleeved cards, cards attached to a host or cards covered sideways:** the synthetic photos have none.
+
 ## Models for the Phone
 
-The two models [ADR 0017](../../docs/adr/0017-card-recognition-by-image-with-trained-models.md) chose, the trained corner detector and the small trained image model, converted to LiteRT files in 16 bits, and measured against the trained ones on the computer and on one phone (#419). The conversion needs a venv of its own, so the one of the recorded results stays as it was: `tools/recognition/.venv-litert`, made and activated as in [How to Run](#how-to-run).
+The two models of the app, the trained corner detector and the image model of [Bad Photos and Covered Cards](#bad-photos-and-covered-cards), converted to LiteRT files in 16 bits, and measured against the trained ones on the computer and on one phone (#419). The conversion needs a venv of its own, so the one of the recorded results stays as it was: `tools/recognition/.venv-litert`, made and activated as in [How to Run](#how-to-run).
 
 ```sh
 pip install -r tools/recognition/requirements-phone.txt
@@ -324,7 +380,8 @@ The recorded runs had a memory limit of 6 GB and could use swap: `-p MemoryMax=6
 
 - **`models.json`** is the text file the repository will keep. It has the SHA-256 of each model and says which weights it comes from, with their settings and how many photos they saw, which versions converted them, and that they are under the notice of the Doomlings assets.
 - **Where the models live:** in a GitHub release of their own, not in Git ([#347](https://github.com/nycocado/doomlings-atlas/issues/347)). It isn't in place yet: they exist only on the maintainer's computer, and no script here publishes or downloads them.
-- **Input:** both take RGB from 0 to 255, 512 × 512 for the detector and 224 × 308 for the image model, one image at a time.
+- **Input:** both take RGB from 0 to 255, 512 × 512 for the detector and 224 × 308 for the image model, one image at a time. So `cards.tflite` takes whole cards only: the strips have other sizes.
+- **The image model of [Trained Recognition](#trained-recognition),** which the recorded results used, is still converted and measured with `--cards <its best.pt>` in both scripts.
 - **Output:** the 4 maps of the corners, and the 384 values of the class token, which have to be normalized before they are compared.
 - **What differs from the trained networks** (`phone_models.py`), with the same weights:
   - The place of each patch is worked out for our image size and kept. As transformers computes it, LiteRT's GPU engine refuses the model.
@@ -1001,7 +1058,7 @@ Limits: those of [From Photo to Card](#from-photo-to-card-1) and [Trained Recogn
 
 ### Models for the Phone
 
-`converted_models.py` on 2026-12-27, with the two models ADR 0017 chose, and then `phone_check.py` [on a phone](#on-a-phone).
+`converted_models.py` on 2026-12-27, with the two models ADR 0017 chose, before the image model was trained again ([Bad Photos and Covered Cards](#bad-photos-and-covered-cards)), and then `phone_check.py` [on a phone](#on-a-phone).
 
 #### On the Computer
 

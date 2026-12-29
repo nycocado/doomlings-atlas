@@ -1,4 +1,4 @@
-"""Converts the trained corner detector and the small trained image model to LiteRT files in 16 bits.
+"""Converts the trained corner detector and the image model of the app to LiteRT files in 16 bits.
 
 Writes to the output folder corners.tflite, cards.tflite and models.json, the text file that says which training they
 come from. Before it writes that one, it checks that the converted models still answer as the trained ones on card
@@ -22,6 +22,7 @@ import litert_run as lr
 import name_reading as nr
 import phone_models as pm
 import system
+import train_card_model as tcm
 import train_corners as tco
 import train_recognition as tr
 import trained_corners as tc
@@ -101,17 +102,22 @@ def refuse_changed(name, trained, converted):
     return round(least, 6)
 
 
+def script_of(saved):
+    """The command that made these image weights: the ones of #339 can still be converted, with --cards."""
+    return tcm.SCRIPT if saved["settings"].get("spoiled") else tr.SCRIPT
+
+
 def add_weights(ap):
     """The options of every script that reads the weights of both trainings."""
     corners = Path(folders.of("train_corners"), "best.pt")
-    cards = trec.training_folder(folders.of("trained_recognition"), SETUP, None) / "best.pt"
+    cards = tcm.weights_of(folders.of("train_card_model"), None)
     ap.add_argument("--corners", type=Path, default=corners, help="the weights of train_corners.py")
-    ap.add_argument("--cards", type=Path, default=cards, help="the image weights of trained_recognition.py")
+    ap.add_argument("--cards", type=Path, default=cards, help="the image weights of train_card_model.py")
 
 
 def refuse_missing_weights(a):
     folders.refuse_missing_weights(a.corners, tc.SCRIPT, "--corners")
-    folders.refuse_missing_weights(a.cards, tr.SCRIPT, "--cards")
+    folders.refuse_missing_weights(a.cards, tcm.SCRIPT, "--cards")
 
 
 def arguments():
@@ -154,7 +160,11 @@ def main():
         }
     jobs = {
         "corners": (lambda: pm.CornerModel(net), views, source(a.corners, corner_weights, tc.SCRIPT)),
-        "cards": (lambda: pm.ImageModel(dino), lr.pixels(crops), source(a.cards, image_weights, tr.SCRIPT)),
+        "cards": (
+            lambda: pm.ImageModel(dino),
+            lr.pixels(crops),
+            source(a.cards, image_weights, script_of(image_weights)),
+        ),
     }
     for name, (make, images, comes_from) in jobs.items():
         path = a.out / f"{name}.tflite"

@@ -25,13 +25,19 @@ COMMANDS = {
     ("photo_to_card",): "photo-to-card",
     ("train_corners",): "training/corners",
     ("trained_recognition", "--extra", "more"): "training/cards",
+    ("train_card_model", "--extra", "more"): "training/card-model",
+    ("bad_and_covered",): "bad-and-covered",
     ("convert_models",): "litert",
     ("converted_models",): "litert/measured",
     ("phone_check", "--phone", "123"): "litert/phone",
     ("phone_check", "--here"): "litert/here",
 }
-TRAININGS = (("train_corners",), ("trained_recognition", "--extra", "more"))
-CARDS = "training/cards/step1-every-set/best.pt"
+TRAININGS = (
+    ("train_corners",),
+    ("trained_recognition", "--extra", "more"),
+    ("train_card_model", "--extra", "more"),
+)
+CARDS = "training/card-model/with-strips-every-set/best.pt"
 # While its folder is there, a finished training isn't done again.
 AGAIN = "after deleting or moving that folder if its training is finished"
 
@@ -231,7 +237,7 @@ class Missing(Folders):
         self.made("training/corners/best.pt")
         for command in (("convert_models",), ("converted_models",), ("phone_check", "--here")):
             with self.subTest(command):
-                self.says(CARDS, "trained_recognition.py", "--cards", *command, more=[AGAIN])
+                self.says(CARDS, "train_card_model.py", "--cards", *command, more=[AGAIN])
         self.assertFalse((self.tmp / "mine" / "litert").exists())
 
     def test_the_converted_models(self):
