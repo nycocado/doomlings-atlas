@@ -61,11 +61,11 @@ import dev.nycocado.atlas.scoring.ScoreHomeScreen
 import dev.nycocado.atlas.scoring.TraitPickerScreen
 import dev.nycocado.atlas.scoring.TraitPlace
 import dev.nycocado.atlas.scoring.TraitSpot
-import dev.nycocado.atlas.ui.component.BackButtonTaps
 import dev.nycocado.atlas.ui.component.DockTab
-import dev.nycocado.atlas.ui.component.LocalBackButtonTaps
 import dev.nycocado.atlas.ui.component.LocalDockTransition
+import dev.nycocado.atlas.ui.component.LocalSecondTaps
 import dev.nycocado.atlas.ui.component.RailMinWidth
+import dev.nycocado.atlas.ui.component.SecondTaps
 import dev.nycocado.atlas.ui.component.takesFirstFocus
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.Motion
@@ -202,13 +202,13 @@ fun AtlasApp(flags: FeatureFlags) {
     // The list and the card share one scene beside each other, which NavDisplay sees as having nothing to go back to:
     // without this, back leaves the app instead of closing the card.
     BackHandler(enabled = backStack.cardBesideList, onBack = backStack::back)
-    val backButtonTaps = remember(backStack) { BackButtonTaps { backStack.keys.size } }
+    val secondTaps = remember(backStack) { SecondTaps { backStack.keys.size } }
     SharedTransitionLayout(
-        with(backButtonTaps) {
+        with(secondTaps) {
             Modifier.dropsTheSecondTap()
         }.takesFirstFocus(cardPane::waitsForTheFocus),
     ) {
-        CompositionLocalProvider(LocalDockTransition provides this, LocalBackButtonTaps provides backButtonTaps) {
+        CompositionLocalProvider(LocalDockTransition provides this, LocalSecondTaps provides secondTaps) {
             val app = LocalLifecycleOwner.current
             NavDisplay(
                 backStack = backStack.keys,

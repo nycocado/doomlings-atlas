@@ -93,6 +93,7 @@ fun CatastrophePickerScreen(
         },
         onBack = onBack,
         details = viewModel::details,
+        inUse = inUse,
     )
 }
 
@@ -124,6 +125,7 @@ internal fun CatastrophePicker(
     collapsedAtStart: Float = 0f,
     // A card in the card language, for its sheet.
     details: (NamedCard) -> CardDetails = { CardDetails(it, it.printedName, it.face()) },
+    inUse: () -> Boolean = { true },
 ) {
     // The card whose sheet is open.
     var held by rememberSaveable { mutableStateOf<String?>(null) }
@@ -180,7 +182,8 @@ internal fun CatastrophePicker(
                 )
             }
         },
-        onCardHold = { held = it.id },
+        // Not one a finger was already on as the screen left.
+        onCardHold = { if (inUse()) held = it.id },
         banner = holdBanner(browsing),
         nothingFoundNote = {
             if (setNames.isNotEmpty()) {

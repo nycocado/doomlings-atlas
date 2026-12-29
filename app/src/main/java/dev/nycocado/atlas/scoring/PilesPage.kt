@@ -653,6 +653,8 @@ private fun ColumnScope.Asks(
             sizeGenePool = { act { actions.sizeGenePool(id, it) } },
             add = { act { actions.add(TraitPlace(id, it)) } },
             open = { act { onOpen(it) } },
+            takesTaps = answers,
+            keepCount = { asking, count -> actions.choose(id, asking, Choice.Count(count)) },
         )
     if (pile.asked.isNotEmpty()) {
         SectionTitle(
@@ -668,7 +670,7 @@ private fun ColumnScope.Asks(
             Question(it, pile.player, answering, place.field.padding(bottom = Space.s5), place.title.focusable())
         }
     }
-    ManualAdjustment(pile.player.manualAdjustment, { act { actions.adjust(id, it) } })
+    ManualAdjustment(pile.player.manualAdjustment, { actions.adjust(id, it) }, takesTaps = answers)
 }
 
 // Says which answer is missing, or how many are, and leads to the first out of sight.

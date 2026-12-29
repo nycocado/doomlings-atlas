@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -25,14 +26,19 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.card.Catastrophe
 import dev.nycocado.atlas.compendium.CardBrowsing
@@ -42,6 +48,7 @@ import dev.nycocado.atlas.compendium.SearchResults
 import dev.nycocado.atlas.compendium.toGridCells
 import dev.nycocado.atlas.scoring.CatastrophePicker
 import dev.nycocado.atlas.ui.theme.AtlasTheme
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -176,6 +183,79 @@ class CatastrophePickerTest : ScoreBehaviorTest() {
 
         slot(1).assert(hasText("Grey Goo", substring = true))
         slot(2).assert(hasText("Ice Age", substring = true))
+    }
+
+    private fun showsItWithoutPickingIt(open: SemanticsNodeInteraction.() -> Unit) {
+        openThePicker()
+        search.performTextInput("Ice Age")
+
+        catastrophe("Ice Age").open()
+
+        button(string(R.string.choose)).assertIsDisplayed()
+        sheet.performClick()
+        title.assertIsDisplayed()
+        button(R.string.back).performClick()
+        slot(1).assert(hasText("Ice Age", substring = true).not())
+    }
+
+    @Test
+    fun itsActionShowsItToo() =
+        showsItWithoutPickingIt {
+            val action =
+                fetchSemanticsNode().config[SemanticsActions.CustomActions].single {
+                    it.label == string(R.string.card_details)
+                }
+            compose.runOnIdle { action.action() }
+        }
+
+    @After
+    fun touch() = InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+
+    @Test
+    fun holdingEnterShowsItToo() {
+        // With a finger on the screen nothing takes the focus.
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        showsItWithoutPickingIt {
+            requestFocus()
+            performKeyInput { keyDown(Key.Enter) }
+            compose.mainClock.advanceTimeBy(1_000)
+            performKeyInput { keyUp(Key.Enter) }
+        }
+    }
+
+    @Test
+    fun itsSheetComesBackAfterAndroidClosesTheApp() {
+        val scenario = openThePicker()
+        search.performTextInput("Ice Age")
+        catastrophe("Ice Age").performTouchInput { longClick() }
+
+        killAndRestore(scenario)
+
+        button(string(R.string.choose)).assertExists()
+    }
+
+    @Test
+    fun aCardHeldAsThePickerLeavesOpensNoSheet() {
+        openThePicker()
+        search.performTextInput("Ice Age")
+        val card = catastrophe("Ice Age").fetchSemanticsNode().boundsInRoot.center
+        val back = button(R.string.back).fetchSemanticsNode().boundsInRoot.center
+        val root = compose.onAllNodes(isRoot()).onFirst()
+        compose.mainClock.autoAdvance = false
+        root.performTouchInput { down(0, card) }
+        compose.mainClock.advanceTimeBy(300)
+
+        root.performTouchInput {
+            down(1, back)
+            advanceEventTime(30)
+            up(1)
+        }
+
+        repeat(20) {
+            compose.mainClock.advanceTimeBy(32)
+            button(string(R.string.choose)).assertDoesNotExist()
+        }
+        compose.mainClock.autoAdvance = true
     }
 
     // A control by what it says, whether shown or only spoken.

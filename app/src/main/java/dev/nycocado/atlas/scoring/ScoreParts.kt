@@ -25,13 +25,17 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -52,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.CardName
 import dev.nycocado.atlas.card.GenePool
+import dev.nycocado.atlas.ui.component.LocalSecondTaps
 import dev.nycocado.atlas.ui.component.describedButton
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
@@ -117,11 +122,19 @@ internal fun ForwardButton(
     val theme = AtlasTheme.colors
     val interactions = remember { MutableInteractionSource() }
     val sink = pressSink(interactions, Shadow.stickerLg)
+    val taps = LocalSecondTaps.current
+    val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
     Box(
         modifier
             .fillMaxWidth()
             .heightIn(min = 60.dp)
-            .describedButton(label, interactions, ring = FocusRing.around(), enabled = enabled, onClick = onClick),
+            .onPlaced { place[0] = it }
+            .describedButton(label, interactions, ring = FocusRing.around(), enabled = enabled) {
+                // Where the next one is as soon as this one goes, at the same place.
+                val at = place[0]?.boundsInRoot() ?: Rect.Zero
+                onClick()
+                taps.left(at)
+            },
         propagateMinConstraints = true,
     ) {
         Row(

@@ -38,6 +38,7 @@ import dev.nycocado.atlas.compendium.toGridCells
 import dev.nycocado.atlas.ui.component.Announcement
 import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.HeaderBandGap
+import dev.nycocado.atlas.ui.component.LocalSecondTaps
 import dev.nycocado.atlas.ui.component.SAYING_MILLIS
 import dev.nycocado.atlas.ui.component.ScreenFrame
 import dev.nycocado.atlas.ui.component.rememberTouchExploration
@@ -64,10 +65,11 @@ fun TraitPickerScreen(
         browser.browsing(),
         state.game?.players.orEmpty(),
         state.game?.takenCards.orEmpty(),
-        onPut = { if (inUse()) viewModel.putTrait(place, it) },
-        onTake = { if (inUse()) viewModel.takeTrait(place, it) },
+        onPut = { viewModel.putTrait(place, it) },
+        onTake = { viewModel.takeTrait(place, it) },
         onBack = onBack,
         details = viewModel::details,
+        inUse = inUse,
     )
 }
 
@@ -95,6 +97,8 @@ internal fun TraitPicker(
     onTake: (String) -> Unit,
     onBack: () -> Unit,
     details: (NamedCard) -> CardDetails,
+    // One that is leaving, under a finger that was already down, neither changes the game nor says so.
+    inUse: () -> Boolean = { true },
     collapsedAtStart: Float = 0f,
 ) {
     val player = players.find { it.player.id == place.player }
@@ -110,11 +114,19 @@ internal fun TraitPicker(
         saying = null
     }
     val resources = LocalResources.current
+    val taps = LocalSecondTaps.current
+
+    fun leave() {
+        onBack()
+        // What is below takes the taps at once.
+        taps.leftAnywhere()
+    }
 
     fun put(card: NamedCard) {
+        if (!inUse()) return
         onPut(card.id)
         if (draws) {
-            onBack()
+            leave()
         } else {
             val added = details(card).name
             saying = added.tagged().within(resources.getString(R.string.trait_added, added.text))
@@ -122,6 +134,7 @@ internal fun TraitPicker(
     }
 
     fun take(card: NamedCard) {
+        if (!inUse()) return
         onTake(card.id)
         val removed = details(card).name
         saying = removed.tagged().within(resources.getString(R.string.trait_removed, removed.text))
@@ -131,7 +144,7 @@ internal fun TraitPicker(
         if (held != null || card !is NamedCard) return
         when (taken[card.id]) {
             null -> put(card)
-            place -> if (draws) onBack() else take(card)
+            place -> if (draws) leave() else take(card)
         }
     }
     val done: (@Composable () -> Unit)? =
@@ -218,7 +231,7 @@ internal fun TraitPicker(
                 )
             }
         },
-        onCardHold = { held = it.id },
+        onCardHold = { if (inUse()) held = it.id },
         banner = holdBanner(browsing),
         end = done.takeIf { endsList },
         covered = { if (endsList) 0 else foot.room },
@@ -387,7 +400,7 @@ private fun TraitPickerSample(
             {},
             {},
             SampleCards::details,
-            collapsedAtStart,
+            collapsedAtStart = collapsedAtStart,
         )
     }
 }

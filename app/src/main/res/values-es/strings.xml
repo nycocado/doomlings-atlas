@@ -271,6 +271,9 @@
     <string name="ask_drawn">¿Qué trait robó %1$s?</string>
     <string name="ask_drawn_hint">%1$s suma el valor nominal, hasta +%2$d</string>
     <string name="ask_choice">¿Cuál fue la elección de %1$s?</string>
+    <string name="ask_catastrophe">¿Qué catastrophe eligió %1$s?</string>
+    <string name="ask_yes_or_no">%1$s: ¿sí o no?</string>
+    <string name="ask_trait">¿Qué trait eligió %1$s?</string>
     <string name="choose_trait">Elegir el trait</string>
     <string name="gene_pool_size">Tamaño del Gene Pool</string>
     <string name="size_asked_by">Pedido por %1$s</string>

@@ -273,6 +273,9 @@
     <string name="ask_drawn">Qual trait %1$s comprou?</string>
     <string name="ask_drawn_hint">%1$s soma o valor de face, até +%2$d</string>
     <string name="ask_choice">Qual foi a escolha de %1$s?</string>
+    <string name="ask_catastrophe">Qual catastrophe %1$s escolheu?</string>
+    <string name="ask_yes_or_no">%1$s: sim ou não?</string>
+    <string name="ask_trait">Qual trait %1$s escolheu?</string>
     <string name="choose_trait">Escolher o trait</string>
     <string name="gene_pool_size">Tamanho do Gene Pool</string>
     <string name="size_asked_by">Pedido por %1$s</string>

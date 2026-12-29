@@ -9,6 +9,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotSelected
@@ -19,9 +21,11 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
@@ -31,8 +35,10 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.swipeUp
+import androidx.lifecycle.Lifecycle
 import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.testing.HiltAndroidTest
+import dev.nycocado.atlas.scoring.SavedGame
 import dev.nycocado.atlas.ui.component.pointsText
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -376,6 +382,7 @@ class PilesStepTest : ScoreBehaviorTest() {
         val questions =
             mapOf(
                 "Sentience" to R.string.ask_color,
+                "Viral" to R.string.ask_color,
                 "Faith" to R.string.ask_color_change,
                 "Prepper" to R.string.ask_worlds_end,
                 "Denial" to R.string.ask_ignored,
@@ -421,6 +428,249 @@ class PilesStepTest : ScoreBehaviorTest() {
         // Antlers and Flight.
         assertScore("Ana", 3 + 2)
     }
+
+    private fun answer(
+        @StringRes id: Int,
+    ) = compose.onAllNodes(isSelectable() and (hasText(string(id)) or hasContentDescription(string(id))))
+
+    // Its answer left with it.
+    @Test
+    fun faithTakenOutAndPutBackChangesNoColor() {
+        openThePiles()
+        build("Faith")
+        answer(R.string.color_changed).onFirst().reach().performClick()
+        answer(R.string.color_red).onFirst().reach().performClick()
+        answer(R.string.color_blue).onLast().reach().performClick()
+        assertTrue(gameFile.readText(), "colorChange" in gameFile.readText())
+        openTraits()
+        find("Faith").performClick()
+        find("Faith").performClick()
+
+        done(1)
+
+        answer(R.string.color_kept).onFirst().assertIsSelected()
+        answer(R.string.color_red).assertCountEquals(0)
+    }
+
+    // The game doesn't keep half of a change, and the question does.
+    @Test
+    fun aChangeWithoutItsSecondColorIsThereAfterThePicker() {
+        openThePiles()
+        build("Faith")
+        answer(R.string.color_changed).onFirst().reach().performClick()
+        answer(R.string.color_red).onFirst().reach().performClick()
+
+        openTraits()
+        done(1)
+
+        answer(R.string.color_changed).onFirst().assertIsSelected()
+        answer(R.string.color_red).onFirst().assertIsSelected()
+    }
+
+    // Double taps
+
+    private fun touch(act: TouchInjectionScope.() -> Unit) =
+        compose.onAllNodes(isRoot()).onFirst().performTouchInput(act)
+
+    private fun SemanticsNodeInteraction.middle() = fetchSemanticsNode().boundsInRoot.center
+
+    // As far apart as a double tap can be, or close together.
+    private fun SemanticsNodeInteraction.tapTwice(apart: Long) {
+        val at = middle()
+        compose.mainClock.autoAdvance = false
+        repeat(2) {
+            touch {
+                down(at)
+                advanceEventTime(30)
+                up()
+            }
+            compose.mainClock.advanceTimeBy(apart)
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+    }
+
+    private val next get() = control(string(R.string.next_player, "Bruno"))
+
+    private fun skipsNoOne(apart: Long) {
+        openThePiles()
+        openScoreOfThree()
+
+        next.tapTwice(apart)
+
+        tab("Bruno").assertIsSelected()
+        // Only for a moment.
+        compose.mainClock.advanceTimeBy(300)
+        control(string(R.string.next_player, "Carla")).tapTwice(apart)
+        tab("Carla").assertIsSelected()
+    }
+
+    // Carla joins Ana and Bruno.
+    private fun openScoreOfThree() {
+        button(R.string.step_match).performClick()
+        addPlayer("Carla", R.string.gene_pool_green)
+        toThePiles()
+    }
+
+    @Test
+    fun aDoubleTapOnTheNextPlayerSkipsNoOne() = skipsNoOne(apart = 60)
+
+    @Test
+    fun norDoesASlowOne() = skipsNoOne(apart = 260)
+
+    @Test
+    fun aDoubleTapThatBuildsThePilesSkipsNoOne() {
+        openThePiles()
+        button(R.string.step_match).performClick()
+
+        control(R.string.build_piles).tapTwice(apart = 200)
+
+        tab("Ana").assertIsSelected()
+    }
+
+    @Test
+    fun aDoubleTapOnDoneSkipsNoOne() {
+        openThePiles()
+        openTraits()
+
+        control(context.resources.getQuantityString(R.plurals.done_traits, 0, 0)).tapTwice(apart = 150)
+
+        tab("Ana").assertIsSelected()
+    }
+
+    // The picker leaves at the first tap, and the second falls on the page.
+    @Test
+    fun aDoubleTapOnTheDrawnTraitOnlyPicksIt() {
+        openThePiles("Deus Ex Machina")
+        build("Antlers")
+        val onNext = next.middle()
+        control(R.string.choose_trait).reach().performClick()
+        println(
+            compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().map {
+                it.config.getOrNull(SemanticsProperties.ContentDescription) to
+                    it.boundsInRoot
+            },
+        )
+        // Where the button for the next player is, on one of the two columns of cards.
+        val at = Offset(onNext.x / 2, onNext.y)
+
+        compose.mainClock.autoAdvance = false
+        repeat(2) {
+            touch {
+                down(at)
+                advanceEventTime(30)
+                up()
+            }
+            compose.mainClock.advanceTimeBy(150)
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        tab("Ana").assertIsSelected()
+        control(R.string.choose_trait).assertDoesNotExist()
+        sheet.assertDoesNotExist()
+    }
+
+    // A picker on its way out
+
+    @Test
+    fun aCardHeldAsThePickerLeavesOpensNoSheet() {
+        openThePiles()
+        openTraits()
+        val card = find("Antlers").middle()
+        val done = control(context.resources.getQuantityString(R.plurals.done_traits, 0, 0)).middle()
+        compose.mainClock.autoAdvance = false
+        touch { down(0, card) }
+        compose.mainClock.advanceTimeBy(300)
+
+        touch {
+            down(1, done)
+            advanceEventTime(30)
+            up(1)
+        }
+
+        repeat(20) {
+            compose.mainClock.advanceTimeBy(32)
+            control(R.string.add_to_pile).assertDoesNotExist()
+        }
+        compose.mainClock.autoAdvance = true
+    }
+
+    @Test
+    fun aTraitTappedAsThePickerLeavesIsNotSaidToBeAdded() {
+        openThePiles()
+        openTraits()
+        val card = find("Antlers").middle()
+        val done = control(context.resources.getQuantityString(R.plurals.done_traits, 0, 0)).middle()
+        compose.mainClock.autoAdvance = false
+        touch { down(0, card) }
+        compose.mainClock.advanceTimeBy(50)
+        touch {
+            down(1, done)
+            advanceEventTime(30)
+            up(1)
+        }
+        compose.mainClock.advanceTimeBy(50)
+
+        touch { up(0) }
+
+        repeat(6) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.onNode(hasText(string(R.string.trait_added, "Antlers"))).assertDoesNotExist()
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertPile(0)
+    }
+
+    // The manual adjustment
+
+    private fun held(): Int {
+        val more = control(R.string.point_more).reach()
+        compose.mainClock.autoAdvance = false
+        more.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(1_500)
+        return shownAdjustment()
+    }
+
+    private fun shownAdjustment() =
+        compose
+            .onNode(described(string(R.string.manual_adjustment), substring = true))
+            .said()
+            .filter(Char::isDigit)
+            .toInt()
+
+    @Test
+    fun theAdjustmentIsKeptOnceTheButtonIsLetGo() {
+        openThePiles()
+
+        assertTrue(held() > 5)
+
+        assertEquals(0, savedAdjustment())
+        control(R.string.point_more).performTouchInput { up() }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertTrue(savedAdjustment() > 5)
+        assertEquals(shownAdjustment(), savedAdjustment())
+    }
+
+    @Test
+    fun theAdjustmentIsKeptWhenTheAppStopsUnderTheFinger() {
+        val scenario = openThePiles()
+
+        val points = held()
+        scenario.moveToState(Lifecycle.State.CREATED)
+
+        assertEquals(points, savedAdjustment())
+        compose.mainClock.autoAdvance = true
+    }
+
+    private fun savedAdjustment() =
+        SavedGame
+            .decode(gameFile.readText())!!
+            .players
+            .first()
+            .manualAdjustment
 
     // What is missing
 

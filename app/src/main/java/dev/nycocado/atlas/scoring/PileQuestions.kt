@@ -37,7 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +64,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import coil3.compose.AsyncImage
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.CARD_RATIO
@@ -107,6 +108,7 @@ import dev.nycocado.atlas.ui.theme.sinkingSticker
 import dev.nycocado.atlas.ui.theme.sticker
 import dev.nycocado.atlas.ui.theme.trait
 import kotlinx.coroutines.delay
+import kotlinx.serialization.Serializable
 
 // What answering a player's questions does.
 internal class Answers(
@@ -115,6 +117,10 @@ internal class Answers(
     // Opens the picker.
     val add: (TraitSpot) -> Unit,
     val open: (OpenCard) -> Unit,
+    // Whether the page takes a tap now.
+    val takesTaps: () -> Boolean = { true },
+    // What was counted while it did, once the button is let go.
+    val keepCount: (asking: String, Int) -> Unit = { asking, count -> choose(asking, Choice.Count(count)) },
 )
 
 // One question, drawn by the shape of its answer and never by the card that asks: a new card needs only its rule.
@@ -171,14 +177,15 @@ internal fun Question(
                 }
 
                 ChoiceShape.Count -> {
-                    val count = (asked.answer as? Choice.Count)?.count
+                    val missing = stringResource(R.string.answer_missing)
                     Stepper(
-                        count?.toString() ?: "–",
-                        "${name.text}, ${count ?: stringResource(R.string.answer_missing)}",
+                        (asked.answer as? Choice.Count)?.count,
+                        { it?.toString() ?: "–" },
+                        { "${name.text}, ${it ?: missing}" },
                         Modifier.padding(top = Space.s3).fillMaxWidth(),
-                        fewer = { choose(Choice.Count(((count ?: 0) - 1).coerceAtLeast(0))) },
-                        more = { choose(Choice.Count((count ?: 0) + 1)) },
-                    )
+                        least = 0,
+                        answers.takesTaps,
+                    ) { answers.keepCount(asked.key, it) }
                 }
             }
         }
@@ -217,7 +224,8 @@ internal fun Question(
     }
 }
 
-// What is asked and what it does, from the card's rule: the words fit any card that has it.
+// What is asked and what it does, from the card's rule: the words fit any card that has it. A card with another rule is asked in
+// words that fit any of its shape.
 @Composable
 private fun Asked.Choice.words(player: String): Pair<AnnotatedString, AnnotatedString?> {
     val rule = (card.card as? Trait)?.scoring
@@ -225,12 +233,39 @@ private fun Asked.Choice.words(player: String): Pair<AnnotatedString, AnnotatedS
     val name = card.name.text
     val title =
         when (shape) {
-            ChoiceShape.Color -> stringResource(R.string.ask_color, name)
-            ChoiceShape.ColorChange -> stringResource(R.string.ask_color_change, name)
-            ChoiceShape.Catastrophe -> stringResource(R.string.ask_worlds_end, name)
-            ChoiceShape.YesNo -> stringResource(R.string.ask_ignored, name)
-            ChoiceShape.Trait -> stringResource(R.string.ask_drawn, player)
-            ChoiceShape.Count -> stringResource(R.string.ask_choice, name)
+            ChoiceShape.Color -> {
+                stringResource(R.string.ask_color, name)
+            }
+
+            ChoiceShape.ColorChange -> {
+                stringResource(R.string.ask_color_change, name)
+            }
+
+            ChoiceShape.Catastrophe -> {
+                stringResource(
+                    if (rule is ScoringRule.ChooseCatastrophe) R.string.ask_worlds_end else R.string.ask_catastrophe,
+                    name,
+                )
+            }
+
+            ChoiceShape.YesNo -> {
+                stringResource(
+                    if (rule is ScoringRule.IgnoreCatastrophe) R.string.ask_ignored else R.string.ask_yes_or_no,
+                    name,
+                )
+            }
+
+            ChoiceShape.Trait -> {
+                if (worldsEnd is WorldsEndRule.DrawnTrait) {
+                    stringResource(R.string.ask_drawn, player)
+                } else {
+                    stringResource(R.string.ask_trait, name)
+                }
+            }
+
+            ChoiceShape.Count -> {
+                stringResource(R.string.ask_choice, name)
+            }
         }
     val hint =
         when {
@@ -287,10 +322,10 @@ internal fun Asked.missingName(): AnnotatedString =
     when (this) {
         is Asked.Choice -> {
             val sentence =
-                when (shape) {
-                    ChoiceShape.Color -> R.string.missing_color
-                    ChoiceShape.Catastrophe -> R.string.missing_worlds_end
-                    ChoiceShape.Trait -> R.string.missing_trait
+                when {
+                    shape == ChoiceShape.Color -> R.string.missing_color
+                    shape == ChoiceShape.Trait -> R.string.missing_trait
+                    (card.card as? Trait)?.scoring is ScoringRule.ChooseCatastrophe -> R.string.missing_worlds_end
                     else -> R.string.missing_choice
                 }
             card.name.tagged().within(stringResource(sentence, card.name.text))
@@ -464,35 +499,36 @@ private fun ColorChange(
     answer: Choice.ColorChange?,
     choose: (SavedChoice?) -> Unit,
 ) {
-    var changed by rememberSaveable { mutableStateOf(answer != null) }
-    var from by rememberSaveable { mutableStateOf(answer?.from) }
-    var to by rememberSaveable { mutableStateOf(answer?.to) }
-    val answers = {
-        val (a, b) = from to to
-        choose(if (changed && a != null && b != null) Choice.ColorChange(a, b) else null)
+    // Only while a color is still missing, as the game doesn't keep half of a change: a whole one is the answer's to show.
+    var half by rememberSerializable { mutableStateOf<HalfChange?>(null) }
+    val (from, to) = half ?: HalfChange(answer?.from, answer?.to)
+    val changes = { a: CardColor?, b: CardColor? ->
+        val whole = if (a != null && b != null) Choice.ColorChange(a, b) else null
+        half = if (whole == null) HalfChange(a, b) else null
+        choose(whole)
     }
+    val changed = half != null || answer != null
     Segments(stringResource(R.string.color_kept), stringResource(R.string.color_changed), changed) {
-        changed = it
-        if (!it) {
-            from = null
-            to = null
+        if (it) {
+            changes(null, null)
+        } else {
+            half = null
+            choose(null)
         }
-        answers()
     }
     if (!changed) return
     val style = AtlasTypography.labelLg.copy(color = AtlasTheme.colors.onSurface)
     BasicText(stringResource(R.string.color_from), Modifier.padding(top = 14.dp), style)
-    Colors(from) {
-        from = it
-        if (to == it) to = null
-        answers()
-    }
+    Colors(from) { changes(it, to.takeIf { to -> to != it }) }
     BasicText(stringResource(R.string.color_to), Modifier.padding(top = Space.s3), style)
-    Colors(to, off = from) {
-        to = it
-        answers()
-    }
+    Colors(to, off = from) { changes(from, it) }
 }
+
+@Serializable
+private data class HalfChange(
+    val from: CardColor?,
+    val to: CardColor?,
+)
 
 @Composable
 private fun Segments(
@@ -796,6 +832,8 @@ internal fun ManualAdjustment(
     points: Int,
     onChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    // Whether the page takes a tap now.
+    takesTaps: () -> Boolean = { true },
 ) {
     val name = stringResource(R.string.manual_adjustment)
     Field(
@@ -803,11 +841,13 @@ internal fun ManualAdjustment(
         AnnotatedString(stringResource(R.string.manual_adjustment_hint)),
         modifier,
         after = {
+            val resources = LocalResources.current
             Stepper(
-                if (points > 0) "+$points" else signed(points),
-                "$name, ${LocalResources.current.pointsText(points)}",
-                fewer = { onChange(points - 1) },
-                more = { onChange(points + 1) },
+                points,
+                { (it ?: 0).let { n -> if (n > 0) "+$n" else signed(n) } },
+                { "$name, ${resources.pointsText(it ?: 0)}" },
+                takesTaps = takesTaps,
+                onChange = onChange,
             )
         },
     )
@@ -816,27 +856,38 @@ internal fun ManualAdjustment(
 // A number and the buttons that take it down and up. Always the buttons: not every number keyboard has a minus.
 @Composable
 private fun Stepper(
-    value: String,
+    // null for none, which counts from 0.
+    value: Int?,
+    shown: (Int?) -> String,
     // As TalkBack says it, also each time it changes.
-    spoken: String,
+    spoken: (Int?) -> String,
     modifier: Modifier = Modifier,
-    fewer: () -> Unit,
-    more: () -> Unit,
-) = Row(
-    modifier,
-    Arrangement.spacedBy(Space.s3, Alignment.CenterHorizontally),
-    Alignment.CenterVertically,
+    least: Int = Int.MIN_VALUE,
+    takesTaps: () -> Boolean,
+    onChange: (Int) -> Unit,
 ) {
-    StepButton(R.drawable.ic_minus, stringResource(R.string.point_less), fewer)
-    BasicText(
-        value,
-        Modifier.widthIn(min = if (LocalDensity.current.fontScale >= LARGE_TEXT) 60.dp else 44.dp).semantics {
-            contentDescription = spoken
-            liveRegion = LiveRegionMode.Polite
-        },
-        AtlasTypography.numeral.copy(color = AtlasTheme.colors.onSurface, textAlign = TextAlign.Center),
-    )
-    StepButton(R.drawable.ic_plus, stringResource(R.string.point_more), more)
+    // A button that is held counts only here, as each change of the game writes its file.
+    var count by remember(value) { mutableStateOf(value) }
+    val keep by rememberUpdatedState { count?.let { if (it != value) onChange(it) } }
+    // The finger may still be down as the app stops or the page goes.
+    LifecycleStartEffect(Unit) { onStopOrDispose { keep() } }
+    val step = { by: Int -> if (takesTaps()) count = ((count ?: 0) + by).coerceAtLeast(least) }
+    Row(
+        modifier,
+        Arrangement.spacedBy(Space.s3, Alignment.CenterHorizontally),
+        Alignment.CenterVertically,
+    ) {
+        StepButton(R.drawable.ic_minus, stringResource(R.string.point_less), { step(-1) }) { keep() }
+        BasicText(
+            shown(count),
+            Modifier.widthIn(min = if (LocalDensity.current.fontScale >= LARGE_TEXT) 60.dp else 44.dp).semantics {
+                contentDescription = spoken(count)
+                liveRegion = LiveRegionMode.Polite
+            },
+            AtlasTypography.numeral.copy(color = AtlasTheme.colors.onSurface, textAlign = TextAlign.Center),
+        )
+        StepButton(R.drawable.ic_plus, stringResource(R.string.point_more), { step(1) }) { keep() }
+    }
 }
 
 // Held down, it goes on by itself.
@@ -845,18 +896,28 @@ private fun StepButton(
     @DrawableRes icon: Int,
     label: String,
     onStep: () -> Unit,
+    // After a tap, or once it is let go.
+    onDone: () -> Unit,
 ) {
     val theme = AtlasTheme.colors
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
     var held by remember { mutableStateOf(false) }
     val step by rememberUpdatedState(onStep)
+    val done by rememberUpdatedState(onDone)
     LaunchedEffect(held, pressed) {
-        if (!pressed) held = false
+        if (held && !pressed) {
+            held = false
+            done()
+        }
         while (held) {
             step()
             delay(HELD_STEP_MILLIS)
         }
+    }
+    val once = {
+        onStep()
+        onDone()
     }
     Box(
         Modifier
@@ -866,11 +927,11 @@ private fun StepButton(
                 FocusRing.around(),
                 hapticFeedbackEnabled = false,
                 onLongClick = { held = true },
-                onClick = onStep,
+                onClick = once,
             ).clearAndSetSemantics {
                 contentDescription = label
                 role = Role.Button
-                onClick { onStep().let { true } }
+                onClick { once().let { true } }
             }.sticker(CircleShape, if (pressed) theme.surfaceSunk else theme.surfaceSticker, theme.outline),
         Alignment.Center,
     ) {

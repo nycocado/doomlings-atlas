@@ -281,6 +281,9 @@
     <string name="ask_drawn">Which trait did %1$s draw?</string>
     <string name="ask_drawn_hint">%1$s adds its face value, up to +%2$d</string>
     <string name="ask_choice">What did %1$s choose?</string>
+    <string name="ask_catastrophe">Which catastrophe did %1$s choose?</string>
+    <string name="ask_yes_or_no">%1$s: yes or no?</string>
+    <string name="ask_trait">Which trait did %1$s choose?</string>
     <string name="choose_trait">Choose the trait</string>
     <string name="gene_pool_size">Gene Pool size</string>
     <string name="size_asked_by">Asked for by %1$s</string>
