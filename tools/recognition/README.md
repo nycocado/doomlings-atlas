@@ -1056,6 +1056,61 @@ At 0.5%, the first card has to be at least 0.0806 ahead of the second with the s
 
 Limits: those of [From Photo to Card](#from-photo-to-card-1) and [Trained Recognition](#trained-recognition-1) hold here too. The photos have only the mild blur, noise and compression of `phone_cam.py`, so nothing here says how the models do on a clearly bad photo.
 
+### Bad Photos and Covered Cards
+
+`train_card_model.py` and `bad_and_covered.py` on 2026-12-30, on an RTX 4060 Laptop, held to 3 processor cores: 152 minutes for the 8 trainings and 27 for the measurement.
+
+**Yes: on the original photos the new model is at least as good as today's,** +0.6 [+0.0, +1.1] points. On bad photos and covered cards it is far better, also on sets it never saw.
+
+**Whole cards,** 877 photos of the check half, from the photo to the card, by the image alone. Each percentage is the top-1, and each difference is in points with its 95% interval. The last three columns say how many photos open directly and how many of those are wrong, with the set seen and by margin (today's at 0.0806):
+
+| Photos | today | new | new minus today | today, set unseen | new, set unseen | new minus today, set unseen | open / wrong: today | new, 0.0806 | new, 0.0405 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| original | 98.9% | 99.4% | +0.6 [+0.0, +1.1] | 98.1% | 98.9% | +0.8 [+0.1, +1.6] | 860 / 2 | 866 / 1 | 869 / 2 |
+| blur, weak | 96.8% | 98.5% | +1.7 [+0.8, +2.6] | 94.6% | 98.0% | +3.3 [+1.9, +4.7] | 837 / 6 | 856 / 4 | 863 / 5 |
+| blur, medium | 86.8% | 97.0% | +10.3 [+8.1, +12.4] | 78.7% | 95.7% | +17.0 [+14.4, +19.5] | 680 / 13 | 835 / 5 | 858 / 14 |
+| blur, strong | 40.4% | 88.3% | +47.9 [+44.6, +51.2] | 34.5% | 84.6% | +50.1 [+46.8, +53.5] | 280 / 47 | 754 / 17 | 800 / 40 |
+| focus, weak | 97.7% | 99.2% | +1.5 [+0.6, +2.4] | 97.7% | 98.4% | +0.7 [-0.2, +1.6] | 852 / 2 | 859 / 1 | 867 / 2 |
+| focus, medium | 89.0% | 95.4% | +6.4 [+4.7, +8.2] | 82.7% | 93.8% | +11.2 [+8.9, +13.5] | 734 / 21 | 821 / 4 | 844 / 12 |
+| focus, strong | 31.8% | 75.8% | +44.0 [+40.6, +47.3] | 25.3% | 67.4% | +42.1 [+38.8, +45.4] | 224 / 61 | 598 / 20 | 693 / 59 |
+| darkness, weak | 98.8% | 99.1% | +0.3 [-0.1, +0.8] | 98.3% | 98.9% | +0.6 [-0.2, +1.4] | 862 / 3 | 866 / 1 | 871 / 3 |
+| darkness, medium | 98.9% | 99.4% | +0.6 [+0.1, +1.1] | 98.4% | 98.9% | +0.5 [-0.3, +1.2] | 863 / 3 | 864 / 1 | 871 / 3 |
+| darkness, strong | 98.8% | 99.3% | +0.6 [+0.0, +1.1] | 97.6% | 98.8% | +1.1 [+0.1, +2.2] | 858 / 4 | 859 / 0 | 867 / 3 |
+| glare, weak | 96.1% | 98.2% | +2.1 [+0.9, +3.3] | 93.5% | 97.7% | +4.2 [+2.9, +5.7] | 818 / 9 | 847 / 1 | 858 / 4 |
+| glare, medium | 93.4% | 96.7% | +3.3 [+1.8, +4.9] | 90.1% | 95.9% | +5.8 [+3.9, +7.8] | 788 / 6 | 815 / 2 | 848 / 12 |
+| glare, strong | 92.6% | 94.4% | +1.8 [+0.2, +3.5] | 89.3% | 93.7% | +4.5 [+2.4, +6.5] | 774 / 10 | 801 / 7 | 831 / 18 |
+| few pixels, weak | 98.4% | 99.3% | +0.9 [+0.3, +1.6] | 97.8% | 98.6% | +0.8 [+0.0, +1.7] | 858 / 2 | 866 / 2 | 869 / 2 |
+| few pixels, medium | 97.4% | 98.8% | +1.4 [+0.5, +2.4] | 95.0% | 98.3% | +3.3 [+2.1, +4.7] | 833 / 2 | 863 / 2 | 866 / 4 |
+| few pixels, strong | 81.1% | 97.0% | +16.0 [+13.5, +18.5] | 71.2% | 96.2% | +25.1 [+22.2, +28.1] | 593 / 18 | 835 / 7 | 861 / 14 |
+| compression, weak | 98.4% | 99.0% | +0.6 [+0.0, +1.1] | 97.7% | 98.5% | +0.8 [-0.1, +1.7] | 859 / 4 | 861 / 2 | 869 / 3 |
+| compression, medium | 96.8% | 98.8% | +1.9 [+1.0, +3.0] | 95.5% | 97.4% | +1.8 [+0.7, +3.1] | 839 / 6 | 852 / 1 | 863 / 2 |
+| compression, strong | 78.1% | 93.2% | +15.0 [+12.7, +17.6] | 73.9% | 87.2% | +13.3 [+10.7, +16.0] | 652 / 28 | 773 / 11 | 829 / 32 |
+
+- **Where the gain isn't from having seen the defect:** compression never teaches, and at its strongest the new model still gets 15.0 points more. Few pixels teaches at the same widths, so its gain says only that the model learned it.
+- **On a set it never saw,** the new model loses 0.6 [0.0, 1.1] points on the original photos and 1.4 [0.3, 2.4] with a medium blur. It loses the most in the worst photos: 8.4 [5.9, 10.8] with a strong blur of focus and 5.9 [4.1, 7.8] with strong compression.
+- **What the image model can't fix:** in a strong blur of focus the detector doesn't find the card in 11.2% of the photos, and in a strong shake in 5.7%. In the others it misses at most 1.7%.
+- **The margin stays at 0.08.** The rule of ADR 0017 looks only at the original photos, where the new model is so rarely wrong that it gives 0.0405. That margin opens 3 more of them, 1 of which is wrong. Over the 18 rows of bad photos it opens 403 more, and 144 of those are wrong: 232 wrong cards instead of 88. The rule was written for good photos only, so the 0.08 of the app stays.
+
+**Covered cards,** 1,263 in 106 whole piles, with the labelled corners and by the visible strip alone. Rows with fewer than 100 cards are left out:
+
+| In sight | Strip | cards | today | new | new minus today | today, set unseen | new, set unseen | new minus today, set unseen |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| bottom, face value | the tallest that fits | 957 | 37.5% | 93.9% | +56.4 [+53.3, +59.6] | 26.1% | 89.3% | +63.2 [+60.1, +66.3] |
+| bottom, face value | 35% | 663 | 39.5% | 95.8% | +56.3 [+52.5, +60.0] | 27.2% | 91.1% | +63.9 [+60.3, +67.6] |
+| bottom, face value | 28% | 957 | 36.8% | 91.8% | +55.0 [+51.8, +58.2] | 25.7% | 85.9% | +60.2 [+57.0, +63.3] |
+| bottom, face value | 22% | 957 | 33.4% | 83.8% | +50.4 [+46.9, +53.7] | 23.4% | 79.8% | +56.4 [+53.1, +59.8] |
+| bottom, face value | 17% | 957 | 25.5% | 78.2% | +52.7 [+49.3, +56.0] | 19.0% | 74.5% | +55.5 [+52.2, +58.8] |
+| top, name | the tallest that fits | 306 | 39.9% | 94.1% | +54.2 [+48.7, +60.1] | 30.7% | 85.0% | +54.2 [+48.7, +60.1] |
+| top, name | 35% | 233 | 42.1% | 95.7% | +53.6 [+47.2, +60.1] | 34.3% | 83.7% | +49.4 [+42.9, +56.2] |
+| top, name | 28% | 306 | 20.6% | 89.9% | +69.3 [+64.0, +74.8] | 14.4% | 85.3% | +70.9 [+65.7, +76.1] |
+| top, name | 22% | 306 | 19.6% | 82.7% | +63.1 [+57.5, +68.6] | 10.5% | 71.2% | +60.8 [+55.2, +66.3] |
+| top, name | 17% | 306 | 16.0% | 43.8% | +27.8 [+21.9, +33.7] | 10.1% | 37.6% | +27.5 [+21.9, +33.0] |
+
+- **The shorter the strip, the fewer it tells apart,** and the name suffers the most: with 17% of the card in sight, less than half of the tops are right.
+- **Today's model** was never taught strips, and is compared here in the same way, with the same part of the card images.
+
+**Limits:** the photos are synthetic, and so are the defects, one at a time. The covered cards have the labelled corners, since no detector here finds several cards. The [other limits](#bad-photos-and-covered-cards) of the measurement hold too: no sleeved cards, cards attached to a host or cards covered sideways.
+
 ### Models for the Phone
 
 `converted_models.py` on 2026-12-27, with the two models ADR 0017 chose, before the image model was trained again ([Bad Photos and Covered Cards](#bad-photos-and-covered-cards)), and then `phone_check.py` [on a phone](#on-a-phone).
