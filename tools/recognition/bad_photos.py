@@ -1,8 +1,9 @@
 """Photos spoiled on purpose: the ones that teach an image model, and the ones that measure it.
 
-The two are made apart, with other shapes and other strengths, so that a model can't do well in the measurement by
-having learned a filter. The ones that teach spoil the straightened card. The ones that measure spoil the whole photo,
-before anything looks for the card. Compression only measures: it tells a tougher model from one that knows its filters.
+The two are made apart. The ones that teach spoil the straightened card. The ones that measure spoil the whole photo,
+before anything looks for the card, and with other shapes, so that a model can't do well by having learned a filter. Few
+pixels is the exception: the same change, at widths that also teach. Darkness and compression only measure: they tell a
+tougher model from one that knows its filters.
 """
 
 import cv2
@@ -18,7 +19,7 @@ TWO_DEFECTS = 0.3
 #   blur: how far the camera moves, in pixels of a photo with 2000 on its long side.
 #   focus: the spread of the blur, in the same pixels. Each one is about as wide as the blur of the same strength.
 #   darkness: the share of the light that is left.
-#   glare: the share of the card that a white reflection covers.
+#   glare: the area of a white reflection, as a share of the card's. Part of it may fall outside the card.
 #   few pixels: the width of the card, in pixels.
 #   compression: the JPEG quality.
 DEFECTS = {

@@ -25,6 +25,7 @@ import photo_set as ps
 import photo_to_card as pp
 import recognition_photos as rp
 import system
+import train_card_model as tcm
 import train_recognition as tr
 import trained_corners as tc
 import trained_recognition as trec
@@ -44,7 +45,7 @@ WRONG, MARGIN = 0.005, 0.0806
 def refuse_seen(corners, cards, data, queries, card_data):
     """Stops the script if the weights saw a photo they would be measured on. queries: every one of the folder."""
     pp.refuse_seen(corners, data, queries)
-    saved = tr.read_weights(cards)
+    saved = tr.read_weights(cards, tcm.SCRIPT)
     rp.refuse_what_it_saw(cards, saved, trec.which_training(SETUP, None), card_data, tp.identified(data, queries))
 
 

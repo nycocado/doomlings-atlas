@@ -96,9 +96,9 @@ def read_weights(path, script=SCRIPT):
     return trained_corners.read_saved(path, script)
 
 
-def load(path, make):
+def load(path, make, script=SCRIPT):
     """The trained model of a weights file, which has only what learned: make gives the untrained one."""
-    saved = read_weights(path)
+    saved = read_weights(path, script)
     model = make()
     put(only_last_blocks_learn(model, saved["settings"]["blocks"]), saved["net"])
     return model.requires_grad_(False)

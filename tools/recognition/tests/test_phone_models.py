@@ -514,5 +514,13 @@ class EarlierRuns(unittest.TestCase):
         self.assertIn("other photos", said.getvalue())
 
 
+class FirstStage(unittest.TestCase):
+    def test_its_weights_are_refused_and_the_others_pass(self):
+        for settings in ({}, {"spoiled": 0.4, "strips": [0.45]}):
+            cm.refuse_first_stage("best.pt", {"settings": settings})
+        with self.assertRaisesRegex(SystemExit, "first stage"):
+            cm.refuse_first_stage("best.pt", {"settings": {"spoiled": 0.5, "strips": None}})
+
+
 if __name__ == "__main__":
     unittest.main()

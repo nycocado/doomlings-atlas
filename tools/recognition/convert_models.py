@@ -107,6 +107,12 @@ def script_of(saved):
     return tcm.SCRIPT if saved["settings"].get("spoiled") else tr.SCRIPT
 
 
+def refuse_first_stage(path, saved):
+    """Stops the script if these are the weights that the second stage starts from, which never saw a strip."""
+    if saved["settings"].get("spoiled") and not saved["settings"].get("strips"):
+        sys.exit(f"{path} has the weights of the first stage of {tcm.SCRIPT}: give the ones of {tcm.SECOND}")
+
+
 def add_weights(ap):
     """The options of every script that reads the weights of both trainings."""
     corners = Path(folders.of("train_corners"), "best.pt")
@@ -146,7 +152,8 @@ def main():
     views = np.stack([tc.look(rgb, (zs.ART_W / 2, zs.ART_H / 2), 2 * zs.ART_H, 20, size)[0] for rgb in art])
     net = tc.CornerNet().requires_grad_(False).eval()
     net.load_state_dict(corner_weights["net"])
-    image_weights = tr.read_weights(a.cards)
+    image_weights = tr.read_weights(a.cards, tcm.SCRIPT)
+    refuse_first_stage(a.cards, image_weights)
     for name, value in trec.which_training(SETUP, None).items():
         if (other := image_weights["settings"].get(name)) != value:
             sys.exit(f"{a.cards} was trained with another {name}: {other}, not {value}")

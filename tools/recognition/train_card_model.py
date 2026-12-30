@@ -291,7 +291,7 @@ def main():
         train(FIRST, left_out, untrained, art[cc.WHOLE], tr.WholeCards, epochs=a.epochs)
         start = weights_of(a.out, left_out, FIRST)
         came_from = hashlib.sha256(start.read_bytes()).hexdigest()
-        make = functools.partial(tr.load, start, untrained)
+        make = functools.partial(tr.load, start, untrained, SCRIPT)
         train(SECOND, left_out, make, art, CardsAndStrips, epochs=a.strip_epochs, **{"goes on from": came_from})
     step("done")
 

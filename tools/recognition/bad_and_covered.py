@@ -109,7 +109,7 @@ def read_whole(condition, data, queries, cards, groups, detect, models, workers)
         return quad, [zs.to_tensor(zs.straighten(photo, c)) for c in pp.upright(quad)]
 
     found, sims = [], {way: [] for way in WAYS}
-    with ThreadPoolExecutor(workers) as pool:
+    with ThreadPoolExecutor(max(1, workers)) as pool:
         for chunk in zs.batched(queries, 32):
             quads, crops = zip(*pool.map(cut, chunk))
             found += quads
@@ -279,7 +279,7 @@ def main():
         name = "-".join(x for x in condition if x).replace(" ", "-")
         answers[condition] = trec.saved_once(
             a.out / f"whole-{name}.npz",
-            source([made_by, defect, value, [[q["draw"], q["corners"]] for q in some]]),
+            source([made_by, defect, value, [[q["id"], q["draw"], q["corners"]] for q in some]]),
             functools.partial(read_whole, condition, a.data, some, cards, groups, detect, models, a.workers),
         )
         print(f"{name} is measured", flush=True)

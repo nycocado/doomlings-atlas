@@ -61,7 +61,7 @@ class Measuring(unittest.TestCase):
             with self.subTest(defect):
                 self.assertTrue((self.spoiled(defect, "medium") == self.spoiled(defect, "medium")).all())
 
-    def test_the_glare_covers_its_share_of_the_card(self):
+    def test_the_glare_has_its_share_of_the_cards_area(self):
         self.photo[:] = 100
         # Half as bright as in the middle, where the soft edge is.
         lit = self.spoiled("glare", "medium")[..., 0] > 174

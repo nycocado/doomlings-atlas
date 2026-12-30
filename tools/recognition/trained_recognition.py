@@ -81,8 +81,8 @@ def image_hashes(cards):
 def some_photos(fit, held_out, n, seed):
     """This many photos to train on, and a fifth of them held out, for a quick try."""
     pick = np.random.default_rng(seed).permutation
-    few = [held_out[i] for i in pick(len(held_out))[: max(8, n // 5)]]
-    return [fit[i] for i in pick(len(fit))[:n]], few
+    some = [fit[i] for i in pick(len(fit))[:n]]
+    return some, [held_out[i] for i in pick(len(held_out))[: max(8, n // 5)]]
 
 
 def train_setup(setup, a, fit, held_out, cards, device):

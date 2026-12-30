@@ -330,7 +330,7 @@ python tools/recognition/bad_and_covered.py
 - **Where they come from:** the same photos of single cards. A photo of a trait teaches its whole card 40% of the time, a bottom 34% and a top 26%. The other cards never lie in a pile, so they always teach whole. 4 in 10 crops are spoiled, as in the first stage.
 - **As in a pile:** a strip is up to 2% of the card taller or shorter than its height says, and 6 in 10 have a flat color over up to 14% of the hidden side, like the edge of the next card.
 - **What it is compared with:** the same part of the card images, never the whole ones.
-- **The loss embeds every card image anew.** The one of the first stage compares with card images remembered from earlier steps. With strips it falls while the model only moves away from what is remembered, without learning to tell the strips apart. Here each part of the batch is compared with its own cards, the 6 that look the most like each one and 24 at random, all embedded in that step. Besides its own cards, that is at most 80, so that it fits in 8 GB: the look-alikes go first.
+- **The loss embeds every card image anew.** The one of the first stage compares with card images remembered from earlier steps. With strips it falls while the model only moves away from what is remembered, without learning to tell the strips apart. Here each part of the batch is compared with its own cards, the 6 that look the most like each one and 24 at random, all embedded in that step. Besides its own cards, that is at most 80, so that it fits in 8 GB: the look-alikes go first. Most of a batch teaches whole cards, so for them the look-alikes usually fill the 80 and leave no random ones.
 - **When to stop:** the mean of three losses on the photos held out, of whole cards, bottoms and tops. Up to 24 epochs (`--strip-epochs`), ending after 6 without a better one.
 
 **Four trainings of two stages each:** with every set, which is the model of the app, and without each [group of sets](#trained-recognition). The weights are the `best.pt` of the folders `with-strips-...`, and the ones of the first stage are in `bad-photos-...`.
@@ -342,14 +342,14 @@ python tools/recognition/bad_and_covered.py
 **What it measures** (`bad_and_covered.py`), always with the image alone and with four models for each photo: today's and the new one, each trained with the photo's set and without it.
 
 - **Whole cards,** from the photo to the card, as in [From Photo to Card](#from-photo-to-card): the trained detector finds the corners, in the spoiled photo too, and the card is compared both ways up. On the check half.
-- **Six defects in three strengths** (`bad_photos.py`). They spoil the whole photo, not the crop, with other shapes and strengths than the ones that teach. Two never teach: darkness and compression, which tell a tougher model from one that knows the defects it trained on.
+- **Six defects in three strengths** (`bad_photos.py`). They spoil the whole photo, not the crop, with other shapes than the ones that teach. Few pixels is the exception: the same change, at widths that also teach, so it only says how well the model learned it. Two never teach: darkness and compression, which tell a tougher model from one that knows the defects it trained on.
 
 | Defect | How | weak | medium | strong |
 | --- | --- | --- | --- | --- |
 | blur | the camera moves in a straight line, in pixels of a photo with 2000 on its long side | 12 | 25 | 45 |
 | focus | a Gaussian blur, by its standard deviation in the same pixels | 3 | 6 | 11 |
 | darkness | the light left, with the noise of few photons, brightened again | 35% | 15% | 5% |
-| glare | the share of the card that a white ellipse covers | 15% | 35% | 60% |
+| glare | the area of a white ellipse centered on the card, as a share of the card's: part of it may fall outside | 15% | 35% | 60% |
 | few pixels | the card's width in pixels | 110 | 65 | 40 |
 | compression | the JPEG quality | 30 | 12 | 5 |
 
