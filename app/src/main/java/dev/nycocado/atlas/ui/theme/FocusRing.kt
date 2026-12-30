@@ -149,10 +149,18 @@ internal fun focusInView(
 
 // Where what covers the end, in pixels, depends on what takes the focus: read as the page scrolls to it.
 @Composable
-internal fun focusInView(below: () -> Int): BringIntoViewSpec {
-    val ring = with(LocalDensity.current) { FocusRingReach.roundToPx() }
+internal fun focusInView(
+    above: Dp = 0.dp,
+    below: () -> Int,
+): BringIntoViewSpec {
+    val density = LocalDensity.current
     val covered by rememberUpdatedState(below)
-    return remember(ring) { IntoViewWith(ring) { covered() + ring } }
+    return remember(density, above) {
+        with(density) {
+            val ring = FocusRingReach.roundToPx()
+            IntoViewWith((above + FocusRingReach).roundToPx()) { covered() + ring }
+        }
+    }
 }
 
 // What a page has in sight clear of what covers its ends, with room for a ring: what this wouldn't scroll to.

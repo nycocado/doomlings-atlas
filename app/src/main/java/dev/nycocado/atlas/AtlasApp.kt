@@ -1,6 +1,7 @@
 package dev.nycocado.atlas
 
 import android.content.Context
+import android.view.ViewConfiguration
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.SharedTransitionLayout
@@ -58,11 +59,14 @@ import dev.nycocado.atlas.compendium.CompendiumViewModel
 import dev.nycocado.atlas.scoring.CatastrophePickerScreen
 import dev.nycocado.atlas.scoring.GameScreen
 import dev.nycocado.atlas.scoring.ScoreHomeScreen
-import dev.nycocado.atlas.ui.component.BackButtonTaps
+import dev.nycocado.atlas.scoring.TraitPickerScreen
+import dev.nycocado.atlas.scoring.TraitPlace
+import dev.nycocado.atlas.scoring.TraitSpot
 import dev.nycocado.atlas.ui.component.DockTab
-import dev.nycocado.atlas.ui.component.LocalBackButtonTaps
 import dev.nycocado.atlas.ui.component.LocalDockTransition
+import dev.nycocado.atlas.ui.component.LocalSecondTaps
 import dev.nycocado.atlas.ui.component.RailMinWidth
+import dev.nycocado.atlas.ui.component.SecondTaps
 import dev.nycocado.atlas.ui.component.takesFirstFocus
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.Motion
@@ -91,6 +95,13 @@ data object GameKey : NavKey
 @Serializable
 data class CatastropheKey(
     val slot: Int,
+) : NavKey
+
+// Adding traits to a pile or a hand, or choosing the one a player drew, pushed over the flow too.
+@Serializable
+data class TraitsKey(
+    val player: Int,
+    val spot: TraitSpot,
 ) : NavKey
 
 // The list's share of the window when a card opens beside it.
@@ -192,13 +203,14 @@ fun AtlasApp(flags: FeatureFlags) {
     // The list and the card share one scene beside each other, which NavDisplay sees as having nothing to go back to:
     // without this, back leaves the app instead of closing the card.
     BackHandler(enabled = backStack.cardBesideList, onBack = backStack::back)
-    val backButtonTaps = remember(backStack) { BackButtonTaps { backStack.keys.size } }
+    val slop = ViewConfiguration.get(LocalContext.current).scaledDoubleTapSlop.toFloat()
+    val secondTaps = remember(backStack, slop) { SecondTaps(slop) { backStack.keys.size } }
     SharedTransitionLayout(
-        with(backButtonTaps) {
+        with(secondTaps) {
             Modifier.dropsTheSecondTap()
         }.takesFirstFocus(cardPane::waitsForTheFocus),
     ) {
-        CompositionLocalProvider(LocalDockTransition provides this, LocalBackButtonTaps provides backButtonTaps) {
+        CompositionLocalProvider(LocalDockTransition provides this, LocalSecondTaps provides secondTaps) {
             val app = LocalLifecycleOwner.current
             NavDisplay(
                 backStack = backStack.keys,
@@ -298,6 +310,7 @@ fun AtlasApp(flags: FeatureFlags) {
                                 hiltViewModel(),
                                 onBack = { backStack.leave(GameKey) },
                                 onPickCatastrophe = { backStack.open(GameKey, CatastropheKey(it)) },
+                                onPickTraits = { backStack.open(GameKey, TraitsKey(it.player, it.spot)) },
                                 inUse = { backStack.inUse(GameKey) },
                             )
                         }
@@ -308,6 +321,17 @@ fun AtlasApp(flags: FeatureFlags) {
                                     hiltViewModel(),
                                     hiltViewModel(owner),
                                     key.slot,
+                                    inUse = { backStack.inUse(key) },
+                                ) { backStack.leave(key) }
+                            }
+                        }
+                        entry<TraitsKey>(metadata = Push) { key ->
+                            StatusBarIcons(dark = false)
+                            WithOwnViewModels(app) { owner ->
+                                TraitPickerScreen(
+                                    hiltViewModel(),
+                                    hiltViewModel(owner),
+                                    TraitPlace(key.player, key.spot),
                                     inUse = { backStack.inUse(key) },
                                 ) { backStack.leave(key) }
                             }

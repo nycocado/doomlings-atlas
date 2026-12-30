@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -22,13 +23,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -49,13 +56,13 @@ import androidx.compose.ui.unit.dp
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.CardName
 import dev.nycocado.atlas.card.GenePool
+import dev.nycocado.atlas.ui.component.LocalSecondTaps
 import dev.nycocado.atlas.ui.component.describedButton
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.CardSmRadius
 import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.PlayerCard
-import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
@@ -67,6 +74,7 @@ import dev.nycocado.atlas.ui.theme.sinkingSticker
 import dev.nycocado.atlas.ui.theme.sticker
 import kotlin.math.ceil
 import kotlin.math.roundToInt
+import androidx.compose.ui.graphics.drawscope.Stroke as StrokeStyle
 
 // A catastrophe as the game shows it: its name and first effect in the card language.
 data class NamedCatastrophe(
@@ -114,11 +122,19 @@ internal fun ForwardButton(
     val theme = AtlasTheme.colors
     val interactions = remember { MutableInteractionSource() }
     val sink = pressSink(interactions, Shadow.stickerLg)
+    val taps = LocalSecondTaps.current
+    val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
     Box(
         modifier
             .fillMaxWidth()
             .heightIn(min = 60.dp)
-            .describedButton(label, interactions, ring = FocusRing.around(), enabled = enabled, onClick = onClick),
+            .onPlaced { place[0] = it }
+            .describedButton(label, interactions, ring = FocusRing.around(), enabled = enabled) {
+                // Where the next one is as soon as this one goes, at the same place.
+                val at = place[0]?.boundsInRoot() ?: Rect.Zero
+                onClick()
+                taps.left(at)
+            },
         propagateMinConstraints = true,
     ) {
         Row(
@@ -149,14 +165,33 @@ internal fun ForwardButton(
     }
 }
 
-// The outlined pill under a forward button, for the other way out.
+// The outlined pill under a forward button, for the other way out, or for what takes something away.
 @Composable
 internal fun QuietButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    ink: Color = AtlasTheme.colors.onSurface,
+) = PillButton(label, onClick, AtlasTheme.colors.surfaceSticker, ink, modifier)
+
+// The filled pill of what a part of a page, or a sheet, is for.
+@Composable
+internal fun PrimaryButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    @DrawableRes icon: Int? = null,
+) = PillButton(label, onClick, AtlasTheme.colors.primary, AtlasTheme.colors.onPrimary, modifier, icon)
+
+@Composable
+private fun PillButton(
+    label: String,
+    onClick: () -> Unit,
+    fill: Color,
+    ink: Color,
+    modifier: Modifier,
+    @DrawableRes icon: Int? = null,
 ) {
-    val theme = AtlasTheme.colors
     val interactions = remember { MutableInteractionSource() }
     val sink = pressSink(interactions, Shadow.sticker)
     Box(
@@ -166,18 +201,20 @@ internal fun QuietButton(
             .describedButton(label, interactions, ring = FocusRing.around(), onClick = onClick),
         propagateMinConstraints = true,
     ) {
-        Box(
+        Row(
             Modifier
-                .sinkingSticker(sink, CircleShape, theme.surfaceSticker, theme.outline, Shadow.sticker),
-            contentAlignment = Alignment.Center,
+                .sinkingSticker(sink, CircleShape, fill, AtlasTheme.colors.outline, Shadow.sticker)
+                .padding(horizontal = Space.s4, vertical = Space.s3),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (icon != null) {
+                Image(painterResource(icon), null, Modifier.size(20.dp), colorFilter = ColorFilter.tint(ink))
+            }
             BasicText(
                 label,
-                Modifier.padding(horizontal = Space.s4, vertical = Space.s3),
-                style =
-                    AtlasTypography.labelLg
-                        .copy(color = theme.onSurface, textAlign = TextAlign.Center)
-                        .evenInLargeText(),
+                Modifier.weight(1f, fill = false),
+                style = AtlasTypography.labelLg.copy(color = ink, textAlign = TextAlign.Center).evenInLargeText(),
             )
         }
     }
@@ -365,9 +402,9 @@ internal fun DiscNumber(
     )
 }
 
-// The sticker label of the catastrophe that ends the game, tilted.
+// A sticker label over the top edge of what it is about, tilted: the catastrophe that ends the game, an answer still missing.
 @Composable
-internal fun WorldsEndBadge(
+internal fun StickerLabel(
     text: String,
     modifier: Modifier = Modifier,
 ) {
@@ -382,41 +419,51 @@ internal fun WorldsEndBadge(
     )
 }
 
-// An empty place for a card: a dashed outline with a plus.
+// How far large text makes that label taller than its line at 100%: as far as it reaches into what it is over.
+@Composable
+internal fun stickerLabelClearance(): Dp =
+    with(LocalDensity.current) {
+        val line = AtlasTypography.labelSm.lineHeight
+        (line.toDp() - line.value.dp).coerceAtLeast(0.dp)
+    }
+
+// An empty place for a card, as large as the modifier says: a dashed outline, with a plus where a tap fills it.
 @Composable
 internal fun EmptyCardPlace(
-    width: Dp,
-    height: Dp,
-    modifier: Modifier = Modifier,
+    modifier: Modifier,
+    plus: Boolean = true,
+    corner: Dp = CardSmRadius,
 ) {
-    val theme = AtlasTheme.colors
+    val color = AtlasTheme.colors.onSurfaceVariant
     Box(
-        modifier
-            .size(width, height)
-            .background(theme.surfaceSunk, Radius.cardSm)
-            .drawBehind {
-                val stroke = Stroke.sticker.toPx()
-                drawRoundRect(
-                    theme.onSurfaceVariant,
-                    topLeft = Offset(stroke / 2, stroke / 2),
-                    size =
-                        androidx.compose.ui.geometry
-                            .Size(size.width - stroke, size.height - stroke),
-                    cornerRadius =
-                        androidx.compose.ui.geometry
-                            .CornerRadius(CardSmRadius.toPx()),
-                    style =
-                        androidx.compose.ui.graphics.drawscope.Stroke(
-                            stroke,
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 5.dp.toPx())),
-                        ),
-                )
-                val arm = 7.dp.toPx()
-                listOf(Offset(arm, 0f), Offset(0f, arm)).forEach {
-                    drawLine(theme.onSurfaceVariant, center - it, center + it, 2.dp.toPx())
-                }
-            },
+        modifier.dashedPlace(corner).drawBehind {
+            if (!plus) return@drawBehind
+            val arm = 7.dp.toPx()
+            listOf(Offset(arm, 0f), Offset(0f, arm)).forEach {
+                drawLine(color, center - it, center + it, 2.dp.toPx())
+            }
+        },
     )
+}
+
+// Where there is nothing yet.
+@Composable
+internal fun Modifier.dashedPlace(corner: Dp): Modifier {
+    val theme = AtlasTheme.colors
+    return background(theme.surfaceSunk, RoundedCornerShape(corner)).drawBehind {
+        val stroke = Stroke.sticker.toPx()
+        drawRoundRect(
+            theme.onSurfaceVariant,
+            topLeft = Offset(stroke / 2, stroke / 2),
+            size = Size(size.width - stroke, size.height - stroke),
+            cornerRadius = CornerRadius(corner.toPx()),
+            style =
+                StrokeStyle(
+                    stroke,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 5.dp.toPx())),
+                ),
+        )
+    }
 }
 
 @PreviewLightDark
@@ -433,13 +480,14 @@ internal fun ScorePartsPreview() =
             ForwardButton("Build the piles", {})
             ForwardButton("Add", {}, icon = R.drawable.ic_check, enabled = false)
             QuietButton("End it and start another", {})
+            PrimaryButton("Add traits", {}, icon = R.drawable.ic_search)
             DashedRule()
             Row(
                 horizontalArrangement = Arrangement.spacedBy(Space.s4),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                EmptyCardPlace(52.dp, 72.dp)
-                WorldsEndBadge("World's End")
+                EmptyCardPlace(Modifier.size(52.dp, 72.dp))
+                StickerLabel("World's End")
             }
             InfoLine("The count covers the Classic set.")
         }

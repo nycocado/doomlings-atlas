@@ -61,6 +61,9 @@ internal enum class ColumnsAlign {
     // The second at the top, and the first toward the middle of it by no more than both have gone down. With no room they
     // both start at the top.
     AsRoomAllows,
+
+    // Both at the top of the page, for columns that get taller and shorter as they are used.
+    TopOfPage,
 }
 
 // The two columns of a scoring page, inside its scroll and HeaderCollapse.page. Together they are in the middle of the room
@@ -107,12 +110,12 @@ internal fun TwoColumns(
     val secondPart = secondSlot.measure(Constraints.fixedWidth(places.secondWidth))
     val firstHeight = titlePart.height + firstPart.height
     val left = (constraints.minHeight - top - maxOf(firstHeight, secondPart.height) - below).coerceAtLeast(0)
-    val start = top + left / 2
+    val start = if (align == ColumnsAlign.TopOfPage) top else top + left / 2
     val slack = secondPart.height - firstHeight
     val middle = maxOf(slack / 2, 0)
     val firstDown =
         when (align) {
-            ColumnsAlign.Top -> 0
+            ColumnsAlign.Top, ColumnsAlign.TopOfPage -> 0
             ColumnsAlign.Middle -> middle
             ColumnsAlign.MiddleInSight -> if (start + middle + firstHeight <= constraints.minHeight) middle else 0
             ColumnsAlign.AsRoomAllows -> (slack / 2).coerceIn(0, left / 2)
@@ -150,12 +153,12 @@ internal fun TwoColumnsPreview() =
         fun Block(height: Dp) = Box(Modifier.fillMaxWidth().height(height).background(theme.highlight))
         Column(Modifier.background(theme.surface), verticalArrangement = Arrangement.spacedBy(Space.s2)) {
             ColumnsAlign.entries.forEach { align ->
-                listOf(120.dp, 60.dp).forEach { room ->
+                listOf(92.dp, 46.dp).forEach { room ->
                     Box(
                         Modifier.heightIn(min = room).background(theme.surfaceSunk),
                         propagateMinConstraints = true,
                     ) {
-                        TwoColumns(halves, align, { 0 }, { 0 }, second = { Block(60.dp) }) { Block(24.dp) }
+                        TwoColumns(halves, align, { 0 }, { 0 }, second = { Block(46.dp) }) { Block(18.dp) }
                     }
                 }
             }

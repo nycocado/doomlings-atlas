@@ -14,7 +14,10 @@ import kotlinx.serialization.json.JsonClassDiscriminator
 @Serializable
 @JsonClassDiscriminator("fn")
 sealed interface WorldsEndRule {
+    // Of each player the World's End counts for, as a ScoringRule's are of its player.
     val needs: Set<PlayerInput> get() = emptySet()
+
+    val asks: ChoiceShape? get() = null
 
     fun count(
         catastrophe: Catastrophe,
@@ -107,14 +110,14 @@ sealed interface WorldsEndRule {
     data class DrawnTrait(
         val max: Int,
     ) : WorldsEndRule {
-        override val needs = setOf(PlayerInput.DrawnTrait)
+        override val asks = ChoiceShape.Trait
 
         override fun count(
             catastrophe: Catastrophe,
             player: Player,
             game: FinishedGame,
-        ) = player.choices.drawnTrait?.let {
-            WorldsEndValue(catastrophe, it.faceValue, Counted.DrawnTrait(it), minOf(it.faceValue, max))
+        ) = player.choiceFor<Choice.OfTrait>(catastrophe)?.let { (trait) ->
+            WorldsEndValue(catastrophe, trait.faceValue, Counted.DrawnTrait(trait), minOf(trait.faceValue, max))
         } ?: WorldsEndValue(catastrophe, 0, Counted.ChoiceMissing, 0)
     }
 }

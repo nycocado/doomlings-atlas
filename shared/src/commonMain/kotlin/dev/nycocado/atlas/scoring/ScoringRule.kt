@@ -16,6 +16,10 @@ sealed interface ScoringRule {
     // What the rule reads from a player beyond the trait piles, so the app asks only for that.
     val needs: Set<PlayerInput> get() = emptySet()
 
+    // The shape of the choice the card has its player make, which the rule reads from the player by the card's id; null
+    // when it asks for none.
+    val asks: ChoiceShape? get() = null
+
     // null when the rule gives its own player no row.
     fun count(
         card: Trait,
@@ -66,7 +70,8 @@ sealed interface ScoringRule {
             card: Trait,
             player: Player,
             game: FinishedGame,
-        ) = RuleValue(card, player.genePoolSize, Counted.GenePoolSize)
+        ) = player.genePoolSize?.let { RuleValue(card, it, Counted.GenePoolSize) }
+            ?: RuleValue(card, 0, Counted.ChoiceMissing)
     }
 
     @Serializable
@@ -273,13 +278,15 @@ sealed interface ScoringRule {
     @Serializable
     @SerialName("chosenColor")
     data object ChosenColor : ScoringRule {
-        override val needs = setOf(PlayerInput.SentienceColor)
+        override val asks = ChoiceShape.Color
 
         override fun count(
             card: Trait,
             player: Player,
             game: FinishedGame,
-        ) = player.choices.sentience?.let { RuleValue(card, player.traitsOf(it), Counted.TraitsOfColor(it)) }
+        ) = player
+            .choiceFor<Choice.Color>(card)
+            ?.let { RuleValue(card, player.traitsOf(it.color), Counted.TraitsOfColor(it.color)) }
             ?: RuleValue(card, 0, Counted.ChoiceMissing)
     }
 
@@ -288,21 +295,22 @@ sealed interface ScoringRule {
     data class OpponentsChosenColor(
         val each: Int,
     ) : ScoringRule {
-        override val needs = setOf(PlayerInput.ViralColor)
+        override val asks = ChoiceShape.Color
 
         override fun count(
             card: Trait,
             player: Player,
             game: FinishedGame,
-        ): RuleValue? = RuleValue(card, 0, Counted.ChoiceMissing).takeIf { player.choices.viral == null }
+        ): RuleValue? =
+            RuleValue(card, 0, Counted.ChoiceMissing).takeIf { player.choiceFor<Choice.Color>(card) == null }
 
         override fun countOnOpponent(
             card: Trait,
             owner: Player,
             opponent: Player,
             game: FinishedGame,
-        ) = owner.choices.viral?.let {
-            opponent.traitsOf(it).let { n -> RuleValue(card, n, Counted.TraitsOfColor(it), n * each) }
+        ) = owner.choiceFor<Choice.Color>(card)?.let { (color) ->
+            opponent.traitsOf(color).let { RuleValue(card, it, Counted.TraitsOfColor(color), it * each) }
         }
     }
 
@@ -310,7 +318,7 @@ sealed interface ScoringRule {
     @Serializable
     @SerialName("changeColor")
     data object ChangeColor : ScoringRule {
-        override val needs = setOf(PlayerInput.FaithColors)
+        override val asks = ChoiceShape.ColorChange
 
         override fun count(
             card: Trait,
@@ -323,7 +331,7 @@ sealed interface ScoringRule {
     @Serializable
     @SerialName("chooseCatastrophe")
     data object ChooseCatastrophe : ScoringRule {
-        override val needs = setOf(PlayerInput.PrepperCatastrophe)
+        override val asks = ChoiceShape.Catastrophe
 
         override fun count(
             card: Trait,
@@ -336,7 +344,7 @@ sealed interface ScoringRule {
     @Serializable
     @SerialName("ignoreCatastrophe")
     data object IgnoreCatastrophe : ScoringRule {
-        override val needs = setOf(PlayerInput.DenialIgnored)
+        override val asks = ChoiceShape.YesNo
 
         override fun count(
             card: Trait,
@@ -358,12 +366,6 @@ enum class Zone {
 enum class PlayerInput {
     Hand,
     GenePoolSize,
-    SentienceColor,
-    ViralColor,
-    FaithColors,
-    PrepperCatastrophe,
-    DenialIgnored,
-    DrawnTrait,
 }
 
 // What a rule counted, as data: the app writes it in the interface language ("4 Kidneys").
@@ -432,7 +434,7 @@ sealed interface Counted {
 
     data object IgnoredByDenial : Counted
 
-    // The rule needs a choice the player hasn't made, so the app asks for it.
+    // The rule needs a choice or a Gene Pool size the player hasn't given, so it counts nothing and the app asks for it.
     data object ChoiceMissing : Counted
 }
 
@@ -443,5 +445,3 @@ data class RuleValue(
     val counted: Counted,
     val value: Int = count,
 )
-
-fun needsOf(pile: List<Trait>): Set<PlayerInput> = pile.flatMapTo(mutableSetOf()) { it.scoring?.needs.orEmpty() }

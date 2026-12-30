@@ -12,10 +12,11 @@ class BrowsedCards internal constructor(
     private val entries: List<CompendiumEntry>,
     // The search found nothing, and would without the colors and sets chosen.
     val foundWithoutFilters: Boolean,
-    private val shownName: (NamedCard) -> CardName,
+    // By card id, made with the search, which runs off the main thread; the cells are made on it.
+    private val shownNames: Map<String, CardName>,
 ) {
     // The grid with the card groups of these names open. Opening another doesn't search again.
-    fun cells(openGroups: Set<String>): List<GridCell> = entries.toGridCells(openGroups, shownName)
+    fun cells(openGroups: Set<String>): List<GridCell> = entries.toGridCells(openGroups) { shownNames.getValue(it.id) }
 }
 
 // null while the cards load. beforeEachCard can stop the search by throwing.
@@ -36,6 +37,9 @@ fun CardsInLanguage.browse(
         foundWithoutFilters =
             found.isEmpty() && filter.query.isNotBlank() && filter != unfiltered &&
                 !filterCompendium(unfiltered, namesIn, beforeEachCard).isNullOrEmpty(),
-        shownName = if (namedInCardLanguage) ::name else NamedCard::printedName,
+        shownNames =
+            found
+                .filterIsInstance<NamedCard>()
+                .associate { it.id to if (namedInCardLanguage) name(it) else it.printedName },
     )
 }

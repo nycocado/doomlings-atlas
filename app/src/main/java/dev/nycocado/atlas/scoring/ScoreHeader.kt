@@ -80,6 +80,8 @@ internal fun GameHeader(
     // The window's, with what Android covers of it.
     width: Dp,
     bars: WindowInsets,
+    // Below the steps, and there as the header closes.
+    players: @Composable () -> Unit = {},
 ) {
     val title = stringResource(R.string.game_title)
     val sides = bars.only(WindowInsetsSides.Horizontal).asPaddingValues()
@@ -95,7 +97,10 @@ internal fun GameHeader(
         bars = bars,
         beside = { if (line != null && step != null) StepsLine(line, step, onStep) },
     ) {
+        // In no Column of their own: any deeper, and when the cards load Compose can measure the page before them, taller
+        // than it is, which cuts the place it comes back to.
         if (line == null && step != null) StepsRow(step, onStep)
+        players()
     }
 }
 

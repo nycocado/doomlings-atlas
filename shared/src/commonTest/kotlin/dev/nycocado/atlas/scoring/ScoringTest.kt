@@ -242,10 +242,6 @@ class ScoringTest {
         assertEquals(setOf(PlayerInput.Hand), boredom.scoring?.needs)
         assertEquals(setOf(PlayerInput.GenePoolSize), altruistic.scoring?.needs)
         assertEquals(emptySet(), kidney("kidney").scoring?.needs)
-        assertEquals(
-            setOf(PlayerInput.Hand, PlayerInput.GenePoolSize),
-            needsOf(listOf(fortunate, altruistic, adorable)),
-        )
     }
 
     @Test
@@ -257,6 +253,15 @@ class ScoringTest {
         assertFailsWith<IllegalArgumentException> {
             FinishedGame(listOf(filler, filler.copy(name = "B")), catastrophes.take(2))
         }
+    }
+
+    @Test
+    fun aGenePoolSizeNotGivenIsMarkedMissingAndScoresNothing() {
+        val ana = player("Ana", listOf(altruistic, bark)).copy(genePoolSize = null)
+        val score = scoresOf(ana, filler).first()
+
+        assertEquals(listOf(RuleValue(altruistic, 0, Counted.ChoiceMissing)), score.breakdown.rules)
+        assertEquals(2, score.score)
     }
 
     @Test

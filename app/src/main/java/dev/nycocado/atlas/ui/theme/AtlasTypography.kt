@@ -65,6 +65,14 @@ object AtlasTypography {
             fontWeight = FontWeight.Bold,
             fontFeatureSettings = TABULAR,
         )
+    val numeralSm =
+        TextStyle(
+            fontFamily = Display,
+            fontSize = 20.sp,
+            lineHeight = 22.sp,
+            fontWeight = FontWeight.Bold,
+            fontFeatureSettings = TABULAR,
+        )
     val bodyLg = TextStyle(fontFamily = Sans, fontSize = 18.sp, lineHeight = 27.sp, fontWeight = FontWeight.SemiBold)
     val bodyMd = TextStyle(fontFamily = Sans, fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.Normal)
     val bodySm = TextStyle(fontFamily = Sans, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Normal)

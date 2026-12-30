@@ -1,6 +1,6 @@
 # 5. Scoring Rules in Card Data
 
-- Status: accepted
+- Status: accepted; player choices and what a rule is amended by [0018](0018-choices-by-shape-keyed-by-the-card.md)
 - Date: 2026-10-16
 
 ## Context

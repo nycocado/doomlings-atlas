@@ -16,14 +16,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.graphics.drawscope.Stroke as StrokeStyle
 
 // A sticker's shadow, for what isn't one: offset down and to the right, never blurred.
@@ -57,6 +64,41 @@ fun Modifier.sticker(
             drawContent()
             drawOutline(shape.createOutline(size, layoutDirection, this), outline, style = StrokeStyle(1.dp.toPx()))
         }
+
+// Faded as one picture, which a layer cuts at its edges: they go this far past the content's, for the shadows there.
+internal fun Modifier.fadedWhole(
+    alpha: Float,
+    sides: Dp = Space.s2,
+    // Above and below it.
+    ends: Dp = 0.dp,
+    colorFilter: ColorFilter? = null,
+): Modifier =
+    layout { measurable, constraints ->
+        val (x, y) = sides.roundToPx() to ends.roundToPx()
+        val placeable = measurable.measure(constraints.offset(x * 2, y * 2))
+        layout(placeable.width - x * 2, placeable.height - y * 2) { placeable.place(-x, -y) }
+    }.graphicsLayer {
+        this.alpha = alpha
+        this.colorFilter = colorFilter
+    }.padding(sides, ends)
+
+// A chosen one's: a ring of what is behind it and then one of outline, around a shape with these corners, in place of its shadow.
+internal fun Modifier.doubleRing(
+    corner: Dp,
+    inner: Color,
+    outer: Color,
+): Modifier =
+    drawBehind {
+        listOf(outer to Stroke.strong * 2, inner to Stroke.strong).forEach { (color, by) ->
+            val more = by.toPx()
+            drawRoundRect(
+                color,
+                Offset(-more, -more),
+                Size(size.width + more * 2, size.height + more * 2),
+                CornerRadius(corner.toPx() + more),
+            )
+        }
+    }
 
 // How far a pressed sticker sinks into its shadow: right on press, so the feedback never delays the action.
 @Composable
