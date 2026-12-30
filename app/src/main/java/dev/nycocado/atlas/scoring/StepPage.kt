@@ -29,13 +29,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
@@ -172,13 +178,25 @@ private fun Modifier.scrolls(
     overscroll: OverscrollEffect?,
 ): Modifier {
     if (page == null) return this
+    val focus = LocalFocusManager.current
     return scrollable(
         remember(page) { NeverUnderWay(page) },
         Orientation.Vertical,
         remember(overscroll) { overscroll?.let { NeverInProgress(it) } },
         reverseDirection = true,
         bringIntoViewSpec = StaysPut,
-    )
+    ).onKeyEvent { event ->
+        // They move the focus, as on any button. scrollable would take them, for pages as tall as the button.
+        val way =
+            when (event.key) {
+                Key.PageUp -> FocusDirection.Up
+                Key.PageDown -> FocusDirection.Down
+                else -> null
+            }
+        if (way == null || event.type != KeyEventType.KeyDown) return@onKeyEvent false
+        focus.moveFocus(way)
+        true
+    }
 }
 
 // A touch while a page moves only stops it. The buttons don't move with it, so a tap on them counts all the same.

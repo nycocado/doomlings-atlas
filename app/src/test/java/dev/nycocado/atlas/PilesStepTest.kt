@@ -20,6 +20,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
@@ -29,6 +30,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.longClick
@@ -1003,6 +1005,33 @@ class PilesStepTest : ScoreBehaviorTest() {
         buildWithOneMissing()
 
         assertScrollsFrom { next.place().run { Offset(center.x, bottom + 20f) } }
+    }
+
+    // As the arrows do.
+    @Test
+    fun thePageKeysOnNextOnlyMoveTheFocus() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        openThePiles()
+        buildWithOneMissing()
+        compose.onNode(scrollingList).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 200f) }
+        compose.waitForIdle()
+        next.requestFocus()
+        compose.waitForIdle()
+        val before = scrolledBy()
+
+        next.performKeyInput { pressKey(Key.PageDown) }
+        compose.waitForIdle()
+        next.assertIsFocused()
+        assertEquals(before, scrolledBy())
+
+        fun focusedAfter(key: Key): Pair<Rect, Float> {
+            next.requestFocus()
+            next.performKeyInput { pressKey(key) }
+            compose.waitForIdle()
+            return compose.onNode(isFocused()).fetchSemanticsNode().boundsInRoot to scrolledBy()
+        }
+        assertEquals(focusedAfter(Key.DirectionUp), focusedAfter(Key.PageUp))
+        next.assertIsNotFocused()
     }
 
     // The page still shows there.
