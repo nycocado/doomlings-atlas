@@ -186,10 +186,6 @@ class WideScoreFocusTest : WideScoreTest() {
         }
         openTheTab(tablet)
         assertTheGameIsSaidOnce()
-        // The page ends before the players begin.
-        openTheTabAboveTheDock(sideways, bar = NavigationBarSide.Gestures)
-        assertTrue(names.all { place(summed(it)).top > pageEnd })
-        assertTheGameIsSaidOnce()
     }
 
     @Test

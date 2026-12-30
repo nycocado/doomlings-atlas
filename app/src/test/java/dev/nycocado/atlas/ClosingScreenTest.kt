@@ -51,14 +51,13 @@ class ClosingScreenTest : ScoreBehaviorTest() {
             .captureToImage()
             .toPixelMap()
 
-    // How much of a part of the screen has another color, from 0 to 1. Of its right half, that is of the card's pane.
+    // How much of a part of the screen has another color, from 0 to 1.
     private fun changed(
         before: PixelMap,
         after: PixelMap,
-        from: Float = 0f,
     ): Float {
         val points =
-            ((before.width * from).toInt() until before.width step 8).flatMap { x ->
+            (0 until before.width step 8).flatMap { x ->
                 (0 until before.height step 8).map { y -> before[x, y] to after[x, y] }
             }
         val other =
@@ -237,7 +236,6 @@ class ClosingScreenTest : ScoreBehaviorTest() {
         compose.waitForIdle()
     }
 
-    // Of the card there is on every frame, in the list or beside it.
     private fun placeInTheList() =
         card("Clever").getBoundsInRoot().run {
             left.value.roundToInt() to
@@ -246,43 +244,51 @@ class ClosingScreenTest : ScoreBehaviorTest() {
 
     @Test
     @Config(qualifiers = "w900dp-h800dp-xhdpi")
-    fun aScrolledListGoesBackToItsPlaceInOneStep() {
+    fun aScrolledListIsInItsPlaceFromTheFirstFrameItShows() {
         val scenario = launchPastNotice()
         scrollList()
-        val alone = placeInTheList()
+        val before = placeInTheList()
         card("Clever").performClick()
         compose.waitForIdle()
-        val beside = placeInTheList()
         compose.mainClock.autoAdvance = false
         scenario.letGo()
 
         val places =
             List(12) {
                 compose.mainClock.advanceTimeByFrame()
-                placeInTheList()
+                if (compose.onAllNodes(cardNamed("Clever")).fetchSemanticsNodes().isEmpty()) null else placeInTheList()
             }
 
-        assertEquals(listOf(beside, alone), places.distinct())
+        assertEquals(listOf(before), places.filterNotNull().distinct())
     }
+
+    private fun awaitTheList() =
+        compose.mainClock.advanceTimeUntil {
+            compose
+                .onAllNodes(
+                    cardNamed("Clever"),
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
+        }
 
     @Test
     @Config(qualifiers = "w900dp-h800dp-xhdpi")
-    fun andToTheSamePlaceWithAnotherCardOpenedMeanwhile() {
+    fun soItIsWithAnotherCardOpenedMeanwhile() {
         val scenario = launchPastNotice()
         scrollList()
-        val alone = placeInTheList()
+        val before = placeInTheList()
         card("Clever").performClick()
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
         scenario.letGo()
-        compose.mainClock.advanceTimeByFrame()
+        awaitTheList()
 
         card("Cold Blood").performClick()
         compose.mainClock.autoAdvance = true
         detailOf("Cold Blood").assertIsDisplayed()
         pressBack(scenario)
 
-        assertEquals(alone, placeInTheList())
+        assertEquals(before, placeInTheList())
     }
 
     private fun scrollByFinger(meanwhile: () -> Unit = {}) {
@@ -301,21 +307,22 @@ class ClosingScreenTest : ScoreBehaviorTest() {
         compose.waitForIdle()
     }
 
-    // The grid crashes if it is measured at the width it had, in the columns it gets.
     @Test
     @Config(qualifiers = "w900dp-h800dp-xhdpi")
-    fun aFingerScrollsTheListAsTheCardBesideItCloses() {
+    fun aFingerScrollsTheListAsACardOverItCloses() {
         val scenario = launchPastNotice()
         scrollList()
+        val before = placeInTheList()
         card("Clever").performClick()
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
 
         scenario.letGo()
-        compose.mainClock.advanceTimeByFrame()
+        awaitTheList()
         scrollByFinger()
 
         detailOf("Clever").assertDoesNotExist()
+        assertTrue(placeInTheList().second < before.second - 100)
     }
 
     @Test
@@ -497,26 +504,6 @@ class ClosingScreenTest : ScoreBehaviorTest() {
         search.assertIsFocused()
     }
 
-    @Test
-    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun norWhatIsBelowACardBesideTheList() {
-        launchPastNotice()
-        card("Altruistic").performClick()
-        compose.waitForIdle()
-        val back = button(R.string.back).getBoundsInRoot()
-        compose.mainClock.autoAdvance = false
-        tapAt(back)
-        compose.mainClock.advanceTimeBy(100)
-        val search = compose.onNode(hasSetTextAction())
-        val field = search.getBoundsInRoot()
-        assertTrue("$back over $field", back.left + back.width / 2 in field.left..field.right)
-
-        tapAt(back)
-        compose.mainClock.autoAdvance = true
-
-        search.assertIsNotFocused()
-    }
-
     // The game slides in, and its button with it. In a window that has the button and the catastrophes without scrolling.
     private fun assertGameClosesRightAfterThePicker(goBack: ActivityScenario<MainActivity>.() -> Unit) {
         val scenario = openScore()
@@ -695,7 +682,7 @@ class ClosingScreenTest : ScoreBehaviorTest() {
         text(R.string.search_placeholder).assertIsDisplayed()
     }
 
-    private fun closeBesideTheList(goBack: ActivityScenario<MainActivity>.() -> Unit) {
+    private fun closeOnAWideWindow(goBack: ActivityScenario<MainActivity>.() -> Unit) {
         val scenario = launchPastNotice()
         compose.waitForIdle()
         val list = screen()
@@ -706,24 +693,13 @@ class ClosingScreenTest : ScoreBehaviorTest() {
         compose.mainClock.autoAdvance = false
         scenario.goBack()
         compose.mainClock.advanceTimeBy(48)
-        assertTrue("The card is gone at once", changed(open, screen(), from = 0.5f) < 0.1f)
+        assertTrue("The card is gone at once", changed(open, screen()) < 0.1f)
         compose.mainClock.advanceTimeBy(130)
         val half = screen()
-        assertTrue("The card is gone halfway", changed(list, half, from = 0.5f) > 0.3f)
-        assertTrue("The card isn't fading", changed(open, half, from = 0.5f) > 0.3f)
-        // Nor does TalkBack have it, as the list covers it.
-        detailOf("Altruistic").assertDoesNotExist()
+        assertTrue("The card is gone halfway", changed(list, half) > 0.3f)
+        assertTrue("The card isn't fading", changed(open, half) > 0.3f)
 
-        // In a column of the list that the card is over.
-        val under = card("Appealing")
-        assertTrue(
-            under.getBoundsInRoot().left > compose
-                .onAllNodes(isRoot())
-                .onFirst()
-                .getBoundsInRoot()
-                .right / 2,
-        )
-        under.performClick()
+        card("Appealing").performClick()
         compose.mainClock.autoAdvance = true
         detailOf("Appealing").assertIsDisplayed()
         detailOf("Altruistic").assertDoesNotExist()
@@ -731,76 +707,26 @@ class ClosingScreenTest : ScoreBehaviorTest() {
 
     @Test
     @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun aCardClosedBesideTheListFadesOutOverTheListWhichTakesTaps() =
-        closeBesideTheList {
+    fun aCardClosedOnAWideWindowFadesOutOverTheListWhichTakesTaps() =
+        closeOnAWideWindow {
             button(R.string.back).performClick()
         }
 
     @Test
     @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun aCardClosedBesideTheListByTheSystemsBackFadesOutToo() = closeBesideTheList { letGo() }
+    fun aCardClosedOnAWideWindowByTheSystemsBackFadesOutToo() = closeOnAWideWindow { letGo() }
 
     @Test
     @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun aCardClosedBesideTheListByTheBackGestureFadesOutToo() =
-        closeBesideTheList {
+    fun aCardClosedOnAWideWindowByTheBackGestureFadesOutToo() =
+        closeOnAWideWindow {
             holdBack(0.5f)
             letGo()
         }
 
-    private fun assertGoesThroughNoOtherColumns() {
-        launchPastNotice()
-
-        fun width() = (card("Altruistic").getBoundsInRoot().width.value * 100).roundToInt()
-        val alone = width()
-        card("Altruistic").performClick()
-        compose.waitForIdle()
-        val beside = width()
-        compose.mainClock.autoAdvance = false
-        button(R.string.back).performClick()
-
-        val widths =
-            List(12) {
-                compose.mainClock.advanceTimeByFrame()
-                width()
-            }
-
-        assertEquals("$widths", listOf(beside, alone), widths.distinct())
-    }
-
     @Test
     @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun theListGoesThroughNoOtherColumnsAsTheCardBesideItCloses() = assertGoesThroughNoOtherColumns()
-
-    @Test
-    @Config(qualifiers = "w852dp-h883dp-xhdpi")
-    fun norDoesTheOneOfAFoldableWhichGetsARail() = assertGoesThroughNoOtherColumns()
-
-    @Test
-    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun aCardOpenedBesideTheListWhileAnotherFadesOutIsInItsPlaceAtOnce() {
-        launchPastNotice()
-        card("Appealing").performClick()
-        val place = detailOf("Appealing").getBoundsInRoot()
-        button(R.string.back).performClick()
-        card("Altruistic").performClick()
-        compose.waitForIdle()
-
-        compose.mainClock.autoAdvance = false
-        button(R.string.back).performClick()
-        compose.mainClock.advanceTimeBy(150)
-        card("Appealing").performClick()
-
-        compose.mainClock.advanceTimeBy(48)
-        repeat(20) {
-            assertEquals("Frame $it", place, detailOf("Appealing").getBoundsInRoot())
-            compose.mainClock.advanceTimeByFrame()
-        }
-    }
-
-    @Test
-    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun aCardFadesInBesideTheList() {
+    fun aCardFadesInOnAWideWindow() {
         launchPastNotice()
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
@@ -809,7 +735,7 @@ class ClosingScreenTest : ScoreBehaviorTest() {
         val half = screen()
         compose.mainClock.advanceTimeBy(1_000)
 
-        assertTrue("The card doesn't fade in", changed(half, screen(), from = 0.5f) > 0.3f)
+        assertTrue("The card doesn't fade in", changed(half, screen()) > 0.3f)
     }
 }
 

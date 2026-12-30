@@ -96,7 +96,7 @@ class PageReading internal constructor(
     private var page: LayoutCoordinates? = null
 
     internal inner class Stop(
-        private val isText: Boolean,
+        val isText: Boolean,
         // Beside what scrolls, and read before all of it.
         val stays: Boolean,
     ) {
@@ -311,6 +311,25 @@ class PageReading internal constructor(
     private suspend fun forgets() {
         withFrameNanos {}
         if (inUse && !places.isAwaitedBy(id) && stops.none { it.hasFocus }) places.leave()
+    }
+
+    // In pixels from the top of the page, in order.
+    internal fun textBounds(): List<Rect> = stops.filter { it.isText }.mapNotNull { it.bounds() }.sortedBy { it.top }
+
+    // Through another arrangement of its texts and controls, in which the one with the focus loses it.
+    @Composable
+    internal fun KeepsTheFocusIn(arrangement: Any) {
+        val before = remember { arrayOf(arrangement) }
+        // While it is composed: once it is in place, Android has already given the focus to the first control.
+        val held = remember(arrangement) { if (before[0] == arrangement) null else places.nowIn(id) }
+        SideEffect { before[0] = arrangement }
+        if (held != null) {
+            LaunchedEffect(arrangement) {
+                withFrameNanos {}
+                places.awaits(id, held)
+                takesTheFocus()
+            }
+        }
     }
 
     // As it opens over another card, or comes back from under one or made again.

@@ -243,7 +243,7 @@ class StatusBarTest : AtlasBehaviorTest() {
 
     @Test
     @Config(qualifiers = WIDE)
-    fun besideTheListTheHeadersColorGoesAcrossTheWholeWindow() {
+    fun theStripGoesAcrossTheWholeOfAWideWindow() {
         val scenario = open("Altruistic")
 
         scenario.assertIconsRead()
@@ -271,10 +271,6 @@ class StatusBarTest : AtlasBehaviorTest() {
     @Test
     fun aKeyboardGoingBackUpTheCardStopsClearOfTheStrip() = focusStopsClearOfTheStrip("Altruistic")
 
-    @Test
-    @Config(qualifiers = WIDE)
-    fun aKeyboardGoingBackUpTheCardStopsClearOfTheStripBesideTheList() = focusStopsClearOfTheStrip("Altruistic")
-
     private fun focusStopsClearOfTheStrip(name: String) {
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
         try {
@@ -297,10 +293,6 @@ class StatusBarTest : AtlasBehaviorTest() {
 
     @Test
     fun talkBackGoingBackUpTheCardStopsClearOfTheStrip() = talkBackStopsClearOfTheStrip("Parasitic")
-
-    @Test
-    @Config(qualifiers = WIDE)
-    fun talkBackGoingBackUpTheCardStopsClearOfTheStripBesideTheList() = talkBackStopsClearOfTheStrip("Altruistic")
 
     private fun talkBackStopsClearOfTheStrip(name: String) {
         val scenario = open(name)

@@ -134,6 +134,7 @@ import dev.nycocado.atlas.ui.component.FocusPlaces
 import dev.nycocado.atlas.ui.component.NameText
 import dev.nycocado.atlas.ui.component.PagePlace
 import dev.nycocado.atlas.ui.component.PageReading
+import dev.nycocado.atlas.ui.component.PageTexts
 import dev.nycocado.atlas.ui.component.ReadingArea
 import dev.nycocado.atlas.ui.component.ReadingColumn
 import dev.nycocado.atlas.ui.component.WideWindow
@@ -294,7 +295,9 @@ fun CardDetailContent(
             }
         }
     BoxWithConstraints(Modifier.fillMaxSize().background(theme.surface)) {
-        if (layout.cardOwnsStatusBar && maxWidth >= WideWindow) {
+        val beside = layout.cardOwnsStatusBar && maxWidth >= WideWindow
+        reading.KeepsTheFocusIn(beside)
+        if (beside) {
             CardStatusBarIcons(layout, darkIcons = false, stays)
             val picture =
                 BesidePicture(
@@ -371,7 +374,7 @@ private fun TextUnderCard(
             reading,
             // Under a short card too, or a tap there as it opens would go to the screen below.
             Modifier.endsUnderStatusBar(edge, reading.scroll).fillMaxSize(),
-            (place?.run { Modifier.keepsPlace() } ?: Modifier)
+            (place?.run { Modifier.keepsPlace(PageTexts(beside = false, edge, reading::textBounds)) } ?: Modifier)
                 .windowInsetsPadding(WindowInsets.androidBars.only(WindowInsetsSides.Bottom))
                 .padding(bottom = Space.s5),
         ) {
@@ -439,8 +442,10 @@ private fun TextBesideCard(
                         .fillMaxHeight()
                         .semantics { isTraversalGroup = true }
                         .scrolls(reading, overscroll)
-                        .then(place?.run { Modifier.keepsPlace() } ?: Modifier)
-                        .windowInsetsPadding(bars.only(WindowInsetsSides.End + WindowInsetsSides.Bottom))
+                        .then(
+                            place?.run { Modifier.keepsPlace(PageTexts(beside = true, 0, reading::textBounds)) }
+                                ?: Modifier,
+                        ).windowInsetsPadding(bars.only(WindowInsetsSides.End + WindowInsetsSides.Bottom))
                         .wrapContentWidth(Alignment.Start)
                         .widthIn(max = MaxWidth.content)
                         .fillMaxWidth()

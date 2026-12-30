@@ -16,8 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
-import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
+import androidx.compose.material3.adaptive.layout.PaneScaffoldDirective
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
@@ -148,7 +147,8 @@ fun AtlasApp(
 ) {
     val prefs = LocalContext.current.getSharedPreferences(APP_PREFS, Context.MODE_PRIVATE)
     var noticeSeen by remember { mutableStateOf(prefs.getBoolean(NOTICE_SEEN, false)) }
-    val windowDirective = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2())
+    // A card has the window to itself, however wide.
+    val windowDirective = PaneScaffoldDirective.Default
     val backStack = rememberBackStack(windowDirective.sideBySide)
     val viewModel: CompendiumViewModel = hiltViewModel()
     val updates: UpdateViewModel = hiltViewModel()

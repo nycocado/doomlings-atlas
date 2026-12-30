@@ -1,6 +1,8 @@
 package dev.nycocado.atlas
 
 import android.os.Looper
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.activity.compose.setContent
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
@@ -279,29 +281,29 @@ class CardKindsWideWindowTest : AtlasBehaviorTest() {
         assertAccessible()
     }
 
-    // The list goes from a width where every kind fits to one where they don't.
+    // Without Android making the activity again, as in some splits. From a width where every kind fits to one where they don't.
     @Test
-    fun theLastKindIsAtItsStopWithACardBesideTheList() = staysAtItsStop(R.string.kind_merchants, "Bon")
+    fun theLastKindIsAtItsStopAsTheWindowGetsNarrower() = staysAtItsStop(R.string.kind_merchants)
 
     @Test
-    fun aKindInTheMiddleIsAtItsStopWithACardBesideTheList() = staysAtItsStop(R.string.kind_catastrophes, "AI Takeover")
+    fun aKindInTheMiddleIsAtItsStopAsTheWindowGetsNarrower() = staysAtItsStop(R.string.kind_catastrophes)
 
     @Test
-    fun theLastKindIsAtItsStopWithACardBesideTheListInLargeText() {
+    fun theLastKindIsAtItsStopAsTheWindowGetsNarrowerInLargeText() {
         RuntimeEnvironment.setFontScale(2f)
-        staysAtItsStop(R.string.kind_merchants, "Bon")
+        staysAtItsStop(R.string.kind_merchants)
     }
 
     @Test
-    fun aKindInTheMiddleIsAtItsStopWithACardBesideTheListInLargeText() {
+    fun aKindInTheMiddleIsAtItsStopAsTheWindowGetsNarrowerInLargeText() {
         RuntimeEnvironment.setFontScale(2f)
-        staysAtItsStop(R.string.kind_catastrophes, "AI Takeover")
+        staysAtItsStop(R.string.kind_catastrophes)
     }
 
     // From a list that scrolls already to a narrower one.
     @Test
     @Config(qualifiers = "w900dp-h800dp-xhdpi")
-    fun theLastKindIsAtItsStopAsANarrowListGetsNarrower() = staysAtItsStop(R.string.kind_merchants, "Bon")
+    fun theLastKindIsAtItsStopAsANarrowListGetsNarrower() = staysAtItsStop(R.string.kind_merchants)
 
     @Test
     @Config(qualifiers = "w411dp-h891dp-xhdpi")
@@ -316,16 +318,16 @@ class CardKindsWideWindowTest : AtlasBehaviorTest() {
 
     // Classic's four, which fit in both widths of the list.
     @Test
-    fun aFewKindsTrackIsAsWideAsTheListLetsItWithACardBesideIt() {
+    fun aFewKindsTrackIsAsWideAsTheListLetsItAsTheWindowGetsNarrower() {
         val scenario = launchPastNotice()
         assertEquals(640.dp, track.width)
 
         compose.mainClock.autoAdvance = false
-        card("Adorable").performClick()
+        scenario.narrow(to = 0.6f)
         everyFrame { assertTrackFitsTheList() }
-        assertTrue("no card beside the list: $list", track.width < 640.dp)
+        assertTrue("the list isn't narrower: $list", track.width < 640.dp)
 
-        closeCard(scenario)
+        scenario.narrow(to = null)
         everyFrame { assertTrackFitsTheList() }
         assertEquals(640.dp, track.width)
     }
@@ -334,25 +336,28 @@ class CardKindsWideWindowTest : AtlasBehaviorTest() {
         assertEquals("$track on $list", minOf(640.dp, list.width - 40.dp).value, track.width.value, 0.5f)
     }
 
-    // Unlike pressBack(), lets no frame go by.
-    private fun closeCard(scenario: ActivityScenario<MainActivity>) {
-        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-    }
+    // Lets no frame go by.
+    private fun ActivityScenario<MainActivity>.narrow(to: Float?) =
+        onActivity {
+            val app = it.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+            val whole = FrameLayout.LayoutParams.MATCH_PARENT
+            val width = to?.let { share -> (context.resources.displayMetrics.widthPixels * share).toInt() } ?: whole
+            app.layoutParams = FrameLayout.LayoutParams(width, whole)
+        }
 
     private fun staysAtItsStop(
         @StringRes kind: Int,
-        card: String,
     ) {
         val scenario = openAt(kind)
         assertAtItsStop(kind)
         val openWidth = list.width
 
         compose.mainClock.autoAdvance = false
-        compose.onNode(described(card)).performClick()
+        scenario.narrow(to = 0.5f)
         everyFrame { assertAtItsStop(kind) }
-        assertTrue("no card beside the list: $scroll", list.width < openWidth && scroll.maxValue() > 0f)
+        assertTrue("the list isn't narrower: $scroll", list.width < openWidth && scroll.maxValue() > 0f)
 
-        closeCard(scenario)
+        scenario.narrow(to = null)
         everyFrame { assertAtItsStop(kind) }
         assertEquals(openWidth, list.width)
     }

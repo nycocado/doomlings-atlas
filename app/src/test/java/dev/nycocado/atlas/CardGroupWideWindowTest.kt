@@ -28,8 +28,8 @@ class CardGroupWideWindowTest : AtlasBehaviorTest() {
     }
 
     @Test
-    fun aVariantOpensBesideTheListWhichKeepsTheGroupOpen() {
-        launchPastNotice()
+    fun theGroupIsStillOpenAsAVariantCloses() {
+        val scenario = launchPastNotice()
         scrollListTo(stack)
         compose.onNode(stack).performClick()
 
@@ -43,7 +43,8 @@ class CardGroupWideWindowTest : AtlasBehaviorTest() {
             ).performClick()
 
         detailOf("Kidney").assertIsDisplayed()
-        compose.onNode(open).assertExists()
         assertAccessible()
+        pressBack(scenario)
+        compose.onNode(open).assertIsDisplayed()
     }
 }

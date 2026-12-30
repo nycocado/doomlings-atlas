@@ -208,7 +208,7 @@ class CitedCardTest : AtlasBehaviorTest() {
 
     @Test
     @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun aCitedCardOpensBesideTheListAndBackReturnsToTheCiter() {
+    fun aCitedCardOpensOnAWideWindowAndBackReturnsToTheCiter() {
         val scenario = launchPastNotice()
         openAgeOfDracula()
         detailOf("Age of Dracula").assertIsDisplayed()

@@ -5,7 +5,6 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
@@ -27,7 +26,7 @@ import org.junit.Before
 import org.junit.Test
 import org.robolectric.annotation.Config
 
-private const val FIRST_FRAMES = 8
+private const val PHONE = "w411dp-h914dp-port-xhdpi"
 
 // The picture of a card that opens, before Coil has read it. Age of Dracula cites Vampirism
 // (assets/doomlings/classic/cards.json).
@@ -60,18 +59,18 @@ class CardPictureTest : AtlasBehaviorTest() {
             pictures.memoryCache?.get(MemoryCache.Key(cardImage(image))) != null
         }
 
-    // Whether the middle of the open card has one color, as its sticker does without a picture.
+    // Whether the middle of the open card has one color, as its sticker does without a picture. It is in the middle of its
+    // panel, 420dp tall over the texts and half of the window beside them.
     private fun isBlank(): Boolean {
-        val page = compose.onNode(cardPage).fetchSemanticsNode().boundsInRoot
-        val screen =
-            compose
-                .onAllNodes(isRoot())
-                .onFirst()
-                .captureToImage()
-                .toPixelMap()
+        val window = compose.onAllNodes(isRoot()).onFirst()
+        val screen = window.captureToImage().toPixelMap()
         val step = with(compose.density) { 8.dp.toPx() }
-        // The panel is 420dp tall and the card is in its middle.
-        val middle = Offset(page.center.x, page.top + with(compose.density) { 210.dp.toPx() })
+        val middle =
+            if (screen.width / step < 840 / 8) {
+                Offset(screen.width / 2f, with(compose.density) { 210.dp.toPx() })
+            } else {
+                Offset(screen.width / 4f, screen.height / 2f)
+            }
         val colors =
             (-6..6).flatMap { x ->
                 (-9..9).map { y -> screen[(middle.x + x * step).toInt(), (middle.y + y * step).toInt()] }
@@ -79,30 +78,28 @@ class CardPictureTest : AtlasBehaviorTest() {
         return colors.toSet().size == 1
     }
 
-    @Test
-    fun aCardSwappedInBesideTheListHasThePictureOfItsThumbnailAtOnce() {
+    // The thumbnail's, for as long as its own is still being read.
+    private fun aCardOfTheListHasAPictureAtOnce() {
         launchPastNotice()
-        card("Adorable").performClick()
-        awaitRead("classic/traits/appealing.webp")
+        card("Adorable").assertIsDisplayed()
         awaitRead("classic/traits/adorable.webp")
         compose.waitForIdle()
-        assertFalse(isBlank())
 
         held.value = true
-        compose.mainClock.autoAdvance = false
-        card("Appealing").performClick()
-        compose.mainClock.advanceTimeUntil {
-            detailOf("Appealing").isDisplayed()
-        }
+        card("Adorable").performClick()
 
-        repeat(FIRST_FRAMES) {
-            assertFalse("blank in frame $it", isBlank())
-            compose.mainClock.advanceTimeByFrame()
-        }
+        detailOf("Adorable").assertIsDisplayed()
+        assertFalse(isBlank())
     }
 
     @Test
-    fun aCitedCardOpensWithItsPicture() {
+    @Config(qualifiers = PHONE)
+    fun aCardOfTheListHasThePictureOfItsThumbnailAtOnce() = aCardOfTheListHasAPictureAtOnce()
+
+    @Test
+    fun soItHasOnAWideWindow() = aCardOfTheListHasAPictureAtOnce()
+
+    private fun aCitedCardHasAPictureAtOnce() {
         held.value = true
         launchPastNotice()
         text(R.string.kind_ages).performClick()
@@ -120,4 +117,11 @@ class CardPictureTest : AtlasBehaviorTest() {
         compose.waitForIdle()
         assertFalse(isBlank())
     }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun aCitedCardOpensWithItsPicture() = aCitedCardHasAPictureAtOnce()
+
+    @Test
+    fun soItDoesOnAWideWindow() = aCitedCardHasAPictureAtOnce()
 }

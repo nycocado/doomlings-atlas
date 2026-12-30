@@ -3,18 +3,18 @@ package dev.nycocado.atlas
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.BackEventCompat
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.core.graphics.Insets
@@ -22,8 +22,11 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -37,9 +40,14 @@ private const val WIDE_SMALL = "w1920dp-h900dp-land-mdpi"
 // The whole card fits in it.
 private const val TALL = "w720dp-h933dp-port-hdpi"
 private const val NARROW = "w411dp-h533dp-port-420dpi"
+private const val NARROW_LARGE = "w360dp-h467dp-port-480dpi"
 
 // All the gene pools fit in it.
 private const val ALL_FITS = "w1920dp-h1400dp-land-mdpi"
+
+// A phone, upright and on its side, where the card has its text beside it.
+private const val UPRIGHT = "w411dp-h914dp-port-hdpi"
+private const val SIDEWAYS = "w914dp-h411dp-land-hdpi"
 
 private const val PHONE = "w411dp-h891dp-port-420dpi"
 
@@ -48,12 +56,10 @@ private const val PHONE_SMALL = "w540dp-h1200dp-port-xhdpi"
 private const val PHONE_LARGE = "w411dp-h891dp-port-xxxhdpi"
 
 // The window changes its size, its density or both, as a tablet's does with another display size or a foldable's on its other
-// screen, and the card and the list beside it are where the player was reading.
+// screen, and the card and the list under it are where the player was reading.
 @HiltAndroidTest
 @Config(qualifiers = WIDE)
 class WindowChangeTest : AtlasBehaviorTest() {
-    private val ageOfDracula get() = compose.onNode(described("Age of Dracula"))
-
     private val list get() = compose.onNode(scrollingList and !cardPage)
     private val cards
         get() =
@@ -145,61 +151,194 @@ class WindowChangeTest : AtlasBehaviorTest() {
             config[SemanticsProperties.VerticalScrollAxisRange].value() / layoutInfo.density.density
         }
 
-    private fun listPlace(): Rect = ageOfDracula.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-
     @Test
+    @Config(qualifiers = NARROW)
     fun theCardStaysWhereItWasReadThroughAWindowWhereItAllFits() {
         val scenario = open()
-        scrollCardBy(90f)
-        assertEquals(60f, cardPlace())
+        scrollCardBy(px(60))
+        val before = cardPlace()
 
         scenario.goThrough(TALL)
         assertEquals(0f, cardPlace())
+        scenario.goThrough(NARROW_LARGE)
+        assertEquals(before, cardPlace(), 1f)
         scenario.goThrough(NARROW)
-        assertEquals(60f, cardPlace(), 0.5f)
-        scenario.goThrough(WIDE)
 
-        assertEquals(60f, cardPlace())
+        assertEquals(before, cardPlace())
     }
 
     @Test
+    @Config(qualifiers = NARROW)
     fun theCardGoesOnFromWhereItWasScrolledInTheWindowInBetween() {
         val scenario = open()
-        scrollCardBy(90f)
-        scenario.goThrough(NARROW)
+        scrollCardBy(px(60))
+        scenario.goThrough(NARROW_LARGE)
         scrollCardBy(-10_000f)
-        // 40dp there.
-        scrollCardBy(105f)
+        scrollCardBy(px(40))
+        val left = cardPlace()
 
-        scenario.goThrough(WIDE)
+        scenario.goThrough(NARROW)
 
-        assertEquals(40f, cardPlace(), 0.5f)
+        assertEquals(left, cardPlace(), 1f)
+    }
+
+    // In pixels of the window there is now.
+    private fun px(dp: Int) = dp * context.resources.displayMetrics.density
+
+    private val title get() = compose.onNode(isHeading() and hasText("Ardent Grip")).fetchSemanticsNode()
+
+    // Of the page, from the top.
+    private fun texts() =
+        compose
+            .onAllNodes(hasAnyAncestor(cardPage) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text))
+            .fetchSemanticsNodes()
+            .sortedBy { it.positionInRoot.y }
+
+    private fun SemanticsNode.words() = config[SemanticsProperties.Text].joinToString { it.text }
+
+    // The first text that shows, by more than a line of it, and how much of it was scrolled past.
+    private fun beingRead(): Pair<String, Float> {
+        val top =
+            compose
+                .onNode(cardPage)
+                .fetchSemanticsNode()
+                .boundsInRoot.top
+        return texts()
+            .first { it.positionInRoot.y + it.size.height > top + px(48) }
+            .run { words() to maxOf(0f, (top - positionInRoot.y) / size.height) }
+    }
+
+    @After
+    fun classicAlone() {
+        everyPackagedSet = false
+    }
+
+    // Of an expansion, with a long story.
+    private fun openTheTreasure(): ActivityScenario<MainActivity> {
+        RuntimeEnvironment.setFontScale(2f)
+        everyPackagedSet = true
+        val scenario = launchPastNotice()
+        val treasures = hasText(string(R.string.kind_treasures)) and isSelectable()
+        compose.waitUntil(20_000) { compose.onAllNodes(treasures).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(treasures).performSemanticsAction(SemanticsActions.OnClick)
+        scrollListTo(described("Ardent Grip"))
+        compose.onNode(described("Ardent Grip")).performClick()
+        compose.waitForIdle()
+        compose.onNode(hasText(string(R.string.story_more))).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        return scenario
     }
 
     @Test
-    fun theListScrolledInTheWindowInBetweenComesBackToThatPlace() {
-        for (by in listOf(100f, 200f, 300f)) {
-            RuntimeEnvironment.setQualifiers(WIDE)
-            val scenario = open(listAt = 90f)
-            scenario.goThrough(WIDE_SMALL)
-            scrollListBy(by)
-            val scrolled = listPlace()
+    fun theTextBeingReadStaysInSightAsThePhoneTurnsAndComesBackToItsPlace() {
+        for ((from, to) in listOf(SIDEWAYS to UPRIGHT, UPRIGHT to SIDEWAYS)) {
+            RuntimeEnvironment.setQualifiers(from)
+            val scenario = openTheTreasure()
+            val end = scrollLength()
+            for (share in listOf(0.3f, 0.5f, 0.7f, 0.85f)) {
+                scrollCardBy(-100_000f)
+                scrollCardBy(end * share)
+                val (text, past) = beingRead()
+                val before = cardPlace()
 
-            scenario.goThrough(WIDE, WIDE_SMALL)
+                scenario.goThrough(to)
+                val now = texts().first { it.words() == text }.boundsInRoot
+                assertTrue("$from at $share: $text isn't in sight: $now", now.height > px(20))
+                val (first, pastNow) = beingRead()
+                // As far as the page goes: its end can show more than what was being read.
+                val room = scrollLength() - cardPlace() * px(1)
+                if (room > 1) assertEquals("$from at $share: $first", text to past, first to pastNow, 0.1f)
 
-            assertEquals("$by", scrolled, listPlace())
+                scenario.goThrough(from)
+                assertEquals("$from at $share", before, cardPlace())
+            }
             scenario.close()
+            process.restart()
         }
+    }
+
+    private fun assertEquals(
+        message: String,
+        expected: Pair<String, Float>,
+        actual: Pair<String, Float>,
+        within: Float,
+    ) {
+        assertEquals(message, expected.first, actual.first)
+        assertEquals(message, expected.second, actual.second, within)
+    }
+
+    private fun scrollLength() =
+        compose
+            .onNode(cardPage)
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.VerticalScrollAxisRange]
+            .maxValue()
+
+    @Test
+    fun aCardAtItsTopIsAtItsTopAsThePhoneTurns() {
+        for ((from, to) in listOf(SIDEWAYS to UPRIGHT, UPRIGHT to SIDEWAYS)) {
+            RuntimeEnvironment.setQualifiers(from)
+            val scenario = openTheTreasure()
+
+            scenario.goThrough(to)
+
+            assertEquals(from, 0f, cardPlace())
+            scenario.close()
+            process.restart()
+        }
+    }
+
+    // Where the panel fills the window, the top would leave a player who was reading the name without it.
+    @Test
+    fun theNameIsStillInSightInALowWindowWithoutRoomForTheTextBesideTheCard() {
+        RuntimeEnvironment.setQualifiers(SIDEWAYS)
+        val scenario = openTheTreasure()
+        val before = title.positionInRoot.y / px(1)
+
+        scenario.goThrough("w600dp-h360dp-land-hdpi")
+        assertEquals(before, title.positionInRoot.y / px(1), 1f)
+
+        scenario.goThrough(SIDEWAYS)
+        assertEquals(0f, cardPlace())
+    }
+
+    @Test
+    fun aStoryIsStillOpenAsThePhoneTurns() {
+        RuntimeEnvironment.setQualifiers(UPRIGHT)
+        val scenario = openTheTreasure()
+
+        scenario.goThrough(SIDEWAYS)
+        compose.onNode(hasText(string(R.string.story_less))).assertExists()
+        scenario.goThrough(UPRIGHT)
+
+        compose.onNode(hasText(string(R.string.story_less))).assertExists()
+    }
+
+    // Android makes the activity again only for some sizes: for the others its views get another size, and nothing is saved.
+    @Test
+    @Config(qualifiers = SIDEWAYS)
+    fun theTextBeingReadStaysInSightInAnotherWindowOfTheSameActivity() {
+        val scenario = openTheTreasure()
+        val (width, height) = context.resources.displayMetrics.run { widthPixels to heightPixels }
+        scrollCardBy(scrollLength() * 0.6f)
+        val (text) = beingRead()
+        val before = cardPlace()
+
+        scenario.resize(width * 3 / 4, height)
+        assertFalse(texts().first { it.words() == text }.boundsInRoot.isEmpty)
+        compose.onNode(hasText(string(R.string.story_less))).assertExists()
+        scenario.resize(width, height)
+
+        assertEquals(before, cardPlace())
+        compose.onNode(hasText(string(R.string.story_less))).assertExists()
     }
 
     @Test
     fun anotherListStartsAtItsTopInTheNextWindowToo() {
         for (search in listOf(false, true)) {
-            RuntimeEnvironment.setQualifiers(WIDE)
+            RuntimeEnvironment.setQualifiers(NARROW)
             val scenario = launchPastNotice()
             text(R.string.kind_gene_pools).performClick()
-            scrollListBy(100_000f)
-            compose.onAllNodes(cards).onLast().performClick()
             scrollListBy(100_000f)
             assertNotEquals(0f, listScroll())
             scenario.goThrough(ALL_FITS)
@@ -208,31 +347,11 @@ class WindowChangeTest : AtlasBehaviorTest() {
             text(R.string.kind_traits).performClick()
             if (search) compose.onNode(hasSetTextAction()).performTextInput("a")
             compose.waitForIdle()
-            scenario.goThrough(WIDE)
+            scenario.goThrough(NARROW)
 
             assertEquals("search: $search", 0f, listScroll())
             scenario.close()
         }
-    }
-
-    @Test
-    fun aCardGroupOpenedInTheWindowInBetweenLeavesTheListAtTheSameCard() {
-        val scenario = launchPastNotice()
-        val kidney = collapsedStack("Kidney", 6)
-        scrollListTo(kidney)
-        scrollListBy(100f)
-        card("Leaves").performClick()
-        scrollListBy(710f)
-        val before = placeOf(cardNamed("Memory"))
-        scenario.goThrough(WIDE_SMALL)
-
-        compose.onNode(kidney).performClick()
-        compose.waitForIdle()
-        compose.onNode(openGroup("Kidney", 6)).assertIsDisplayed()
-        scenario.goThrough(WIDE)
-
-        // With another tilt, as it has another place in its row.
-        assertEquals(before, placeOf(cardNamed("Memory")), 8f)
     }
 
     @Test
@@ -274,28 +393,13 @@ class WindowChangeTest : AtlasBehaviorTest() {
             RuntimeEnvironment.setQualifiers(WIDE)
             val scenario = open(listAt = 90f)
             scenario.goThrough(window)
-            compose.onNode(cardPage).performScrollToNode(hasContentDescription(string(R.string.back)))
-            button(R.string.back).performClick()
-            compose.waitForIdle()
+            pressBack(scenario)
 
             scenario.goThrough(WIDE)
 
             assertEquals(window, beforeOpen, placeOf(described("Age of Dracula")))
             scenario.close()
         }
-    }
-
-    // Android makes the activity again only for some sizes: for the others its views get another size, and nothing is saved.
-    @Test
-    fun theCardStaysWhereItWasReadThroughALargerWindowOfTheSameActivity() {
-        val scenario = open()
-        scrollCardBy(90f)
-
-        scenario.resize(1920, 1400)
-        assertEquals(0f, cardPlace())
-        scenario.resize(1920, 900)
-
-        assertEquals(60f, cardPlace())
     }
 
     @Test
@@ -320,17 +424,19 @@ class WindowChangeTest : AtlasBehaviorTest() {
 
     // Android first lays the new window out with the bars of the old density, and then takes them to their size.
     @Test
-    fun theListAndTheCardStayInTheirPlacesAsTheBarsArriveLate() {
+    @Config(qualifiers = SIDEWAYS)
+    fun theCardAndTheListUnderItStayInTheirPlacesAsTheBarsArriveLate() {
         showBars(NavigationBarSide.Gestures)
-        val scenario = open(listAt = 90f, card = "Age of Reason")
+        RuntimeEnvironment.setFontScale(2f)
+        val scenario = open(listAt = 90f, card = "Age of Dracula")
+        val before = beforeOpen
         // To its end, which a taller bar brings nearer.
         scrollCardBy(10_000f)
-        val before = cards.places()
         val card = cardPlace()
+        assertNotEquals(0f, card)
 
         showBars(NavigationBarSide.Below)
-        scenario.goThrough(NARROW, WIDE)
-        assertNotEquals(before, cards.places())
+        scenario.goThrough(NARROW, SIDEWAYS)
         scenario.onActivity {
             val window = it.window.decorView
             val bars =
@@ -343,7 +449,8 @@ class WindowChangeTest : AtlasBehaviorTest() {
         }
         compose.waitForIdle()
 
-        assertEquals(before, cards.places())
         assertEquals(card, cardPlace(), 0.5f)
+        pressBack(scenario)
+        assertEquals(before, placeOf(described("Age of Dracula")), 1f)
     }
 }
