@@ -273,6 +273,8 @@ class CatastrophePickerTest : ScoreBehaviorTest() {
         val above = button(R.string.close_details).fetchSemanticsNode().boundsInRoot.top - 60
         val at = places.map { Offset(it.center.x, above) }.first { spot -> places.any { spot in it } }
 
+        // Long after the finger that held the card, which was there too.
+        compose.mainClock.advanceTimeBy(1_000)
         tapTwiceOverASheet(at)
 
         title.assertIsDisplayed()

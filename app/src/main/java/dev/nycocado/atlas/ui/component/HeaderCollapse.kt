@@ -46,7 +46,7 @@ private val CollapseDistance = 96.dp
 
 // The collapse of the header over content, a lazy grid or list or a page (HeaderCollapse.page), kept across recreation; null
 // while nothing under the header scrolls. The header reads from the content all it needs: it collapses only while the
-// content can scroll on, and opens by itself once the content fits under it.
+// content can scroll on, and opens by itself once the content fits under it, unless something holds it closed (holdClosed).
 @Composable
 internal fun rememberHeaderCollapse(
     content: ScrollableState?,

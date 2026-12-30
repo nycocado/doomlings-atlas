@@ -140,6 +140,7 @@ class KeyboardOverTheSearchTest : WideScoreTest() {
         val scenario = openTheTraits(sideways)
         field.performClick()
         showKeyboard(onItsSide)
+        text(R.string.add_traits).assertIsNotDisplayed()
 
         scenario.recreate()
         compose.waitForIdle()
