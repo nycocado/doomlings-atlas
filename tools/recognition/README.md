@@ -1113,7 +1113,7 @@ Limits: those of [From Photo to Card](#from-photo-to-card-1) and [Trained Recogn
 
 ### Models for the Phone
 
-`converted_models.py` on 2026-12-27, with the two models ADR 0017 chose, before the image model was trained again ([Bad Photos and Covered Cards](#bad-photos-and-covered-cards)), and then `phone_check.py` [on a phone](#on-a-phone).
+`converted_models.py` on 2026-12-27, with the two models ADR 0017 chose, and then `phone_check.py` [on a phone](#on-a-phone). The image model was trained again after that ([Bad Photos and Covered Cards](#bad-photos-and-covered-cards)): what its conversion changes is in [The New Image Model](#the-new-image-model), on the computer only.
 
 #### On the Computer
 
@@ -1149,6 +1149,23 @@ On the check half, 877 photos:
 
   Each number is the worst corner, as a share of the card's width. PyTorch's own corner was already more than 2% off in all of them.
 - **On a GPU:** both models ran whole on the one of this computer (RTX 4060 Laptop, through WebGPU), 854 and 205 operations. LiteRT's older check of what a GPU accepts found nothing against either file, but it also passed the version that this engine refused, so it proves little.
+
+#### The New Image Model
+
+`converted_models.py` on 2026-12-30, with the image model of [Bad Photos and Covered Cards](#bad-photos-and-covered-cards-1) and the same corner detector. The files have the same sizes. On the check half, 877 photos:
+
+| | PyTorch, 32 bits | LiteRT, processor (computes in 32 bits) | LiteRT, graphics card (computes in 16 bits) |
+| --- | --- | --- | --- |
+| top-1 | 99.4% (872) | 99.4% (872) | 99.3% (871) |
+| top-5 | 99.7% (874) | 99.7% (874) | 99.7% (874) |
+| top-1 minus PyTorch, 95% interval | | 0.0 points [0.0, 0.0] | -0.1 [-0.3, 0.0] |
+| photos with another first card | | 0 | 1 |
+| margin for 0.5% wrong, from the tuning half | 0.0405 | 0.0407 | 0.0326 |
+| open directly with 0.0806 / wrong | 866 / 1 | 866 / 1 | 865 / 1 |
+
+- **Yes:** the converted model isn't worse than PyTorch by more than chance, on the processor or on the graphics card.
+- **The photo that changed,** `a_1583.jpg`, on the graphics card, is a Fwip that becomes a Wisdom Stick, of the same set. PyTorch was already unsure of it, 0.003 ahead, so it opens directly on none of them. It is among the first 5 on all.
+- **Not run on a phone.** What [the phone](#on-a-phone) showed about times and about GPUs in 16 bits is of the earlier image model.
 
 #### On a Phone
 
