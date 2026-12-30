@@ -204,6 +204,36 @@ class MatchStepTest : ScoreBehaviorTest() {
         return scenario
     }
 
+    // It is hidden there, behind the foot of the page.
+    private fun aTapUnderTheButtonOpensNoSlot() {
+        openScore()
+        startGame()
+        threePlayers()
+        val foot = button(R.string.build_piles).fetchSemanticsNode().boundsInRoot
+        val at = Offset(foot.center.x, foot.bottom + 20f)
+        val list = compose.onNode(scrollingList)
+
+        fun isThere() = (1..3).any { at in slot(it).fetchSemanticsNode().boundsInRoot }
+        repeat(20) {
+            if (!isThere()) list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 40f) }
+            compose.waitForIdle()
+        }
+        assertTrue(isThere())
+
+        compose.onNode(isRoot()).performTouchInput { click(at) }
+        compose.waitForIdle()
+
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+        button(R.string.build_piles).assertIsDisplayed()
+    }
+
+    @Test
+    fun aTapUnderTheButtonOpensNoCatastrophe() = aTapUnderTheButtonOpensNoSlot()
+
+    @Test
+    @Config(qualifiers = SHORT_PHONE)
+    fun norDoesItOnAShortPhone() = aTapUnderTheButtonOpensNoSlot()
+
     @Test
     @Config(qualifiers = SHORT_PHONE)
     fun aSwipeFromTheButtonOverThePageScrollsIt() {

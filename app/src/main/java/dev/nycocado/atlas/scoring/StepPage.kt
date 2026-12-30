@@ -12,10 +12,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -30,9 +32,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.key
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
@@ -63,6 +67,9 @@ internal class FootSize {
     // With all that shows, at least the room.
     var height by mutableIntStateOf(0)
 }
+
+// Of the height of the foot, where the page is no longer seen.
+private const val FADE_END = 0.3f
 
 // A page with its button over its end, or in two columns over that of the second, the page fading out behind it.
 // Handwritten, as a Box measures its page before the button on top of it: the button goes first, so the page has its room
@@ -110,11 +117,15 @@ internal fun FootOverPage(
                             Modifier
                         }
                     ).fillMaxWidth()
-                        .background(Brush.verticalGradient(0f to Color.Transparent, 0.3f to theme.surface))
-                        .then(around)
+                        .background(Brush.verticalGradient(0f to Color.Transparent, FADE_END to theme.surface))
                 },
                 Alignment.Center,
-            ) { foot?.invoke(Modifier.scrolls(scroll, overscroll)) }
+            ) {
+                if (foot != null) {
+                    if (scroll != null) Box(Modifier.matchParentSize().hides(scroll, overscroll))
+                    Box(around, Alignment.Center) { foot(Modifier.scrolls(scroll, overscroll)) }
+                }
+            }
             Box(Modifier.onlyItsRoom()) { if (roomOf != null) Box(around) { roomOf() } }
             Box(Modifier.onlyItsRoom()) { if (wholeOf != null) Box(around) { wholeOf() } }
         },
@@ -143,8 +154,18 @@ internal fun FootOverPage(
     }
 }
 
-// On each button by itself: a finger beside them is already on the page, and around both, TalkBack would take what the page
-// has beside them as covered.
+// Takes the touches from what the fade hides, or a tap beside or below the buttons would press what nobody sees. It scrolls
+// the page, as a finger there did. From halfway through the fade: above that, the page shows and can be tapped.
+private fun Modifier.hides(
+    page: ScrollableState,
+    overscroll: OverscrollEffect?,
+) = wrapContentHeight(Alignment.Bottom)
+    .fillMaxHeight(1 - FADE_END / 2)
+    // Else TalkBack would take what is under it as covered, and never scroll to it.
+    .clearAndSetSemantics {}
+    .scrollable(page, Orientation.Vertical, overscroll, reverseDirection = true)
+
+// On each button by itself: around both, TalkBack would take what the page has beside them as covered.
 @Composable
 private fun Modifier.scrolls(
     page: ScrollableState?,

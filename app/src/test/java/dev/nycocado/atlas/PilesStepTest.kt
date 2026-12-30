@@ -6,6 +6,7 @@ import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import androidx.annotation.StringRes
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.Role
@@ -925,6 +926,83 @@ class PilesStepTest : ScoreBehaviorTest() {
         compose.waitForIdle()
 
         tab("Bruno").assertIsSelected()
+    }
+
+    // Until the page has something of these there, out of sight under the foot.
+    private fun hideOneUnder(
+        spot: Offset,
+        hidden: SemanticsMatcher,
+    ) {
+        fun isThere() = compose.onAllNodes(hidden).fetchSemanticsNodes().any { spot in it.boundsInRoot }
+        repeat(20) {
+            if (isThere()) return
+            compose.onNode(scrollingList).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 40f) }
+            compose.waitForIdle()
+        }
+        error("nothing there")
+    }
+
+    private fun takesNoCardFrom(spot: (done: Rect) -> Offset) {
+        openThePiles()
+        openTraits()
+        val at = spot(control(context.resources.getQuantityString(R.plurals.done_traits, 0, 0)).place())
+        hideOneUnder(at, SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions))
+        assertAccessible()
+
+        touch { longClick(at) }
+        sheet.assertDoesNotExist()
+        touch { click(at) }
+        done(0)
+    }
+
+    @Test
+    fun noCardIsTakenFromUnderDone() = takesNoCardFrom { Offset(it.left + 200f, it.bottom + 20f) }
+
+    @Test
+    @Config(qualifiers = "w800dp-h1280dp-xhdpi")
+    fun norFromUnderDoneOnATablet() = takesNoCardFrom { Offset(it.left + 200f, it.bottom + 20f) }
+
+    @Test
+    @Config(qualifiers = "w800dp-h1280dp-xhdpi")
+    fun norFromBesideIt() = takesNoCardFrom { Offset(it.left / 2, it.center.y) }
+
+    @Test
+    @Config(qualifiers = "w411dp-h640dp-xxhdpi")
+    fun aTapUnderNextOpensNoCard() {
+        openThePiles()
+        // Rows enough to go under it.
+        val names =
+            listOf(
+                "Antlers",
+                "Fear",
+                "Immunity",
+                "Flight",
+                "Scutes",
+                "Appealing",
+                "Denial",
+                "Bark",
+                "Big Ears",
+                "Gills",
+                "Fangs",
+            )
+        build(*names.toTypedArray())
+        val button = next.place()
+        val at = Offset(button.left + 100f, button.bottom + 20f)
+        hideOneUnder(at, SemanticsMatcher("a card of the pile") { node -> names.any { cardNamed(it).matches(node) } })
+
+        touch { click(at) }
+        compose.waitForIdle()
+
+        sheet.assertDoesNotExist()
+        tab("Ana").assertIsSelected()
+    }
+
+    @Test
+    fun aSwipeFromUnderTheNextButtonScrollsThePage() {
+        openThePiles()
+        buildWithOneMissing()
+
+        assertScrollsFrom { next.place().run { Offset(center.x, bottom + 20f) } }
     }
 
     // The page still shows there.
