@@ -1,5 +1,6 @@
 package dev.nycocado.atlas
 
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -183,6 +184,56 @@ class StatusBarTest : AtlasBehaviorTest() {
 
         // Both ways.
         assertEquals(listOf(true, false, true), seen.filterIndexed { i, under -> i == 0 || under != seen[i - 1] })
+    }
+
+    // Between the tabs nothing moves. Over a card only here, as no tab has dark icons yet.
+    @Test
+    fun aBackGestureThatOnlyFadesHandsTheIconsOverHalfwayThrough() {
+        lateinit var backStack: BackStack
+        val scenario = launchBehindTheBar()
+        scenario.onActivity { activity ->
+            activity.setContent { AtlasTheme { AtlasApp(activity.flags) { stack, _ -> backStack = stack } } }
+        }
+        compose.waitForIdle()
+        scrollListTo(cardNamed("Apex Predator"))
+        card("Apex Predator").performClick()
+        compose.runOnIdle { backStack.open(backStack.keys.last(), ScoreKey) }
+        compose.waitForIdle()
+        scenario.assertIcons(dark = false)
+        scenario.onActivity {
+            it.onBackPressedDispatcher.dispatchOnBackStarted(BackEventCompat(0f, 0.5f, 0f, BackEventCompat.EDGE_LEFT))
+        }
+
+        for ((progress, dark) in listOf(0.2f to false, 0.4f to false, 0.6f to true, 0.9f to true, 0.4f to false)) {
+            scenario.onActivity {
+                it.onBackPressedDispatcher.dispatchOnBackProgressed(
+                    BackEventCompat(progress, 0.5f, progress, BackEventCompat.EDGE_LEFT),
+                )
+            }
+            compose.waitForIdle()
+            scenario.assertIcons(dark)
+        }
+
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        detailOf("Apex Predator").assertExists()
+        scenario.assertIcons(dark = true)
+    }
+
+    // Android's own edge to edge sets its icons again then.
+    @Test
+    fun theIconsReadAfterTheWindowChangesUnderTheSameActivity() {
+        val scenario = open("Apex Predator")
+        scenario.assertIcons(dark = true)
+
+        scenario.onActivity {
+            val now = Configuration(it.resources.configuration).apply { screenHeightDp -= 20 }
+            it.window.decorView.dispatchConfigurationChanged(now)
+            assertEquals("set again", false, it.window.darkIcons())
+        }
+        compose.waitForIdle()
+
+        scenario.assertIcons(dark = true)
     }
 
     // Before it has gone all the way back to its place, which on a slow phone shows.

@@ -4,6 +4,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
@@ -13,7 +14,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import dev.nycocado.atlas.ui.theme.Sizes
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -28,13 +31,27 @@ internal fun rememberPagePlace(): PagePlace {
     val saver =
         remember(density) {
             listSaver<PagePlace, Any>(
-                { it.left.run { listOf(fromTop, beside, text, read) } },
+                { it.place.run { listOf(fromTop, beside, text, read) } },
                 { (fromTop, beside, text, read) ->
                     PagePlace(Place(fromTop as Float, beside as Boolean, text as Int, read as Float), density)
                 },
             )
         }
     return rememberSaveable(saver = saver) { PagePlace(Place(), density) }
+}
+
+// The same for a list: its first item in sight and how far up that one is.
+@Composable
+internal fun rememberListPlace(firstItem: Int = 0): ListPlace {
+    val density = LocalDensity.current
+    val saver =
+        remember(density) {
+            listSaver<ListPlace, Any>(
+                { listOf(it.place.first, it.place.second) },
+                { ListPlace(it[0] as Int to it[1] as Float, density) },
+            )
+        }
+    return rememberSaveable(saver = saver) { ListPlace(firstItem to 0f, density) }
 }
 
 // The texts of a page that a window can lay out in two ways, where the same place is another distance from the top.
@@ -46,7 +63,7 @@ internal class PageTexts(
     val bounds: () -> List<Rect>,
 )
 
-internal class Place(
+class Place internal constructor(
     // In dp.
     val fromTop: Float = 0f,
     // The way the page was laid out then.
@@ -59,44 +76,82 @@ internal class Place(
 
 private const val NO_TEXT = -1
 
-class PagePlace internal constructor(
-    // As the player left it: a window with less to scroll shows another and changes nothing here.
-    left: Place,
+sealed class KeptPlace<T>(
+    // In dp, as the player left it: a window with less to scroll shows another and changes nothing here.
+    place: T,
     private val density: Density,
 ) {
-    internal var left = left
+    var place = place
         private set
-    val scroll = ScrollState((left.fromTop * density.density).roundToInt())
     private var laidOutIn: Any? = null
-    private var put = scroll.value
+    private var put: Any? = null
 
-    // On what scrolls.
+    // How much of the window's end Android covers.
+    protected var below = 0
+        private set
+
+    // In pixels.
+    protected abstract val at: Any
+
+    // The way it is laid out, when it has more than one.
+    protected open val arrangement: Any? get() = null
+
+    // Whether what it is read from can have changed where it is.
+    protected open val readsAgain get() = false
+
+    protected abstract fun read(): T
+
+    protected abstract suspend fun put(place: T)
+
+    // On what scrolls. onPutBack is for a header over it, once it is back in its place.
     @Composable
-    internal fun Modifier.keepsPlace(texts: PageTexts? = null): Modifier {
+    internal fun Modifier.keepsPlace(onPutBack: () -> Unit = {}): Modifier {
         val bars = WindowInsets.androidBars
+        val direction = LocalLayoutDirection.current
         val scope = rememberCoroutineScope()
         return onGloballyPositioned {
-            val (above, below) = bars.getTop(density) to bars.getBottom(density)
-            val window = listOf(it.findRootCoordinates().size, it.size.width, above, below, texts?.beside)
+            val sides = bars.sides(density, direction)
+            val window = listOf(it.findRootCoordinates().size, it.size.width, sides, arrangement)
             if (window != laidOutIn) {
                 laidOutIn = window
-                val start = start(texts, scroll.viewportSize - below)
+                below = sides.last()
                 // Before it is drawn.
-                scope.launch(start = CoroutineStart.UNDISPATCHED) { scroll.scrollTo(start) }
-            } else if (scroll.value != put) {
-                left = here(texts)
+                scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    put(place)
+                    onPutBack()
+                }
+            } else if (at != put) {
+                place = read()
             }
-            // The texts can get longer where they are.
-            if (texts != null && (left.text == NO_TEXT || isWhereItWasLeft(texts))) left = here(texts)
-            put = scroll.value
+            if (readsAgain) place = read()
+            put = at
         }
     }
+}
 
-    private fun isWhereItWasLeft(texts: PageTexts) =
-        texts.beside == left.beside && scroll.value == (left.fromTop * density.density).roundToInt()
+class PagePlace internal constructor(
+    place: Place,
+    private val density: Density,
+) : KeptPlace<Place>(place, density) {
+    val scroll = ScrollState(place.fromTop.toPixels(density))
+    override val at get() = scroll.value
+    private var texts: PageTexts? = null
+    override val arrangement get() = texts?.beside
 
-    private fun here(texts: PageTexts?): Place {
+    // The texts can get longer where they are.
+    override val readsAgain get() =
+        texts?.let { place.text == NO_TEXT || (it.beside == place.beside && at == place.fromTop.toPixels(density)) } ==
+            true
+
+    @Composable
+    internal fun Modifier.keepsPlace(texts: PageTexts): Modifier {
+        SideEffect { this@PagePlace.texts = texts }
+        return keepsPlace()
+    }
+
+    override fun read(): Place {
         val fromTop = scroll.value / density.density
+        val texts = texts
         val bounds = texts?.bounds?.invoke().orEmpty()
         if (texts == null || bounds.isEmpty()) return Place(fromTop)
         val top = scroll.value + texts.shownFrom
@@ -112,33 +167,40 @@ class PagePlace internal constructor(
         )
     }
 
+    override suspend fun put(place: Place) {
+        scroll.scrollTo(start(place))
+    }
+
     // In a page laid out the other way, where the text that was being read is as far down the window.
-    private fun start(
-        texts: PageTexts?,
-        shownTo: Int,
-    ): Int {
-        val same = (left.fromTop * density.density).roundToInt()
+    private fun start(left: Place): Int {
+        val same = left.fromTop.toPixels(density)
+        val texts = texts
         val bounds = texts?.bounds?.invoke().orEmpty()
         if (texts == null || bounds.isEmpty() || left.text == NO_TEXT || texts.beside == left.beside) return same
         // What starts the page is at its top in both, if it shows there.
-        if (same == 0 && bounds.first().bottom <= shownTo) return 0
+        if (same == 0 && bounds.first().bottom <= scroll.viewportSize - below) return 0
         val text = bounds[left.text.coerceAtMost(bounds.lastIndex)]
         val past = if (left.read > 0) left.read * text.height else left.read * density.density
         return (text.top + past - texts.shownFrom).roundToInt().coerceAtLeast(0)
     }
 }
 
-// The place of a list whose content no window shows whole: its first item in sight and how far up that one is, in dp, as Compose's
-// own is in pixels.
-@Composable
-internal fun rememberListPlace(firstItem: Int = 0): LazyListState {
-    val density = LocalDensity.current.density
-    val saver =
-        remember(density) {
-            listSaver<LazyListState, Any>(
-                { listOf(it.firstVisibleItemIndex, it.firstVisibleItemScrollOffset / density) },
-                { LazyListState(it[0] as Int, ((it[1] as Float) * density).roundToInt()) },
-            )
-        }
-    return rememberSaveable(saver = saver) { LazyListState(firstItem) }
+internal class ListPlace(
+    place: Pair<Int, Float>,
+    private val density: Density,
+) : KeptPlace<Pair<Int, Float>>(place, density) {
+    val list = LazyListState(place.first, place.second.toPixels(density))
+    override val at get() = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
+
+    override fun read() = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset / density.density
+
+    override suspend fun put(place: Pair<Int, Float>) = list.scrollToItem(place.first, place.second.toPixels(density))
 }
+
+private fun Float.toPixels(density: Density) = (this * density.density).roundToInt()
+
+// How much of each side they take. They can change after the first layout in a new window.
+internal fun WindowInsets.sides(
+    density: Density,
+    direction: LayoutDirection,
+) = listOf(getLeft(density, direction), getTop(density), getRight(density, direction), getBottom(density))

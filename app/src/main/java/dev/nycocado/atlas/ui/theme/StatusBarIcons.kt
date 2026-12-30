@@ -4,6 +4,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
@@ -16,7 +17,8 @@ fun StatusBarIcons(
     val window = LocalActivity.current?.window ?: return
     val view = LocalView.current
     if (!stays) return
-    DisposableEffect(window, dark) {
+    // Android's edge to edge sets its own again as the configuration changes.
+    DisposableEffect(window, dark, LocalConfiguration.current) {
         WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = dark
         onDispose {}
     }

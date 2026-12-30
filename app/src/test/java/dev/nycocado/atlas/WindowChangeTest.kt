@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -17,6 +18,8 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -65,6 +68,8 @@ class WindowChangeTest : AtlasBehaviorTest() {
         get() =
             SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button) and
                 hasAnyAncestor(scrollingList and !cardPage)
+
+    private val appName get() = compose.onNode(isHeading() and hasText(string(R.string.app_name)))
 
     private var beforeOpen = 0f
 
@@ -227,6 +232,22 @@ class WindowChangeTest : AtlasBehaviorTest() {
         compose.onNode(hasText(string(R.string.story_more))).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
         return scenario
+    }
+
+    @Test
+    fun theListUnderTheCardComesBackToItsPlace() {
+        for (window in listOf(WIDE_LARGE, WIDE_SMALL)) {
+            for (listAt in listOf(0f, 90f, 150f, 260f)) {
+                RuntimeEnvironment.setQualifiers(WIDE)
+                val scenario = open(listAt)
+
+                scenario.goThrough(window, NARROW, WIDE)
+                pressBack(scenario)
+
+                assertEquals("$listAt through $window", beforeOpen, placeOf(described("Age of Dracula")))
+                scenario.close()
+            }
+        }
     }
 
     @Test
@@ -400,6 +421,24 @@ class WindowChangeTest : AtlasBehaviorTest() {
             assertEquals(window, beforeOpen, placeOf(described("Age of Dracula")))
             scenario.close()
         }
+    }
+
+    // Where it all fits, the header opened.
+    @Test
+    @Config(qualifiers = PHONE)
+    fun theHeaderIsStillClosedOverAListScrolledDownThroughAWindowWhereItAllFits() {
+        val scenario = launchPastNotice()
+        text(R.string.kind_gene_pools).performClick()
+        repeat(5) { list.performTouchInput { swipeUp() } }
+        appName.assertIsNotDisplayed()
+        val before = cards.places()
+
+        scenario.goThrough(ALL_FITS)
+        appName.assertIsDisplayed()
+        scenario.goThrough(PHONE)
+
+        appName.assertIsNotDisplayed()
+        assertEquals(before, cards.places())
     }
 
     @Test

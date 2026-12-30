@@ -7,12 +7,14 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeWithVelocity
 import androidx.compose.ui.unit.dp
@@ -113,6 +115,29 @@ class BannerOverTheListTest : UpdateBehaviorTest() {
 
         assertEquals(start, filtersInTheList(), 1f)
         title.assertIsNotDisplayed()
+    }
+
+    // The place the list had as the card opened was down the banner.
+    @Test
+    fun aListWhoseBannerIsGoneStaysAtItsStartAfterACardAndAnotherTab() {
+        val scenario = launchWithBanner()
+        drag(-170)
+        card("Adorable").performClick()
+        pressBack(scenario)
+        button(R.string.update_dismiss).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        val start = filtersInTheList()
+        assertTrue("$start", start > 0f)
+
+        button(R.string.dock_score).performClick()
+        compose.waitForIdle()
+        button(R.string.dock_cards).performClick()
+        compose.waitForIdle()
+        assertEquals("another tab", start, filtersInTheList())
+
+        scenario.recreate()
+        compose.waitForIdle()
+        assertEquals("made again", start, filtersInTheList())
     }
 
     // With the banner the list had something to scroll; without it, it fits under the open header.

@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +27,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.layout.Remeasurement
+import androidx.compose.ui.layout.RemeasurementModifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Velocity
@@ -60,7 +63,7 @@ internal fun rememberHeaderCollapse(
         snapshotFlow { collapse.closedOverContentThatFits }.filter { it }.collect {
             // Content that has just loaded is only measured by the end of the frame.
             withFrameNanos {}
-            if (collapse.closedOverContentThatFits) collapse.expand()
+            if (collapse.closedOverContentThatFits) collapse.opensByItself()
         }
     }
     LaunchedEffect(collapse) {
@@ -81,6 +84,8 @@ internal class HeaderCollapse(
     private var gaveRoom: Boolean = false,
     // null before the first layout of a header with a title.
     private var titleStays: Boolean? = null,
+    // Open because the content was at its top or fit, and not moved by the player since.
+    private var openedByItself: Boolean = false,
 ) : NestedScrollConnection {
     // From 0, open, to 1, closed: as a share, so it means the same after the window or the text size changes what leaves.
     private var collapsed by mutableFloatStateOf(initial)
@@ -122,7 +127,7 @@ internal class HeaderCollapse(
         // With the layout it was in, so a rotation out of the rail layout still counts as leaving it.
         fun saver(distance: Float) =
             listSaver<HeaderCollapse, Any?>(
-                { listOf(it.onItsWayTo ?: it.collapsed, it.rail, it.gaveRoom, it.titleStays) },
+                { listOf(it.onItsWayTo ?: it.collapsed, it.rail, it.gaveRoom, it.titleStays, it.openedByItself) },
                 {
                     HeaderCollapse(
                         distance,
@@ -130,6 +135,7 @@ internal class HeaderCollapse(
                         it[1] as Boolean,
                         it[2] as Boolean,
                         it[3] as Boolean?,
+                        it[4] as Boolean,
                     )
                 },
             )
@@ -137,7 +143,10 @@ internal class HeaderCollapse(
 
     // Called before each frame's layout.
     fun layout(rail: Boolean) {
-        if (this.rail && !rail) collapsed = if (content.atTop) 0f else 1f
+        if (this.rail && !rail) {
+            openedByItself = content.atTop
+            collapsed = if (openedByItself) 0f else 1f
+        }
         this.rail = rail
     }
 
@@ -149,6 +158,7 @@ internal class HeaderCollapse(
         if (before == null || before == stays) return
         moving?.cancel()
         collapsed = 0f
+        openedByItself = false
     }
 
     fun fraction() = if (rail) 0f else collapsed
@@ -198,6 +208,11 @@ internal class HeaderCollapse(
         if (collapsed > 0f) moveTo(0f)
     }
 
+    internal suspend fun opensByItself() {
+        openedByItself = true
+        expand()
+    }
+
     // For something that needs the room more than the title does, until it leaves.
     suspend fun givesRoom() {
         if (staysOpen || collapsed == 1f) return
@@ -213,6 +228,28 @@ internal class HeaderCollapse(
 
     // A control of the header with the focus keeps it open.
     private val staysOpen get() = rail || hidesFocus
+
+    private var remeasurement: Remeasurement? = null
+
+    // On what lays out the header and its content.
+    val frame: Modifier =
+        object : RemeasurementModifier {
+            override fun onRemeasurementAvailable(remeasurement: Remeasurement) {
+                this@HeaderCollapse.remeasurement = remeasurement
+            }
+        }
+
+    // For content that comes back to its place further down, as from a window where it all fit. Laid out again right here, not in
+    // the next frame: called once the content is laid out, and before it is drawn.
+    fun closesAgain() {
+        if (!openedByItself || staysOpen || content.atTop) return
+        openedByItself = false
+        moving?.cancel()
+        collapsed = 1f
+        // For the layout to know of it by then.
+        Snapshot.sendApplyNotifications()
+        remeasurement?.forceRemeasure()
+    }
 
     // Once that leaves. A header the player has moved stays as they left it, and so does one over content scrolled down.
     suspend fun takesRoomBack() {
@@ -243,6 +280,7 @@ internal class HeaderCollapse(
         val left = distance * abs(end - collapsed)
         if (by <= 0f || left == 0f) return 0f
         gaveRoom = false
+        openedByItself = false
         moving?.cancel()
         collapsed = if (by >= left) end else collapsed + (end - collapsed) * (by / left)
         return minOf(by, left)

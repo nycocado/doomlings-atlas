@@ -61,6 +61,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -89,6 +90,7 @@ import dev.nycocado.atlas.ui.component.colorName
 import dev.nycocado.atlas.ui.component.pointsText
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
 import dev.nycocado.atlas.ui.component.shownName
+import dev.nycocado.atlas.ui.component.sides
 import dev.nycocado.atlas.ui.component.spokenName
 import dev.nycocado.atlas.ui.component.tagged
 import dev.nycocado.atlas.ui.component.within
@@ -252,6 +254,7 @@ internal fun CardBrowser(
                                 collapse.settles()
                                 onCardClick(it)
                             },
+                            onPutBack = collapse::closesAgain,
                             onGroupToggle = {
                                 leaveSearch()
                                 browsing.onGroupToggle(it)
@@ -288,6 +291,8 @@ private fun CardGrid(
     grid: LazyGridState,
     opened: OpenedCard,
     onCardClick: (Card) -> Unit,
+    // As the list comes back to its place in another window.
+    onPutBack: () -> Unit,
     onGroupToggle: (String) -> Unit,
     mark: (Card) -> CardMark?,
     slide: Boolean,
@@ -314,6 +319,7 @@ private fun CardGrid(
     }
     val bars = WindowInsets.androidBars
     val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
     val open = { card: Card ->
         opened.keep(card)
         onCardClick(card)
@@ -333,9 +339,12 @@ private fun CardGrid(
                 .onGloballyPositioned {
                     // Composed, it would only go to its place some frames later.
                     if (cells.isEmpty() || grid.columns == null) return@onGloballyPositioned
-                    val window = it.findRootCoordinates().size to (bars.getTop(density) to bars.getBottom(density))
+                    val window = it.findRootCoordinates().size to bars.sides(density, direction)
                     scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                        opened.laidOut(window) { opened.awaited()?.let { grid.goesTo(it, intoView) } }
+                        opened.laidOut(window) {
+                            opened.awaited()?.let { grid.goesTo(it, intoView) }
+                            onPutBack()
+                        }
                     }
                 },
         contentPadding =
@@ -540,9 +549,9 @@ private class OpenedCard(
         put = null
     }
 
-    // The banner is the first item. One further down is still the list's place, though this window shows its start.
+    // The banner is the first item, and a place down it would be down the filters.
     fun bannerGone() {
-        if (place.value?.item == 0) place.value = null
+        if (place.value?.item == 0) place.value = place.value?.copy(offset = 0f)
     }
 
     fun openOrClosed(

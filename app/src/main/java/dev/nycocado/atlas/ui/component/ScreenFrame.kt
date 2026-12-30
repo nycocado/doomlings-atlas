@@ -119,7 +119,7 @@ internal fun ScreenFrame(
         val rail = dock != null && maxWidth >= RailMinWidth
         val sides = bars.only(WindowInsetsSides.Horizontal)
         val sidesAndBelow = bars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().then(collapse.frame)) {
             header(this@BoxWithConstraints.maxWidth, rail, bars)
             // Nothing sits below a rail, so it keeps clear of the navigation bar itself.
             Row(Modifier.weight(1f).windowInsetsPadding(if (rail) sidesAndBelow else sides)) {

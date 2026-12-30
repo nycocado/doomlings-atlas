@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.NavMetadataKey
 import androidx.navigation3.runtime.contains
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.scene.SceneStrategy
@@ -75,6 +76,7 @@ private class ClosingScene(
             Closing(
                 isOpen = keys.last() in backStack.keys,
                 fades = NavDisplay.PredictivePopTransitionKey !in scene.metadata,
+                onlyFades = OnlyFades in scene.metadata,
                 icons,
                 scene.content,
             )
@@ -94,6 +96,8 @@ private fun Closing(
     isOpen: Boolean,
     // The library's own gesture only shrinks the screen, which has to fade from where the finger let it go.
     fades: Boolean,
+    // The gesture crossfades it with the screen below, and moves neither.
+    onlyFades: Boolean,
     icons: IconsInGesture,
     content: @Composable () -> Unit,
 ) {
@@ -122,7 +126,7 @@ private fun Closing(
                     withFrameNanos {}
                     place[0]?.takeIf { it.isAttached }?.let {
                         val clock = Offset(it.findRootCoordinates().size.width / 2f, bars.getTop(density) / 2f)
-                        icons.areBelow = clock !in it.boundsInWindow()
+                        icons.areBelow = if (onlyFades) left < 0.5f else clock !in it.boundsInWindow()
                     }
                 }
             } finally {
@@ -156,7 +160,11 @@ private fun Closing(
     ) { content() }
 }
 
-// Whether the screen that a back gesture takes away has gone past the status bar's icons, which are then over the one below.
+// In the metadata of a screen whose own transition for the back gesture is a crossfade.
+internal object OnlyFades : NavMetadataKey<Boolean>
+
+// Whether the screen that a back gesture takes away has gone past the status bar's icons, or is half gone where it only fades.
+// They are then over the one below.
 internal class IconsInGesture {
     var areBelow by mutableStateOf(false)
 }
