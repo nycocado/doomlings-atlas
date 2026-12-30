@@ -563,14 +563,8 @@ private class BesidePicture(
 ) {
     fun width(density: Density): Int =
         with(density) {
-            val aside =
-                if (direction ==
-                    LayoutDirection.Ltr
-                ) {
-                    bars.getLeft(this, direction)
-                } else {
-                    bars.getRight(this, direction)
-                }
+            val ltr = direction == LayoutDirection.Ltr
+            val aside = if (ltr) bars.getLeft(this, direction) else bars.getRight(this, direction)
             minOf(
                 320.dp.toPx(),
                 (height(this) - 32.dp.toPx()) * CARD_RATIO,
