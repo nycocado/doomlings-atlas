@@ -44,6 +44,7 @@ import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.metadata
 import androidx.navigation3.scene.SinglePaneSceneStrategy
 import androidx.navigation3.ui.NavDisplay
 import dev.nycocado.atlas.about.AboutScreen
@@ -104,7 +105,7 @@ private fun crossfade() = fadeIn(Motion.spec()) togetherWith fadeOut(Motion.spec
 private val TabSwitch =
     NavDisplay.predictivePopTransitionSpec {
         fadeIn(Motion.underFinger()) togetherWith fadeOut(Motion.underFinger())
-    }
+    } + metadata { put(OnlyFades, true) }
 
 // A flow slides in over the screen it starts from, which drifts a little the other way, and slides back out.
 private val Push =
