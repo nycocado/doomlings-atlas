@@ -1,5 +1,6 @@
 // The build tools bring older versions, with known vulnerabilities: Dependabot's alerts 1, 5, 7, 8, 11 and 14. None is in the
-// APK. For Bouncy Castle and httpclient this can go with AGP 9.6, and for guava once Hilt's compiler brings 33.7.2 too.
+// APK. For Bouncy Castle and httpclient this can go with AGP 9.6, and for guava once Hilt's compiler and the screenshot plugin
+// bring 33.7.2 too.
 buildscript {
     dependencies {
         constraints {
@@ -26,11 +27,13 @@ plugins {
     alias(libs.plugins.spotless)
 }
 
-// The same for what a tool of the build resolves by itself, in a configuration of its own: Lint, KSP, Hilt, the screenshot tests.
+// The same for what a tool of the build resolves by itself, by the names of their configurations: Lint, KSP, Hilt and the
+// screenshot tests. The app's own stay out, or a library that brought one of these into the APK would get this version unseen.
+val toolConfigurations = listOf("androidLintTool", "ksp", "hiltAnnotationProcessor", "screenshot-validation")
 val raised = libs.run { listOf(bouncycastle.prov, bouncycastle.pkix, guava, httpclient) }
 subprojects {
     configurations.configureEach {
-        if (isCanBeResolved && isCanBeDeclared) {
+        if (toolConfigurations.any { it in name }) {
             raised.forEach { dependencyConstraints.add(project.dependencies.constraints.create(it.get())) }
         }
     }
