@@ -9,14 +9,19 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -59,6 +64,8 @@ class WindowChangeTest : AtlasBehaviorTest() {
         get() =
             SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button) and
                 hasAnyAncestor(scrollingList and !cardPage)
+
+    private val title get() = compose.onNode(isHeading() and hasText(string(R.string.app_name)))
 
     private var beforeOpen = 0f
 
@@ -302,6 +309,24 @@ class WindowChangeTest : AtlasBehaviorTest() {
             assertEquals(window, beforeOpen, placeOf(described("Age of Dracula")))
             scenario.close()
         }
+    }
+
+    // Where it all fits, the header opened.
+    @Test
+    @Config(qualifiers = PHONE)
+    fun theHeaderIsStillClosedOverAListScrolledDownThroughAWindowWhereItAllFits() {
+        val scenario = launchPastNotice()
+        text(R.string.kind_gene_pools).performClick()
+        repeat(5) { list.performTouchInput { swipeUp() } }
+        title.assertIsNotDisplayed()
+        val before = cards.places()
+
+        scenario.goThrough(ALL_FITS)
+        title.assertIsDisplayed()
+        scenario.goThrough(PHONE)
+
+        title.assertIsNotDisplayed()
+        assertEquals(before, cards.places())
     }
 
     // Android makes the activity again only for some sizes: for the others its views get another size, and nothing is saved.

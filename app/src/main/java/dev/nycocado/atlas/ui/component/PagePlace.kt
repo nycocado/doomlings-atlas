@@ -13,7 +13,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -28,49 +30,90 @@ internal fun rememberPagePlace(): PagePlace {
     return rememberSaveable(saver = saver) { PagePlace(0f, density) }
 }
 
-class PagePlace internal constructor(
-    // In dp from the top, as the player left it: a window with less to scroll shows another and changes nothing here.
-    place: Float,
+// The same for a list: its first item in sight and how far up that one is.
+@Composable
+internal fun rememberListPlace(firstItem: Int = 0): ListPlace {
+    val density = LocalDensity.current
+    val saver =
+        remember(density) {
+            listSaver<ListPlace, Any>(
+                { listOf(it.place.first, it.place.second) },
+                { ListPlace(it[0] as Int to it[1] as Float, density) },
+            )
+        }
+    return rememberSaveable(saver = saver) { ListPlace(firstItem to 0f, density) }
+}
+
+sealed class KeptPlace<T>(
+    // In dp, as the player left it: a window with less to scroll shows another and changes nothing here.
+    place: T,
     private val density: Density,
 ) {
     var place = place
         private set
-    private val start get() = (place * density.density).roundToInt()
-    val scroll = ScrollState(start)
     private var laidOutIn: Any? = null
-    private var put = start
+    private var put: Any? = null
 
-    // On what scrolls.
+    // In pixels.
+    protected abstract val at: Any
+
+    protected abstract fun read(): T
+
+    protected abstract suspend fun put(place: T)
+
+    // On what scrolls. onPutBack is for a header over it, once it is back in its place.
     @Composable
-    fun Modifier.keepsPlace(): Modifier {
+    internal fun Modifier.keepsPlace(onPutBack: () -> Unit = {}): Modifier {
         val bars = WindowInsets.androidBars
+        val direction = LocalLayoutDirection.current
         val scope = rememberCoroutineScope()
         return onGloballyPositioned {
-            val window =
-                listOf(it.findRootCoordinates().size, it.size.width, bars.getTop(density), bars.getBottom(density))
+            val window = listOf(it.findRootCoordinates().size, it.size.width, bars.sides(density, direction))
             if (window != laidOutIn) {
                 laidOutIn = window
                 // Before it is drawn.
-                scope.launch(start = CoroutineStart.UNDISPATCHED) { scroll.scrollTo(start) }
-            } else if (scroll.value != put) {
-                place = scroll.value / density.density
+                scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    put(place)
+                    onPutBack()
+                }
+            } else if (at != put) {
+                place = read()
             }
-            put = scroll.value
+            put = at
         }
     }
 }
 
-// The place of a list whose content no window shows whole: its first item in sight and how far up that one is, in dp, as Compose's
-// own is in pixels.
-@Composable
-internal fun rememberListPlace(firstItem: Int = 0): LazyListState {
-    val density = LocalDensity.current.density
-    val saver =
-        remember(density) {
-            listSaver<LazyListState, Any>(
-                { listOf(it.firstVisibleItemIndex, it.firstVisibleItemScrollOffset / density) },
-                { LazyListState(it[0] as Int, ((it[1] as Float) * density).roundToInt()) },
-            )
-        }
-    return rememberSaveable(saver = saver) { LazyListState(firstItem) }
+class PagePlace internal constructor(
+    place: Float,
+    private val density: Density,
+) : KeptPlace<Float>(place, density) {
+    val scroll = ScrollState(place.toPixels(density))
+    override val at get() = scroll.value
+
+    override fun read() = scroll.value / density.density
+
+    override suspend fun put(place: Float) {
+        scroll.scrollTo(place.toPixels(density))
+    }
 }
+
+internal class ListPlace(
+    place: Pair<Int, Float>,
+    private val density: Density,
+) : KeptPlace<Pair<Int, Float>>(place, density) {
+    val list = LazyListState(place.first, place.second.toPixels(density))
+    override val at get() = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
+
+    override fun read() = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset / density.density
+
+    override suspend fun put(place: Pair<Int, Float>) = list.scrollToItem(place.first, place.second.toPixels(density))
+}
+
+private fun Float.toPixels(density: Density) = (this * density.density).roundToInt()
+
+// How much of each side they take. They can change after the first layout in a new window.
+internal fun WindowInsets.sides(
+    density: Density,
+    direction: LayoutDirection,
+) = listOf(getLeft(density, direction), getTop(density), getRight(density, direction), getBottom(density))

@@ -1,13 +1,20 @@
 package dev.nycocado.atlas
 
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
@@ -44,6 +51,20 @@ class PagePlaceTest : AtlasBehaviorTest() {
             positionInRoot.y / layoutInfo.density.density
         }
 
+    // In pixels, with the activity as it is.
+    private fun ActivityScenario<MainActivity>.resize(
+        width: Int,
+        height: Int,
+    ) {
+        onActivity {
+            val app = it.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+            app.layoutParams = FrameLayout.LayoutParams(width, height)
+        }
+        compose.waitForIdle()
+    }
+
+    private val title get() = compose.onNode(isHeading() and hasText(string(R.string.score_title)))
+
     private fun openScoreHome(): ActivityScenario<MainActivity> {
         val scenario = launchPastNotice()
         compose.onAllNodes(hasContentDescription(string(R.string.dock_score))).onFirst().performClick()
@@ -79,6 +100,26 @@ class PagePlaceTest : AtlasBehaviorTest() {
         assertEquals(before, scoreScroll())
     }
 
+    // Where it all fits, the header opened, in a window made again or not.
+    @Test
+    fun theHeaderIsStillClosedOverTheScoreHomeThroughAWindowWhereItAllFits() {
+        for (madeAgain in listOf(true, false)) {
+            RuntimeEnvironment.setQualifiers(SHORT)
+            val scenario = openScoreHome()
+            repeat(3) { compose.onNode(scrollingList).performTouchInput { swipeUp() } }
+            title.assertIsNotDisplayed()
+            val before = scoreScroll()
+
+            if (madeAgain) scenario.goThrough(TALL) else scenario.resize(1200, 4800)
+            title.assertIsDisplayed()
+            if (madeAgain) scenario.goThrough(SHORT) else scenario.resize(1200, 600)
+
+            title.assertIsNotDisplayed()
+            assertEquals("made again: $madeAgain", before, scoreScroll())
+            scenario.close()
+        }
+    }
+
     @Test
     fun aboutStaysInItsPlaceInAnotherDensity() {
         val scenario = launchPastNotice()
@@ -98,12 +139,16 @@ class PagePlaceTest : AtlasBehaviorTest() {
         val scenario = launchPastNotice()
         button(R.string.about).performClick()
         compose.waitForIdle()
-        scrollBy(400f)
-        val notice = hasText(string(R.string.unofficial_notice))
-        val before = placeOf(notice)
+        val last = hasText(lastLibrary())
+        scrollToEnd(last)
+        // Not all the way, where any window ends too.
+        scrollBy(-60f)
+        val before = placeOf(last)
 
-        scenario.goThrough(SHORT_LARGE, TALL, SHORT)
+        scenario.goThrough(TALL)
+        assertNotEquals(before, placeOf(last))
+        scenario.goThrough(SHORT)
 
-        assertEquals(before, placeOf(notice))
+        assertEquals(before, placeOf(last))
     }
 }

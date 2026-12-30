@@ -63,7 +63,7 @@ internal fun rememberHeaderCollapse(
         snapshotFlow { collapse.closedOverContentThatFits }.filter { it }.collect {
             // Content that has just loaded is only measured by the end of the frame.
             withFrameNanos {}
-            if (collapse.closedOverContentThatFits) collapse.expand()
+            if (collapse.closedOverContentThatFits) collapse.opensByItself()
         }
     }
     LaunchedEffect(collapse) {
@@ -84,6 +84,8 @@ internal class HeaderCollapse(
     private var gaveRoom: Boolean = false,
     // null before the first layout of a header with a title.
     private var titleStays: Boolean? = null,
+    // Open because the content was at its top or fit, and not moved by the player since.
+    private var openedByItself: Boolean = false,
 ) : NestedScrollConnection {
     // From 0, open, to 1, closed: as a share, so it means the same after the window or the text size changes what leaves.
     private var collapsed by mutableFloatStateOf(initial)
@@ -125,7 +127,7 @@ internal class HeaderCollapse(
         // With the layout it was in, so a rotation out of the rail layout still counts as leaving it.
         fun saver(distance: Float) =
             listSaver<HeaderCollapse, Any?>(
-                { listOf(it.onItsWayTo ?: it.collapsed, it.rail, it.gaveRoom, it.titleStays) },
+                { listOf(it.onItsWayTo ?: it.collapsed, it.rail, it.gaveRoom, it.titleStays, it.openedByItself) },
                 {
                     HeaderCollapse(
                         distance,
@@ -133,6 +135,7 @@ internal class HeaderCollapse(
                         it[1] as Boolean,
                         it[2] as Boolean,
                         it[3] as Boolean?,
+                        it[4] as Boolean,
                     )
                 },
             )
@@ -140,7 +143,10 @@ internal class HeaderCollapse(
 
     // Called before each frame's layout.
     fun layout(rail: Boolean) {
-        if (this.rail && !rail) collapsed = if (content.atTop) 0f else 1f
+        if (this.rail && !rail) {
+            openedByItself = content.atTop
+            collapsed = if (openedByItself) 0f else 1f
+        }
         this.rail = rail
     }
 
@@ -152,6 +158,7 @@ internal class HeaderCollapse(
         if (before == null || before == stays) return
         moving?.cancel()
         collapsed = 0f
+        openedByItself = false
     }
 
     // To the pixel, as its height is: the last of the way there changes nothing in sight.
@@ -204,6 +211,11 @@ internal class HeaderCollapse(
         if (collapsed > 0f) moveTo(0f)
     }
 
+    internal suspend fun opensByItself() {
+        openedByItself = true
+        expand()
+    }
+
     // For something that needs the room more than the title does, until it leaves.
     suspend fun givesRoom() {
         if (staysOpen || collapsed == 1f) return
@@ -239,7 +251,19 @@ internal class HeaderCollapse(
         if (staysOpen || (!closes && !gaveRoom)) return
         gaveRoom = closes && (gaveRoom || collapsed < 1f)
         moving?.cancel()
-        collapsed = if (closes) 1f else 0f
+        moveAtOnce(if (closes) 1f else 0f)
+    }
+
+    // For content that comes back to its place further down, as from a window where it all fit. At once too.
+    fun closesAgain() {
+        if (!openedByItself || staysOpen || content.atTop) return
+        openedByItself = false
+        moving?.cancel()
+        moveAtOnce(1f)
+    }
+
+    private fun moveAtOnce(to: Float) {
+        collapsed = to
         // For the layout to know of it by then.
         Snapshot.sendApplyNotifications()
         remeasurement?.forceRemeasure()
@@ -274,6 +298,7 @@ internal class HeaderCollapse(
         val left = distance * abs(end - collapsed)
         if (by <= 0f || left == 0f) return 0f
         gaveRoom = false
+        openedByItself = false
         moving?.cancel()
         collapsed = if (by >= left) end else collapsed + (end - collapsed) * (by / left)
         return minOf(by, left)

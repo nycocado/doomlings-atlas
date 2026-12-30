@@ -105,7 +105,8 @@ fun AboutContent(
 ) {
     val theme = AtlasTheme.colors
     var open by rememberSaveable { mutableStateOf(openAtStart) }
-    val list = rememberListPlace(if (scrolledAtStart) 1 else 0)
+    val place = rememberListPlace(if (scrolledAtStart) 1 else 0)
+    val list = place.list
     val collapse = rememberHeaderCollapse(list, loaded = licenses != null, if (scrolledAtStart) 1f else 0f)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -139,7 +140,7 @@ fun AboutContent(
             }
         }
         LazyColumn(
-            Modifier.fillMaxSize(),
+            with(place) { Modifier.fillMaxSize().keepsPlace(collapse::closesAgain) },
             list,
             contentPadding = PaddingValues(bottom = Space.s6 + below),
             horizontalAlignment = Alignment.CenterHorizontally,
