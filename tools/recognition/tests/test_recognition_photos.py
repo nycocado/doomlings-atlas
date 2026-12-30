@@ -96,6 +96,14 @@ class Teaching(Folders):
             with self.subTest(number=number), self.refused("a_10000.jpg", f"a_{number}.jpg", "same photo"):
                 self.taught("extra")
 
+    def test_a_table_photo_is_refused_too_since_it_measures_the_covered_cards(self):
+        self.measured()
+        self.photo("measured", "c_5000_v1")
+        self.photo("extra", "a_10000", like="measured/final/c_5000_v1.jpg")
+        self.photo("extra", "a_10001")
+        with self.refused("a_10000.jpg", "c_5000_v1.jpg", "same photo"):
+            self.taught("extra")
+
     def seen(self, name, *others):
         self.label("extra", name, [("main", CARD, 1.0, True), *others])
         return rp.cards_in_crop(self.root / "extra", {"image": f"{name}.jpg"})
