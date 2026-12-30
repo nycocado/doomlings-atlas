@@ -591,10 +591,8 @@ private class OpenedCard(
         put = null
     }
 
-    // The banner is the first item. One further down is still the list's place, though this window shows its start.
-    fun bannerGone() {
-        if (place.value?.item == 0) place.value = null
-    }
+    // The banner is the first item, and a place down it would be down the filters.
+    fun bannerGone() = listOf(place, before).forEach { if (it.value?.item == 0) it.value = it.value?.copy(offset = 0f) }
 
     // Before the list is laid out in the columns it had.
     fun openOrClosed(

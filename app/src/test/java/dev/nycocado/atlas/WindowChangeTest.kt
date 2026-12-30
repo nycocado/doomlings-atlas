@@ -177,6 +177,25 @@ class WindowChangeTest : AtlasBehaviorTest() {
     }
 
     @Test
+    fun theListBesideTheCardComesBackToItsPlace() {
+        for (window in listOf(WIDE_LARGE, WIDE_SMALL)) {
+            for (listAt in listOf(0f, 90f, 150f, 260f)) {
+                RuntimeEnvironment.setQualifiers(WIDE)
+                val scenario = open(listAt)
+                val before = listPlace()
+
+                scenario.goThrough(window)
+                // Whole beside it there too.
+                assertNotEquals(before, listPlace())
+                scenario.goThrough(NARROW, WIDE)
+
+                assertEquals("$listAt through $window", before, listPlace())
+                scenario.close()
+            }
+        }
+    }
+
+    @Test
     fun theListScrolledInTheWindowInBetweenComesBackToThatPlace() {
         for (by in listOf(100f, 200f, 300f)) {
             RuntimeEnvironment.setQualifiers(WIDE)
