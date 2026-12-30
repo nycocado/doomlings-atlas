@@ -34,6 +34,7 @@ import androidx.navigation3.runtime.contains
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.scene.SceneStrategy
 import androidx.navigation3.scene.SceneStrategyScope
+import androidx.navigation3.scene.SinglePaneSceneStrategy
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import dev.nycocado.atlas.ui.component.androidBars
@@ -41,21 +42,19 @@ import dev.nycocado.atlas.ui.theme.LocalHasIcons
 import dev.nycocado.atlas.ui.theme.Motion
 import kotlinx.coroutines.flow.conflate
 
-// The scenes of another strategy, in which a closed screen finishes its move over the one below, whichever way it is closed,
-// and leaves it the taps from the first moment.
+// One screen at a time. A closed one finishes its move over the one below, whichever way it is closed, and leaves it the taps
+// from the first moment.
 internal class ClosingScreens(
-    private val strategy: SceneStrategy<NavKey>,
-    // What its scenes depend on besides the back stack.
-    private val settings: Any?,
     private val backStack: BackStack,
-    // The same for all the strategies of a NavDisplay, as the screens of a gesture can be of two.
-    private val icons: IconsInGesture = IconsInGesture(),
 ) : SceneStrategy<NavKey> {
-    override fun SceneStrategyScope<NavKey>.calculateScene(entries: List<NavEntry<NavKey>>): Scene<NavKey>? =
-        with(strategy) { calculateScene(entries) }?.let {
-            // The entries are the bottom of the back stack: all of it, or what a back would leave.
-            ClosingScene(it, settings, backStack.keys.take(entries.size), backStack, icons)
-        }
+    private val strategy = SinglePaneSceneStrategy<NavKey>()
+    private val icons = IconsInGesture()
+
+    override fun SceneStrategyScope<NavKey>.calculateScene(entries: List<NavEntry<NavKey>>): Scene<NavKey> {
+        val scene = with(strategy) { calculateScene(entries) }
+        // The entries are the bottom of the back stack: all of it, or what a back would leave.
+        return ClosingScene(scene, backStack.keys.take(entries.size), backStack, icons)
+    }
 }
 
 // Equal by what it shows. NavDisplay 1.2 wraps the entries anew each time the back stack changes, so by them the screen the
@@ -63,7 +62,6 @@ internal class ClosingScreens(
 // and drops the screen that was leaving in the first.
 private class ClosingScene(
     private val scene: Scene<NavKey>,
-    private val settings: Any?,
     private val keys: List<NavKey>,
     private val backStack: BackStack,
     private val icons: IconsInGesture,
@@ -75,8 +73,7 @@ private class ClosingScene(
         val hasIcons = if (keys == backStack.keys) coming || !icons.areBelow else coming && icons.areBelow
         CompositionLocalProvider(LocalHasIcons provides hasIcons) {
             Closing(
-                // A list is still open once the card beside it was closed.
-                isOpen = keys.takeLast(scene.entries.size).any { it in backStack.keys },
+                isOpen = keys.last() in backStack.keys,
                 fades = NavDisplay.PredictivePopTransitionKey !in scene.metadata,
                 icons,
                 scene.content,
@@ -86,9 +83,7 @@ private class ClosingScene(
 
     override fun equals(other: Any?) =
         other is ClosingScene &&
-            scene::class == other.scene::class &&
             scene.key == other.scene.key &&
-            settings == other.settings &&
             keys == other.keys
 
     override fun hashCode() = keys.hashCode()

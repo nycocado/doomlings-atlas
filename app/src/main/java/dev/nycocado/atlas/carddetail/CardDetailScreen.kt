@@ -66,7 +66,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -126,8 +125,6 @@ import dev.nycocado.atlas.card.Trait
 import dev.nycocado.atlas.card.TraitIcon
 import dev.nycocado.atlas.card.Treasure
 import dev.nycocado.atlas.card.cardImage
-import dev.nycocado.atlas.cardpane.CardStatusBarIcons
-import dev.nycocado.atlas.cardpane.ListDetailLayout
 import dev.nycocado.atlas.ui.component.BackButton
 import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.FocusPlaces
@@ -159,6 +156,7 @@ import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
+import dev.nycocado.atlas.ui.theme.StatusBarIcons
 import dev.nycocado.atlas.ui.theme.Stroke
 import dev.nycocado.atlas.ui.theme.focusInView
 import dev.nycocado.atlas.ui.theme.inkOver
@@ -179,12 +177,9 @@ fun CardDetailScreen(
     translations: CardTranslations,
     chosen: CardLanguage,
     onLanguageChange: (CardLanguage) -> Unit,
-    layout: ListDetailLayout,
     library: CardLibrary,
     onBack: () -> Unit,
     onCardClick: (String) -> Unit,
-    // What the left arrow goes to.
-    atLeft: FocusRequester? = null,
     // On top, and not under a card it cites, also while the back gesture shows it.
     inUse: Boolean = true,
     // Of the open cards, by their opening.
@@ -205,7 +200,7 @@ fun CardDetailScreen(
                 }
             tilt to rememberPagePlace()
         }
-    val reading = key(opening) { rememberPageReading(place.scroll, inUse, atLeft, places, opening) }
+    val reading = key(opening) { rememberPageReading(place.scroll, inUse, places, opening) }
     // A card without the chosen language shows its printed text; the choice itself stays.
     val languages = (card as? NamedCard)?.let { translations.languages(it) }.orEmpty()
     val language = chosen.takeIf { it in languages } ?: CardLanguage.English
@@ -214,7 +209,6 @@ fun CardDetailScreen(
         tilt = tilt,
         reading = reading,
         onBack = onBack,
-        layout = layout,
         translations = translations,
         languages = languages,
         language = language,
@@ -261,7 +255,6 @@ fun CardDetailContent(
     card: Card,
     tilt: Float,
     onBack: () -> Unit,
-    layout: ListDetailLayout = ListDetailLayout.Single,
     translations: CardTranslations = CardTranslations(),
     languages: List<CardLanguage> = listOf(CardLanguage.English),
     language: CardLanguage = CardLanguage.English,
@@ -295,10 +288,10 @@ fun CardDetailContent(
             }
         }
     BoxWithConstraints(Modifier.fillMaxSize().background(theme.surface)) {
-        val beside = layout.cardOwnsStatusBar && maxWidth >= WideWindow
+        val beside = maxWidth >= WideWindow
         reading.KeepsTheFocusIn(beside)
         if (beside) {
-            CardStatusBarIcons(layout, darkIcons = false, stays)
+            StatusBarIcons(dark = false, stays)
             val picture =
                 BesidePicture(
                     IntSize(constraints.maxWidth, constraints.maxHeight),
@@ -331,17 +324,16 @@ fun CardDetailContent(
             val scroll = reading.scroll
             val panelHeight = with(LocalDensity.current) { PanelHeight.roundToPx() }
             val panelPassed by remember(scroll, panelHeight) { derivedStateOf { scroll.value >= panelHeight } }
-            CardStatusBarIcons(layout, (if (panelPassed) theme.onSurface else onPanel).luminance() < 0.5f, stays)
+            StatusBarIcons((if (panelPassed) theme.onSurface else onPanel).luminance() < 0.5f, stays)
             ReadsCitedPictures(card, library, CardWidth)
             TextUnderCard(
                 reading,
                 place,
-                layout,
                 panel = { Panel(card.image, tilt, paint, onBack) },
                 badge = face.faceValue?.let { points -> { modifier -> PointsBadge(points, modifier) } },
                 texts,
             )
-            if (layout.cardOwnsStatusBar) StatusBarStrip(scroll, paint.fills) { panelPassed }
+            StatusBarStrip(scroll, paint.fills) { panelPassed }
         }
     }
 }
@@ -358,18 +350,17 @@ private fun rememberMovable(content: @Composable () -> Unit): @Composable () -> 
 private fun TextUnderCard(
     reading: PageReading,
     place: PagePlace?,
-    layout: ListDetailLayout,
     panel: @Composable () -> Unit,
     badge: (@Composable (Modifier) -> Unit)?,
     texts: @Composable () -> Unit,
 ) {
-    val edge = statusBarEdge(layout)
-    // Below the status bar's strip, when a keyboard goes back up the page, and above the navigation bar. In the sheet, a ring is
-    // as far from the outline below it as from the ones at its sides.
-    val above = with(LocalDensity.current) { edge.toDp() }
-    val below =
-        if (layout.cardOwnsStatusBar) WindowInsets.androidBars.asPaddingValues().calculateBottomPadding() else Space.s2
-    CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(below, above)) {
+    val edge = WindowInsets.androidBars.getTop(LocalDensity.current)
+    // Below the status bar's strip, when a keyboard goes back up the page, and above the navigation bar.
+    val clear =
+        WindowInsets.androidBars.asPaddingValues().run {
+            focusInView(calculateBottomPadding(), calculateTopPadding())
+        }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides clear) {
         ReadingColumn(
             reading,
             // Under a short card too, or a tap there as it opens would go to the screen below.
@@ -630,15 +621,6 @@ private fun StatusBarStrip(
     )
 }
 
-// How far down the page the status bar reaches. Beside the list, the page starts above the screen by the sheet's outline.
-@Composable
-private fun statusBarEdge(layout: ListDetailLayout): Int {
-    val bars = WindowInsets.androidBars
-    return with(LocalDensity.current) {
-        bars.getTop(this) + if (layout.cardOwnsStatusBar) 0 else Stroke.sticker.roundToPx()
-    }
-}
-
 // Where TalkBack stops as it goes back up the page: unlike a keyboard's focus, it doesn't ask the BringIntoViewSpec and scrolls
 // to where the page is cut. The page goes on
 // up to the screen's top, where the panel shows before any scroll, and is cut at the bar's edge once the strip is there.
@@ -873,7 +855,6 @@ internal fun CardDetailPreview() = AtlasTheme { CardDetailSample() }
 
 @Composable
 internal fun CardDetailSample(
-    layout: ListDetailLayout = ListDetailLayout.Single,
     card: Card = SampleTrait,
     initialStoryExpanded: Boolean = false,
     scrolledBy: Dp = 0.dp,
@@ -882,7 +863,6 @@ internal fun CardDetailSample(
         card,
         tilt = -3f,
         onBack = {},
-        layout = layout,
         initialStoryExpanded = initialStoryExpanded,
         reading = rememberPageReading(rememberScrollState(with(LocalDensity.current) { scrolledBy.roundToPx() })),
     )

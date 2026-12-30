@@ -60,7 +60,7 @@ import kotlinx.coroutines.launch
 // half a window of scroll brings it into sight, and until then it scrolls, so that no line is passed without being shown and what
 // has the focus is always in sight.
 //
-// The left and right arrows go only between controls side by side, or to what is at the left of the page.
+// The left and right arrows go only between controls side by side.
 //
 // Handwritten: Compose scrolls to what takes the focus however far that is, and Modifier.scrollsWithTheKeyboard is for a text
 // without controls.
@@ -77,7 +77,6 @@ class PageReading internal constructor(
 
     // On top of the screens, and not only shown by a back gesture.
     internal var inUse = true
-    internal var atLeft: FocusRequester? = null
 
     // In sight with its ring, in pixels from the top of the window.
     internal var inSight: (viewport: Float) -> ClosedFloatingPointRange<Float> = { 0f..it }
@@ -265,7 +264,7 @@ class PageReading internal constructor(
         val now = stops.lastOrNull { it.stop.hasFocus } ?: return false
         val beside = stops.filter { it.isBeside(now) }
         val next = beside.getOrNull(beside.indexOf(now) + if (toLeft) -1 else 1)
-        val aside = next?.stop?.requester ?: atLeft.takeIf { toLeft } ?: return true
+        val aside = next?.stop?.requester ?: return true
         aside.requestFocus(if (toLeft) FocusDirection.Left else FocusDirection.Right)
         sounds(if (toLeft) View.FOCUS_LEFT else View.FOCUS_RIGHT)
         return true
@@ -421,8 +420,6 @@ internal fun Modifier.scrolls(
 fun rememberPageReading(
     scroll: ScrollState = rememberScrollState(),
     inUse: Boolean = true,
-    // What the left arrow goes to.
-    atLeft: FocusRequester? = null,
     places: FocusPlaces = rememberFocusPlaces(),
     id: Int = 0,
 ): PageReading {
@@ -431,10 +428,7 @@ fun rememberPageReading(
     val view = LocalView.current
     val arrows = rememberArrowScroll(scroll)
     val reading = remember(arrows, scope, input, view) { PageReading(arrows, scope, input, view, places, id) }
-    SideEffect {
-        reading.inUse = inUse
-        reading.atLeft = atLeft
-    }
+    SideEffect { reading.inUse = inUse }
     LaunchedEffect(reading, inUse) { reading.takesTheFocus() }
     return reading
 }

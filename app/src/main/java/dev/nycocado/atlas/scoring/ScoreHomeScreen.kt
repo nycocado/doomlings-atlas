@@ -117,8 +117,6 @@ data class GameSummary(
 fun ScoreHomeScreen(
     viewModel: GameViewModel,
     dockHighlight: Float,
-    // The dock as the compendium's: a rail exactly when the compendium has one.
-    dockRail: Boolean,
     onTabClick: (DockTab) -> Unit,
     // Opens the game's flow, with the new game already started.
     onNewGame: () -> Unit,
@@ -163,7 +161,6 @@ fun ScoreHomeScreen(
         },
         onContinue = onContinue,
         loading = cards.loading,
-        dockRail = dockRail,
         inUse = inUse,
         message = { covered, short, modifier -> GameNotSaved(viewModel, covered, short, modifier) },
     )
@@ -184,7 +181,6 @@ fun ScoreHomeContent(
     loading: Boolean = false,
     confirmingAtStart: Boolean = false,
     // null decides by the screen's own width.
-    dockRail: Boolean? = null,
     inUse: () -> Boolean = { true },
     // Over the page, clear of the dock with the modifier it gets.
     message: @Composable (covered: Boolean, short: Boolean, modifier: Modifier) -> Unit = { _, _, _ -> },
@@ -205,7 +201,7 @@ fun ScoreHomeContent(
             )
         },
         collapse,
-        dock = FrameDock(dockHighlight, dockTabs, onTabClick, dockRail),
+        dock = FrameDock(dockHighlight, dockTabs, onTabClick),
     ) {
         Box {
             // No page while loading: an empty one would cut the place its scroll comes back to.

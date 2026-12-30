@@ -79,8 +79,7 @@ internal fun Header(
     collapse: HeaderCollapse,
     rail: Boolean,
     onAboutClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    bars: WindowInsets = WindowInsets.androidBars,
+    bars: WindowInsets,
     onSearchFocusChange: (Boolean) -> Unit,
 ) {
     // The title row, the part of the box that collapses. Set by the layout, read in the same pass.
@@ -89,7 +88,7 @@ internal fun Header(
     var named by remember { mutableStateOf(true) }
     val placeholder = stringResource(R.string.search_placeholder)
     val leastSearch = leastSearchWidth(placeholder)
-    HeaderSurface(collapse, HeaderBandGap, bars, modifier) {
+    HeaderSurface(collapse, HeaderBandGap, bars) {
         Box(with(collapse) { Modifier.collapsingTitle { titleHeight } }) {
             HeaderParts(
                 rail,
@@ -354,6 +353,6 @@ private fun HeaderSample(
 ) = AtlasTheme {
     val collapse = remember { HeaderCollapse(initial = collapsed, rail = rail) }
     Box(Modifier.background(AtlasTheme.colors.surface)) {
-        Header(rememberTextFieldState(query), collapse, rail, {}) {}
+        Header(rememberTextFieldState(query), collapse, rail, {}, WindowInsets.androidBars) {}
     }
 }

@@ -13,11 +13,9 @@ import androidx.navigation3.runtime.NavKey
 import dev.nycocado.atlas.card.CardLookup
 import dev.nycocado.atlas.card.CardsInLanguage
 import dev.nycocado.atlas.cardpane.CardKey
-import dev.nycocado.atlas.cardpane.isCardOfList
 import dev.nycocado.atlas.scoring.pickerTitle
 import dev.nycocado.atlas.ui.component.Announcement
 import dev.nycocado.atlas.ui.component.SAYING_MILLIS
-import dev.nycocado.atlas.ui.component.SILENCE_MILLIS
 import dev.nycocado.atlas.ui.component.spokenName
 import kotlinx.coroutines.delay
 
@@ -27,31 +25,19 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun ScreenAnnouncement(
     top: NavKey,
-    // The list stays on screen beside a card, so closing the card opens nothing.
-    listBesideCard: Boolean,
     cards: CardsInLanguage,
 ) {
     val title = titleOf(top, cards)
     val opened = top.toString()
     // Saved, so that a turned phone doesn't say it again. What the app starts with is Android's to say, with the app's name.
     var said by rememberSaveable { mutableStateOf(opened) }
-    var saidCardOfList by rememberSaveable { mutableStateOf(top.isCardOfList) }
     var saying by remember { mutableStateOf<AnnotatedString?>(null) }
     // A card has no name until the cards load.
     LaunchedEffect(opened, title == null) {
         if (opened != said && title != null) {
-            val listStayed = saidCardOfList && listBesideCard && top == CompendiumKey
             said = opened
-            saidCardOfList = top.isCardOfList
-            if (!listStayed) {
-                // Two variants have the same name, and TalkBack only hears a change.
-                if (saying == title) {
-                    saying = null
-                    delay(SILENCE_MILLIS)
-                }
-                saying = title
-                delay(SAYING_MILLIS)
-            }
+            saying = title
+            delay(SAYING_MILLIS)
         }
         saying = null
     }

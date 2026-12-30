@@ -324,7 +324,7 @@ class CardLanguagePortugueseInterfaceTest : AtlasBehaviorTest() {
 @Config(qualifiers = "w1280dp-h800dp-xhdpi")
 class CardLanguageWideTest : AtlasBehaviorTest() {
     @Test
-    fun theSelectorBesideTheListPassesTheAccessibilitySweep() {
+    fun theSelectorBesideTheCardPassesTheAccessibilitySweep() {
         launchPastNotice()
         card("Adorable").performClick()
 

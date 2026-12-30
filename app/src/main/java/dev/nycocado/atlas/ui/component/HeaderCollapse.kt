@@ -18,7 +18,6 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,8 +26,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.layout.Remeasurement
-import androidx.compose.ui.layout.RemeasurementModifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Velocity
@@ -117,7 +114,7 @@ internal class HeaderCollapse(
 
     // The rail layout's header is a single row with nothing to collapse, so it neither collapses nor scrolls along. The
     // list scrolls without it, so on leaving that layout the header takes at once the state the stacked layout keeps:
-    // expanded only with the list at the top. followsAtOnce does the same where a card that opens takes the list down.
+    // expanded only with the list at the top.
     var rail by mutableStateOf(rail)
         private set
 
@@ -153,9 +150,6 @@ internal class HeaderCollapse(
         moving?.cancel()
         collapsed = 0f
     }
-
-    // To the pixel, as its height is: the last of the way there changes nothing in sight.
-    val closed get() = given > 0 && given == titleLeaves + bandLeaves
 
     fun fraction() = if (rail) 0f else collapsed
 
@@ -219,31 +213,6 @@ internal class HeaderCollapse(
 
     // A control of the header with the focus keeps it open.
     private val staysOpen get() = rail || hidesFocus
-
-    private var remeasurement: Remeasurement? = null
-
-    // On what lays out the header and its content.
-    val frame: Modifier =
-        object : RemeasurementModifier {
-            override fun onRemeasurementAvailable(remeasurement: Remeasurement) {
-                this@HeaderCollapse.remeasurement = remeasurement
-            }
-        }
-
-    // For a card that opens beside the list, or closes: the header is only open with the list at its top, where the card can take it
-    // down from, and closed puts it back. Laid out again right here, not in the next frame: called once the list is laid out, and
-    // before it is drawn.
-    fun followsAtOnce() {
-        val closes = !content.atTop
-        // One the player closed stays.
-        if (staysOpen || (!closes && !gaveRoom)) return
-        gaveRoom = closes && (gaveRoom || collapsed < 1f)
-        moving?.cancel()
-        collapsed = if (closes) 1f else 0f
-        // For the layout to know of it by then.
-        Snapshot.sendApplyNotifications()
-        remeasurement?.forceRemeasure()
-    }
 
     // Once that leaves. A header the player has moved stays as they left it, and so does one over content scrolled down.
     suspend fun takesRoomBack() {
