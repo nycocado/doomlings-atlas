@@ -31,6 +31,8 @@ import zero_shot as zs
 
 # The image setup ADR 0017 chose, trained with every set.
 SETUP = "step1"
+# What trains the image model again, for the message about a damaged file, which doesn't say who made it.
+TRAINS = f"{tcm.SCRIPT} (or {tr.SCRIPT}, for the weights of that training)"
 LIBRARIES = ("litert-torch", "litert-converter", "litert-quantizer", "ai-edge-litert", "torch", "transformers")
 # How alike the answers of a trained and a converted model have to be on every image tried, as a cosine from -1 to 1.
 SAME = 0.999
@@ -152,12 +154,12 @@ def main():
     views = np.stack([tc.look(rgb, (zs.ART_W / 2, zs.ART_H / 2), 2 * zs.ART_H, 20, size)[0] for rgb in art])
     net = tc.CornerNet().requires_grad_(False).eval()
     net.load_state_dict(corner_weights["net"])
-    image_weights = tr.read_weights(a.cards, tcm.SCRIPT)
+    image_weights = tr.read_weights(a.cards, TRAINS)
     refuse_first_stage(a.cards, image_weights)
     for name, value in trec.which_training(SETUP, None).items():
         if (other := image_weights["settings"].get(name)) != value:
             sys.exit(f"{a.cards} was trained with another {name}: {other}, not {value}")
-    dino = tr.load(a.cards, functools.partial(zs.load_dinov2, nr.IMAGE_SETUPS[SETUP][0], "cpu"))
+    dino = tr.load(a.cards, functools.partial(zs.load_dinov2, nr.IMAGE_SETUPS[SETUP][0], "cpu"), TRAINS)
     crops = torch.stack([zs.to_tensor(rgb) for rgb in art])
 
     with torch.no_grad():

@@ -349,7 +349,7 @@ python tools/recognition/bad_and_covered.py
 | blur | the camera moves in a straight line, in pixels of a photo with 2000 on its long side | 12 | 25 | 45 |
 | focus | a Gaussian blur, by its standard deviation in the same pixels | 3 | 6 | 11 |
 | darkness | the light left, with the noise of few photons, brightened again | 35% | 15% | 5% |
-| glare | the area of a white ellipse centered on the card, as a share of the card's: part of it may fall outside | 15% | 35% | 60% |
+| glare | the area of a white ellipse with its center on the card, as a share of the card's: part of it may fall outside | 15% | 35% | 60% |
 | few pixels | the card's width in pixels | 110 | 65 | 40 |
 | compression | the JPEG quality | 30 | 12 | 5 |
 
