@@ -30,6 +30,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @Serializable
@@ -100,8 +101,8 @@ class CardFromAnotherScreenTest : AtlasBehaviorTest() {
     private fun openFromOtherScreen(id: String) = compose.runOnIdle { cardPane.open(OtherScreenKey, id) }
 
     private fun assertWholeWindow() {
-        val page = compose.onNode(cardPage).getBoundsInRoot()
-        assertEquals(0.dp to 1280.dp, page.left to page.right)
+        assertEquals(16.dp, button(R.string.back).getBoundsInRoot().left)
+        assertEquals(1280.dp, compose.onNode(cardPage).getBoundsInRoot().right)
     }
 
     @Test
@@ -149,10 +150,11 @@ class CardFromAnotherScreenTest : AtlasBehaviorTest() {
             .config[SemanticsProperties.VerticalScrollAxisRange]
             .value()
 
-    // Short, for the cards to scroll. The same card in both places, which only their scroll tells apart.
+    // Short and with large text, for the cards to scroll. The same card in both places, which only their scroll tells apart.
     @Test
-    @Config(qualifiers = "w1280dp-h480dp-xhdpi")
+    @Config(qualifiers = "w900dp-h360dp-land-xhdpi")
     fun aCardBesideTheListAndOneOfAScreenOverItEachKeepTheirScroll() {
+        RuntimeEnvironment.setFontScale(2f)
         val scenario = launchPastNotice()
         card("Adorable").performClick()
         scrollCardToItsEnd()

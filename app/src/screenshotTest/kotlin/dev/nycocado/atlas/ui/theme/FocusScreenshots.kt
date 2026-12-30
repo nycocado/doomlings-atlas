@@ -29,6 +29,7 @@ import dev.nycocado.atlas.about.NoticePreview
 import dev.nycocado.atlas.carddetail.CitedCardDetailPreview
 import dev.nycocado.atlas.carddetail.DualColorDetailPreview
 import dev.nycocado.atlas.carddetail.LanguageSelectorPreview
+import dev.nycocado.atlas.carddetail.LongNameWithPointsPreview
 import dev.nycocado.atlas.carddetail.TreasureStoryExpandedDetailPreview
 import dev.nycocado.atlas.compendium.CardBrowserPreview
 import dev.nycocado.atlas.compendium.ColorDiscPreview
@@ -357,3 +358,28 @@ fun CardNameFocusedScreenshot() = Tabbed(2) { DualColorDetailPreview() }
 @ShortWindow
 @Composable
 fun CardTextFocusedScreenshot() = Tabbed(3) { DualColorDetailPreview() }
+
+// Beside the card, where the back button stays as the texts scroll.
+@Preview(name = "Light", device = "spec:width=891dp,height=411dp,dpi=240", fontScale = 2f)
+@Preview(
+    name = "Dark",
+    device = "spec:width=891dp,height=411dp,dpi=240",
+    fontScale = 2f,
+    uiMode = UI_MODE_NIGHT_YES,
+)
+private annotation class SidewaysWindow
+
+@PreviewTest
+@SidewaysWindow
+@Composable
+fun BackBesideTextFocusedScreenshot() = Tabbed(1) { LongNameWithPointsPreview() }
+
+@PreviewTest
+@SidewaysWindow
+@Composable
+fun NameBesideCardFocusedScreenshot() = Tabbed(2) { LongNameWithPointsPreview() }
+
+@PreviewTest
+@SidewaysWindow
+@Composable
+fun TextBesideCardFocusedScreenshot() = Tabbed(3) { LongNameWithPointsPreview() }

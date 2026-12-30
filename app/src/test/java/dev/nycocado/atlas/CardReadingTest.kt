@@ -340,6 +340,44 @@ class CardReadingTest : AtlasBehaviorTest() {
         }
     }
 
+    // The panel stays, with the back button in it.
+    @Test
+    fun theTextsBesideTheCardAreReadBothWays() {
+        listOf("w914dp-h411dp" to 1f, "w914dp-h411dp" to 2f, "w840dp-h240dp" to 1f).forEach { (window, size) ->
+            RuntimeEnvironment.setQualifiers("$window-land-xhdpi")
+            RuntimeEnvironment.setFontScale(size)
+            val scenario = openTheTreasure(expanded = true)
+            assertTrue("it fits", length > 0f)
+
+            val down = walk(Key.DirectionDown)
+            assertEquals(listOf(string(R.string.back), "name", "My", string(R.string.story_less), "Set", "Draw"), down)
+            assertEquals(length, scroll.value(), px(8))
+            assertEquals(down.reversed(), walk(Key.DirectionUp))
+            assertEquals(0f, scroll.value())
+            everyLineShows()
+            scenario.close()
+            process.restart()
+        }
+    }
+
+    // By a mouse's wheel, which leaves the focus on the back button. The story is longer than the window.
+    @Test
+    @Config(qualifiers = "w914dp-h411dp-land-xhdpi")
+    fun downFromTheBackButtonGoesToTheTextInSightBesideTheCardAndSkipsNothing() {
+        RuntimeEnvironment.setFontScale(2f)
+        openTheTreasure(expanded = true)
+        val story = texts.first().run { positionInRoot.y + size.height / 3 }
+        compose.onNode(cardPage).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, story) }
+        compose.waitForIdle()
+        val before = scroll.value()
+
+        press(Key.DirectionUp)
+        assertEquals(string(R.string.back) to before, focused() to scroll.value())
+        press(Key.DirectionDown)
+
+        assertEquals("My" to before, focused() to scroll.value())
+    }
+
     // Its control goes far below as the story opens over it.
     @Test
     fun aStoryThatOpensHasTheFocusWhereItsControlLeavesTheWindow() {

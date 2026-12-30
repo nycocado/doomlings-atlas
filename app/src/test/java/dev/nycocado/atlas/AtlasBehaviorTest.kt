@@ -27,6 +27,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -275,9 +276,13 @@ abstract class AtlasBehaviorTest {
     protected val scrollingList: SemanticsMatcher
         get() = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
 
-    // The page of the open card, which has the back button, and not the list's beside it.
+    // The page of the open card, which has the back button in it or in the panel beside it, and not the list's.
     protected val cardPage: SemanticsMatcher
-        get() = scrollingList and hasAnyDescendant(hasContentDescription(string(R.string.back)))
+        get() {
+            val back = hasAnyDescendant(hasContentDescription(string(R.string.back)))
+            val panel = SemanticsMatcher.keyIsDefined(SemanticsProperties.IsTraversalGroup) and back
+            return scrollingList and (back or hasAnySibling(panel))
+        }
 
     protected fun scrollCardToItsEnd() {
         compose.onNode(cardPage).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }

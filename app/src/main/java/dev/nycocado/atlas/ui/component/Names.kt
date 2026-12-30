@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -82,11 +83,15 @@ internal fun NameText(
     name: AnnotatedString,
     style: TextStyle,
     modifier: Modifier = Modifier,
+    // In pixels from the top, for what goes beside it.
+    onFirstLine: ((middle: Float) -> Unit)? = null,
 ) = BoxWithConstraints(modifier, propagateMinConstraints = true) {
     val room = constraints.maxWidth
+    val onTextLayout: ((TextLayoutResult) -> Unit)? =
+        onFirstLine?.let { report -> { report((it.getLineTop(0) + it.getLineBottom(0)) / 2) } }
     val broken = name.text.split(' ').filter { widest(listOf(it), style) > room }
     if (broken.isEmpty()) {
-        BasicText(name, style = style)
+        BasicText(name, style = style, onTextLayout = onTextLayout)
         return@BoxWithConstraints
     }
     val density = LocalDensity.current
@@ -100,9 +105,9 @@ internal fun NameText(
         }
     if (broken.any { '-' in it }) {
         // What breaks the line is only for the eyes: TalkBack gets the name itself.
-        BasicText(name.breakingAfterHyphens(), Modifier.semantics { text = name }, fits)
+        BasicText(name.breakingAfterHyphens(), Modifier.semantics { text = name }, fits, onTextLayout)
     } else {
-        BasicText(name, style = fits)
+        BasicText(name, style = fits, onTextLayout = onTextLayout)
     }
 }
 

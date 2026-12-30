@@ -18,16 +18,21 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,8 +41,11 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,8 +56,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +70,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -68,15 +80,23 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.round
@@ -114,13 +134,16 @@ import dev.nycocado.atlas.ui.component.FocusPlaces
 import dev.nycocado.atlas.ui.component.NameText
 import dev.nycocado.atlas.ui.component.PagePlace
 import dev.nycocado.atlas.ui.component.PageReading
+import dev.nycocado.atlas.ui.component.ReadingArea
 import dev.nycocado.atlas.ui.component.ReadingColumn
+import dev.nycocado.atlas.ui.component.WideWindow
 import dev.nycocado.atlas.ui.component.androidBars
 import dev.nycocado.atlas.ui.component.pointsText
 import dev.nycocado.atlas.ui.component.readInTurn
 import dev.nycocado.atlas.ui.component.readsText
 import dev.nycocado.atlas.ui.component.rememberPagePlace
 import dev.nycocado.atlas.ui.component.rememberPageReading
+import dev.nycocado.atlas.ui.component.scrolls
 import dev.nycocado.atlas.ui.component.shownName
 import dev.nycocado.atlas.ui.component.signed
 import dev.nycocado.atlas.ui.component.spokenName
@@ -128,6 +151,7 @@ import dev.nycocado.atlas.ui.component.tagged
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.FocusRing
+import dev.nycocado.atlas.ui.theme.MaxWidth
 import dev.nycocado.atlas.ui.theme.MdRadius
 import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Radius
@@ -181,32 +205,24 @@ fun CardDetailScreen(
             tilt to rememberPagePlace()
         }
     val reading = key(opening) { rememberPageReading(place.scroll, inUse, atLeft, places, opening) }
-    ReadsCitedPictures(card, library)
     // A card without the chosen language shows its printed text; the choice itself stays.
     val languages = (card as? NamedCard)?.let { translations.languages(it) }.orEmpty()
     val language = chosen.takeIf { it in languages } ?: CardLanguage.English
-    // Below the status bar's strip, when a keyboard goes back up the page, and above the navigation bar. In the sheet, a ring is
-    // as far from the outline below it as from the ones at its sides.
-    val edge = with(LocalDensity.current) { statusBarEdge(layout).toDp() }
-    val below =
-        if (layout.cardOwnsStatusBar) WindowInsets.androidBars.asPaddingValues().calculateBottomPadding() else Space.s2
-    CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(below, above = edge)) {
-        CardDetailContent(
-            card = card,
-            tilt = tilt,
-            reading = reading,
-            onBack = onBack,
-            layout = layout,
-            translations = translations,
-            languages = languages,
-            language = language,
-            onLanguageChange = onLanguageChange,
-            library = library,
-            onCardClick = onCardClick,
-            stays = screenStays(),
-            place = place,
-        )
-    }
+    CardDetailContent(
+        card = card,
+        tilt = tilt,
+        reading = reading,
+        onBack = onBack,
+        layout = layout,
+        translations = translations,
+        languages = languages,
+        language = language,
+        onLanguageChange = onLanguageChange,
+        library = library,
+        onCardClick = onCardClick,
+        stays = screenStays(),
+        place = place,
+    )
 }
 
 // Ahead of the tap that opens one, as the list may not have read it.
@@ -214,11 +230,13 @@ fun CardDetailScreen(
 private fun ReadsCitedPictures(
     card: Card,
     library: CardLibrary,
+    // Of the card they open as, which is this one's.
+    cardWidth: Dp,
 ) {
+    if (LocalInspectionMode.current) return
     val context = LocalContext.current
-    val density = LocalDensity.current
-    LaunchedEffect(card, library, density) {
-        val width = with(density) { CardWidth.roundToPx() }
+    val width = with(LocalDensity.current) { cardWidth.roundToPx() }
+    LaunchedEffect(card, library, width) {
         (card as? NamedCard)
             ?.effects
             .orEmpty()
@@ -257,67 +275,223 @@ fun CardDetailContent(
     place: PagePlace? = null,
 ) {
     val theme = AtlasTheme.colors
-    val scroll = reading.scroll
     val face = translations.face(card, language)
     // Only traits have a color: every other card's panel stays neutral, so it can't be read as a trait color.
     val colored = face.colors.isNotEmpty()
-    val fills = if (colored) face.colors.map { theme.trait(it).fill } else listOf(theme.surfaceSunk)
-    val dots = if (colored) theme.inkOver(face.colors) else theme.outlineSoft
-    // Status bar icons take the color the design puts on the panel, then on the page once the panel has scrolled past.
-    val onPanel = if (colored) dots else theme.onSurface
-    val panelHeight = with(LocalDensity.current) { PanelHeight.roundToPx() }
-    val panelPassed by remember(scroll, panelHeight) { derivedStateOf { scroll.value >= panelHeight } }
-    CardStatusBarIcons(layout, (if (panelPassed) theme.onSurface else onPanel).luminance() < 0.5f, stays)
+    val paint =
+        PanelPaint(
+            fills = if (colored) face.colors.map { theme.trait(it).fill } else listOf(theme.surfaceSunk),
+            dots = if (colored) theme.inkOver(face.colors) else theme.outlineSoft,
+            outline = theme.outline,
+        )
+    // In pixels down the texts, for the badge beside it.
+    val nameLine = remember { mutableFloatStateOf(0f) }
+    // The same ones as the window changes, with the story as it was left.
+    val texts =
+        rememberMovable {
+            CardTexts(card, face, languages, language, onLanguageChange, library, onCardClick, initialStoryExpanded) {
+                nameLine.floatValue = it
+            }
+        }
+    BoxWithConstraints(Modifier.fillMaxSize().background(theme.surface)) {
+        if (layout.cardOwnsStatusBar && maxWidth >= WideWindow) {
+            CardStatusBarIcons(layout, darkIcons = false, stays)
+            val picture =
+                BesidePicture(
+                    IntSize(constraints.maxWidth, constraints.maxHeight),
+                    WindowInsets.androidBars,
+                    LocalLayoutDirection.current,
+                )
+            with(LocalDensity.current) { ReadsCitedPictures(card, library, picture.width(this).toDp()) }
+            TextBesideCard(
+                reading,
+                place,
+                panel = { BesidePanel(card.image, tilt, picture, paint, onBack) },
+                badge =
+                    face.faceValue?.let { points ->
+                        { modifier ->
+                            PointsBadge(
+                                points,
+                                modifier.offset {
+                                    val middle = picture.top(this) + nameLine.floatValue
+                                    IntOffset(30.dp.roundToPx(), (middle - Sizes.pointsBadge.toPx() / 2).roundToInt())
+                                },
+                            )
+                        }
+                    },
+                picture,
+                texts,
+            )
+        } else {
+            // Status bar icons take the color the design puts on the panel, then on the page once the panel has scrolled past.
+            val onPanel = if (colored) paint.dots else theme.onSurface
+            val scroll = reading.scroll
+            val panelHeight = with(LocalDensity.current) { PanelHeight.roundToPx() }
+            val panelPassed by remember(scroll, panelHeight) { derivedStateOf { scroll.value >= panelHeight } }
+            CardStatusBarIcons(layout, (if (panelPassed) theme.onSurface else onPanel).luminance() < 0.5f, stays)
+            ReadsCitedPictures(card, library, CardWidth)
+            TextUnderCard(
+                reading,
+                place,
+                layout,
+                panel = { Panel(card.image, tilt, paint, onBack) },
+                badge = face.faceValue?.let { points -> { modifier -> PointsBadge(points, modifier) } },
+                texts,
+            )
+            if (layout.cardOwnsStatusBar) StatusBarStrip(scroll, paint.fills) { panelPassed }
+        }
+    }
+}
 
-    Box(Modifier.fillMaxSize().background(theme.surface)) {
+// Goes on as it is when the window puts it in another place.
+@Composable
+private fun rememberMovable(content: @Composable () -> Unit): @Composable () -> Unit {
+    val now by rememberUpdatedState(content)
+    return remember { movableContentOf { now() } }
+}
+
+// The page as on a phone. What is below the panel is a column in the middle of a window wider than it.
+@Composable
+private fun TextUnderCard(
+    reading: PageReading,
+    place: PagePlace?,
+    layout: ListDetailLayout,
+    panel: @Composable () -> Unit,
+    badge: (@Composable (Modifier) -> Unit)?,
+    texts: @Composable () -> Unit,
+) {
+    val edge = statusBarEdge(layout)
+    // Below the status bar's strip, when a keyboard goes back up the page, and above the navigation bar. In the sheet, a ring is
+    // as far from the outline below it as from the ones at its sides.
+    val above = with(LocalDensity.current) { edge.toDp() }
+    val below =
+        if (layout.cardOwnsStatusBar) WindowInsets.androidBars.asPaddingValues().calculateBottomPadding() else Space.s2
+    CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(below, above)) {
         ReadingColumn(
             reading,
             // Under a short card too, or a tap there as it opens would go to the screen below.
-            Modifier.endsUnderStatusBar(statusBarEdge(layout), scroll).fillMaxSize(),
+            Modifier.endsUnderStatusBar(edge, reading.scroll).fillMaxSize(),
             (place?.run { Modifier.keepsPlace() } ?: Modifier)
                 .windowInsetsPadding(WindowInsets.androidBars.only(WindowInsetsSides.Bottom))
                 .padding(bottom = Space.s5),
         ) {
             // Over the name, whose ring goes behind the badge.
             Box(Modifier.zIndex(1f)) {
-                Panel(card.image, tilt, fills, dots, onBack)
-                face.faceValue?.let {
-                    PointsBadge(it, Modifier.align(Alignment.BottomEnd).clearOfSides().offset(x = (-64).dp, y = 30.dp))
-                }
+                panel()
+                badge?.invoke(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .inColumn()
+                        .wrapContentWidth(Alignment.End)
+                        .offset(x = (-64).dp, y = 30.dp),
+                )
             }
-            // Keyed by the card, so opening another card starts the animations fresh instead of animating from the last.
-            key(card.id) {
-                Column(
-                    Modifier.clearOfSides().padding(start = Space.s5, end = Space.s5, top = 22.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+            Box(Modifier.inColumn().padding(start = Space.s5, end = Space.s5, top = 22.dp)) { texts() }
+        }
+    }
+}
+
+@Composable
+private fun Modifier.inColumn() =
+    clearOfSides()
+        .fillMaxWidth()
+        .wrapContentWidth()
+        .widthIn(max = MaxWidth.content)
+        .fillMaxWidth()
+
+// The panel stays, and only the text beside it scrolls.
+@Composable
+private fun TextBesideCard(
+    reading: PageReading,
+    place: PagePlace?,
+    panel: @Composable () -> Unit,
+    badge: (@Composable (Modifier) -> Unit)?,
+    picture: BesidePicture,
+    texts: @Composable () -> Unit,
+) {
+    val bars = WindowInsets.androidBars
+    val overscroll = rememberOverscrollEffect()
+    CompositionLocalProvider(
+        LocalBringIntoViewSpec provides focusInView(bars.asPaddingValues().calculateBottomPadding()),
+    ) {
+        ReadingArea(reading, Modifier.fillMaxSize().windowInsetsPadding(bars.only(WindowInsetsSides.Top))) {
+            Row {
+                // TalkBack reads each side by itself. Over the text, for the badge.
+                Box(
+                    Modifier
+                        .zIndex(1f)
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .semantics { isTraversalGroup = true }
+                        .scrollable(
+                            reading.scroll,
+                            Orientation.Vertical,
+                            overscrollEffect = overscroll,
+                            reverseDirection = true,
+                        ),
                 ) {
-                    Heading(card, face, language, library)
-                    val selector: (@Composable () -> Unit)? =
-                        if (languages.size > 1) {
-                            { LanguageSelector(languages, language, onLanguageChange) }
-                        } else {
-                            null
-                        }
-                    // Without a text bubble to hang on, the selector takes its own row where the bubble would be.
-                    if (face.blocks.isEmpty()) {
-                        selector?.let { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { it() } }
-                    }
-                    face.blocks.forEach { block ->
-                        BlockBubble(
-                            block,
-                            language,
-                            card,
-                            face.colors,
-                            library,
-                            onCardClick,
-                            selector.takeIf { block.selector },
-                            initialStoryExpanded,
-                        )
-                    }
+                    panel()
+                    badge?.invoke(Modifier.align(Alignment.TopEnd))
                 }
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .semantics { isTraversalGroup = true }
+                        .scrolls(reading, overscroll)
+                        .then(place?.run { Modifier.keepsPlace() } ?: Modifier)
+                        .windowInsetsPadding(bars.only(WindowInsetsSides.End + WindowInsetsSides.Bottom))
+                        .wrapContentWidth(Alignment.Start)
+                        .widthIn(max = MaxWidth.content)
+                        .fillMaxWidth()
+                        .startsLevelWith(picture)
+                        .padding(start = 48.dp, end = Space.s5, bottom = Space.s5),
+                ) { texts() }
             }
         }
-        if (layout.cardOwnsStatusBar) StatusBarStrip(scroll, fills) { panelPassed }
+    }
+    Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(bars).background(AtlasTheme.colors.inverseSurface))
+}
+
+@Composable
+private fun CardTexts(
+    card: Card,
+    face: CardFace,
+    languages: List<CardLanguage>,
+    language: CardLanguage,
+    onLanguageChange: (CardLanguage) -> Unit,
+    library: CardLibrary,
+    onCardClick: (String) -> Unit,
+    initialStoryExpanded: Boolean,
+    onNameLine: (middle: Float) -> Unit,
+) {
+    // Keyed by the card, so opening another card starts the animations fresh instead of animating from the last.
+    key(card.id) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Heading(card, face, language, library, onNameLine)
+            val selector: (@Composable () -> Unit)? =
+                if (languages.size > 1) {
+                    { LanguageSelector(languages, language, onLanguageChange) }
+                } else {
+                    null
+                }
+            // Without a text bubble to hang on, the selector takes its own row where the bubble would be.
+            if (face.blocks.isEmpty()) {
+                selector?.let { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { it() } }
+            }
+            face.blocks.forEach { block ->
+                BlockBubble(
+                    block,
+                    language,
+                    card,
+                    face.colors,
+                    library,
+                    onCardClick,
+                    selector.takeIf { block.selector },
+                    initialStoryExpanded,
+                )
+            }
+        }
     }
 }
 
@@ -328,6 +502,7 @@ private fun Heading(
     face: CardFace,
     language: CardLanguage,
     library: CardLibrary,
+    onNameLine: (middle: Float) -> Unit,
 ) = Box {
     val theme = AtlasTheme.colors
     Spacer(Modifier.matchParentSize().readsText(FocusRing.around(MdRadius)))
@@ -345,6 +520,7 @@ private fun Heading(
                 } else {
                     Modifier.semantics(mergeDescendants = true) { heading() }
                 },
+                onFirstLine = onNameLine,
             )
             AnimatedContent(
                 face.name
@@ -374,6 +550,57 @@ private val CardWidth = 228.dp
 // Below the status bar.
 private val PanelHeight = 420.dp
 private val PanelShape = RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp)
+private val BesidePanelShape = RoundedCornerShape(topEnd = 40.dp, bottomEnd = 40.dp)
+
+private class PanelPaint(
+    val fills: List<Color>,
+    val dots: Color,
+    val outline: Color,
+)
+
+// The card beside its text, always whole, however low the window: 12 clear above and below it and 8 for its tilt, and at its
+// sides the back button's room. Asked for as it is laid out, as the bars can change without anything else.
+private class BesidePicture(
+    private val window: IntSize,
+    private val bars: WindowInsets,
+    private val direction: LayoutDirection,
+) {
+    fun width(density: Density): Int =
+        with(density) {
+            val aside =
+                if (direction ==
+                    LayoutDirection.Ltr
+                ) {
+                    bars.getLeft(this, direction)
+                } else {
+                    bars.getRight(this, direction)
+                }
+            minOf(
+                320.dp.toPx(),
+                (height(this) - 32.dp.toPx()) * CARD_RATIO,
+                window.width / 2f - aside - 144.dp.toPx(),
+            ).roundToInt().coerceAtLeast(0)
+        }
+
+    // Below the status bar.
+    fun top(density: Density): Int = (height(density) - (width(density) / CARD_RATIO).roundToInt()) / 2
+
+    private fun height(density: Density) = window.height - bars.getTop(density) - bars.getBottom(density)
+}
+
+private fun Modifier.sizeOf(picture: BesidePicture) =
+    layout { measurable, _ ->
+        val width = picture.width(this)
+        val placeable = measurable.measure(Constraints.fixed(width, (width / CARD_RATIO).roundToInt()))
+        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
+
+private fun Modifier.startsLevelWith(picture: BesidePicture) =
+    layout { measurable, constraints ->
+        val top = picture.top(this)
+        val placeable = measurable.measure(constraints.offset(vertical = -top))
+        layout(placeable.width, placeable.height + top) { placeable.place(0, top) }
+    }
 
 // Keeps what scrolls away from behind the status bar's icons: the top of the panel's own paint, without its dots, as if
 // the panel's edge stayed in place, then the page's color. Not there before the first scroll.
@@ -426,111 +653,152 @@ private fun Modifier.endsUnderStatusBar(
 private fun Panel(
     image: String,
     tilt: Float,
-    fills: List<Color>,
-    dots: Color,
+    paint: PanelPaint,
     onBack: () -> Unit,
+) = Box(
+    Modifier
+        .fillMaxWidth()
+        .bleed(start = Stroke.strong, top = Stroke.strong, end = Stroke.strong)
+        .panel(paint, PanelShape)
+        .padding(top = Stroke.strong, start = Stroke.strong, end = Stroke.strong)
+        .clearOfSides()
+        .windowInsetsPadding(WindowInsets.androidBars.only(WindowInsetsSides.Top))
+        .height(PanelHeight),
 ) {
-    val theme = AtlasTheme.colors
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .bleed(Stroke.strong)
-            // A dragged card can leave the panel, but only shows inside its frame.
-            .clip(PanelShape)
-            .drawBehind {
-                val step = 18.dp.toPx()
-                val radius = 1.6.dp.toPx()
-                drawRect(traitPaint(fills, Offset(size.width, size.height)))
-                var y = step / 2
-                while (y < size.height) {
-                    var x = step / 2
-                    while (x < size.width) {
-                        drawCircle(dots, radius, Offset(x, y))
-                        x += step
-                    }
-                    y += step
-                }
-            }.border(Stroke.strong, theme.outline, PanelShape)
-            .padding(top = Stroke.strong, start = Stroke.strong, end = Stroke.strong)
-            .clearOfSides()
-            .windowInsetsPadding(WindowInsets.androidBars.only(WindowInsetsSides.Top))
-            .height(PanelHeight),
-    ) {
-        val scope = rememberCoroutineScope()
-        val drag = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
-        val lift = remember { Animatable(0f) }
-        val drop = {
-            scope.launch { drag.animateTo(Offset.Zero, spring(Spring.DampingRatioMediumBouncy)) }
-            scope.launch { lift.animateTo(0f, spring(Spring.DampingRatioMediumBouncy)) }
-        }
-        val context = LocalContext.current
-        AsyncImage(
-            model =
-                remember(image, context) {
-                    // Until it is read at this size, the smaller one the list already has: Coil keeps both under the picture's address.
-                    val address = cardImage(image)
-                    ImageRequest
-                        .Builder(context)
-                        .data(address)
-                        .placeholderMemoryCacheKey(address)
-                        .build()
-                },
-            contentDescription = null,
-            modifier =
-                Modifier
-                    .align(Alignment.Center)
-                    // Easter egg: long press picks the card up off the table, drag moves it, release puts it back.
-                    .pointerInput(Unit) {
-                        detectDragGesturesAfterLongPress(
-                            onDragStart = {
-                                scope.launch {
-                                    lift.animateTo(
-                                        1f,
-                                        spring(Spring.DampingRatioMediumBouncy),
-                                    )
-                                }
-                            },
-                            onDrag = { change, amount ->
-                                change.consume()
-                                scope.launch { drag.snapTo(drag.value + amount) }
-                            },
-                            onDragEnd = { drop() },
-                            onDragCancel = { drop() },
-                        )
-                    }.offset { drag.value.round() }
-                    .graphicsLayer {
-                        scaleX = 1f + 0.08f * lift.value
-                        scaleY = 1f + 0.08f * lift.value
-                        rotationZ = tilt * (1f - lift.value)
-                    }.width(CardWidth)
-                    .aspectRatio(CARD_RATIO)
-                    .sticker(
-                        Radius.cardLg,
-                        theme.surfaceSticker,
-                        theme.outline,
-                        Stroke.strong,
-                        Shadow.stickerLg + 6.dp * lift.value,
-                    ).clip(Radius.cardLg),
-        )
-        // After the card, so a card picked up and dragged passes under it.
-        Box(
-            Modifier
-                .padding(start = Space.s4, top = Space.s5)
-                .readInTurn(),
-        ) {
-            BackButton(onBack)
-        }
-    }
+    Picture(image, tilt, Modifier.align(Alignment.Center), Modifier.width(CardWidth).aspectRatio(CARD_RATIO))
+    // After the card, so a card picked up and dragged passes under it.
+    Back(onBack)
 }
 
-// The panel's outline should only show along its rounded base, so the panel reaches past the screen's sides and top.
-private fun Modifier.bleed(amount: Dp) =
-    layout { measurable, constraints ->
-        val px = amount.roundToPx()
-        val width = constraints.maxWidth + px * 2
-        val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
-        layout(constraints.maxWidth, placeable.height - px) { placeable.place(-px, -px) }
+// From under the status bar to the window's end.
+@Composable
+private fun BesidePanel(
+    image: String,
+    tilt: Float,
+    picture: BesidePicture,
+    paint: PanelPaint,
+    onBack: () -> Unit,
+) = Box(
+    Modifier
+        .fillMaxSize()
+        .bleed(start = Stroke.strong, top = Stroke.strong, bottom = Stroke.strong)
+        .panel(paint, BesidePanelShape)
+        .padding(start = Stroke.strong, top = Stroke.strong, bottom = Stroke.strong)
+        .windowInsetsPadding(WindowInsets.androidBars.only(WindowInsetsSides.Start)),
+) {
+    Picture(
+        image,
+        tilt,
+        Modifier.align(Alignment.TopCenter).offset { IntOffset(0, picture.top(this)) },
+        Modifier.sizeOf(picture),
+    )
+    Back(onBack, stays = true)
+}
+
+private fun Modifier.panel(
+    paint: PanelPaint,
+    shape: Shape,
+) = // A dragged card can leave the panel, but only shows inside its frame.
+    clip(shape)
+        .drawBehind {
+            val step = 18.dp.toPx()
+            val radius = 1.6.dp.toPx()
+            drawRect(traitPaint(paint.fills, Offset(size.width, size.height)))
+            var y = step / 2
+            while (y < size.height) {
+                var x = step / 2
+                while (x < size.width) {
+                    drawCircle(paint.dots, radius, Offset(x, y))
+                    x += step
+                }
+                y += step
+            }
+        }.border(Stroke.strong, paint.outline, shape)
+
+@Composable
+private fun Back(
+    onBack: () -> Unit,
+    stays: Boolean = false,
+) = Box(Modifier.padding(start = Space.s4, top = Space.s5).readInTurn(stays)) { BackButton(onBack) }
+
+@Composable
+private fun Picture(
+    image: String,
+    tilt: Float,
+    modifier: Modifier,
+    size: Modifier,
+) {
+    val theme = AtlasTheme.colors
+    val scope = rememberCoroutineScope()
+    val drag = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
+    val lift = remember { Animatable(0f) }
+    val drop = {
+        scope.launch { drag.animateTo(Offset.Zero, spring(Spring.DampingRatioMediumBouncy)) }
+        scope.launch { lift.animateTo(0f, spring(Spring.DampingRatioMediumBouncy)) }
     }
+    val context = LocalContext.current
+    AsyncImage(
+        model =
+            remember(image, context) {
+                // Until it is read at this size, the smaller one the list already has: Coil keeps both under the picture's address.
+                val address = cardImage(image)
+                ImageRequest
+                    .Builder(context)
+                    .data(address)
+                    .placeholderMemoryCacheKey(address)
+                    .build()
+            },
+        contentDescription = null,
+        modifier =
+            modifier
+                // Easter egg: long press picks the card up off the table, drag moves it, release puts it back.
+                .pointerInput(Unit) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = {
+                            scope.launch {
+                                lift.animateTo(
+                                    1f,
+                                    spring(Spring.DampingRatioMediumBouncy),
+                                )
+                            }
+                        },
+                        onDrag = { change, amount ->
+                            change.consume()
+                            scope.launch { drag.snapTo(drag.value + amount) }
+                        },
+                        onDragEnd = { drop() },
+                        onDragCancel = { drop() },
+                    )
+                }.offset { drag.value.round() }
+                .graphicsLayer {
+                    scaleX = 1f + 0.08f * lift.value
+                    scaleY = 1f + 0.08f * lift.value
+                    rotationZ = tilt * (1f - lift.value)
+                }.then(size)
+                .sticker(
+                    Radius.cardLg,
+                    theme.surfaceSticker,
+                    theme.outline,
+                    Stroke.strong,
+                    Shadow.stickerLg + 6.dp * lift.value,
+                ).clip(Radius.cardLg),
+    )
+}
+
+// The panel's outline should only show at its rounded side, so the panel reaches past the window at the others.
+private fun Modifier.bleed(
+    start: Dp = 0.dp,
+    top: Dp = 0.dp,
+    end: Dp = 0.dp,
+    bottom: Dp = 0.dp,
+) = layout { measurable, constraints ->
+    val across = start.roundToPx() + end.roundToPx()
+    val down = top.roundToPx() + bottom.roundToPx()
+    val placeable = measurable.measure(constraints.offset(across, down))
+    layout(placeable.width - across, placeable.height - down) {
+        placeable.placeRelative(-start.roundToPx(), -top.roundToPx())
+    }
+}
 
 @Composable
 private fun PointsBadge(
@@ -553,10 +821,12 @@ private fun PointsBadge(
                         )
                     }
                 }
-            }.graphicsLayer { rotationZ = 8f + spin.value }
+            }
+            // Before it turns, so that its place is the circle's.
+            .clearAndSetSemantics { contentDescription = description }
+            .graphicsLayer { rotationZ = 8f + spin.value }
             .size(Sizes.pointsBadge)
-            .sticker(CircleShape, theme.highlight, theme.outline, Stroke.strong, Shadow.sticker)
-            .clearAndSetSemantics { contentDescription = description },
+            .sticker(CircleShape, theme.highlight, theme.outline, Stroke.strong, Shadow.sticker),
         contentAlignment = Alignment.Center,
     ) {
         BasicText(signed(points), style = AtlasTypography.numeralLg.copy(color = theme.onHighlight))
@@ -653,6 +923,40 @@ internal fun CardDetailScrolledPreview() = AtlasTheme { CardDetailSample(scrolle
 @PreviewLightDark
 @Composable
 internal fun CardDetailLongNamePreview() = AtlasTheme { CardDetailSample(card = LongNameTrait) }
+
+private const val WIDE = "spec:width=1280dp,height=800dp,dpi=240"
+
+@Preview(name = "Light", device = WIDE)
+@Preview(name = "Dark", device = WIDE, uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL)
+private annotation class WidePreviewLightDark
+
+// Regenerative Tissue as in assets/doomlings/classic/cards.json: a long name beside a badge.
+private val RegenerativeTissue =
+    Trait(
+        "classic/traits/regenerative-tissue",
+        "classic",
+        "",
+        "Regenerative Tissue",
+        "How many fingers am I holding up? Wait, hold on, they're still growing back",
+        listOf(
+            Effect(
+                text =
+                    "Anytime you discard a trait from your trait pile,\n[small](including this one),[/small]\n" +
+                        "draw 1. Play it immediately.\n[small](Unless restricted.)[/small]\n" +
+                        "[small]Ignore actions ({action}).[/small]",
+            ),
+        ),
+        null,
+        0,
+        listOf(CardColor.Blue),
+        false,
+        emptyList(),
+        emptyList(),
+    )
+
+@WidePreviewLightDark
+@Composable
+internal fun LongNameWithPointsPreview() = AtlasTheme { CardDetailSample(card = RegenerativeTissue) }
 
 private val Both = listOf(CardLanguage.English, CardLanguage.Portuguese)
 
