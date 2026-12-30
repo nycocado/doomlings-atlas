@@ -364,7 +364,7 @@ python tools/recognition/bad_and_covered.py
 
 ## Models for the Phone
 
-The two models of the app, the trained corner detector and the image model of [Bad Photos and Covered Cards](#bad-photos-and-covered-cards), converted to LiteRT files in 16 bits, and measured against the trained ones on the computer and on one phone (#419). The conversion needs a venv of its own, so the one of the recorded results stays as it was: `tools/recognition/.venv-litert`, made and activated as in [How to Run](#how-to-run).
+The two models of the app, the trained corner detector and the image model of [Bad Photos and Covered Cards](#bad-photos-and-covered-cards), converted to LiteRT files in 16 bits, and measured against the trained ones on the computer. On one phone, only with the earlier image model (#419). The conversion needs a venv of its own, so the one of the recorded results stays as it was: `tools/recognition/.venv-litert`, made and activated as in [How to Run](#how-to-run).
 
 ```sh
 pip install -r tools/recognition/requirements-phone.txt
@@ -381,7 +381,7 @@ The recorded runs had a memory limit of 6 GB and could use swap: `-p MemoryMax=6
 - **`models.json`** is the text file the repository will keep. It has the SHA-256 of each model and says which weights it comes from, with their settings and how many photos they saw, which versions converted them, and that they are under the notice of the Doomlings assets.
 - **Where the models live:** in a GitHub release of their own, not in Git ([#347](https://github.com/nycocado/doomlings-atlas/issues/347)). It isn't in place yet: they exist only on the maintainer's computer, and no script here publishes or downloads them.
 - **Input:** both take RGB from 0 to 255, 512 × 512 for the detector and 224 × 308 for the image model, one image at a time. So `cards.tflite` takes whole cards only: the strips have other sizes.
-- **The image model of [Trained Recognition](#trained-recognition),** which the recorded results used, is still converted and measured with `--cards <its best.pt>` in both scripts.
+- **The image model of [Trained Recognition](#trained-recognition),** which the results of 2026-12-27 used, is still converted and measured with `--cards <its best.pt>` in both scripts.
 - **Output:** the 4 maps of the corners, and the 384 values of the class token, which have to be normalized before they are compared.
 - **What differs from the trained networks** (`phone_models.py`), with the same weights:
   - The place of each patch is worked out for our image size and kept. As transformers computes it, LiteRT's GPU engine refuses the model.
@@ -442,7 +442,7 @@ ruff format --check .   # ruff format . applies the format
 
 ## Results
 
-These are identification numbers on synthetic photos, with perfect labelled corners except in [Corner Error and Corner Detection](#corner-error-and-corner-detection-1), [From Photo to Card](#from-photo-to-card-1) and [Both Trainings Together](#both-trainings-together), not a claim about how well the scanner works: that is measured on real photos only ([ADR 0014](../../docs/adr/0014-synthetic-training-data-from-blender.md)). What they mean for the app is in [ADR 0017](../../docs/adr/0017-card-recognition-by-image-with-trained-models.md).
+These are identification numbers on synthetic photos, with perfect labelled corners except in [Corner Error and Corner Detection](#corner-error-and-corner-detection-1), [From Photo to Card](#from-photo-to-card-1), [Both Trainings Together](#both-trainings-together), the whole cards of [Bad Photos and Covered Cards](#bad-photos-and-covered-cards-1) and [Models for the Phone](#models-for-the-phone-1), not a claim about how well the scanner works: that is measured on real photos only ([ADR 0014](../../docs/adr/0014-synthetic-training-data-from-blender.md)). What they mean for the app is in [ADR 0017](../../docs/adr/0017-card-recognition-by-image-with-trained-models.md).
 
 1,754 queries (1,008 A, 746 B), on the photos rendered for #342. The older numbers, on photos with the defects of #341, are in this file's history.
 
@@ -1058,49 +1058,51 @@ Limits: those of [From Photo to Card](#from-photo-to-card-1) and [Trained Recogn
 
 ### Bad Photos and Covered Cards
 
-`train_card_model.py` and `bad_and_covered.py` on 2026-12-30, on an RTX 4060 Laptop, held to 3 processor cores: 152 minutes for the 8 trainings and 27 for the measurement.
+`train_card_model.py` and `bad_and_covered.py` on 2026-12-30, on an RTX 4060 Laptop, held to 3 processor cores and 6 GB of memory, besides swap: 152 minutes for the 8 trainings and 27 for the measurement.
 
-**Yes: on the original photos the new model is at least as good as today's,** +0.6 [+0.0, +1.1] points. On bad photos and covered cards it is far better, also on sets it never saw.
+**Yes: on the original photos the new model is at least as good as today's,** +0.6 [+0.0, +1.1] points. It is far better on covered cards and on the photos that are hard for today's, also on sets it never saw. Where today's already does well, as in the dark or with a weak defect, it gains little, and some of that may be chance.
 
 **Whole cards,** 877 photos of the check half, from the photo to the card, by the image alone. Each percentage is the top-1, and each difference is in points with its 95% interval. The last three columns say how many photos open directly and how many of those are wrong, with the set seen and by margin (today's at 0.0806):
 
 | Photos | today | new | new minus today | today, set unseen | new, set unseen | new minus today, set unseen | open / wrong: today | new, 0.0806 | new, 0.0405 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | original | 98.9% | 99.4% | +0.6 [+0.0, +1.1] | 98.1% | 98.9% | +0.8 [+0.1, +1.6] | 860 / 2 | 866 / 1 | 869 / 2 |
-| blur, weak | 96.8% | 98.5% | +1.7 [+0.8, +2.6] | 94.6% | 98.0% | +3.3 [+1.9, +4.7] | 837 / 6 | 856 / 4 | 863 / 5 |
+| blur, weak | 96.8% | 98.5% | +1.7 [+0.8, +2.6] | 94.6% | 97.9% | +3.3 [+1.9, +4.7] | 837 / 6 | 856 / 4 | 863 / 5 |
 | blur, medium | 86.8% | 97.0% | +10.3 [+8.1, +12.4] | 78.7% | 95.7% | +17.0 [+14.4, +19.5] | 680 / 13 | 835 / 5 | 858 / 14 |
 | blur, strong | 40.4% | 88.3% | +47.9 [+44.6, +51.2] | 34.5% | 84.6% | +50.1 [+46.8, +53.5] | 280 / 47 | 754 / 17 | 800 / 40 |
 | focus, weak | 97.7% | 99.2% | +1.5 [+0.6, +2.4] | 97.7% | 98.4% | +0.7 [-0.2, +1.6] | 852 / 2 | 859 / 1 | 867 / 2 |
-| focus, medium | 89.0% | 95.4% | +6.4 [+4.7, +8.2] | 82.7% | 93.8% | +11.2 [+8.9, +13.5] | 734 / 21 | 821 / 4 | 844 / 12 |
+| focus, medium | 89.1% | 95.4% | +6.4 [+4.7, +8.2] | 82.7% | 93.8% | +11.2 [+8.9, +13.5] | 734 / 21 | 821 / 4 | 844 / 12 |
 | focus, strong | 31.8% | 75.8% | +44.0 [+40.6, +47.3] | 25.3% | 67.4% | +42.1 [+38.8, +45.4] | 224 / 61 | 598 / 20 | 693 / 59 |
-| darkness, weak | 98.8% | 99.1% | +0.3 [-0.1, +0.8] | 98.3% | 98.9% | +0.6 [-0.2, +1.4] | 862 / 3 | 866 / 1 | 871 / 3 |
+| darkness, weak | 98.7% | 99.1% | +0.3 [-0.1, +0.8] | 98.3% | 98.9% | +0.6 [-0.2, +1.4] | 862 / 3 | 866 / 1 | 871 / 3 |
 | darkness, medium | 98.9% | 99.4% | +0.6 [+0.1, +1.1] | 98.4% | 98.9% | +0.5 [-0.3, +1.2] | 863 / 3 | 864 / 1 | 871 / 3 |
-| darkness, strong | 98.8% | 99.3% | +0.6 [+0.0, +1.1] | 97.6% | 98.8% | +1.1 [+0.1, +2.2] | 858 / 4 | 859 / 0 | 867 / 3 |
+| darkness, strong | 98.7% | 99.3% | +0.6 [+0.0, +1.1] | 97.6% | 98.7% | +1.1 [+0.1, +2.2] | 858 / 4 | 859 / 0 | 867 / 3 |
 | glare, weak | 96.1% | 98.2% | +2.1 [+0.9, +3.3] | 93.5% | 97.7% | +4.2 [+2.9, +5.7] | 818 / 9 | 847 / 1 | 858 / 4 |
 | glare, medium | 93.4% | 96.7% | +3.3 [+1.8, +4.9] | 90.1% | 95.9% | +5.8 [+3.9, +7.8] | 788 / 6 | 815 / 2 | 848 / 12 |
 | glare, strong | 92.6% | 94.4% | +1.8 [+0.2, +3.5] | 89.3% | 93.7% | +4.5 [+2.4, +6.5] | 774 / 10 | 801 / 7 | 831 / 18 |
 | few pixels, weak | 98.4% | 99.3% | +0.9 [+0.3, +1.6] | 97.8% | 98.6% | +0.8 [+0.0, +1.7] | 858 / 2 | 866 / 2 | 869 / 2 |
-| few pixels, medium | 97.4% | 98.8% | +1.4 [+0.5, +2.4] | 95.0% | 98.3% | +3.3 [+2.1, +4.7] | 833 / 2 | 863 / 2 | 866 / 4 |
+| few pixels, medium | 97.4% | 98.7% | +1.4 [+0.5, +2.4] | 95.0% | 98.3% | +3.3 [+2.1, +4.7] | 833 / 2 | 863 / 2 | 866 / 4 |
 | few pixels, strong | 81.1% | 97.0% | +16.0 [+13.5, +18.5] | 71.2% | 96.2% | +25.1 [+22.2, +28.1] | 593 / 18 | 835 / 7 | 861 / 14 |
 | compression, weak | 98.4% | 99.0% | +0.6 [+0.0, +1.1] | 97.7% | 98.5% | +0.8 [-0.1, +1.7] | 859 / 4 | 861 / 2 | 869 / 3 |
-| compression, medium | 96.8% | 98.8% | +1.9 [+1.0, +3.0] | 95.5% | 97.4% | +1.8 [+0.7, +3.1] | 839 / 6 | 852 / 1 | 863 / 2 |
+| compression, medium | 96.8% | 98.7% | +1.9 [+1.0, +3.0] | 95.6% | 97.4% | +1.8 [+0.7, +3.1] | 839 / 6 | 852 / 1 | 863 / 2 |
 | compression, strong | 78.1% | 93.2% | +15.0 [+12.7, +17.6] | 73.9% | 87.2% | +13.3 [+10.7, +16.0] | 652 / 28 | 773 / 11 | 829 / 32 |
 
 - **Where the gain isn't from having seen the defect:** compression never teaches, and at its strongest the new model still gets 15.0 points more. Few pixels teaches at the same widths, so its gain says only that the model learned it.
 - **On a set it never saw,** the new model loses 0.6 [0.0, 1.1] points on the original photos and 1.4 [0.3, 2.4] with a medium blur. It loses the most in the worst photos: 8.4 [5.9, 10.8] with a strong blur of focus and 5.9 [4.1, 7.8] with strong compression.
 - **What the image model can't fix:** in a strong blur of focus the detector doesn't find the card in 11.2% of the photos, and in a strong shake in 5.7%. In the others it misses at most 1.7%.
-- **The margin stays at 0.08.** The rule of ADR 0017 looks only at the original photos, where the new model is so rarely wrong that it gives 0.0405. That margin opens 3 more of them, 1 of which is wrong. Over the 18 rows of bad photos it opens 403 more, and 144 of those are wrong: 232 wrong cards instead of 88. The rule was written for good photos only, so the 0.08 of the app stays.
+- **The margin stays at 0.08,** and not at the 0.0405 that the rule of ADR 0017 gives with this model. The rule chooses on the original photos, where the new model is rarely wrong, so it doesn't see what a smaller margin does to bad ones. On the original photos, 0.0405 opens 3 more, and 2 wrong cards instead of 1. Over the 18 rows of bad photos it opens 403 more, and 144 of those are wrong: 232 wrong cards instead of 88.
 
-**Covered cards,** 1,263 in 106 whole piles, with the labelled corners and by the visible strip alone. Rows with fewer than 100 cards are left out:
+**Covered cards,** 1,263 in 106 whole piles, with the labelled corners and by the visible strip alone. Few piles show 45% of a card, so those two rows say little:
 
 | In sight | Strip | cards | today | new | new minus today | today, set unseen | new, set unseen | new minus today, set unseen |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | bottom, face value | the tallest that fits | 957 | 37.5% | 93.9% | +56.4 [+53.3, +59.6] | 26.1% | 89.3% | +63.2 [+60.1, +66.3] |
-| bottom, face value | 35% | 663 | 39.5% | 95.8% | +56.3 [+52.5, +60.0] | 27.2% | 91.1% | +63.9 [+60.3, +67.6] |
-| bottom, face value | 28% | 957 | 36.8% | 91.8% | +55.0 [+51.8, +58.2] | 25.7% | 85.9% | +60.2 [+57.0, +63.3] |
+| bottom, face value | 45% | 3 | 33.3% | 100.0% | +66.7 [+0.0, +100.0] | 33.3% | 100.0% | +66.7 [+0.0, +100.0] |
+| bottom, face value | 35% | 663 | 39.5% | 95.8% | +56.3 [+52.5, +60.0] | 27.1% | 91.1% | +63.9 [+60.3, +67.6] |
+| bottom, face value | 28% | 957 | 36.8% | 91.7% | +55.0 [+51.8, +58.2] | 25.7% | 85.9% | +60.2 [+57.0, +63.3] |
 | bottom, face value | 22% | 957 | 33.4% | 83.8% | +50.4 [+46.9, +53.7] | 23.4% | 79.8% | +56.4 [+53.1, +59.8] |
 | bottom, face value | 17% | 957 | 25.5% | 78.2% | +52.7 [+49.3, +56.0] | 19.0% | 74.5% | +55.5 [+52.2, +58.8] |
 | top, name | the tallest that fits | 306 | 39.9% | 94.1% | +54.2 [+48.7, +60.1] | 30.7% | 85.0% | +54.2 [+48.7, +60.1] |
+| top, name | 45% | 34 | 70.6% | 100.0% | +29.4 [+14.7, +44.1] | 67.6% | 97.1% | +29.4 [+14.7, +44.1] |
 | top, name | 35% | 233 | 42.1% | 95.7% | +53.6 [+47.2, +60.1] | 34.3% | 83.7% | +49.4 [+42.9, +56.2] |
 | top, name | 28% | 306 | 20.6% | 89.9% | +69.3 [+64.0, +74.8] | 14.4% | 85.3% | +70.9 [+65.7, +76.1] |
 | top, name | 22% | 306 | 19.6% | 82.7% | +63.1 [+57.5, +68.6] | 10.5% | 71.2% | +60.8 [+55.2, +66.3] |
@@ -1165,7 +1167,7 @@ On the check half, 877 photos:
 
 - **Yes:** the converted model isn't worse than PyTorch by more than chance, on the processor or on the graphics card.
 - **The photo that changed,** `a_1583.jpg`, on the graphics card, is a Fwip that becomes a Wisdom Stick, of the same set. PyTorch was already unsure of it, 0.003 ahead, so it opens directly on none of them. It is among the first 5 on all.
-- **Not run on a phone.** What [the phone](#on-a-phone) showed about times and about GPUs in 16 bits is of the earlier image model.
+- **Not run on a phone.** Everything in [On a Phone](#on-a-phone) is of the earlier image model.
 
 #### On a Phone
 
