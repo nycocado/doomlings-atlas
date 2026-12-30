@@ -52,3 +52,4 @@ Not an ADR:
 | [0015](0015-scanner-photos-sent-by-players.md)                | Scanner Photos Sent by Players                 | proposed   |
 | [0016](0016-search-in-every-translation.md)                   | Search in Every Translation                    | accepted   |
 | [0017](0017-card-recognition-by-image-with-trained-models.md) | Card Recognition by Image, with Trained Models | accepted   |
+| [0018](0018-one-screen-at-a-time.md)                          | One Screen at a Time, Also on Tablets          | accepted   |

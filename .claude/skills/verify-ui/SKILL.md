@@ -58,7 +58,7 @@ The language, sample names and the system bars may differ.
 
 ## Probe an Animation Frame by Frame
 
-For motion the screenshot tests can't see (header collapse, list and card panes moving), write a temporary instrumented test in a copy of the checkout, so its build changes never reach the branch:
+For motion the screenshot tests can't see (header collapse, a card closing over the list), write a temporary instrumented test in a copy of the checkout, so its build changes never reach the branch:
 
 ```sh
 rsync -a --exclude build --exclude .gradle ./ "$TMPDIR/atlas-probe/"
