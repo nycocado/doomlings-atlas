@@ -15,6 +15,7 @@ import dev.nycocado.atlas.card.CardsInLanguage
 import dev.nycocado.atlas.cardpane.CardKey
 import dev.nycocado.atlas.cardpane.isCardOfList
 import dev.nycocado.atlas.scoring.pickerTitle
+import dev.nycocado.atlas.scoring.traitPickerTitle
 import dev.nycocado.atlas.ui.component.Announcement
 import dev.nycocado.atlas.ui.component.SAYING_MILLIS
 import dev.nycocado.atlas.ui.component.SILENCE_MILLIS
@@ -66,6 +67,7 @@ private fun titleOf(
     when (key) {
         is CardKey -> (cards.library.lookup(key.id) as? CardLookup.Found)?.card?.spokenName()
         is CatastropheKey -> AnnotatedString(pickerTitle(key.slot))
+        is TraitsKey -> AnnotatedString(traitPickerTitle(key.spot))
         CompendiumKey -> AnnotatedString(stringResource(R.string.app_name))
         ScoreKey -> AnnotatedString(stringResource(R.string.score_title))
         GameKey -> AnnotatedString(stringResource(R.string.game_title))

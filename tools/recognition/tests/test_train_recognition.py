@@ -46,7 +46,8 @@ class Tiny(nn.Module):
         self.layernorm = nn.LayerNorm(32)
 
     def forward(self, pixel_values):
-        x = self.embeddings(pixel_values).flatten(2).transpose(1, 2) * self.places
+        x = self.embeddings(pixel_values).flatten(2).transpose(1, 2)
+        x = x * self.places[: x.shape[1]]
         for layer in self.encoder.layer:
             x = x + layer(x)
         x = self.layernorm(torch.cat([x.mean(1, keepdim=True), x], 1))
@@ -79,21 +80,25 @@ class Loss(unittest.TestCase):
         self.assertLess(fresh.grad[0, 0].item(), 0)
 
 
-class Training(unittest.TestCase):
+class Drawn(unittest.TestCase):
+    """Photos of drawn cards, and a small model that learns them."""
+
+    lesson, script = tr.WholeCards, tr.SCRIPT
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         (self.root / "final").mkdir()
         rng = np.random.default_rng(0)
-        self.cards, self.art, photos = {}, {}, []
+        self.cards, self.images, self.art, photos = {}, {}, {}, []
         # Cards that look alike, so that there is something to learn.
         shared = rng.integers(0, 255, (4, 3, 3))
         for i, s in enumerate(SETS):
             card_id = f"{s}/traits/{i}"
             self.cards[card_id] = {"id": card_id, "set": s, "type": "trait", "name": str(i)}
             own = (0.75 * shared + 0.25 * rng.integers(0, 255, (4, 3, 3))).astype(np.uint8)
-            image = cv2.resize(own, (zs.ART_W, zs.ART_H))
+            image = self.images[card_id] = cv2.resize(own, (zs.ART_W, zs.ART_H))
             self.art[card_id] = zs.to_tensor(image)
             for k in range(2):
                 photo = np.full((400, 300, 3), 90, np.uint8)
@@ -136,6 +141,8 @@ class Training(unittest.TestCase):
                 "cpu",
                 workers,
                 stop_after,
+                self.lesson,
+                self.script,
             )
 
     def saved(self, out, name="last.pt"):
@@ -144,6 +151,8 @@ class Training(unittest.TestCase):
     def losses(self, history):
         return [h["loss"] for h in history[1:]]
 
+
+class Training(Drawn):
     def test_the_loss_goes_down(self):
         # Without the random colors, too strong for such a small model.
         with mock.patch.object(tr.tc, "COLORS", lambda x: x):
@@ -241,6 +250,15 @@ class Training(unittest.TestCase):
         self.assertEqual(rp.left_out_cards(self.cards, "group 2") & shown, set())
         log = [json.loads(x) for x in (self.root / "a" / "log.jsonl").read_text(encoding="utf-8").splitlines()]
         self.assertEqual([x["epoch"] for x in log], [0, 1])
+
+    def test_spoiled_photos_teach_something_else(self):
+        plain, spoiled = self.losses(self.train("a", epochs=1)), self.losses(self.train("b", epochs=1, spoiled=1.0))
+        self.assertNotEqual(plain, spoiled)
+        self.assertEqual(plain, self.losses(self.train("c", epochs=1, spoiled=None)))
+
+    def test_every_other_photo_held_out_is_spoiled_with_the_ones_that_teach(self):
+        plain, spoiled = (tr.held_out_crops(self.held_out + self.fit[:1], share, 1) for share in (None, 0.5))
+        self.assertEqual([(a == b).all() for a, b in zip(plain, spoiled)], [True, False, True])
 
     def test_leaving_no_photo_is_refused(self):
         self.held_out = [p for p in self.held_out if "imaginary" in p["id"]]

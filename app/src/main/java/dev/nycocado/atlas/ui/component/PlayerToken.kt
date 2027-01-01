@@ -101,10 +101,15 @@ fun PlayerDisc(
     ringed: Boolean = false,
     // A Gene Pool card another player has: faded and grayed.
     dimmed: Boolean = false,
+    // In the colors that read on a header, and without a shadow, which wouldn't.
+    onHeader: Boolean = false,
     // From 0, lying on the table, to 1, held over it: larger, with more shadow.
     lift: () -> Float = { 0f },
 ) {
     val theme = AtlasTheme.colors
+    val outline = if (onHeader) theme.onInverseSurfaceVariant else theme.outline
+    val ringColor = if (onHeader) theme.onInverseSurface else theme.outline
+    val behind = if (onHeader) theme.inverseSurface else theme.surface
     val colors = PlayerCard.of(genePoolId)?.colors?.takeIf { genePoolImage != null }
     val painter = genePoolImage?.let { rememberAsyncImagePainter(creatureImage(it)) }
     // Given to each thing drawn: a faded layer would cut the creature and the shadow where they leave the disc.
@@ -121,10 +126,10 @@ fun PlayerDisc(
                 val radius = this.size.minDimension / 2
                 if (ringed) {
                     val ring = 3.dp.toPx()
-                    drawCircle(theme.outline, radius + ring * 2, center + Offset(shadow, shadow))
-                    drawCircle(theme.outline, radius + ring * 2)
-                    drawCircle(theme.surface, radius + ring)
-                } else {
+                    if (!onHeader) drawCircle(theme.outline, radius + ring * 2, center + Offset(shadow, shadow))
+                    drawCircle(ringColor, radius + ring * 2)
+                    drawCircle(behind, radius + ring)
+                } else if (!onHeader) {
                     drawShadow(theme.outline.copy(alpha = shown), radius, shadow, dimmed)
                 }
                 if (colors == null) {
@@ -134,7 +139,7 @@ fun PlayerDisc(
                 } else {
                     drawDisc(colors, radius - stroke / 2)
                 }
-                drawCircle(theme.outline, radius - stroke / 2, alpha = shown, style = StrokeStyle(stroke))
+                drawCircle(outline, radius - stroke / 2, alpha = shown, style = StrokeStyle(stroke))
             },
     ) {
         if (colors != null && painter != null) {

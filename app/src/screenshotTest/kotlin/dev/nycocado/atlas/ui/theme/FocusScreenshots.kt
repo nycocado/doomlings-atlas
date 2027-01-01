@@ -31,7 +31,6 @@ import dev.nycocado.atlas.carddetail.DualColorDetailPreview
 import dev.nycocado.atlas.carddetail.LanguageSelectorPreview
 import dev.nycocado.atlas.carddetail.TreasureStoryExpandedDetailPreview
 import dev.nycocado.atlas.compendium.CardBrowserPreview
-import dev.nycocado.atlas.compendium.ColorDiscPreview
 import dev.nycocado.atlas.compendium.FiltersPreview
 import dev.nycocado.atlas.compendium.FiltersTwoColorsPreview
 import dev.nycocado.atlas.compendium.HeaderPreview
@@ -45,6 +44,7 @@ import dev.nycocado.atlas.scoring.PlayerFormEditPreview
 import dev.nycocado.atlas.scoring.PlayerFormLongNamePreview
 import dev.nycocado.atlas.scoring.StepsHeaderPreview
 import dev.nycocado.atlas.ui.component.CardThumbPreview
+import dev.nycocado.atlas.ui.component.ColorDiscPreview
 import dev.nycocado.atlas.ui.component.DockPreview
 import dev.nycocado.atlas.ui.component.PlayerTokenPreview
 import dev.nycocado.atlas.ui.component.SheetHandlePreview
@@ -60,16 +60,16 @@ import kotlinx.coroutines.launch
 // The controls with a keyboard's focus, one image for each kind of place a ring goes in.
 
 // The preview after pressing Tab this many times. A preview is drawn as it first composes, before anything can take the focus,
-// so its content gets a composition of its own whose frames are played here.
+// so its content gets a composition of its own whose frames are played here. With none, only the frames.
 @Composable
-private fun Tabbed(
+internal fun Tabbed(
     times: Int,
     content: @Composable () -> Unit,
 ) = AndroidView({ TabbedView(it, times, content) })
 
 private class TabbedView(
     context: Context,
-    private var times: Int,
+    private var times: Int?,
     content: @Composable () -> Unit,
 ) : FrameLayout(context) {
     private val clock = BroadcastFrameClock()
@@ -107,8 +107,9 @@ private class TabbedView(
         bottom: Int,
     ) {
         super.onLayout(changed, left, top, right, bottom)
-        val presses = times
-        times = 0
+        val presses = times ?: return
+        times = null
+        if (presses == 0) play(left, top, right, bottom)
         repeat(presses) {
             focus.moveFocus(FocusDirection.Next)
             play(left, top, right, bottom)

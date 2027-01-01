@@ -1,4 +1,4 @@
-"""Converts the trained corner detector and the small trained image model to LiteRT files in 16 bits.
+"""Converts the trained corner detector and the image model of the app to LiteRT files in 16 bits.
 
 Writes to the output folder corners.tflite, cards.tflite and models.json, the text file that says which training they
 come from. Before it writes that one, it checks that the converted models still answer as the trained ones on card
@@ -22,6 +22,7 @@ import litert_run as lr
 import name_reading as nr
 import phone_models as pm
 import system
+import train_card_model as tcm
 import train_corners as tco
 import train_recognition as tr
 import trained_corners as tc
@@ -30,6 +31,8 @@ import zero_shot as zs
 
 # The image setup ADR 0017 chose, trained with every set.
 SETUP = "step1"
+# What trains the image model again, for the message about a damaged file, which doesn't say who made it.
+TRAINS = f"{tcm.SCRIPT} (or {tr.SCRIPT}, for the weights of that training)"
 LIBRARIES = ("litert-torch", "litert-converter", "litert-quantizer", "ai-edge-litert", "torch", "transformers")
 # How alike the answers of a trained and a converted model have to be on every image tried, as a cosine from -1 to 1.
 SAME = 0.999
@@ -101,17 +104,28 @@ def refuse_changed(name, trained, converted):
     return round(least, 6)
 
 
+def script_of(saved):
+    """The command that made these image weights: the ones of #339 can still be converted, with --cards."""
+    return tcm.SCRIPT if saved["settings"].get("spoiled") else tr.SCRIPT
+
+
+def refuse_first_stage(path, saved):
+    """Stops the script if these are the weights that the second stage starts from, which never saw a strip."""
+    if saved["settings"].get("spoiled") and not saved["settings"].get("strips"):
+        sys.exit(f"{path} has the weights of the first stage of {tcm.SCRIPT}: give the ones of {tcm.SECOND}")
+
+
 def add_weights(ap):
     """The options of every script that reads the weights of both trainings."""
     corners = Path(folders.of("train_corners"), "best.pt")
-    cards = trec.training_folder(folders.of("trained_recognition"), SETUP, None) / "best.pt"
+    cards = tcm.weights_of(folders.of("train_card_model"), None)
     ap.add_argument("--corners", type=Path, default=corners, help="the weights of train_corners.py")
-    ap.add_argument("--cards", type=Path, default=cards, help="the image weights of trained_recognition.py")
+    ap.add_argument("--cards", type=Path, default=cards, help="the image weights of train_card_model.py")
 
 
 def refuse_missing_weights(a):
     folders.refuse_missing_weights(a.corners, tc.SCRIPT, "--corners")
-    folders.refuse_missing_weights(a.cards, tr.SCRIPT, "--cards")
+    folders.refuse_missing_weights(a.cards, tcm.SCRIPT, "--cards")
 
 
 def arguments():
@@ -140,11 +154,12 @@ def main():
     views = np.stack([tc.look(rgb, (zs.ART_W / 2, zs.ART_H / 2), 2 * zs.ART_H, 20, size)[0] for rgb in art])
     net = tc.CornerNet().requires_grad_(False).eval()
     net.load_state_dict(corner_weights["net"])
-    image_weights = tr.read_weights(a.cards)
+    image_weights = tr.read_weights(a.cards, TRAINS)
+    refuse_first_stage(a.cards, image_weights)
     for name, value in trec.which_training(SETUP, None).items():
         if (other := image_weights["settings"].get(name)) != value:
             sys.exit(f"{a.cards} was trained with another {name}: {other}, not {value}")
-    dino = tr.load(a.cards, functools.partial(zs.load_dinov2, nr.IMAGE_SETUPS[SETUP][0], "cpu"))
+    dino = tr.load(a.cards, functools.partial(zs.load_dinov2, nr.IMAGE_SETUPS[SETUP][0], "cpu"), TRAINS)
     crops = torch.stack([zs.to_tensor(rgb) for rgb in art])
 
     with torch.no_grad():
@@ -154,7 +169,11 @@ def main():
         }
     jobs = {
         "corners": (lambda: pm.CornerModel(net), views, source(a.corners, corner_weights, tc.SCRIPT)),
-        "cards": (lambda: pm.ImageModel(dino), lr.pixels(crops), source(a.cards, image_weights, tr.SCRIPT)),
+        "cards": (
+            lambda: pm.ImageModel(dino),
+            lr.pixels(crops),
+            source(a.cards, image_weights, script_of(image_weights)),
+        ),
     }
     for name, (make, images, comes_from) in jobs.items():
         path = a.out / f"{name}.tflite"

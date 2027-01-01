@@ -74,12 +74,23 @@ def which_training(setup, left_out):
     return {"setup": setup, "left out": left_out, "starting weights": "@".join(zs.DINOV2[nr.IMAGE_SETUPS[setup][0]])}
 
 
+def image_hashes(cards):
+    return {i: hashlib.sha256(Path(zs.ASSETS, c["image"]).read_bytes()).hexdigest() for i, c in cards.items()}
+
+
+def some_photos(fit, held_out, n, seed):
+    """This many photos to train on, and a fifth of them held out, for a quick try."""
+    pick = np.random.default_rng(seed).permutation
+    some = [fit[i] for i in pick(len(fit))[:n]]
+    return some, [held_out[i] for i in pick(len(held_out))[: max(8, n // 5)]]
+
+
 def train_setup(setup, a, fit, held_out, cards, device):
     """The trainings of one image setup: with every set, then without each group."""
     name, _, art = nr.IMAGE_SETUPS[setup]
     boxes = zs.art_boxes(cards) if art else None
     images = {i: zs.to_tensor(zs.card_art(c), boxes[c["type"]] if boxes else None) for i, c in cards.items()}
-    hashes = {i: hashlib.sha256(Path(zs.ASSETS, c["image"]).read_bytes()).hexdigest() for i, c in cards.items()}
+    hashes = image_hashes(cards)
     make = functools.partial(zs.load_dinov2, name, device)
     settings = {k: getattr(a, k) for k in ("seed", "epochs", "patience", "batch", "lr")}
     settings |= {"blocks": BLOCKS, "temperature": TEMPERATURE, "noise": rp.NOISE}
@@ -298,9 +309,7 @@ def main():
     queries = pp.some_pairs(every_query, a.every)
     fit, held_out = rp.load(a.data, a.extra, a.held_out, a.seed)
     if a.photos:
-        pick = np.random.default_rng(a.seed).permutation
-        fit = [fit[i] for i in pick(len(fit))[: a.photos]]
-        held_out = [held_out[i] for i in pick(len(held_out))[: max(8, a.photos // 5)]]
+        fit, held_out = some_photos(fit, held_out, a.photos, a.seed)
     step(f"{len(fit)} photos to train on, {len(held_out)} held out, {len(queries)} to measure, on {device}")
     refuse_damaged([*fit, *held_out, *({**q, "data": a.data} for q in queries)], cards, a.workers)
     rp.refuse_same_drawing(cards, lambda i: zs.card_art(cards[i]))

@@ -31,19 +31,27 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.RememberObserver
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -53,6 +61,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.navigationevent.NavigationEventHandler
@@ -64,6 +73,7 @@ import dev.nycocado.atlas.ui.theme.FocusRing
 import dev.nycocado.atlas.ui.theme.Motion
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Space
+import kotlinx.coroutines.launch
 
 // The app's bottom sheet: Material 3's, as tall as its content, in surface with the panel's radius and a short handle.
 @OptIn(ExperimentalMaterial3Api::class)
@@ -88,6 +98,8 @@ fun AtlasSheet(
             state.isAnimationRunning || (state.currentValue != SheetValue.Hidden && !handleTouched && !contentTouched)
         if (state.targetValue == SheetValue.Hidden && leaves) onDismiss()
     }
+    val taps = LocalSecondTaps.current
+    DisposableEffect(taps) { onDispose { taps.leftWhereTapped() } }
     val theme = AtlasTheme.colors
     val indication = LocalIndication.current
     val selection = LocalTextSelectionColors.current
@@ -101,7 +113,10 @@ fun AtlasSheet(
                 // the screen below, so they stay light.
                 // No pointer input here: Material moves the sheet down inside it, so it would take the touches of the darkened
                 // area above the sheet, which close it, and miss the ones of its lower part.
-                modifier = Modifier.windowInsetsPadding(WindowInsets.androidBars.only(WindowInsetsSides.Top)),
+                modifier =
+                    Modifier
+                        .windowInsetsPadding(WindowInsets.androidBars.only(WindowInsetsSides.Top))
+                        .ignoresKeysHeldBefore(),
                 sheetState = state,
                 shape = Radius.lg.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize),
                 containerColor = theme.surface,
@@ -116,11 +131,48 @@ fun AtlasSheet(
                 contentWindowInsets = { sheetPadding() },
                 content = {
                     KeepsBackBelowTheKeyboard()
+                    val view = LocalView.current
+                    DisposableEffect(taps, view) {
+                        val window = (view.parent as? DialogWindowProvider)?.window
+                        val stop = window?.let { taps.hears(it) }
+                        onDispose { stop?.invoke() }
+                    }
                     CompositionLocalProvider(LocalIndication provides indication) {
                         Column(Modifier.touched { contentTouched = it }, content = content)
                     }
                 },
             )
+        }
+    }
+}
+
+// A sheet with buttons of its own: it slides away before what they do happens, and they still answer a keyboard or TalkBack
+// meanwhile. Only the first press counts, and once, also when the sheet is dismissed meanwhile.
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ActingSheet(
+    onDismiss: () -> Unit,
+    closeLabel: String,
+    content: @Composable ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit,
+) {
+    val state = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
+    val scope = rememberCoroutineScope()
+    var pressed by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var done by remember { mutableStateOf(false) }
+    val finish = {
+        if (!done) {
+            done = true
+            (pressed ?: onDismiss)()
+        }
+    }
+    // Pressed right before Android stops the app: the sheet may not have started to move.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (pressed != null) finish() }
+    AtlasSheet(finish, closeLabel, state) {
+        content { then ->
+            if (pressed == null) {
+                pressed = then
+                scope.launch { state.hide() }.invokeOnCompletion { finish() }
+            }
         }
     }
 }
@@ -152,6 +204,29 @@ private class IdleBackHandler :
     NavigationEventHandler<NavigationEventInfo>(NavigationEventInfo.None, isBackEnabled = true) {
     // The library throws without it.
     override fun onBackCompleted() = Unit
+}
+
+// A key that was already down as the sheet opened, as Enter held on a card, belongs to what opened it. Android goes on repeating
+// it to the sheet, which would take its end as a press of what has the focus: the handle, which closes it.
+@Composable
+private fun Modifier.ignoresKeysHeldBefore(): Modifier {
+    val pressedHere = remember { mutableSetOf<Key>() }
+    return onPreviewKeyEvent {
+        when (it.type) {
+            KeyEventType.KeyDown -> {
+                if (it.nativeKeyEvent.repeatCount == 0) pressedHere += it.key
+                it.key !in pressedHere
+            }
+
+            KeyEventType.KeyUp -> {
+                !pressedHere.remove(it.key)
+            }
+
+            else -> {
+                false
+            }
+        }
+    }
 }
 
 // Around what the sheet holds.

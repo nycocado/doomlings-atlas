@@ -46,7 +46,7 @@ private val CollapseDistance = 96.dp
 
 // The collapse of the header over content, a lazy grid or list or a page (HeaderCollapse.page), kept across recreation; null
 // while nothing under the header scrolls. The header reads from the content all it needs: it collapses only while the
-// content can scroll on, and opens by itself once the content fits under it.
+// content can scroll on, and opens by itself once the content fits under it, unless something holds it closed (holdClosed).
 @Composable
 internal fun rememberHeaderCollapse(
     content: ScrollableState?,
@@ -166,8 +166,19 @@ internal class HeaderCollapse(
 
     fun fraction() = if (rail) 0f else collapsed
 
+    // Closed while open it would push what stays in it out of sight.
+    private var held by mutableStateOf(false)
+
     // Content that fits only because the header collapsed doesn't count: opening it would hide the end again.
-    val closedOverContentThatFits get() = loaded && fraction() > 0f && content.fits()
+    val closedOverContentThatFits get() = loaded && !held && fraction() > 0f && content.fits()
+
+    // Where what stays in the header ends with the title in sight, given where the content starts now.
+    fun staysEnd(contentTop: Int) = contentTop + given - bandLeaves
+
+    suspend fun holdClosed(hold: Boolean) {
+        held = hold
+        if (hold) givesRoom() else takesRoomBack()
+    }
 
     private fun ScrollableState?.fits() =
         when (this) {
@@ -208,7 +219,12 @@ internal class HeaderCollapse(
 
     // Scrolling the content from code bypasses nested scrolling, so the header is expanded explicitly.
     suspend fun expand() {
-        if (collapsed > 0f) moveTo(0f)
+        // Later, once it isn't held.
+        if (held && !hidesFocus) {
+            gaveRoom = true
+        } else if (collapsed > 0f) {
+            moveTo(0f)
+        }
     }
 
     internal suspend fun opensByItself() {

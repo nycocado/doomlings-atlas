@@ -44,7 +44,7 @@ WRONG, MARGIN = 0.005, 0.0806
 def refuse_seen(corners, cards, data, queries, card_data):
     """Stops the script if the weights saw a photo they would be measured on. queries: every one of the folder."""
     pp.refuse_seen(corners, data, queries)
-    saved = tr.read_weights(cards)
+    saved = tr.read_weights(cards, cm.TRAINS)
     rp.refuse_what_it_saw(cards, saved, trec.which_training(SETUP, None), card_data, tp.identified(data, queries))
 
 
@@ -224,7 +224,7 @@ def main():
     size = models["corners.tflite"]["settings"]["size"]
 
     def trained_images():
-        return zs.both_summaries(tr.load(a.cards, functools.partial(zs.load_dinov2, NAME, device)))
+        return zs.both_summaries(tr.load(a.cards, functools.partial(zs.load_dinov2, NAME, device), cm.TRAINS))
 
     def converted_corners(place):
         run = lr.Model(a.models / "corners.tflite", place)

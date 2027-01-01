@@ -127,9 +127,7 @@ fun ScoreHomeScreen(
     inUse: () -> Boolean,
     dockTabs: List<DockTab> = TabsWithScreen,
 ) {
-    val game by viewModel.game.collectAsStateWithLifecycle()
-    val cards by viewModel.cards.collectAsStateWithLifecycle()
-    val library = cards.library
+    val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val now = nowOnResume()
     // Back from the flow, a game started and left untouched goes, once the home has settled: a back gesture shows the
@@ -139,19 +137,15 @@ fun ScoreHomeScreen(
         onPauseOrDispose {}
     }
     ScoreHomeContent(
-        game?.takeUnless { it.untouched }?.let {
+        state.game?.takeUnless { it.untouched }?.let {
             GameSummary(
-                it.players.map { player ->
-                    PlayerEntry(player, library.scoredGenePools.find { pool -> pool.id == player.genePool })
-                },
-                it.catastrophes.map { id ->
-                    library.scoredCatastrophes.find { c -> c.id == id }?.named(cards)
-                },
+                it.players,
+                it.catastrophes,
                 it.step,
                 it.startedAt?.let { started -> gameStarted(context, started, now) },
             )
         },
-        library.scoredSetNames,
+        state.scoredSetNames,
         dockHighlight,
         onTabClick,
         dockTabs = dockTabs,
@@ -162,7 +156,7 @@ fun ScoreHomeScreen(
             }
         },
         onContinue = onContinue,
-        loading = cards.loading,
+        loading = state.loading,
         dockRail = dockRail,
         inUse = inUse,
         message = { covered, short, modifier -> GameNotSaved(viewModel, covered, short, modifier) },
@@ -645,9 +639,9 @@ private fun Minis(
             ) {
                 if (catastrophe == null) {
                     EmptyCardPlace(
-                        width,
-                        height,
-                        Modifier.hardShadow(Radius.cardSm, theme.highlight, if (ends) Shadow.stickerLg else 0.dp),
+                        Modifier
+                            .hardShadow(Radius.cardSm, theme.highlight, if (ends) Shadow.stickerLg else 0.dp)
+                            .size(width, height),
                     )
                 } else {
                     AsyncImage(
@@ -665,7 +659,7 @@ private fun Minis(
                     )
                 }
                 if (ends && label != null) {
-                    WorldsEndBadge(label, Modifier.align(Alignment.TopEnd).offset(8.dp, (-12).dp))
+                    StickerLabel(label, Modifier.align(Alignment.TopEnd).offset(8.dp, (-12).dp))
                 }
             }
         }

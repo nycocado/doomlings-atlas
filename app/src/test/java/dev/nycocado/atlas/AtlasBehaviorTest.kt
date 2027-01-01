@@ -209,16 +209,19 @@ abstract class AtlasBehaviorTest {
                 node.size.height <= with(node.layoutInfo.density) { 1.dp.roundToPx() }
         }
 
-    // What each one says, empty while it says nothing. Only those that get to TalkBack: Compose keeps from it what another node
-    // covers, and answers with an empty node.
+    // What each one says, empty while it says nothing. Only those that get to TalkBack: Compose keeps from it what other nodes
+    // cover, and answers with an empty node.
     protected fun announcementTexts(): List<AnnotatedString> =
         compose
             .onAllNodes(isAnnouncement)
             .fetchSemanticsNodes(atLeastOneRootRequired = false)
-            .filter { node ->
-                val provider = (node.root as ViewRootForTest).view.accessibilityNodeProvider
-                provider.createAccessibilityNodeInfo(node.id)?.className != null
-            }.map { it.config.getOrNull(SemanticsProperties.Text)?.single() ?: AnnotatedString("") }
+            .filter { it.getsToTalkBack() }
+            .map { it.config.getOrNull(SemanticsProperties.Text)?.single() ?: AnnotatedString("") }
+
+    protected fun SemanticsNode.getsToTalkBack(): Boolean {
+        val provider = (root as ViewRootForTest).view.accessibilityNodeProvider
+        return provider.createAccessibilityNodeInfo(id)?.className != null
+    }
 
     protected fun announcements(): List<String> = announcementTexts().map { it.text }
 
@@ -449,8 +452,10 @@ abstract class AtlasBehaviorTest {
             ?: "A control without a label"
 
     // Compose's own accessibility checks report NOT_RUN on Robolectric, so this sweeps what is on screen: everything that can
-    // be clicked must say what it is. Touch size isn't checked (Compose widens every touch area to 48dp) nor contrast.
+    // be clicked must say what it is, and get to TalkBack unless another control covers it. Touch size isn't checked (Compose
+    // widens every touch area to 48dp) nor contrast.
     protected fun assertAccessible() {
+        assertControlsGetToTalkBack()
         val unlabeled =
             compose
                 .onAllNodes(hasClickAction())
@@ -481,5 +486,22 @@ abstract class AtlasBehaviorTest {
             "Clickable without a label:\n" +
                 unlabeled.joinToString("\n") { it.config.toString() }
         }
+    }
+
+    private fun assertControlsGetToTalkBack() {
+        val controls =
+            compose
+                .onAllNodes(hasClickAction())
+                .fetchSemanticsNodes()
+                .filterNot { it.boundsInRoot.isEmpty }
+        val lost =
+            controls
+                .filterNot { it.getsToTalkBack() }
+                // A link is part of the text around it.
+                .filterNot { SemanticsProperties.LinkTestMarker in it.config }
+                .filterNot { node ->
+                    controls.any { it !== node && it.root === node.root && node.boundsInRoot.center in it.boundsInRoot }
+                }
+        check(lost.isEmpty()) { "TalkBack can't get to:\n" + lost.joinToString("\n") { it.config.toString() } }
     }
 }

@@ -17,5 +17,5 @@ data class CardsInLanguage(
     fun face(card: Card): CardFace = translations.face(card, language)
 
     fun name(card: NamedCard): CardName =
-        translations.translatedFace(card, language)?.name?.let { CardName(it, language) } ?: card.printedName
+        translations.translatedName(card, language)?.let { CardName(it, language) } ?: card.printedName
 }

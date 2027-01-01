@@ -11,10 +11,12 @@ class CardLibrary private constructor(
     // null when this library doesn't hold the card's set, as the loading one drawn behind previews.
     fun setName(card: Card): String? = sets.find { it.id == card.set }?.name
 
+    private val byId: Map<String, Card>? = cards?.associateBy { it.id }
+
     fun lookup(id: String): CardLookup =
-        when (cards) {
+        when (byId) {
             null -> CardLookup.Loading
-            else -> cards.find { it.id == id }?.let(CardLookup::Found) ?: CardLookup.Missing
+            else -> byId[id]?.let(CardLookup::Found) ?: CardLookup.Missing
         }
 
     // Copies of a card share its name, and so do some cards of different sets: the variants of a name, in data order.

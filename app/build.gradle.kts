@@ -96,7 +96,7 @@ android {
 }
 
 // Gradle's 512 MB run out halfway through the screenshot tests, which draw each of their hundreds of images in one process.
-tasks.withType<Test>().configureEach { if (name.endsWith("ScreenshotTest")) maxHeapSize = "1g" }
+tasks.withType<Test>().configureEach { if (name.endsWith("ScreenshotTest")) maxHeapSize = "1536m" }
 
 dependencies {
     implementation(project(":shared"))
@@ -338,6 +338,39 @@ tasks.configureEach {
     if (name == "lintAnalyzeDebugUnitTest") mustRunAfter(tasks.matching { it.name.matches(writesUnitTestCode) })
 }
 
+// The Classic cards.json as Kotlin code, for the previews: they can read neither the APK assets nor Java resources, and the
+// data is Doomlings material, which stays in its own folder. Empty in the release build, which would keep it.
+abstract class PreviewCards : DefaultTask() {
+    @get:InputFile
+    @get:Optional
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val cards: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        // In parts, as a constant holds 64 KB.
+        val parts =
+            cards.orNull?.asFile?.readText().orEmpty().chunked(16_000).map { part ->
+                val escaped =
+                    part
+                        .replace("\\", "\\\\")
+                        .replace("\"", "\\\"")
+                        .replace("$", "\\$")
+                        .replace("\n", "\\n")
+                "    \"$escaped\","
+            }
+        output.file("dev/nycocado/atlas/scoring/PreviewCards.kt").get().asFile.apply { parentFile.mkdirs() }.writeText(
+            "package dev.nycocado.atlas.scoring\n\n" +
+                "internal val PreviewCards get() = listOf<String>(\n${parts.joinToString(
+                    "\n",
+                )}\n).joinToString(\"\")\n",
+        )
+    }
+}
+
 androidComponents.onVariants { variant ->
     val cards =
         tasks.register<PackageCards>("package${variant.name.replaceFirstChar { it.uppercase() }}Cards") {
@@ -347,6 +380,14 @@ androidComponents.onVariants { variant ->
             source.set(rootProject.layout.projectDirectory.dir("assets/doomlings"))
         }
     variant.sources.assets?.addGeneratedSourceDirectory(cards, PackageCards::output)
+    val previewCards =
+        tasks.register<PreviewCards>("generate${variant.name.replaceFirstChar { it.uppercase() }}PreviewCards") {
+            description = "Writes the Classic cards.json as Kotlin code, for the previews."
+            if (variant.buildType == "debug") {
+                this.cards.set(rootProject.layout.projectDirectory.file("assets/doomlings/classic/cards.json"))
+            }
+        }
+    variant.sources.kotlin?.addGeneratedSourceDirectory(previewCards, PreviewCards::output)
 
     val task =
         tasks.register<CheckPermissions>("check${variant.name.replaceFirstChar { it.uppercase() }}Permissions") {

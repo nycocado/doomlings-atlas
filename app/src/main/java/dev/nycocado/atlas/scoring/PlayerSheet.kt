@@ -20,15 +20,11 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -53,11 +49,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.offset
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.nycocado.atlas.R
 import dev.nycocado.atlas.card.GenePool
-import dev.nycocado.atlas.ui.component.AtlasSheet
+import dev.nycocado.atlas.ui.component.ActingSheet
 import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.GenePoolChoice
 import dev.nycocado.atlas.ui.component.SheetHandle
@@ -70,10 +64,8 @@ import dev.nycocado.atlas.ui.theme.Sizes
 import dev.nycocado.atlas.ui.theme.Space
 import dev.nycocado.atlas.ui.theme.evenInLargeText
 import dev.nycocado.atlas.ui.theme.sticker
-import kotlinx.coroutines.launch
 
 // A player's name and Gene Pool card, in a sheet styled as the compendium's set filter.
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PlayerSheet(
     // null for a new player.
@@ -86,38 +78,16 @@ internal fun PlayerSheet(
     onDismiss: () -> Unit,
     // Saves too, and has the table ask for the player's new seat; null where seats don't matter.
     onChangeSeat: ((name: String, genePool: String) -> Unit)? = null,
-) {
-    val state = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
-    val scope = rememberCoroutineScope()
-    // The sheet slides away before it leaves, and its buttons still answer a keyboard or TalkBack meanwhile: only the
-    // first press counts, and once, also when the sheet is dismissed meanwhile.
-    var pressed by remember { mutableStateOf<(() -> Unit)?>(null) }
-    var done by remember { mutableStateOf(false) }
-    val finish = {
-        if (!done) {
-            done = true
-            (pressed ?: onDismiss)()
-        }
-    }
-    val close: (() -> Unit) -> Unit = { then ->
-        if (pressed == null) {
-            pressed = then
-            scope.launch { state.hide() }.invokeOnCompletion { finish() }
-        }
-    }
-    // Pressed right before Android stops the app: the sheet may not have started to move.
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (pressed != null) finish() }
-    AtlasSheet(finish, stringResource(R.string.cancel), state) {
-        PlayerForm(
-            player,
-            genePools,
-            taken,
-            onSave = { name, pool -> close { onSave(name, pool) } },
-            onRemove = { close(onRemove) },
-            onChangeSeat = onChangeSeat?.let { { name, pool -> close { it(name, pool) } } },
-            onHandle = { close(onDismiss) },
-        )
-    }
+) = ActingSheet(onDismiss, stringResource(R.string.cancel)) { close ->
+    PlayerForm(
+        player,
+        genePools,
+        taken,
+        onSave = { name, pool -> close { onSave(name, pool) } },
+        onRemove = { close(onRemove) },
+        onChangeSeat = onChangeSeat?.let { { name, pool -> close { it(name, pool) } } },
+        onHandle = { close(onDismiss) },
+    )
 }
 
 @Composable
