@@ -22,9 +22,11 @@ import dev.nycocado.atlas.card.Trait
 import dev.nycocado.atlas.carddetail.LongNameTrait
 import dev.nycocado.atlas.cardpane.ListDetailLayout
 import dev.nycocado.atlas.ui.component.BlankCardImages
+import dev.nycocado.atlas.ui.component.DockTab
 import dev.nycocado.atlas.ui.component.FrameDock
 import dev.nycocado.atlas.ui.component.RailWidth
 import dev.nycocado.atlas.ui.component.ScreenFrame
+import dev.nycocado.atlas.ui.component.TabsWithScreen
 import dev.nycocado.atlas.ui.component.androidBars
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.MaxWidth
@@ -43,9 +45,9 @@ fun CompendiumScreen(
     updateState: UpdateState,
     onInstallUpdate: () -> Unit,
     onDismissUpdate: () -> Unit,
-    // Brings the cards back when the other tab is over them; false when they are already there.
-    onShowCards: () -> Boolean,
-    onScoreClick: (() -> Unit)?,
+    dockTabs: List<DockTab>,
+    // False when the tab was already there.
+    onShowTab: (DockTab) -> Boolean,
     // A screen that is leaving opens no sheet.
     inUse: () -> Boolean,
     showSets: Boolean,
@@ -72,8 +74,8 @@ fun CompendiumScreen(
         onDismissUpdate = onDismissUpdate,
         kinds = kinds,
         sets = cards.library.setsToChoose,
-        onShowCards = onShowCards,
-        onScoreClick = onScoreClick,
+        dockTabs = dockTabs,
+        onShowTab = onShowTab,
         inUse = inUse,
         dockHighlight = dockHighlight,
         showSets = showSets,
@@ -100,8 +102,8 @@ fun CompendiumContent(
     onDismissUpdate: () -> Unit = {},
     kinds: List<CardKind> = CardKind.entries,
     sets: List<CardSet> = emptyList(),
-    onShowCards: () -> Boolean = { false },
-    onScoreClick: (() -> Unit)? = {},
+    dockTabs: List<DockTab> = TabsWithScreen,
+    onShowTab: (DockTab) -> Boolean = { false },
     inUse: () -> Boolean = { true },
     dockHighlight: Float = 0f,
     showSets: Boolean = false,
@@ -143,9 +145,12 @@ fun CompendiumContent(
                 collapse,
                 FrameDock(
                     dockHighlight,
-                    // Tapping the current destination goes back to the top of the list.
-                    onCardsClick = { if (!onShowCards()) backToStart() },
-                    onScoreClick?.let(::opening),
+                    dockTabs,
+                    onTabClick = { tab ->
+                        if (tab != DockTab.Cards) leaveSearch()
+                        // Tapping the current destination goes back to the top of the list.
+                        if (!onShowTab(tab) && tab == DockTab.Cards) backToStart()
+                    },
                 ),
                 // Beside a card, what Android has at that side of the window is over the card.
                 if (shown.besideCard) {

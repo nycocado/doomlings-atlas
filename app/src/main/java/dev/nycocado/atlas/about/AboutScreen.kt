@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,6 +56,7 @@ import dev.nycocado.atlas.ui.component.ScreenFrame
 import dev.nycocado.atlas.ui.component.UnofficialSticker
 import dev.nycocado.atlas.ui.component.atTop
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
+import dev.nycocado.atlas.ui.component.rememberListPlace
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.CardLgRadius
@@ -105,7 +105,8 @@ fun AboutContent(
 ) {
     val theme = AtlasTheme.colors
     var open by rememberSaveable { mutableStateOf(openAtStart) }
-    val list = rememberLazyListState(if (scrolledAtStart) 1 else 0)
+    val place = rememberListPlace(if (scrolledAtStart) 1 else 0)
+    val list = place.list
     val collapse = rememberHeaderCollapse(list, loaded = licenses != null, if (scrolledAtStart) 1f else 0f)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -139,7 +140,7 @@ fun AboutContent(
             }
         }
         LazyColumn(
-            Modifier.fillMaxSize(),
+            with(place) { Modifier.fillMaxSize().keepsPlace(collapse) },
             list,
             contentPadding = PaddingValues(bottom = Space.s6 + below),
             horizontalAlignment = Alignment.CenterHorizontally,

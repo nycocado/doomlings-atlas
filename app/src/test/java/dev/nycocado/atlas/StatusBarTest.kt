@@ -1,5 +1,6 @@
 package dev.nycocado.atlas
 
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -162,6 +163,103 @@ class StatusBarTest : AtlasBehaviorTest() {
     }
 
     @Test
+    fun theIconsAreOfTheCardForAsLongAsABackGestureHasItUnderThem() {
+        val scenario = open("Apex Predator")
+        scenario.assertIcons(dark = true)
+        scenario.onActivity {
+            it.onBackPressedDispatcher.dispatchOnBackStarted(BackEventCompat(0f, 0.5f, 0f, BackEventCompat.EDGE_LEFT))
+        }
+
+        val seen =
+            listOf(0f, 0.01f, 0.02f, 0.05f, 0.1f, 0.3f, 0.9f, 0.3f, 0.1f, 0.05f, 0.02f, 0.01f, 0f).map { progress ->
+                scenario.onActivity {
+                    it.onBackPressedDispatcher.dispatchOnBackProgressed(
+                        BackEventCompat(progress, 0.5f, progress, BackEventCompat.EDGE_LEFT),
+                    )
+                }
+                compose.waitForIdle()
+                scenario.assertIcons(dark = cardIsUnderTheIcons())
+                cardIsUnderTheIcons()
+            }
+
+        // Both ways.
+        assertEquals(listOf(true, false, true), seen.filterIndexed { i, under -> i == 0 || under != seen[i - 1] })
+    }
+
+    // Between the tabs nothing moves. The card was beside the list, and covers it as the window gets narrower.
+    @Test
+    @Config(qualifiers = WIDE)
+    fun aBackGestureThatOnlyFadesHandsTheIconsOverHalfwayThrough() {
+        val scenario = open("Apex Predator")
+        button(R.string.dock_score).performClick()
+        compose.waitForIdle()
+        RuntimeEnvironment.setQualifiers(SHORT)
+        scenario.recreate()
+        compose.waitForIdle()
+        scenario.assertIcons(dark = false)
+        scenario.onActivity {
+            it.onBackPressedDispatcher.dispatchOnBackStarted(BackEventCompat(0f, 0.5f, 0f, BackEventCompat.EDGE_LEFT))
+        }
+
+        for ((progress, dark) in listOf(0.2f to false, 0.4f to false, 0.6f to true, 0.9f to true, 0.4f to false)) {
+            scenario.onActivity {
+                it.onBackPressedDispatcher.dispatchOnBackProgressed(
+                    BackEventCompat(progress, 0.5f, progress, BackEventCompat.EDGE_LEFT),
+                )
+            }
+            compose.waitForIdle()
+            scenario.assertIcons(dark)
+        }
+
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        detailOf("Apex Predator").assertExists()
+        scenario.assertIcons(dark = true)
+    }
+
+    // Android's own edge to edge sets its icons again then.
+    @Test
+    fun theIconsReadAfterTheWindowChangesUnderTheSameActivity() {
+        val scenario = open("Apex Predator")
+        scenario.assertIcons(dark = true)
+
+        scenario.onActivity {
+            val now = Configuration(it.resources.configuration).apply { screenHeightDp -= 20 }
+            it.window.decorView.dispatchConfigurationChanged(now)
+            assertEquals("set again", false, it.window.darkIcons())
+        }
+        compose.waitForIdle()
+
+        scenario.assertIcons(dark = true)
+    }
+
+    // Before it has gone all the way back to its place, which on a slow phone shows.
+    @Test
+    fun aCancelledBackGestureGivesTheIconsBackAsTheCardIsUnderThem() {
+        val scenario = open("Apex Predator")
+        scenario.onActivity {
+            val back = it.onBackPressedDispatcher
+            back.dispatchOnBackStarted(BackEventCompat(0.1f, 0.5f, 0.2f, BackEventCompat.EDGE_LEFT))
+            back.dispatchOnBackProgressed(BackEventCompat(0.8f, 0.5f, 0.9f, BackEventCompat.EDGE_LEFT))
+        }
+        compose.waitForIdle()
+        scenario.assertIcons(dark = false)
+
+        compose.mainClock.autoAdvance = false
+        scenario.onActivity { it.onBackPressedDispatcher.dispatchOnBackCancelled() }
+        compose.mainClock.advanceTimeUntil { cardIsUnderTheIcons() }
+        // Known only once it is drawn there.
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+
+        // Still on its way.
+        text(R.string.search_placeholder).assertExists()
+        scenario.assertIcons(dark = true)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        scenario.assertIcons(dark = true)
+    }
+
+    @Test
     fun theIconsReadOverTheShadeOfASheetAndComeBackWithTheList() {
         val scenario = launchBehindTheBar()
 
@@ -309,6 +407,13 @@ class StatusBarTest : AtlasBehaviorTest() {
         compose.onNode(scrollingList).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, y) }
         compose.waitForIdle()
     }
+
+    // To the middle of the bar, which is 48 pixels tall.
+    private fun cardIsUnderTheIcons() =
+        compose
+            .onNode(cardPage)
+            .fetchSemanticsNode()
+            .positionInWindow.y <= 24f
 
     private fun Window.darkIcons() = WindowCompat.getInsetsController(this, decorView).isAppearanceLightStatusBars
 

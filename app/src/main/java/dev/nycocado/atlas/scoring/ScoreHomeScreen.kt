@@ -69,14 +69,17 @@ import dev.nycocado.atlas.card.CardName
 import dev.nycocado.atlas.card.cardImage
 import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.DialogRoom
+import dev.nycocado.atlas.ui.component.DockTab
 import dev.nycocado.atlas.ui.component.FrameDock
 import dev.nycocado.atlas.ui.component.PlayerToken
 import dev.nycocado.atlas.ui.component.ScreenFrame
+import dev.nycocado.atlas.ui.component.TabsWithScreen
 import dev.nycocado.atlas.ui.component.TitleHeader
 import dev.nycocado.atlas.ui.component.TokenSize
 import dev.nycocado.atlas.ui.component.WideWindow
 import dev.nycocado.atlas.ui.component.logoRow
 import dev.nycocado.atlas.ui.component.rememberHeaderCollapse
+import dev.nycocado.atlas.ui.component.rememberPagePlace
 import dev.nycocado.atlas.ui.component.roomForNames
 import dev.nycocado.atlas.ui.component.scrollFade
 import dev.nycocado.atlas.ui.component.scrollsWithTheKeyboard
@@ -116,12 +119,13 @@ fun ScoreHomeScreen(
     dockHighlight: Float,
     // The dock as the compendium's: a rail exactly when the compendium has one.
     dockRail: Boolean,
-    onCardsClick: () -> Unit,
-    onScoreClick: () -> Unit,
-    // Opens the game's flow, after starting a new game when asked to.
-    onOpenGame: () -> Unit,
+    onTabClick: (DockTab) -> Unit,
+    // Opens the game's flow, with the new game already started.
+    onNewGame: () -> Unit,
+    onContinue: () -> Unit,
     // A screen that is leaving starts no game and asks no question.
     inUse: () -> Boolean,
+    dockTabs: List<DockTab> = TabsWithScreen,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -143,15 +147,15 @@ fun ScoreHomeScreen(
         },
         state.scoredSetNames,
         dockHighlight,
-        onCardsClick,
-        onScoreClick = onScoreClick,
+        onTabClick,
+        dockTabs = dockTabs,
         onNewGame = {
             if (inUse()) {
                 viewModel.startGame()
-                onOpenGame()
+                onNewGame()
             }
         },
-        onContinue = onOpenGame,
+        onContinue = onContinue,
         loading = state.loading,
         dockRail = dockRail,
         inUse = inUse,
@@ -166,10 +170,10 @@ fun ScoreHomeContent(
     summary: GameSummary?,
     scoredSetNames: List<String>,
     dockHighlight: Float,
-    onCardsClick: () -> Unit,
+    onTabClick: (DockTab) -> Unit,
     onNewGame: () -> Unit,
     onContinue: () -> Unit,
-    onScoreClick: () -> Unit = {},
+    dockTabs: List<DockTab> = TabsWithScreen,
     // The cards are loading: nothing shows until they can name the game's cards.
     loading: Boolean = false,
     confirmingAtStart: Boolean = false,
@@ -180,7 +184,8 @@ fun ScoreHomeContent(
     message: @Composable (covered: Boolean, short: Boolean, modifier: Modifier) -> Unit = { _, _, _ -> },
 ) {
     var confirming by rememberSaveable { mutableStateOf(confirmingAtStart) }
-    val scroll = rememberScrollState()
+    val place = rememberPagePlace()
+    val scroll = place.scroll
     var messageRoom by remember { mutableIntStateOf(0) }
     val collapse = rememberHeaderCollapse(scroll, loaded = !loading)
     ScreenFrame(
@@ -194,7 +199,7 @@ fun ScoreHomeContent(
             )
         },
         collapse,
-        dock = FrameDock(dockHighlight, onCardsClick, onScoreClick, dockRail),
+        dock = FrameDock(dockHighlight, dockTabs, onTabClick, dockRail),
     ) {
         Box {
             // No page while loading: an empty one would cut the place its scroll comes back to.
@@ -202,9 +207,15 @@ fun ScoreHomeContent(
                 // What takes the focus stops above the message, which on a wide window is only over what takes none.
                 val covered = with(LocalDensity.current) { if (wide) 0.dp else messageRoom.toDp() }
                 CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(covered)) {
+                    val keepsPlace = with(place) { Modifier.keepsPlace(collapse) }
                     if (wide) {
                         Box(
-                            Modifier.fillMaxSize().verticalScroll(scroll).then(with(collapse) { Modifier.page() }),
+                            Modifier
+                                .fillMaxSize()
+                                .verticalScroll(
+                                    scroll,
+                                ).then(keepsPlace)
+                                .then(with(collapse) { Modifier.page() }),
                             propagateMinConstraints = true,
                         ) {
                             if (summary == null) {
@@ -221,6 +232,7 @@ fun ScoreHomeContent(
                         Modifier
                             .fillMaxSize()
                             .verticalScroll(scroll)
+                            .then(keepsPlace)
                             // The invitation keeps its button down by the dock, and scrolls only when it doesn't fit.
                             .then(
                                 with(collapse) {

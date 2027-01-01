@@ -9,6 +9,7 @@ import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
 import dev.nycocado.atlas.cardpane.CardKey
+import dev.nycocado.atlas.cardpane.isCardOfList
 import dev.nycocado.atlas.ui.component.DockTab
 
 @Composable
@@ -24,18 +25,23 @@ fun rememberBackStack(sideBySide: Boolean): BackStack {
 @Stable
 class BackStack internal constructor(
     private val stack: NavBackStack<NavKey>,
+    // Only a test gives a tab another screen.
+    private val screenOf: (DockTab) -> NavKey? = DockTab::screen,
     // The window has room for a card beside the list.
     private val sideBySide: () -> Boolean,
 ) {
     val keys: List<NavKey> get() = stack
 
-    val cardBesideList: Boolean get() = sideBySide() && stack.last() is CardKey
+    val cardBesideList: Boolean get() = sideBySide() && stack.last().isCardOfList
+
+    // The one the dock shows as open. Any but Cards sits over the list.
+    val tab: DockTab get() = DockTab.entries.last { screenOf(it) in stack }
 
     // On top, or the list with a card beside it.
     fun inUse(screen: NavKey): Boolean = stack.last() == screen || (screen == CompendiumKey && cardBesideList)
 
-    // A card opened from the list takes the place of the ones beside it. Any other screen goes over them, and back returns to
-    // both.
+    // A card opened from the list takes the place of the ones beside it. Any other screen goes over them, and so do the cards
+    // it opens: back returns to each.
     fun open(
         from: NavKey,
         key: NavKey,
@@ -54,18 +60,20 @@ class BackStack internal constructor(
         if (stack.size > 1) stack.removeLastOrNull()
     }
 
-    // The dock belongs to both tabs, so it works from a screen that is leaving too, and wins over the one arriving. False
-    // when the tab was already there.
+    // The dock belongs to every tab, so it works from a screen that is leaving too, and wins over the one arriving. A tab
+    // takes the place of the one that was over the list, and a card beside the list stays. False when the tab was already
+    // there.
     fun show(tab: DockTab): Boolean {
+        val screen = screenOf(tab) ?: return false
         val before = stack.toList()
-        if (ScoreKey in stack) {
-            dropAbove(ScoreKey)
-            if (tab == DockTab.Cards) back()
-        } else {
-            // A card beside the list stays.
+        val open = this.tab
+        if (open == DockTab.Cards) {
             while (!inUse(CompendiumKey)) back()
-            if (tab == DockTab.Score) stack.add(ScoreKey)
+        } else {
+            screenOf(open)?.let(::dropAbove)
+            if (tab != open) back()
         }
+        if (screen !in stack) stack.add(screen)
         return stack.toList() != before
     }
 

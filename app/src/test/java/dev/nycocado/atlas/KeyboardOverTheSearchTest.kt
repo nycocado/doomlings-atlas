@@ -45,13 +45,19 @@ class KeyboardOverTheSearchTest : WideScoreTest() {
             ).view
 
     // Robolectric has none: only what Android says it covers.
-    private fun showKeyboard(height: Dp) {
+    private fun showKeyboard(
+        height: Dp,
+        barBelow: Dp = 0.dp,
+    ) {
         val covers = with(compose.density) { height.roundToPx() }
         val insets =
             WindowInsetsCompat
                 .Builder(checkNotNull(ViewCompat.getRootWindowInsets(view)))
                 .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, covers))
-                .setVisible(WindowInsetsCompat.Type.ime(), covers > 0)
+                .setInsets(
+                    WindowInsetsCompat.Type.navigationBars(),
+                    Insets.of(0, 0, 0, with(compose.density) { barBelow.roundToPx() }),
+                ).setVisible(WindowInsetsCompat.Type.ime(), covers > 0)
                 .build()
         ViewCompat.dispatchApplyWindowInsets(view, insets)
         compose.waitForIdle()
@@ -132,6 +138,21 @@ class KeyboardOverTheSearchTest : WideScoreTest() {
         showKeyboard(0.dp)
 
         text(R.string.add_traits).assertIsNotDisplayed()
+    }
+
+    // As in a window that changes, whose bars come to their size over some frames.
+    @Test
+    fun theHeaderStaysClosedUnderTheKeyboardAsAndroidsBarsChange() {
+        openTheTraits(sideways)
+        field.performClick()
+        showKeyboard(onItsSide)
+        assertTrue(isInSight())
+
+        showKeyboard(onItsSide, barBelow = 24.dp)
+
+        assertTrue(isInSight())
+        showKeyboard(0.dp)
+        text(R.string.add_traits).assertIsDisplayed()
     }
 
     // The keyboard is gone from the activity made again, so nothing holds the header there.

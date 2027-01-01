@@ -215,4 +215,61 @@ class BackStackTest {
             show(DockTab.Cards)
             assertOver(card)
         }
+
+    // AboutKey stands for any screen that opens cards.
+    @Test
+    fun aCardOfAnotherScreenIsNotBesideTheListUnderIt() {
+        val fromAbout = CardKey("d", fromList = false)
+        wide(card, AboutKey, fromAbout).run {
+            assertFalse(cardBesideList)
+            assertFalse(inUse(CompendiumKey))
+            open(CompendiumKey, other)
+            assertOver(card, AboutKey, fromAbout)
+            leave(fromAbout)
+            assertOver(card, AboutKey)
+        }
+    }
+
+    @Test
+    fun aTabTappedAsAnotherScreenOpensACardWinsAndKeepsTheOneBesideTheList() =
+        wide(card, AboutKey, CardKey("d", fromList = false)).run {
+            show(DockTab.Cards)
+            assertOver(card)
+        }
+
+    // With the Scanner's place taken by a screen, as a third tab will be.
+    private fun withScanner(vararg keys: NavKey) =
+        BackStack(
+            NavBackStack(CompendiumKey, *keys),
+            screenOf = { if (it == DockTab.Scanner) AboutKey else it.screen },
+        ) { true }
+
+    @Test
+    fun aTabTakesThePlaceOfTheOneThatWasThereOverTheListAndItsCard() =
+        withScanner(card).run {
+            show(DockTab.Score)
+            assertTrue(show(DockTab.Scanner))
+            assertOver(card, AboutKey)
+            assertEquals(DockTab.Scanner, tab)
+            assertTrue(show(DockTab.Score))
+            assertOver(card, ScoreKey)
+            assertEquals(DockTab.Score, tab)
+            back()
+            assertOver(card)
+            assertEquals(DockTab.Cards, tab)
+        }
+
+    @Test
+    fun aTabLeavesWithWhatItOpened() =
+        withScanner(card, ScoreKey, GameKey).run {
+            assertTrue(show(DockTab.Scanner))
+            assertOver(card, AboutKey)
+        }
+
+    @Test
+    fun aPlaceOfTheDockWithoutAScreenOpensNothing() =
+        wide(card).run {
+            assertFalse(show(DockTab.Tutorial))
+            assertOver(card)
+        }
 }

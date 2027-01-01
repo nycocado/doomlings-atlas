@@ -56,8 +56,8 @@ internal val RailWidth = Space.s5 + Sizes.dock + Space.s4
 internal class FrameDock(
     // As the Dock's own.
     val highlight: Float,
-    val onCardsClick: () -> Unit,
-    val onScoreClick: (() -> Unit)?,
+    val tabs: List<DockTab>,
+    val onTabClick: (DockTab) -> Unit,
     // null decides by the frame's own width. Not the window's: beside a card, a list has a phone's room.
     val rail: Boolean? = null,
 )
@@ -165,7 +165,7 @@ internal fun ScreenFrame(
 private fun FrameDock.Dock(
     railRoom: Dp?,
     modifier: Modifier = Modifier,
-) = Dock(highlight, onCardsClick, onScoreClick, modifier, railRoom)
+) = Dock(highlight, tabs, onTabClick, modifier, railRoom)
 
 @PreviewLightDark
 @Composable
@@ -176,7 +176,7 @@ internal fun ScreenFramePreview() =
             "Title",
             rememberHeaderCollapse(scroll, loaded = true),
             onBack = {},
-            dock = FrameDock(0f, {}, {}),
+            dock = FrameDock(0f, TabsWithScreen, {}),
         ) {
             Box(Modifier.verticalScroll(scroll)) {
                 BasicText(

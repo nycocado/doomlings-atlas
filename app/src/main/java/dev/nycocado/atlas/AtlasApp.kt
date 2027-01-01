@@ -42,13 +42,16 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
+import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.metadata
 import androidx.navigation3.scene.SinglePaneSceneStrategy
 import androidx.navigation3.ui.NavDisplay
 import dev.nycocado.atlas.about.AboutScreen
 import dev.nycocado.atlas.about.NoticeDialog
 import dev.nycocado.atlas.cardpane.CardKey
+import dev.nycocado.atlas.cardpane.CardPane
 import dev.nycocado.atlas.cardpane.ListHeader
 import dev.nycocado.atlas.cardpane.fadesFromHowItWas
 import dev.nycocado.atlas.cardpane.rememberCardPane
@@ -62,7 +65,6 @@ import dev.nycocado.atlas.scoring.ScoreHomeScreen
 import dev.nycocado.atlas.scoring.TraitPickerScreen
 import dev.nycocado.atlas.scoring.TraitPlace
 import dev.nycocado.atlas.scoring.TraitSpot
-import dev.nycocado.atlas.ui.component.DockTab
 import dev.nycocado.atlas.ui.component.LocalDockTransition
 import dev.nycocado.atlas.ui.component.LocalSecondTaps
 import dev.nycocado.atlas.ui.component.RailMinWidth
@@ -114,7 +116,7 @@ private fun crossfade() = fadeIn(Motion.spec()) togetherWith fadeOut(Motion.spec
 private val TabSwitch =
     NavDisplay.predictivePopTransitionSpec {
         fadeIn(Motion.underFinger()) togetherWith fadeOut(Motion.underFinger())
-    }
+    } + metadata { put(OnlyFades, true) }
 
 // A flow slides in over the screen it starts from, which drifts a little the other way, and slides back out.
 private val Push =
@@ -134,6 +136,16 @@ private val Push =
                 slideOutHorizontally(Motion.underFinger()) { it }
         }
 
+// Only for a card of the list: without it a card has a scene of its own, as wide as the window.
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+private val CardOfListPane =
+    ListDetailSceneStrategy.detailPane() +
+        ListDetailSceneStrategy.paneAnimation(
+            // The card pane fades it, as it leaves too.
+            enterTransition = EnterTransition.None,
+            boundsAnimationSpec = snap(),
+        )
+
 // The one preferences file: the notice flag and the card language. The name is kept so installs keep their flag.
 internal const val APP_PREFS = "atlas"
 internal const val CARD_LANGUAGE = "card_language"
@@ -141,7 +153,11 @@ internal const val NOTICE_SEEN = "notice_seen"
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-fun AtlasApp(flags: FeatureFlags) {
+fun AtlasApp(
+    flags: FeatureFlags,
+    // Only a test has some: screens of its own, to go around with the real ones.
+    moreScreens: EntryProviderScope<NavKey>.(BackStack, CardPane) -> Unit = { _, _ -> },
+) {
     val prefs = LocalContext.current.getSharedPreferences(APP_PREFS, Context.MODE_PRIVATE)
     var noticeSeen by remember { mutableStateOf(prefs.getBoolean(NOTICE_SEEN, false)) }
     val windowDirective = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2())
@@ -175,9 +191,8 @@ fun AtlasApp(flags: FeatureFlags) {
     // open card, the sheet would come back by itself with the list.
     var showSets by rememberSaveable { mutableStateOf(false) }
     if (layout.cardCoversList && showSets) SideEffect { showSets = false }
-    // The dock's highlight, shared by the dock of every screen: it slides when the Score tab opens or closes, by the dock
-    // or by back.
-    val tab = if (ScoreKey in backStack.keys) DockTab.Score else DockTab.Cards
+    // The dock's highlight, shared by the dock of every screen: it slides as the tab changes, by the dock or by back.
+    val tab = backStack.tab
     val dockHighlight = remember { Animatable(tab.ordinal.toFloat()) }
     LaunchedEffect(tab) { dockHighlight.animateTo(tab.ordinal.toFloat(), Motion.spec()) }
     // The Score tab's dock is a rail exactly when the compendium's is (its pane is 600dp or more, beside a card or
@@ -195,9 +210,10 @@ fun AtlasApp(flags: FeatureFlags) {
         )
     val scenes =
         remember(listDetail, backStack) {
+            val icons = IconsInGesture()
             listOf(
-                ClosingScreens(listDetail, layout.directive, backStack),
-                ClosingScreens(SinglePaneSceneStrategy(), null, backStack),
+                ClosingScreens(listDetail, layout.directive, backStack, icons),
+                ClosingScreens(SinglePaneSceneStrategy(), null, backStack, icons),
             )
         }
     // The list and the card share one scene beside each other, which NavDisplay sees as having nothing to go back to:
@@ -250,15 +266,15 @@ fun AtlasApp(flags: FeatureFlags) {
                             ) {
                                 CompendiumScreen(
                                     viewModel,
-                                    onCardClick = cardPane::open,
+                                    onCardClick = { cardPane.open(CompendiumKey, it) },
                                     onAboutClick = { backStack.open(CompendiumKey, AboutKey) },
                                     layout = layout,
                                     update = banner,
                                     updateState = updateState,
                                     onInstallUpdate = updates::install,
                                     onDismissUpdate = updates::dismiss,
-                                    onShowCards = { backStack.show(DockTab.Cards) },
-                                    onScoreClick = if (flags.score) ({ backStack.show(DockTab.Score) }) else null,
+                                    dockTabs = flags.tabs,
+                                    onShowTab = backStack::show,
                                     inUse = { backStack.inUse(CompendiumKey) },
                                     showSets = showSets,
                                     onShowSetsChange = { showSets = it },
@@ -270,18 +286,13 @@ fun AtlasApp(flags: FeatureFlags) {
                                 )
                             }
                         }
-                        // One content key for every card at a depth, so picking another card beside the list only changes what
-                        // the pane shows instead of replacing the pane (which also flickered the status bar icons). A cited
-                        // card sits on top of its citer, so it needs a key of its own.
+                        // One content key for every card of the list at a depth, so picking another card beside the list only
+                        // changes what the pane shows instead of replacing the pane (which also flickered the status bar
+                        // icons). A cited card sits on top of its citer, so it needs a key of its own, and so does a card of
+                        // another screen, which can be over the ones beside the list.
                         entry<CardKey>(
-                            clazzContentKey = { "card ${it.depth}" },
-                            metadata =
-                                ListDetailSceneStrategy.detailPane() +
-                                    ListDetailSceneStrategy.paneAnimation(
-                                        // The card pane fades it, as it leaves too.
-                                        enterTransition = EnterTransition.None,
-                                        boundsAnimationSpec = snap(),
-                                    ),
+                            clazzContentKey = { if (it.fromList) "card ${it.depth}" else "card opening ${it.opening}" },
+                            metadata = { if (it.fromList) CardOfListPane else emptyMap() },
                         ) { key ->
                             // As the placeholder it takes the place of when it opens as another card closes, while the list still
                             // has the whole window.
@@ -298,10 +309,11 @@ fun AtlasApp(flags: FeatureFlags) {
                                 hiltViewModel(),
                                 dockHighlight.value,
                                 dockRail,
-                                onCardsClick = { backStack.show(DockTab.Cards) },
-                                onScoreClick = { backStack.show(DockTab.Score) },
-                                onOpenGame = { backStack.open(ScoreKey, GameKey) },
+                                onTabClick = { backStack.show(it) },
+                                onNewGame = { backStack.open(ScoreKey, GameKey) },
+                                onContinue = { backStack.open(ScoreKey, GameKey) },
                                 inUse = { backStack.inUse(ScoreKey) },
+                                dockTabs = flags.tabs,
                             )
                         }
                         entry<GameKey>(metadata = Push) {
@@ -340,6 +352,7 @@ fun AtlasApp(flags: FeatureFlags) {
                             StatusBarIcons(dark = false)
                             AboutScreen(update, updateState, updates::install) { backStack.leave(AboutKey) }
                         }
+                        moreScreens(backStack, cardPane)
                     },
             )
         }
