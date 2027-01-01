@@ -221,7 +221,7 @@ class PagePlace internal constructor(
 
     override fun readAfter(left: Place): Place {
         val now = read()
-        val other = if (left.beside == now.beside) left.otherWay else left
+        val other = if (left.beside == now.beside) left.otherWay else left.run { Place(fromTop, beside, text, read) }
         return Place(now.fromTop, now.beside, now.text, now.read, other?.takeIf { it.text != NO_TEXT })
     }
 
