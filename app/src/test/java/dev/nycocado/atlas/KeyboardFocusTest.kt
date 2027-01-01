@@ -862,16 +862,22 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
         }
     }
 
+    // As a player types, each letter lists other cards, and the one taken can be out of sight until the last.
     @Test
     fun theTraitPickerGivesTheFocusToTheCardFoundAfterItWasTaken() {
-        val scenario = openTheTraitPicker()
-        take("Antlers")
-        search("Ant")
+        for ((name, words) in listOf("Antlers" to "Ant", "Woody Stems" to "Stems", "Brute Strength" to "Strength")) {
+            val scenario = openTheTraitPicker()
+            take(name)
+            words.indices.forEach { search(words.take(it + 1)) }
 
-        scenario.recreate()
-        compose.waitForIdle()
+            scenario.recreate()
+            compose.waitForIdle()
 
-        card("Antlers").assertIsFocused()
+            card(name).assertIsFocused()
+            scenario.close()
+            process.restart()
+            gameFile.delete()
+        }
     }
 
     @Test

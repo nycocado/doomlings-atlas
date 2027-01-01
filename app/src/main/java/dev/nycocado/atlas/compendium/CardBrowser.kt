@@ -546,6 +546,10 @@ private class OpenedCard(
     private val input: InputModeManager,
 ) {
     private val requester = FocusRequester()
+
+    // The same card, also while a search on its way to another word doesn't show it. A list made again only goes back to one
+    // that was in sight.
+    private var taken = id.value
     private var inTheList = false
 
     // In a list made again, until it has the focus with its cards there: Android gives it to the first control, not knowing which
@@ -588,7 +592,8 @@ private class OpenedCard(
     fun isOf(card: Card?) = card != null && card.id == id.value
 
     fun keep(card: Card) {
-        id.value = card.id
+        taken = card.id
+        id.value = taken
     }
 
     // The opened card's item in a list made again whose focus goes back to it. null when the list doesn't have it.
@@ -609,8 +614,11 @@ private class OpenedCard(
         if (sameWindow && placedIn == grid.columns) {
             if (at != put) {
                 place.value = grid.place(density)
-                // The player went elsewhere after the card, which in a picker never opens. Or the list did, with another filter.
-                if (!cardOpen && (put != null || !showsIt())) id.value = null
+                // The player went elsewhere after the card, which in a picker never opens. With another filter, the list did.
+                if (!cardOpen) {
+                    if (put != null) taken = null
+                    id.value = taken?.takeIf(::shows)
+                }
             }
             put = at
             return
@@ -636,7 +644,8 @@ private class OpenedCard(
         }
     }
 
-    private fun showsIt() = grid.layoutInfo.visibleItemsInfo.any { isOf(cells?.getOrNull(it.index - above)?.ownCard) }
+    private fun shows(id: String) =
+        grid.layoutInfo.visibleItemsInfo.any { cells?.getOrNull(it.index - above)?.ownCard?.id == id }
 
     // The place it had was among other cards.
     fun listsOthers() {
@@ -677,6 +686,7 @@ private class OpenedCard(
             takesFocus()
             isNew = false
         }
+        taken = null
         id.value = null
     }
 
