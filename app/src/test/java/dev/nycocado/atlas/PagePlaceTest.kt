@@ -3,6 +3,13 @@ package dev.nycocado.atlas
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -17,6 +24,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeWithVelocity
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.carddetail.ArdentGrip
@@ -147,6 +155,35 @@ class PagePlaceTest : AtlasBehaviorTest() {
             assertEquals("back, opened again: $openedAgain", before, pageScroll())
             scenario.close()
         }
+    }
+
+    // The same in a page that says nothing of its texts, where only how far it scrolls tells.
+    @Test
+    @Config(qualifiers = "w411dp-h700dp-xhdpi")
+    fun aPageThatGotShorterAtItsEndStaysThereAsTheWindowGetsShorter() {
+        val isLong = mutableStateOf(true)
+        val scenario = launchPastNotice()
+        scenario.onActivity {
+            it.setContent {
+                val place = rememberPagePlace()
+                Column(with(place) { Modifier.fillMaxSize().keepsPlace() }.verticalScroll(place.scroll)) {
+                    Spacer(Modifier.height(if (isLong.value) 1_500.dp else 1_000.dp))
+                }
+            }
+        }
+        compose.waitForIdle()
+        scrollBy(100_000f)
+        val long = pageScroll()
+        isLong.value = false
+        compose.waitForIdle()
+        val before = pageScroll()
+        assertTrue(before < long)
+
+        scenario.resize(822, 1000)
+        assertEquals(before, pageScroll())
+        scenario.resize(822, 1400)
+
+        assertEquals(before, pageScroll())
     }
 
     // It stops the fling, which would have taken the header to one of its ends.

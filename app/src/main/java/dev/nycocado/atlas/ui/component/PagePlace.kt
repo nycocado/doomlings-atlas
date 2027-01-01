@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -21,6 +22,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import dev.nycocado.atlas.ui.theme.Sizes
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
+import java.io.Serializable
 import kotlin.math.roundToInt
 
 // The scroll of a page that comes back to where the player was reading as the window changes, made again for it or not. Compose's
@@ -31,12 +33,7 @@ internal fun rememberPagePlace(): PagePlace {
     val density = LocalDensity.current
     val saver =
         remember(density) {
-            listSaver<PagePlace, Any>(
-                { it.place.run { listOf(fromTop, beside, text, read) } },
-                { (fromTop, beside, text, read) ->
-                    PagePlace(Place(fromTop as Float, beside as Boolean, text as Int, read as Float), density)
-                },
-            )
+            Saver<PagePlace, Place>({ it.place }, { PagePlace(it, density) })
         }
     return rememberSaveable(saver = saver) { PagePlace(Place(), density) }
 }
@@ -73,7 +70,9 @@ class Place internal constructor(
     val text: Int = NO_TEXT,
     // The share of that text that was scrolled past, or how far down the window it starts, as a negative number of dp.
     val read: Float = 0f,
-)
+    // Where the player left the page laid out the other way, if only its texts changed since.
+    val otherWay: Place? = null,
+) : Serializable
 
 private const val NO_TEXT = -1
 
@@ -82,13 +81,16 @@ sealed class KeptPlace<T>(
     place: T,
     protected var density: Density,
 ) {
-    var place = place
-        private set
+    private var left = place
+
+    // Where the texts that the player opened or closed since leave it instead. Apart, as one closed again changes nothing.
+    private var withTexts: T? = null
+    val place get() = withTexts ?: left
     private var laidOutIn: Any? = null
     private var put: Any? = null
     private var isPutting = false
     private var roomThen: Any? = null
-    private var textsThen: Any? = null
+    private var lengthsThen: Any? = null
 
     protected abstract val content: ScrollableState
 
@@ -102,13 +104,19 @@ sealed class KeptPlace<T>(
     // What the window and the header leave it, and not its own length, which the player changes too.
     protected abstract val room: Any
 
-    // How long each text is, for what the player opens or closes in one to count as scrolling does.
+    // How long each text is.
     protected open val lengths: Any? get() = null
 
+    // Where put would take it now, as far as there is to scroll.
+    protected open fun goesTo(place: T): Any = at
+
     // Whether what it is read from can have changed where it is.
-    protected open val readsAgain get() = false
+    protected open fun readsAgain(place: T) = false
 
     protected abstract fun read(): T
+
+    // As the texts changed, and not the player's place.
+    protected open fun readAfter(left: T) = read()
 
     protected abstract suspend fun put(place: T)
 
@@ -128,6 +136,7 @@ sealed class KeptPlace<T>(
                 listOf(it.findRootCoordinates().size, it.size.width, density.density, sides)
             if (window != laidOutIn) {
                 laidOutIn = window
+                leave(place)
                 below = sides.last()
                 // Before it is drawn.
                 isPutting = true
@@ -146,16 +155,25 @@ sealed class KeptPlace<T>(
             }
             // At its end more room moves it too, as when the header closes, or a bar goes some frames after the window changed.
             val isCut = room != roomThen && !content.canScrollForward && !content.isScrollInProgress
-            if ((at != put && !isCut) || lengths != textsThen) place = read()
+            if (at != put && !isCut) {
+                leave(read())
+            } else {
+                withTexts = if (lengths != lengthsThen && goesTo(left) != at) readAfter(left) else null
+            }
             isSeen()
         }
     }
 
+    private fun leave(place: T) {
+        left = place
+        withTexts = null
+        lengthsThen = lengths
+    }
+
     private fun isSeen() {
-        if (readsAgain) place = read()
+        if (readsAgain(left)) leave(readAfter(left))
         put = at
         roomThen = room
-        textsThen = lengths
     }
 }
 
@@ -170,8 +188,10 @@ class PagePlace internal constructor(
     private var texts: PageTexts? = null
     override val lengths get() = texts?.bounds?.invoke()?.map { it.height }
 
+    override fun goesTo(place: Place) = start(place).coerceAtMost(scroll.maxValue)
+
     // The texts can get longer where they are.
-    override val readsAgain get() =
+    override fun readsAgain(place: Place) =
         texts?.let { place.text == NO_TEXT || (it.beside == place.beside && at == place.fromTop.toPixels(density)) } ==
             true
 
@@ -199,12 +219,19 @@ class PagePlace internal constructor(
         )
     }
 
+    override fun readAfter(left: Place): Place {
+        val now = read()
+        val other = if (left.beside == now.beside) left.otherWay else left
+        return Place(now.fromTop, now.beside, now.text, now.read, other?.takeIf { it.text != NO_TEXT })
+    }
+
     override suspend fun put(place: Place) {
         scroll.scrollTo(start(place))
     }
 
     // In a page laid out the other way, where the text that was being read is as far down the window.
-    private fun start(left: Place): Int {
+    private fun start(place: Place): Int {
+        val left = place.otherWay?.takeIf { it.beside == texts?.beside } ?: place
         val same = left.fromTop.toPixels(density)
         val texts = texts
         val bounds = texts?.bounds?.invoke().orEmpty()

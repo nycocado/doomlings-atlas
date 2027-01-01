@@ -48,6 +48,7 @@ private const val ALL_FITS = "w1920dp-h1400dp-land-mdpi"
 // A phone, upright and on its side, where the card has its text beside it.
 private const val UPRIGHT = "w411dp-h914dp-port-hdpi"
 private const val SIDEWAYS = "w914dp-h411dp-land-hdpi"
+private const val SHORT = "w411dp-h600dp-port-hdpi"
 
 private const val PHONE = "w411dp-h891dp-port-420dpi"
 
@@ -386,7 +387,7 @@ class WindowChangeTest : AtlasBehaviorTest() {
     // The player turned to another layout, and read on without scrolling: a text that opens there is longer than the one left.
     @Test
     fun theTextStaysInItsPlaceAfterAStoryOpenedInTheOtherLayout() {
-        for ((from, to) in listOf(SIDEWAYS to UPRIGHT, UPRIGHT to SIDEWAYS, "w411dp-h600dp-port-hdpi" to UPRIGHT)) {
+        for ((from, to) in listOf(SIDEWAYS to UPRIGHT, UPRIGHT to SIDEWAYS, SHORT to UPRIGHT)) {
             RuntimeEnvironment.setQualifiers(from)
             val scenario = openTheTreasure(expanded = false)
             scrollCardBy(100_000f)
@@ -399,6 +400,64 @@ class WindowChangeTest : AtlasBehaviorTest() {
             compose.waitForIdle()
 
             assertEquals("$from, then $to", before, cardPlace(), 0.5f)
+            scenario.close()
+            process.restart()
+        }
+    }
+
+    // What the player changes there doesn't move it, so it says nothing of where they were reading.
+    @Test
+    fun theTextComesBackFromAWindowWithNowhereToScrollWhereAStoryWasOpenedAndClosed() {
+        for (from in listOf(SIDEWAYS, SHORT)) {
+            RuntimeEnvironment.setQualifiers(from)
+            val scenario = openTheTreasure(expanded = false)
+            scrollCardBy(100_000f)
+            val before = cardPlace()
+
+            scenario.goThrough("w411dp-h1400dp-port-hdpi")
+            assertEquals(0f, scrollLength())
+            listOf(R.string.story_more, R.string.story_less).forEach {
+                compose.onNode(hasText(string(it))).performSemanticsAction(SemanticsActions.OnClick)
+                compose.waitForIdle()
+            }
+            scenario.goThrough(from)
+
+            assertEquals(from, before, cardPlace())
+            scenario.close()
+            process.restart()
+        }
+    }
+
+    // Longer in English, where the first one scrolls a little then.
+    @Test
+    fun theTextComesBackFromAWindowWithNowhereToScrollWhereItsLanguageChanged() {
+        RuntimeEnvironment.setFontScale(2f)
+        for ((from, to) in listOf(
+            SIDEWAYS to UPRIGHT,
+            SHORT to "w411dp-h1400dp-port-hdpi",
+        )) {
+            RuntimeEnvironment.setQualifiers(from)
+            val scenario = launchPastNotice()
+            text(R.string.kind_ages).performClick()
+            compose.onNode(described("Age of Dracula")).performClick()
+            compose.waitForIdle()
+            val choose = { language: String ->
+                compose
+                    .onNode(isSelectable() and hasText(language))
+                    .performSemanticsAction(SemanticsActions.OnClick)
+                compose.waitForIdle()
+            }
+            choose("Português")
+            scrollCardBy(100_000f)
+            val before = cardPlace()
+            assertNotEquals(0f, before)
+
+            scenario.goThrough(to)
+            assertEquals(0f, scrollLength())
+            choose("English")
+            scenario.goThrough(from)
+
+            assertEquals(from, before, cardPlace())
             scenario.close()
             process.restart()
         }
@@ -421,6 +480,28 @@ class WindowChangeTest : AtlasBehaviorTest() {
 
         assertEquals(before, cardPlace())
         compose.onNode(hasText(string(R.string.story_less))).assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = SIDEWAYS)
+    fun theTextComesBackFromAWindowThatCameAsAStoryWasOpening() {
+        val scenario = openTheTreasure(expanded = false)
+        val (width, height) = context.resources.displayMetrics.run { widthPixels to heightPixels }
+        scrollCardBy(100_000f)
+        val before = cardPlace()
+        compose.mainClock.autoAdvance = false
+        compose.onNode(hasText(string(R.string.story_more))).performSemanticsAction(SemanticsActions.OnClick)
+        compose.mainClock.advanceTimeBy(100)
+
+        scenario.onActivity {
+            val app = it.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+            app.layoutParams = FrameLayout.LayoutParams(width * 3 / 4, height)
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        scenario.resize(width, height)
+
+        assertEquals(before, cardPlace())
     }
 
     @Test
