@@ -2,6 +2,16 @@
 
 Notable changes in each release of Doomlings Atlas, generated from the commit history by [git-cliff](https://git-cliff.org).
 
+## 0.6.0 (2027-01-01)
+
+### Features
+
+- Recognize a card from a photo's pixels ([#461](https://github.com/nycocado/doomlings-atlas/pull/461))
+- The Piles step, with each player's pile, hand and choices ([#462](https://github.com/nycocado/doomlings-atlas/pull/462))
+- Train the image model with bad photos and covered cards ([#466](https://github.com/nycocado/doomlings-atlas/pull/466))
+- A card opens from any screen, and the dock takes a list of tabs ([#460](https://github.com/nycocado/doomlings-atlas/pull/460))
+- A card has the whole window, with its text beside it on wide ones ([#467](https://github.com/nycocado/doomlings-atlas/pull/467))
+
 ## 0.5.0 (2026-12-29)
 
 ### Features
