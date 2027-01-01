@@ -786,6 +786,18 @@ class ClosingScreenTest : ScoreBehaviorTest() {
             button(R.string.back).performClick()
         }
 
+    // On its way back, it is still off its place, and square corners there would be a jump.
+    @Test
+    fun aCardClosedByItsButtonAsACancelledGestureEndsKeepsItsRoundCorners() =
+        assertClosesWithCorners(round = true) {
+            compose.mainClock.autoAdvance = true
+            holdBack(0.5f)
+            compose.mainClock.autoAdvance = false
+            onActivity { it.onBackPressedDispatcher.dispatchOnBackCancelled() }
+            compose.mainClock.advanceTimeBy(64)
+            button(R.string.back).performClick()
+        }
+
     // To the app, a gesture that never moves.
     @Test
     fun aCardClosedByTheSystemsButtonKeepsItsCorners() =
@@ -819,10 +831,16 @@ class ClosingScreenTest : ScoreBehaviorTest() {
     // The top of every screen is of one color, and a cut corner would show the window's own behind it.
     private fun assertNoCornerIsCut(
         frames: Int = 10,
+        // Half of it goes before the move.
+        halfOf: (() -> Unit)? = null,
         move: () -> Unit,
     ) {
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
+        if (halfOf != null) {
+            halfOf()
+            compose.mainClock.advanceTimeBy(160)
+        }
         move()
         repeat(frames) {
             compose.mainClock.advanceTimeByFrame()
@@ -850,14 +868,48 @@ class ClosingScreenTest : ScoreBehaviorTest() {
 
     @Test
     fun theGameKeepsItsCornersAsTheTraitPickerOpens() {
-        openScore()
+        openTheGame()
+        assertNoCornerIsCut { button(R.string.add_traits).performClick() }
+        text(R.string.search_trait).assertIsDisplayed()
+    }
+
+    private fun openTheGame(): ActivityScenario<MainActivity> {
+        val scenario = openScore()
         startGame()
         addPlayer("Ana", R.string.gene_pool_blue)
         addPlayer("Bruno", R.string.gene_pool_pink)
         button(R.string.step_piles).performClick()
         button(R.string.add_traits).performScrollTo()
-        assertNoCornerIsCut { button(R.string.add_traits).performClick() }
-        text(R.string.search_trait).assertIsDisplayed()
+        return scenario
+    }
+
+    // Under the one that was opening, and for a moment both leaving and on top.
+    @Test
+    fun aScreenThatComesBackBeforeTheOtherHasOpenedKeepsItsCorners() {
+        launchPastNotice()
+        assertNoCornerIsCut(halfOf = { card("Adorable").performClick() }) { button(R.string.back).performClick() }
+        assertNoCornerIsCut(halfOf = { button(R.string.dock_score).performClick() }) {
+            // Both screens have a dock by then.
+            compose.onAllNodes(hasContentDescription(string(R.string.dock_cards))).onLast().performClick()
+        }
+        card("Adorable").assertIsDisplayed()
+    }
+
+    @Test
+    fun theGameKeepsItsCornersAsTheTraitPickerClosesBeforeItHasOpened() {
+        val scenario = openTheGame()
+        assertNoCornerIsCut(halfOf = { button(R.string.add_traits).performClick() }) {
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        }
+        button(R.string.add_traits).assertIsDisplayed()
+    }
+
+    @Test
+    fun aScreenOpenedAgainBeforeItIsGoneKeepsItsCorners() {
+        launchPastNotice()
+        button(R.string.about).performClick()
+        assertNoCornerIsCut(halfOf = { button(R.string.back).performClick() }) { button(R.string.about).performClick() }
+        text(R.string.about).assertIsDisplayed()
     }
 
     // It goes back the way it came, and is never one that leaves.

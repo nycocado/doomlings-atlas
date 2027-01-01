@@ -97,7 +97,7 @@ private class ClosingScene(
 @Composable
 private fun Closing(
     isOpen: Boolean,
-    // Of the back stack, so if it leaves it is the back gesture that takes it. Any other open one leaves under a new screen.
+    // Of the back stack.
     isOnTop: Boolean,
     // The library's own gesture only shrinks the screen, which has to fade from where the finger let it go.
     fades: Boolean,
@@ -110,11 +110,13 @@ private fun Closing(
     val leaving = transition.targetState != EnterExitState.Visible
     // Closed while it was still opening, it doesn't count as leaving until it is almost gone.
     val closed = !isOpen
-    val held = leaving && isOnTop
     val left by transition.animateFloat({ Motion.underFinger() }) { if (it == EnterExitState.Visible) 1f else 0f }
     // Null if it was closed by a button, which has a fade of its own. It stays while a screen that comes back before it was
     // gone fades in again.
     val gesture = remember { Gesture() }
+    // As it comes back before it was gone, it is on top and for a moment still leaving.
+    gesture.covered = leaving && (gesture.covered || !isOnTop)
+    val held = leaving && !gesture.covered
     if (gesture.held && closed) {
         gesture.letGoAt = left
         // Android's back button is a gesture that never moves.
@@ -194,7 +196,11 @@ private const val ROUND_AT = 0.1f
 private class Gesture {
     var held = false
 
-    // By the finger, until the screen is gone or back in its place.
+    // Under a screen that opened, or closed. Any other that leaves has the back gesture taking it.
+    var covered = false
+
+    // By the finger, until the screen is gone or back in its place: another move can take it from where the finger left it, and
+    // square corners there would be a jump.
     var pulled = false
     var letGoAt: Float? = null
 }
