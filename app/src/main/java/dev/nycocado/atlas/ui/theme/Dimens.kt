@@ -12,17 +12,18 @@ object Space {
     val s6 = 24.dp
 }
 
-// radius-card-sm, radius-card-lg and radius-md, for what draws its own rounded corners.
+// radius-card-sm, radius-card-lg, radius-md and radius-lg, for what draws its own rounded corners.
 val CardSmRadius = 10.dp
 val CardLgRadius = 16.dp
 val MdRadius = 22.dp
+val LgRadius = 32.dp
 
 // radius-full is CircleShape.
 object Radius {
     val cardSm = RoundedCornerShape(CardSmRadius)
     val cardLg = RoundedCornerShape(CardLgRadius)
     val md = RoundedCornerShape(MdRadius)
-    val lg = RoundedCornerShape(32.dp)
+    val lg = RoundedCornerShape(LgRadius)
 }
 
 object Stroke {

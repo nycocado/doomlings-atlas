@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -39,6 +40,7 @@ import androidx.navigation3.scene.SinglePaneSceneStrategy
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import dev.nycocado.atlas.ui.component.androidBars
+import dev.nycocado.atlas.ui.theme.LgRadius
 import dev.nycocado.atlas.ui.theme.LocalHasIcons
 import dev.nycocado.atlas.ui.theme.Motion
 import kotlinx.coroutines.flow.conflate
@@ -110,11 +112,20 @@ private fun Closing(
     // Null if it was closed by a button, which has a fade of its own. It stays while a screen that comes back before it was
     // gone fades in again.
     val gesture = remember { Gesture() }
-    if (gesture.held && closed) gesture.letGoAt = left
+    if (gesture.held && closed) {
+        gesture.letGoAt = left
+        // Android's back button is a gesture that never moves.
+        if (left == 1f) gesture.pulled = false
+    }
     // By its place, as one that came back is never said to have arrived.
-    if (!leaving && left == 1f) gesture.letGoAt = null
+    if (!leaving && left == 1f) {
+        gesture.letGoAt = null
+        gesture.pulled = false
+    }
     gesture.held = held
+    if (held) gesture.pulled = true
     val letGoAt = gesture.letGoAt
+    val rounds = gesture.pulled && !onlyFades
     val place = remember { arrayOf<LayoutCoordinates?>(null) }
     if (held) {
         val bars = WindowInsets.androidBars
@@ -143,6 +154,11 @@ private fun Closing(
             }.then(if (closed) Modifier.semantics(mergeDescendants = true) { hideFromAccessibility() } else Modifier)
             .graphicsLayer {
                 if (fades && letGoAt != null) alpha = if (left == 0f) 0f else (left / letGoAt).coerceAtMost(1f)
+                // A clip costs, so none at rest. What it cuts shows the screen below.
+                if (rounds && left < 1f) {
+                    clip = true
+                    shape = RoundedCornerShape(LgRadius * ((1 - left) / ROUND_AT).coerceAtMost(1f))
+                }
             }
             // Compose gives a tap to the screen drawn on top, and has no way to let it through. A layer that clips all of a
             // closed screen away leaves it no taps, so what it draws goes around that layer. It isn't moved out of the window
@@ -169,8 +185,14 @@ internal class IconsInGesture {
     var areBelow by mutableStateOf(false)
 }
 
+// How much of the back gesture it takes for a screen's corners to be as round as they get.
+private const val ROUND_AT = 0.1f
+
 private class Gesture {
     var held = false
+
+    // By the finger, until the screen is back in its place.
+    var pulled = false
     var letGoAt: Float? = null
 }
 
