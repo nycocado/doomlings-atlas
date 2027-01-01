@@ -1,4 +1,4 @@
-# 18. One Screen at a Time, Also on Tablets
+# 19. One Screen at a Time, Also on Tablets
 
 - Status: accepted
 - Date: 2026-12-30

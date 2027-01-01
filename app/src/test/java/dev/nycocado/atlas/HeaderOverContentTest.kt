@@ -34,6 +34,7 @@ import dev.nycocado.atlas.scoring.GameStep
 import dev.nycocado.atlas.scoring.GameSummary
 import dev.nycocado.atlas.scoring.MatchState
 import dev.nycocado.atlas.scoring.NoActions
+import dev.nycocado.atlas.scoring.NoPilesActions
 import dev.nycocado.atlas.scoring.SamplePlayers
 import dev.nycocado.atlas.scoring.ScoreHomeContent
 import dev.nycocado.atlas.ui.theme.AtlasTheme
@@ -144,7 +145,7 @@ class HeaderOverContentTest : AtlasBehaviorTest() {
         var players by mutableStateOf(twelvePlayers.take(6))
         show {
             val match = MatchState(players, listOf(null, null, null), emptyList(), emptyList())
-            GameContent(GameStep.Match, {}, {}, null, match, NoActions)
+            GameContent(GameStep.Match, {}, {}, null, match, NoActions, NoPilesActions)
         }
         closeHeader(R.string.game_title)
 

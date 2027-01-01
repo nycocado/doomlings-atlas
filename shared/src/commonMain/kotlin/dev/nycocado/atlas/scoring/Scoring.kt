@@ -1,5 +1,6 @@
 package dev.nycocado.atlas.scoring
 
+import dev.nycocado.atlas.card.Card
 import dev.nycocado.atlas.card.CardColor
 import dev.nycocado.atlas.card.Catastrophe
 import dev.nycocado.atlas.card.Trait
@@ -11,23 +12,16 @@ data class FinishedGame(
     val catastrophes: List<Catastrophe>,
 ) {
     init {
-        require(players.size in 2..6) { "a game has 2 to 6 players, not ${players.size}" }
-        require(catastrophes.size == 3) { "a game has 3 catastrophes, not ${catastrophes.size}" }
+        require(players.size in MIN_PLAYERS..MAX_PLAYERS) { "a game has 2 to 6 players, not ${players.size}" }
+        require(catastrophes.size == CATASTROPHES) { "a game has 3 catastrophes, not ${catastrophes.size}" }
     }
 
-    // The 3rd catastrophe, unless Prepper chose another of the 3 to end on.
-    val ending: Catastrophe
-        get() =
-            players
-                .firstNotNullOfOrNull { player ->
-                    player.choices.prepper?.takeIf { player.has<ScoringRule.ChooseCatastrophe>() }
-                }?.takeIf { it in catastrophes } ?: catastrophes.last()
+    val ending: Catastrophe get() = checkNotNull(endingOf(players, catastrophes))
 
     fun score(): List<PlayerScore> = players.map { PlayerScore(it, breakdown(it)) }
 
-    // Denial ignores the 3rd catastrophe only, so a Prepper choice of another one still counts.
     private fun worldsEndOf(player: Player): WorldsEndRule? =
-        ending.scoring?.takeUnless { ending == catastrophes.last() && player.ignoredTheLastCatastrophe }
+        ending.scoring?.takeUnless { player.ignores(ending, catastrophes) }
 
     // The pile without the traits the World's End scores in their place (AI Takeover).
     private fun keptPile(player: Player): List<Trait> =
@@ -48,55 +42,59 @@ data class FinishedGame(
     }
 }
 
+// The catastrophe a game with these ends on: the 3rd, unless Prepper chose another of them. null while that one isn't picked.
+internal fun endingOf(
+    players: List<Player>,
+    catastrophes: List<Catastrophe?>,
+): Catastrophe? =
+    players
+        .flatMap { it.choicesOf<ScoringRule.ChooseCatastrophe, Choice.OfCatastrophe>() }
+        .map { it.catastrophe }
+        .firstOrNull { it in catastrophes } ?: catastrophes.last()
+
 data class Player(
     val name: String,
     val pile: List<Trait>,
     val hand: List<Trait>,
-    val genePoolSize: Int,
+    // null while not given, though a card may need it.
+    val genePoolSize: Int?,
     val manualAdjustment: Int,
-    val choices: Choices = Choices(),
+    // By the id of the card that asks, a trait or the catastrophe that ends the game. One whose card isn't there is ignored.
+    val choices: Map<String, Choice> = emptyMap(),
 ) {
-    // Colors after Faith's change, which needs Faith in the pile; a dual-color trait keeps its other color.
+    private val colorChange = choicesOf<ScoringRule.ChangeColor, Choice.ColorChange>().firstOrNull()
+
+    // Colors after Faith's change; a dual-color trait keeps its other color.
     fun colorsOf(trait: Trait): List<CardColor> {
-        val change = choices.faith?.takeIf { has<ScoringRule.ChangeColor>() } ?: return trait.colors
+        val change = colorChange ?: return trait.colors
         return trait.colors.map { if (it == change.from) change.to else it }.distinct()
     }
 
-    internal inline fun <reified R : ScoringRule> has() = pile.any { it.scoring is R }
+    // null when the player hasn't answered the card, or answered in another shape.
+    internal inline fun <reified C : Choice> choiceFor(card: Card): C? = choices[card.id] as? C
 
-    internal val ignoredTheLastCatastrophe: Boolean get() =
-        choices.deniedThirdCatastrophe &&
-            has<ScoringRule.IgnoreCatastrophe>()
+    // The player's answers to the traits of their pile with that rule.
+    internal inline fun <reified R : ScoringRule, reified C : Choice> choicesOf(): List<C> =
+        pile.filter { it.scoring is R }.mapNotNull { choiceFor<C>(it) }
+
+    // Denial ignores the 3rd catastrophe only, so a Prepper choice of another one still counts.
+    internal fun ignores(
+        ending: Catastrophe?,
+        catastrophes: List<Catastrophe?>,
+    ): Boolean =
+        ending == catastrophes.last() &&
+            choicesOf<ScoringRule.IgnoreCatastrophe, Choice.YesNo>().any { it.yes }
 
     // A null color counts the colorless traits, as Trait.colorsOrColorless does.
     fun traitsOf(color: CardColor?): Int = pile.count { color in colorsOf(it).ifEmpty { listOf(null) } }
 
     init {
-        require(genePoolSize in 1..8) { "a Gene Pool is 1 to 8, not $genePoolSize" }
+        require(genePoolSize == null || genePoolSize in GENE_POOL_SIZES) { "a Gene Pool is 1 to 8, not $genePoolSize" }
     }
 }
 
-// The World's End choices that change the score without moving cards; null when not made. A choice whose card isn't
-// in the pile is ignored.
-data class Choices(
-    val sentience: CardColor? = null,
-    val viral: CardColor? = null,
-    val faith: FaithChange? = null,
-    // One of the game's 3 catastrophes; another is ignored.
-    val prepper: Catastrophe? = null,
-    val deniedThirdCatastrophe: Boolean = false,
-    val drawnTrait: Trait? = null,
-)
-
-// Faith: every trait of `from` in the player's pile becomes `to`.
-data class FaithChange(
-    val from: CardColor,
-    val to: CardColor,
-) {
-    init {
-        require(from != to) { "Faith changes a color to another one" }
-    }
-}
+// The sizes a Gene Pool card shows.
+val GENE_POOL_SIZES = 1..8
 
 data class PlayerScore(
     val player: Player,

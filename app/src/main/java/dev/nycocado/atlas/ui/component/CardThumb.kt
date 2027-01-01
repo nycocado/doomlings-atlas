@@ -21,8 +21,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
@@ -42,6 +46,7 @@ import dev.nycocado.atlas.ui.theme.AtlasTypography
 import dev.nycocado.atlas.ui.theme.Radius
 import dev.nycocado.atlas.ui.theme.Shadow
 import dev.nycocado.atlas.ui.theme.Space
+import dev.nycocado.atlas.ui.theme.fadedWhole
 import dev.nycocado.atlas.ui.theme.pressSink
 import dev.nycocado.atlas.ui.theme.sinkingSticker
 import dev.nycocado.atlas.ui.theme.trait
@@ -79,18 +84,25 @@ fun CardThumb(
     colors: List<CardColor?>,
     description: AnnotatedString,
     tilt: Float,
-    onClick: () -> Unit,
+    // null for a card that a tap does nothing on: it doesn't sink either.
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     onClickLabel: String? = null,
+    hold: Hold? = null,
+    // One that can't be taken from here.
+    dimmed: Boolean = false,
     behind: @Composable BoxScope.(sink: Dp) -> Unit = {},
 ) {
     val interactions = remember { MutableInteractionSource() }
-    val sink = pressSink(interactions, Shadow.sticker)
+    val pressed = pressSink(interactions, Shadow.sticker)
+    val sink = if (onClick == null) 0.dp else pressed
     Column(
         modifier
-            .rotate(
-                tilt,
-            ).describedButton(description, interactions, onClickLabel, onClick = onClick),
+            .rotate(tilt)
+            .describedButton(description, interactions, onClickLabel, hold = hold, onClick = onClick)
+            .then(
+                if (dimmed) Modifier.fadedWhole(DIMMED, PastTheCard, PastTheCard, DimmedColors) else Modifier,
+            ),
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(CARD_RATIO)) {
             behind(sink)
@@ -107,6 +119,26 @@ fun CardThumb(
         ThumbLabel(name, colors, Modifier.padding(top = Space.s3))
     }
 }
+
+private const val DIMMED = 0.35f
+private val DimmedColors = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.4f) })
+
+// A stack's silhouettes reach the farthest.
+private val PastTheCard = 12.dp
+
+// How TalkBack says a card with this name: its colors and its points too, in the interface's language.
+@Composable
+internal fun spokenCard(
+    name: String,
+    colors: List<CardColor?>,
+    // null for a card without them.
+    points: Int?,
+): String =
+    buildList {
+        add(name)
+        colors.forEach { add(stringResource(colorName(it))) }
+        points?.let { add(LocalResources.current.pointsText(it)) }
+    }.joinToString()
 
 // The glyphs beside the name, or above it in large text: for every card where the thumbnail is narrow, so that a list has
 // them all alike, and elsewhere only for a card of so many colors that its name doesn't fit beside them.

@@ -2,7 +2,9 @@ package dev.nycocado.atlas.ui.component
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -21,7 +23,8 @@ internal const val SAYING_MILLIS = 5_000L
 internal fun Announcement(saying: AnnotatedString?) =
     // Android leaves a node with no size out of what TalkBack knows.
     Box(
-        Modifier.size(1.dp).semantics {
+        // As small also where what is around it would stretch it over the page: TalkBack doesn't get to what another node covers.
+        Modifier.wrapContentSize(Alignment.TopStart).size(1.dp).semantics {
             liveRegion = LiveRegionMode.Polite
             // After everything else in the window: TalkBack puts its first focus on the first text or control of what opens.
             traversalIndex = Float.MAX_VALUE

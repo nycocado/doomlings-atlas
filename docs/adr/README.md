@@ -39,7 +39,7 @@ Not an ADR:
 | [0002](0002-offline-without-backend.md)                       | Offline, Without Backend                       | amended    |
 | [0003](0003-card-data-json-effects-kotlin.md)                 | Card Data in JSON, Scoring Effects in Kotlin   | superseded |
 | [0004](0004-compendium-before-scoring.md)                     | Compendium Before Scoring                      | accepted   |
-| [0005](0005-scoring-rules-in-card-data.md)                    | Scoring Rules in Card Data                     | accepted   |
+| [0005](0005-scoring-rules-in-card-data.md)                    | Scoring Rules in Card Data                     | amended    |
 | [0006](0006-own-design-system.md)                             | Own Design System on Compose Foundation        | accepted   |
 | [0007](0007-card-language-apart-from-interface.md)            | Card Language Apart from Interface Language    | amended    |
 | [0008](0008-card-language-defaults-to-the-device.md)          | Card Language Defaults to the Device Language  | amended    |
@@ -52,4 +52,5 @@ Not an ADR:
 | [0015](0015-scanner-photos-sent-by-players.md)                | Scanner Photos Sent by Players                 | proposed   |
 | [0016](0016-search-in-every-translation.md)                   | Search in Every Translation                    | accepted   |
 | [0017](0017-card-recognition-by-image-with-trained-models.md) | Card Recognition by Image, with Trained Models | accepted   |
-| [0018](0018-one-screen-at-a-time.md)                          | One Screen at a Time, Also on Tablets          | accepted   |
+| [0018](0018-choices-by-shape-keyed-by-the-card.md)            | Choices by Shape, Keyed by the Card That Asks  | accepted   |
+| [0019](0019-one-screen-at-a-time.md)                          | One Screen at a Time, Also on Tablets          | accepted   |

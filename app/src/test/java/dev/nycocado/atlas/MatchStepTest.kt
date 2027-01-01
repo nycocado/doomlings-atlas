@@ -32,6 +32,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -55,6 +56,7 @@ import dev.nycocado.atlas.scoring.GameStep
 import dev.nycocado.atlas.scoring.GameStore
 import dev.nycocado.atlas.scoring.MatchState
 import dev.nycocado.atlas.scoring.NoActions
+import dev.nycocado.atlas.scoring.NoPilesActions
 import dev.nycocado.atlas.scoring.PlayerEntry
 import dev.nycocado.atlas.scoring.PlayerSheet
 import dev.nycocado.atlas.scoring.PlayerTable
@@ -200,6 +202,55 @@ class MatchStepTest : ScoreBehaviorTest() {
         title.assertIsNotDisplayed()
         slot(3).assertIsDisplayed()
         return scenario
+    }
+
+    // It is hidden there, behind the foot of the page.
+    private fun aTapUnderTheButtonOpensNoSlot() {
+        openScore()
+        startGame()
+        threePlayers()
+        val foot = button(R.string.build_piles).fetchSemanticsNode().boundsInRoot
+        val at = Offset(foot.center.x, foot.bottom + 20f)
+        val list = compose.onNode(scrollingList)
+
+        fun isThere() = (1..3).any { at in slot(it).fetchSemanticsNode().boundsInRoot }
+        repeat(20) {
+            if (!isThere()) list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 40f) }
+            compose.waitForIdle()
+        }
+        assertTrue(isThere())
+
+        compose.onNode(isRoot()).performTouchInput { click(at) }
+        compose.waitForIdle()
+
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+        button(R.string.build_piles).assertIsDisplayed()
+    }
+
+    @Test
+    fun aTapUnderTheButtonOpensNoCatastrophe() = aTapUnderTheButtonOpensNoSlot()
+
+    @Test
+    @Config(qualifiers = SHORT_PHONE)
+    fun norDoesItOnAShortPhone() = aTapUnderTheButtonOpensNoSlot()
+
+    @Test
+    @Config(qualifiers = SHORT_PHONE)
+    fun aSwipeFromTheButtonOverThePageScrollsIt() {
+        openScore()
+        startGame()
+        threePlayers()
+        title.assertIsDisplayed()
+        val from = button(R.string.build_piles).fetchSemanticsNode().boundsInRoot.center
+
+        repeat(3) {
+            compose.onNode(isRoot()).performTouchInput { swipeUp(startY = from.y, endY = from.y - 500f) }
+            compose.waitForIdle()
+        }
+
+        title.assertIsNotDisplayed()
+        slot(3).assertIsDisplayed()
+        button(R.string.build_piles).assertIsDisplayed()
     }
 
     @Test
@@ -483,7 +534,10 @@ class MatchStepTest : ScoreBehaviorTest() {
             it.setContent {
                 AtlasTheme {
                     val match = MatchState(players, listOf(null, null, null), emptyList(), emptyList())
-                    GameContent(GameStep.Match, {}, {}, null, match, NoActions, message = { c, _, _ -> covered = c })
+                    GameContent(GameStep.Match, {}, {}, null, match, NoActions, NoPilesActions, message = { c, _, _ ->
+                        covered =
+                            c
+                    })
                 }
             }
         }

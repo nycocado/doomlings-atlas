@@ -61,7 +61,6 @@ import dev.nycocado.atlas.compendium.CardGroupCollapsedPreview
 import dev.nycocado.atlas.compendium.CardGroupLongNamePreview
 import dev.nycocado.atlas.compendium.CardGroupOpenPreview
 import dev.nycocado.atlas.compendium.CardGroupOpenWidePreview
-import dev.nycocado.atlas.compendium.ColorDiscPreview
 import dev.nycocado.atlas.compendium.CompendiumHalfCollapsedPreview
 import dev.nycocado.atlas.compendium.CompendiumLongNamePreview
 import dev.nycocado.atlas.compendium.CompendiumManyNamesPreview
@@ -93,7 +92,6 @@ import dev.nycocado.atlas.scoring.GameMatchPreview
 import dev.nycocado.atlas.scoring.GameMatchScrolledPreview
 import dev.nycocado.atlas.scoring.GameNotSavedClosedHeaderPreview
 import dev.nycocado.atlas.scoring.GameNotSavedPreview
-import dev.nycocado.atlas.scoring.GamePilesPreview
 import dev.nycocado.atlas.scoring.PlayerFormEditPreview
 import dev.nycocado.atlas.scoring.PlayerFormNewPreview
 import dev.nycocado.atlas.scoring.PlayerTableChangingSeatPreview
@@ -111,6 +109,7 @@ import dev.nycocado.atlas.scoring.StepsHeaderPreview
 import dev.nycocado.atlas.ui.component.CardStackPreview
 import dev.nycocado.atlas.ui.component.CardThumbLongNamesPreview
 import dev.nycocado.atlas.ui.component.CardThumbPreview
+import dev.nycocado.atlas.ui.component.ColorDiscPreview
 import dev.nycocado.atlas.ui.component.DockPreview
 import dev.nycocado.atlas.ui.component.DockScoreDisabledPreview
 import dev.nycocado.atlas.ui.component.GenePoolChoicesPreview
@@ -306,12 +305,6 @@ fun PlayerTableLongNamesScreenshot() = PlayerTableLongNamesPreview()
 @PreviewLightDark
 @SmallWindowPreviews
 @Composable
-fun GamePilesScreenshot() = GamePilesPreview()
-
-@PreviewTest
-@PreviewLightDark
-@SmallWindowPreviews
-@Composable
 fun PlayerFormEditScreenshot() = PlayerFormEditPreview()
 
 @PreviewTest
@@ -327,6 +320,13 @@ fun CardBrowserScreenshot() = CardBrowserPreview()
 @PreviewTest
 @PreviewLightDark
 @SmallWindowPreviews
+@Preview(
+    name = "DarkSmall",
+    device = "spec:width=360dp,height=640dp,dpi=240",
+    fontScale = 2f,
+    locale = "pt",
+    uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL,
+)
 @Composable
 fun CatastrophePickerScreenshot() = CatastrophePickerPreview()
 

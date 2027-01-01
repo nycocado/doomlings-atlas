@@ -15,6 +15,14 @@ def interval(low, high, difference=0.0):
     return {"difference": difference, "95% interval": [low, high]}
 
 
+class SomePhotos(unittest.TestCase):
+    def test_the_photos_that_teach_are_drawn_first(self):
+        # The order of a quick try from before this function: with another, it couldn't go on.
+        pick = np.random.default_rng(339).permutation
+        fit, held_out = pick(1700)[:64].tolist(), pick(190)[:12].tolist()
+        self.assertEqual(tr.some_photos(range(1700), range(190), 64, 339), (fit, held_out))
+
+
 class Answer(unittest.TestCase):
     def answer(self, gain=(0.004, 0.02), fall=(-0.005, 0.011), fell=0.003, unseen=(-0.004, 0.018)):
         return tr.answer(interval(*gain), interval(*fall, fell), interval(*unseen, 0.007))

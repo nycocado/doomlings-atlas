@@ -1,6 +1,7 @@
 package dev.nycocado.atlas.ui.component
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
@@ -79,12 +80,16 @@ private const val NO_TEXT = -1
 sealed class KeptPlace<T>(
     // In dp, as the player left it: a window with less to scroll shows another and changes nothing here.
     place: T,
-    private val density: Density,
+    protected var density: Density,
 ) {
     var place = place
         private set
     private var laidOutIn: Any? = null
     private var put: Any? = null
+    private var isPutting = false
+    private var roomThen: Any? = null
+
+    protected abstract val content: ScrollableState
 
     // How much of the window's end Android covers.
     protected var below = 0
@@ -92,6 +97,9 @@ sealed class KeptPlace<T>(
 
     // In pixels.
     protected abstract val at: Any
+
+    // All that says how far it scrolls, but for what the player opens or closes in it.
+    protected abstract val room: Any
 
     // The way it is laid out, when it has more than one.
     protected open val arrangement: Any? get() = null
@@ -107,34 +115,54 @@ sealed class KeptPlace<T>(
     @Composable
     internal fun Modifier.keepsPlace(onPutBack: () -> Unit = {}): Modifier {
         val bars = WindowInsets.androidBars
+        // Another one before Android makes the activity again, for some frames.
+        density = LocalDensity.current
         val direction = LocalLayoutDirection.current
         val scope = rememberCoroutineScope()
         return onGloballyPositioned {
+            // Putting it lays it out again, and comes back here before it has ended.
+            if (isPutting) return@onGloballyPositioned
             val sides = bars.sides(density, direction)
-            val window = listOf(it.findRootCoordinates().size, it.size.width, sides, arrangement)
+            val window =
+                listOf(it.findRootCoordinates().size, it.size.width, density.density, sides, arrangement)
             if (window != laidOutIn) {
                 laidOutIn = window
                 below = sides.last()
                 // Before it is drawn.
+                isPutting = true
                 scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                    put(place)
-                    onPutBack()
+                    try {
+                        put(place)
+                        onPutBack()
+                    } finally {
+                        isPutting = false
+                        isSeen()
+                    }
                 }
-            } else if (at != put) {
-                place = read()
+                return@onGloballyPositioned
             }
-            if (readsAgain) place = read()
-            put = at
+            // At its end more room moves it too, as when the header closes, or a bar goes some frames after the window changed.
+            val isCut = room != roomThen && !content.canScrollForward && !content.isScrollInProgress
+            if (at != put && !isCut) place = read()
+            isSeen()
         }
+    }
+
+    private fun isSeen() {
+        if (readsAgain) place = read()
+        put = at
+        roomThen = room
     }
 }
 
 class PagePlace internal constructor(
     place: Place,
-    private val density: Density,
+    density: Density,
 ) : KeptPlace<Place>(place, density) {
     val scroll = ScrollState(place.fromTop.toPixels(density))
+    override val content get() = scroll
     override val at get() = scroll.value
+    override val room get() = scroll.maxValue
     private var texts: PageTexts? = null
     override val arrangement get() = texts?.beside
 
@@ -187,9 +215,11 @@ class PagePlace internal constructor(
 
 internal class ListPlace(
     place: Pair<Int, Float>,
-    private val density: Density,
+    density: Density,
 ) : KeptPlace<Pair<Int, Float>>(place, density) {
     val list = LazyListState(place.first, place.second.toPixels(density))
+    override val content get() = list
+    override val room get() = list.layoutInfo.run { viewportSize.height to afterContentPadding }
     override val at get() = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
 
     override fun read() = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset / density.density

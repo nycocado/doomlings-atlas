@@ -46,7 +46,7 @@ private val CollapseDistance = 96.dp
 
 // The collapse of the header over content, a lazy grid or list or a page (HeaderCollapse.page), kept across recreation; null
 // while nothing under the header scrolls. The header reads from the content all it needs: it collapses only while the
-// content can scroll on, and opens by itself once the content fits under it.
+// content can scroll on, and opens by itself once the content fits under it, unless something holds it closed (holdClosed).
 @Composable
 internal fun rememberHeaderCollapse(
     content: ScrollableState?,
@@ -55,8 +55,9 @@ internal fun rememberHeaderCollapse(
     initial: Float = 0f,
 ): HeaderCollapse {
     val distance = with(LocalDensity.current) { CollapseDistance.toPx() }
-    val collapse =
-        rememberSaveable(distance, saver = HeaderCollapse.saver(distance)) { HeaderCollapse(distance, initial) }
+    val collapse = rememberSaveable(saver = HeaderCollapse.Saver) { HeaderCollapse(initial = initial) }
+    // Android can show the same screen in another density before it makes the activity again.
+    collapse.titleDistance = distance
     collapse.content = content
     collapse.loaded = loaded
     LaunchedEffect(collapse) {
@@ -77,7 +78,7 @@ internal fun rememberHeaderCollapse(
 @Stable
 internal class HeaderCollapse(
     // How far the content scrolls to close a header whose title leaves, in pixels.
-    private val titleDistance: Float = 1f,
+    internal var titleDistance: Float = 1f,
     initial: Float = 0f,
     rail: Boolean = false,
     // Closed for something that needs the room, and not moved by the player since.
@@ -125,17 +126,16 @@ internal class HeaderCollapse(
 
     companion object {
         // With the layout it was in, so a rotation out of the rail layout still counts as leaving it.
-        fun saver(distance: Float) =
+        val Saver =
             listSaver<HeaderCollapse, Any?>(
                 { listOf(it.onItsWayTo ?: it.collapsed, it.rail, it.gaveRoom, it.titleStays, it.openedByItself) },
                 {
                     HeaderCollapse(
-                        distance,
-                        (it[0] as Float).coerceIn(0f, 1f),
-                        it[1] as Boolean,
-                        it[2] as Boolean,
-                        it[3] as Boolean?,
-                        it[4] as Boolean,
+                        initial = (it[0] as Float).coerceIn(0f, 1f),
+                        rail = it[1] as Boolean,
+                        gaveRoom = it[2] as Boolean,
+                        titleStays = it[3] as Boolean?,
+                        openedByItself = it[4] as Boolean,
                     )
                 },
             )
@@ -163,8 +163,19 @@ internal class HeaderCollapse(
 
     fun fraction() = if (rail) 0f else collapsed
 
+    // Closed while open it would push what stays in it out of sight.
+    private var held by mutableStateOf(false)
+
     // Content that fits only because the header collapsed doesn't count: opening it would hide the end again.
-    val closedOverContentThatFits get() = loaded && fraction() > 0f && content.fits()
+    val closedOverContentThatFits get() = loaded && !held && fraction() > 0f && content.fits()
+
+    // Where what stays in the header ends with the title in sight, given where the content starts now.
+    fun staysEnd(contentTop: Int) = contentTop + given - bandLeaves
+
+    suspend fun holdClosed(hold: Boolean) {
+        held = hold
+        if (hold) givesRoom() else takesRoomBack()
+    }
 
     private fun ScrollableState?.fits() =
         when (this) {
@@ -205,7 +216,12 @@ internal class HeaderCollapse(
 
     // Scrolling the content from code bypasses nested scrolling, so the header is expanded explicitly.
     suspend fun expand() {
-        if (collapsed > 0f) moveTo(0f)
+        // Later, once it isn't held.
+        if (held && !hidesFocus) {
+            gaveRoom = true
+        } else if (collapsed > 0f) {
+            moveTo(0f)
+        }
     }
 
     internal suspend fun opensByItself() {
@@ -239,13 +255,26 @@ internal class HeaderCollapse(
             }
         }
 
-    // For content that comes back to its place further down, as from a window where it all fit. Laid out again right here, not in
-    // the next frame: called once the content is laid out, and before it is drawn.
+    // For content that the app put in another place, where the header is only open at its top. Laid out again right here, not in the
+    // next frame: called once the content is laid out, and before it is drawn.
+    fun followsAtOnce() {
+        val closes = !content.atTop
+        // One the player closed stays, and so does one held closed, until it isn't.
+        if (staysOpen || (!closes && (!gaveRoom || held))) return
+        gaveRoom = closes && (gaveRoom || collapsed < 1f)
+        moveAtOnce(if (closes) 1f else 0f)
+    }
+
+    // For content that comes back to its place further down, as from a window where it all fit. At once too.
     fun closesAgain() {
         if (!openedByItself || staysOpen || content.atTop) return
         openedByItself = false
+        moveAtOnce(1f)
+    }
+
+    private fun moveAtOnce(to: Float) {
         moving?.cancel()
-        collapsed = 1f
+        collapsed = to
         // For the layout to know of it by then.
         Snapshot.sendApplyNotifications()
         remeasurement?.forceRemeasure()

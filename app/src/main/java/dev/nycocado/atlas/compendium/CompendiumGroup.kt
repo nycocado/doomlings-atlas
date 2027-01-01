@@ -27,6 +27,7 @@ import dev.nycocado.atlas.card.Trait
 import dev.nycocado.atlas.card.face
 import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.CardStack
+import dev.nycocado.atlas.ui.component.Hold
 import dev.nycocado.atlas.ui.component.NameText
 import dev.nycocado.atlas.ui.component.RoundButton
 import dev.nycocado.atlas.ui.component.printed
@@ -79,26 +80,30 @@ internal fun GroupStack(
     tilt: Float,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-) {
+    mark: CardMark? = null,
+    hold: Hold? = null,
+) = Box(modifier) {
     val first = cell.variants.first()
     val colors = first.face().colors
+    val described =
+        pluralStringResource(
+            R.plurals.card_group_collapsed,
+            cell.variants.size,
+            cell.shownName.text,
+            cell.variants.size,
+        )
     CardStack(
         first.image,
         groupTitle(cell.shownName, cell.variants.size),
         colors,
-        cell.shownName.tagged().within(
-            pluralStringResource(
-                R.plurals.card_group_collapsed,
-                cell.variants.size,
-                cell.shownName.text,
-                cell.variants.size,
-            ),
-        ),
+        cell.shownName.tagged().within(mark?.described?.invoke(described) ?: described),
         tilt,
         onClick,
         stringResource(R.string.card_group_expand),
-        modifier,
+        hold = hold,
+        dimmed = mark?.dimmed == true,
     )
+    MarkOn(mark)
 }
 
 // Tagged whole: Android only hyphenates a word with the space after it under the same tag.

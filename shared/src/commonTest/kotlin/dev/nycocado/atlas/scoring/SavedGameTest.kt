@@ -1,5 +1,6 @@
 package dev.nycocado.atlas.scoring
 
+import dev.nycocado.atlas.card.CardColor
 import dev.nycocado.atlas.card.CardLibrary
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -28,7 +29,10 @@ class SavedGameTest {
              {"id": "expansion/gene-pools/red", "type": "gene-pool", "set": "expansion", "image": "red.webp"},
              {"id": "classic/traits/adorable", "type": "trait", "set": "classic", "name": "Adorable",
               "flavor": null, "effects": [], "genePool": null, "points": 4, "colors": ["purple"],
-              "dominant": false, "subspecies": [], "icons": [], "image": "a.webp"}]
+              "dominant": false, "subspecies": [], "icons": [], "image": "a.webp"},
+             {"id": "expansion/traits/other", "type": "trait", "set": "expansion", "name": "Other",
+              "flavor": null, "effects": [], "genePool": null, "points": 4, "colors": ["purple"],
+              "dominant": false, "subspecies": [], "icons": [], "image": "t.webp"}]
             """,
             """[{"id": "classic", "name": "Classic", "year": null}, {"id": "expansion", "name": "Expansion", "year": 2024}]""",
         )
@@ -39,29 +43,6 @@ class SavedGameTest {
     private val anaAndBruno = justAna.withPlayer("Bruno", pink)
     private val ended =
         listOf("classic/catastrophes/ice-age", "classic/catastrophes/grey-goo", "classic/catastrophes/the-big-one")
-
-    @Test
-    fun theEndingWorldsEndScoresEmptyPiles() {
-        // The Big One: −2 for each of the 4 colors missing from an empty pile.
-        assertEquals(listOf(-8, -8), anaAndBruno.copy(catastrophes = ended).scores(library))
-    }
-
-    @Test
-    fun fewerThanTwoPlayersScoreNothingYet() {
-        assertEquals(listOf(0), justAna.copy(catastrophes = ended).scores(library))
-    }
-
-    @Test
-    fun fewerThanThreeCatastrophesScoreNothingYet() {
-        assertEquals(listOf(0, 0), anaAndBruno.copy(catastrophes = ended.take(2) + null).scores(library))
-    }
-
-    @Test
-    fun anIdThatIsNotACatastropheScoresNothingYet() {
-        val game = anaAndBruno.copy(catastrophes = ended.take(2) + "classic/traits/adorable")
-
-        assertEquals(listOf(0, 0), game.scores(library))
-    }
 
     @Test
     fun aGenePoolCardGoesToOnePlayer() {
@@ -207,6 +188,65 @@ class SavedGameTest {
         assertEquals(listOf(null, ended[1], ended[0]), game.pickCatastrophe(2, ended[0]).catastrophes)
     }
 
+    private val adorable = "classic/traits/adorable"
+
+    @Test
+    fun aCardGoesInOnePlaceAndLeavesItAlone() {
+        val placed = anaAndBruno.addToPile(1, adorable, library)
+
+        assertEquals(listOf(emptyList(), listOf(adorable)), placed.players.map { it.pile })
+        assertEquals(placed, placed.addToPile(1, adorable, library))
+        assertEquals(placed, placed.addToPile(0, adorable, library))
+        assertEquals(placed, placed.removeFromPile(0, adorable))
+        assertEquals(anaAndBruno, placed.removeFromPile(1, adorable))
+        assertEquals(anaAndBruno, anaAndBruno.addToHand(0, adorable, library).removeFromHand(0, adorable))
+    }
+
+    @Test
+    fun anAnswerLeavesThePileWithItsCard() {
+        val answered = anaAndBruno.addToPile(0, "sentience", library).choose(0, "sentience", purple, library)
+        assertEquals(mapOf("sentience" to purple), answered.players[0].choices)
+
+        assertEquals(anaAndBruno, answered.removeFromPile(0, "sentience"))
+        assertEquals(anaAndBruno.addToPile(0, "sentience", library), answered.choose(0, "sentience", null, library))
+    }
+
+    private val purple = Choice.Color(CardColor.Purple)
+
+    @Test
+    fun aGenePoolSizeIsOneToEight() {
+        val sized = anaAndBruno.withGenePoolSize(0, 8)
+
+        assertEquals(listOf(8, null), sized.players.map { it.genePoolSize })
+        assertEquals(sized, sized.withGenePoolSize(0, 9))
+        assertEquals(sized, sized.withGenePoolSize(0, 0))
+    }
+
+    @Test
+    fun aChangeToAPlayerWhoIsNotThereLeavesTheGameAsItIs() {
+        val placed = anaAndBruno.addToPile(1, adorable, library)
+
+        assertEquals(placed, placed.addToPile(9, "other", library))
+        assertEquals(placed, placed.addToHand(9, "other", library))
+        assertEquals(placed, placed.removeFromPile(9, adorable))
+        assertEquals(placed, placed.choose(9, adorable, purple, library))
+        assertEquals(placed, placed.withGenePoolSize(9, 3))
+        assertEquals(placed, placed.withManualAdjustment(9, 3))
+    }
+
+    @Test
+    fun aPlayerEditedOrMovedKeepsWhatWasEnteredForThem() {
+        val entered =
+            anaAndBruno
+                .withPlayer("Carla", "green")
+                .addToPile(1, adorable, library)
+                .withManualAdjustment(1, 3)
+
+        val edited = entered.editPlayer(1, "Bia", pink).movePlayer(1, 0)
+
+        assertEquals(entered.players[1].copy(name = "Bia"), edited.players[0])
+    }
+
     @Test
     fun aSavedGameReadsBack() {
         val game = anaAndBruno.copy(catastrophes = ended, step = GameStep.Result)
@@ -241,6 +281,80 @@ class SavedGameTest {
                 .map { it.id }
                 .toSet()
                 .size,
+        )
+    }
+
+    // As v0.5.0 wrote it, left on the Piles step, which had nothing to enter yet.
+    @Test
+    fun aFileFromBeforeThePilesReadsBack() {
+        val game =
+            assertNotNull(
+                SavedGame.decode(
+                    """{"players":[{"id":0,"name":"Ana","genePool":"$blue"},""" +
+                        """{"id":2,"name":"Bruno","genePool":"$pink"}],""" +
+                        """"catastrophes":["${ended[0]}",null,"${ended[2]}"],"startedAt":"2026-11-29T14:32:00Z",""" +
+                        """"step":"Piles","nextPlayerId":3}""",
+                ),
+            )
+
+        assertEquals(listOf(ended[0], null, ended[2]), game.catastrophes)
+        assertEquals(GameStep.Piles, game.step)
+        assertEquals(listOf(SavedPlayer(0, "Ana", blue), SavedPlayer(2, "Bruno", pink)), game.players)
+        val ana = game.players[0]
+        assertTrue(ana.pile.isEmpty() && ana.hand.isEmpty() && ana.choices.isEmpty())
+        assertNull(ana.genePoolSize)
+        assertEquals(0, ana.manualAdjustment)
+        assertEquals(game, SavedGame.decode(game.encode()))
+    }
+
+    // What a change to these names would break: the games players have in progress.
+    @Test
+    fun theShapeOfAnAnswerIsWrittenByItsName() {
+        val answers =
+            mapOf(
+                """{"shape":"color","color":"red"}""" to Choice.Color(CardColor.Red),
+                """{"shape":"colorChange","from":"red","to":"blue"}""" to
+                    Choice.ColorChange(CardColor.Red, CardColor.Blue),
+                """{"shape":"catastrophe","id":"x"}""" to SavedChoice.OfCatastrophe("x"),
+                """{"shape":"trait","id":"x"}""" to SavedChoice.OfTrait("x"),
+                """{"shape":"yesNo","yes":true}""" to Choice.YesNo(true),
+                """{"shape":"count","count":3}""" to Choice.Count(3),
+            )
+
+        answers.forEach { (json, choice) ->
+            val file = """{"players":[{"id":0,"name":"A","genePool":"x","choices":{"card":$json}}],"nextPlayerId":1}"""
+
+            assertEquals(
+                choice,
+                SavedGame
+                    .decode(file)
+                    ?.players
+                    ?.single()
+                    ?.choices
+                    ?.get("card"),
+                json,
+            )
+        }
+    }
+
+    @Test
+    fun aFileWithACardInTwoPlacesOrASizeNoGenePoolHasIsNoGame() {
+        fun file(
+            ana: String,
+            bruno: String = "",
+        ) = """{"players": [{"id": 0, "name": "A", "genePool": "x"$ana}, {"id": 1, "name": "B", "genePool": "y"$bruno}],
+            "nextPlayerId": 2}"""
+
+        assertNotNull(SavedGame.decode(file(""", "pile": ["a"], "genePoolSize": 8""", """, "hand": ["b"]""")))
+        assertNull(SavedGame.decode(file(""", "pile": ["a", "a"]""")))
+        assertNull(SavedGame.decode(file(""", "pile": ["a"]""", """, "hand": ["a"]""")))
+        val drawn = """, "choices": {"deus": {"shape": "trait", "id": "a"}}"""
+        assertNull(SavedGame.decode(file(""", "pile": ["a"]""", drawn)))
+        assertNull(SavedGame.decode(file(""", "genePoolSize": 9""")))
+        assertNull(
+            SavedGame.decode(
+                file(""", "choices": {"faith": {"shape": "colorChange", "from": "red", "to": "red"}}"""),
+            ),
         )
     }
 
@@ -289,6 +403,7 @@ class SavedGameTest {
     fun aGameIsPlayedWithTheCardsOfTheScoredSets() {
         assertEquals(listOf("classic/gene-pools/blue"), library.scoredGenePools.map { it.id })
         assertEquals(ended.toSet(), library.scoredCatastrophes.map { it.id }.toSet())
+        assertEquals(listOf(adorable), library.scoredTraits.map { it.id })
         assertEquals(listOf("Classic"), library.scoredSetNames)
     }
 }

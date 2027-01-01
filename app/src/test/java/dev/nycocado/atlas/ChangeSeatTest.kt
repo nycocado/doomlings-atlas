@@ -5,7 +5,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertContentDescriptionEquals
@@ -1083,8 +1086,12 @@ class ChangeSeatTest : WideScoreTest() {
                 compose.mainClock.advanceTimeByFrame()
                 assertEquals(way, 0f, disc(fernanda).covered(alone), 0.1f)
             }
-            // Of the two in the tree as the Score tab comes back.
-            val token = compose.onNode(hasClickAction() and hasContentDescription("$fernanda, ", substring = true))
+            // Of the two in the tree as the Score tab comes back, and as the Piles step brings the players to the header.
+            val token =
+                compose.onNode(
+                    hasClickAction() and hasContentDescription("$fernanda, ", substring = true) and
+                        !SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab),
+                )
             val before = place(token)
 
             leave(scenario)

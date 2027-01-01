@@ -13,7 +13,7 @@ import java.io.File
 import java.io.IOException
 import javax.inject.Singleton
 
-// One file in the app's storage, so the game survives the app being killed. It is a few hundred bytes, read and
+// One file in the app's storage, so the game survives the app being killed. It is a few kilobytes at most, read and
 // written on the spot.
 class GameStore(
     file: File,

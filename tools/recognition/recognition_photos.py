@@ -11,6 +11,7 @@ import cv2
 import numpy as np
 
 import corner_detection as cd
+import covered_cards as cc
 import photo_set as ps
 import training_photos as tp
 import zero_shot as zs
@@ -86,11 +87,16 @@ def cards_in_crop(data, query):
     return seen
 
 
+def measured_photos(data):
+    """Every photo of the measured folder that measures: both halves of scenes A and B, and the table photos."""
+    return tp.identified(data, ps.load_queries(data, tp.MIN_VISIBLE)[0] + cc.table_photos(data))
+
+
 def load(data, extra, share, seed):
     """The photos that teach and the ones held out, which decide when to stop."""
     if not extra:
         sys.exit("only extra photos teach: give their folders with --extra")
-    measured = tp.identified(data, ps.load_queries(data, tp.MIN_VISIBLE)[0])
+    measured = measured_photos(data)
     photos = []
     for folder in extra:
         found = [

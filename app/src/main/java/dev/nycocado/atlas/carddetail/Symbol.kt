@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.paint
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.VectorPath
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -26,22 +27,28 @@ internal fun Symbol(
     @DrawableRes id: Int,
     modifier: Modifier = Modifier,
     actionColors: List<Color> = emptyList(),
+    // null for the theme's.
+    outline: Color? = null,
 ) {
     val vector = ImageVector.vectorResource(id)
     // The action symbol is printed in the card's colors; its drawable names those paths card_color.
+    val repainted = id == R.drawable.ic_symbol_action || outline != null
     val painter =
-        if (id == R.drawable.ic_symbol_action) {
-            rememberVectorPainter(remember(vector, actionColors) { vector.withCardColors(actionColors) })
-        } else {
-            rememberVectorPainter(vector)
-        }
+        rememberVectorPainter(
+            remember(vector, actionColors, outline) {
+                if (repainted) vector.repainted(actionColors, outline) else vector
+            },
+        )
     // Not an Image, whose clip is a node for TalkBack too: it reads a text that has one inside after everything else.
     Box(modifier.paint(painter, contentScale = ContentScale.Fit))
 }
 
-// ImageVector has no way to change a path's fill, so the paths are copied with the card_color ones refilled. Converted
-// symbols are flat lists of paths, without groups.
-private fun ImageVector.withCardColors(colors: List<Color>): ImageVector =
+// ImageVector has no way to change a path's paint, so the paths are copied with the card_color ones refilled, and with another
+// outline if there is one. Converted symbols are flat lists of paths, without groups.
+private fun ImageVector.repainted(
+    colors: List<Color>,
+    outline: Color?,
+): ImageVector =
     ImageVector
         .Builder(name, defaultWidth, defaultHeight, viewportWidth, viewportHeight)
         .apply {
@@ -52,7 +59,7 @@ private fun ImageVector.withCardColors(colors: List<Color>): ImageVector =
                     it.name,
                     if (it.name == "card_color") traitPaint(colors, Offset(viewportWidth, viewportHeight)) else it.fill,
                     it.fillAlpha,
-                    it.stroke,
+                    if (it.stroke != null && outline != null) SolidColor(outline) else it.stroke,
                     it.strokeAlpha,
                     it.strokeLineWidth,
                     it.strokeLineCap,
