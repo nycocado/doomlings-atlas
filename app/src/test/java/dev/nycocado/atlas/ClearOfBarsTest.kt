@@ -7,7 +7,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -116,7 +115,7 @@ class SmallPhoneClearOfABarAtTheLeftTest : ClearOfBarsTest(NavigationBarSide.Lef
 @Config(qualifiers = "w640dp-h360dp-land-xhdpi")
 class SmallPhoneClearOfABarAtTheRightTest : ClearOfBarsTest(NavigationBarSide.Right)
 
-// The card opens beside the list.
+// The card has its text beside it.
 @HiltAndroidTest
 @Config(qualifiers = "w1280dp-h800dp-xhdpi")
 class WideWindowClearOfTheBarBelowTest : ClearOfBarsTest(NavigationBarSide.Below)
@@ -152,38 +151,6 @@ class ClearOfTheCutoutTest : ScoreBehaviorTest() {
         card("Adorable").performClick()
         button(R.string.back).assertClear()
         detailOf("Adorable").performScrollTo().assertClear()
-    }
-}
-
-// Wide enough on its side for the card to open beside the list, where a bar at a side is over only one of the two.
-@HiltAndroidTest
-@Config(qualifiers = "w900dp-h400dp-land-xhdpi")
-class BarBesideOneOfThePanesTest : AtlasBehaviorTest() {
-    private fun openACard(bar: NavigationBarSide) {
-        showBars(bar)
-        launchPastNotice()
-        card("Adorable").performClick()
-        compose.waitForIdle()
-        assertClearOfBars()
-    }
-
-    private val search get() = compose.onNode(hasSetTextAction()).getUnclippedBoundsInRoot()
-
-    // Each pane is 450dp. The list keeps 20dp at its sides, and the sheet 12 and then 20 inside.
-    @Test
-    fun aBarAtTheRightTakesNoRoomFromTheList() {
-        openACard(NavigationBarSide.Right)
-
-        assertEquals(20f, search.left.value, 1f)
-        assertEquals(430f, search.right.value, 1f)
-    }
-
-    @Test
-    fun aBarAtTheLeftTakesNoRoomFromTheCard() {
-        openACard(NavigationBarSide.Left)
-
-        assertEquals(68f, search.left.value, 1f)
-        assertEquals(482f, detailOf("Adorable").getUnclippedBoundsInRoot().left.value, 1f)
     }
 }
 

@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import android.os.Bundle
 import android.os.LocaleList
 import android.os.Parcel
+import android.util.DisplayMetrics
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityManager
 import androidx.annotation.StringRes
@@ -27,6 +28,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -44,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
@@ -278,9 +281,13 @@ abstract class AtlasBehaviorTest {
     protected val scrollingList: SemanticsMatcher
         get() = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
 
-    // The page of the open card, which has the back button, and not the list's beside it.
+    // The page of the open card, which has the back button in it or in the panel beside it, and not the list's.
     protected val cardPage: SemanticsMatcher
-        get() = scrollingList and hasAnyDescendant(hasContentDescription(string(R.string.back)))
+        get() {
+            val back = hasAnyDescendant(hasContentDescription(string(R.string.back)))
+            val panel = SemanticsMatcher.keyIsDefined(SemanticsProperties.IsTraversalGroup) and back
+            return scrollingList and (back or hasAnySibling(panel))
+        }
 
     protected fun scrollCardToItsEnd() {
         compose.onNode(cardPage).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }
@@ -503,5 +510,35 @@ abstract class AtlasBehaviorTest {
                     controls.any { it !== node && it.root === node.root && node.boundsInRoot.center in it.boundsInRoot }
                 }
         check(lost.isEmpty()) { "TalkBack can't get to:\n" + lost.joinToString("\n") { it.config.toString() } }
+    }
+
+    // Android takes its bars to their size some frames after the window changed. In pixels.
+    protected fun ActivityScenario<MainActivity>.barArrivesLate(below: Int) {
+        onActivity {
+            val window = it.window.decorView
+            val bars =
+                WindowInsetsCompat
+                    .Builder(checkNotNull(ViewCompat.getRootWindowInsets(window)))
+                    .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, below))
+                    .build()
+            ViewCompat.dispatchApplyWindowInsets(window, bars)
+        }
+        compose.waitForIdle()
+    }
+
+    // The screen in another density for some frames, before Android makes the activity again.
+    protected fun ActivityScenario<MainActivity>.densityComesFirst(dpi: Int) {
+        // Not by the window's qualifiers, with which Robolectric makes it again at once.
+        onActivity {
+            val metrics = DisplayMetrics().apply { setTo(it.resources.displayMetrics) }
+            metrics.density = dpi / 160f
+            metrics.scaledDensity = dpi / 160f
+            metrics.densityDpi = dpi
+            val now = Configuration(it.resources.configuration).apply { densityDpi = dpi }
+            @Suppress("DEPRECATION")
+            it.resources.updateConfiguration(now, metrics)
+            it.window.decorView.dispatchConfigurationChanged(now)
+        }
+        compose.waitForIdle()
     }
 }

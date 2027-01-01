@@ -25,7 +25,6 @@ import dev.nycocado.atlas.card.CardLanguage
 import dev.nycocado.atlas.card.CardName
 import dev.nycocado.atlas.card.Trait
 import dev.nycocado.atlas.card.face
-import dev.nycocado.atlas.cardpane.ListDetailLayout
 import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.CardStack
 import dev.nycocado.atlas.ui.component.Hold
@@ -182,7 +181,6 @@ private fun GroupSample(
             {},
             {},
             {},
-            ListDetailLayout.Single,
         )
     }
 }

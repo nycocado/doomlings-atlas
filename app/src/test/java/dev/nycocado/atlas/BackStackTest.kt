@@ -12,24 +12,22 @@ import org.junit.Test
 class BackStackTest {
     private val card = CardKey("a")
     private val other = CardKey("b")
-    private val cited = CardKey("c", depth = 1)
+    private val cited = CardKey("c")
 
-    private fun phone(vararg keys: NavKey) = BackStack(NavBackStack(CompendiumKey, *keys)) { false }
-
-    private fun wide(vararg keys: NavKey) = BackStack(NavBackStack(CompendiumKey, *keys)) { true }
+    private fun stack(vararg keys: NavKey) = BackStack(NavBackStack(CompendiumKey, *keys))
 
     private fun BackStack.assertOver(vararg keys: NavKey) = assertEquals(listOf(CompendiumKey, *keys), this.keys)
 
     @Test
     fun theScreenOnTopOpensAnother() =
-        phone().run {
+        stack().run {
             open(CompendiumKey, card)
             assertOver(card)
         }
 
     @Test
     fun aCoveredScreenOpensNothing() =
-        phone(ScoreKey, GameKey, CatastropheKey(0)).run {
+        stack(ScoreKey, GameKey, CatastropheKey(0)).run {
             open(GameKey, CatastropheKey(1))
             open(ScoreKey, GameKey)
             open(CompendiumKey, card)
@@ -38,7 +36,7 @@ class BackStackTest {
 
     @Test
     fun aScreenThatLeftOpensNothing() =
-        phone().run {
+        stack().run {
             open(ScoreKey, GameKey)
             open(card, cited)
             assertOver()
@@ -46,69 +44,40 @@ class BackStackTest {
 
     @Test
     fun aCitedCardOpensOnceOverItsCiter() =
-        phone(card).run {
+        stack(card).run {
             open(card, cited)
             open(card, cited.copy(opening = 1))
             assertOver(card, cited)
         }
 
     @Test
-    fun theListUnderACardIsNotInUseOnItsOwnPane() =
-        phone(card).run {
+    fun theListUnderACardIsNotInUse() =
+        stack(card).run {
             assertFalse(inUse(CompendiumKey))
             open(CompendiumKey, other)
             assertOver(card)
         }
 
     @Test
-    fun theListBesideACardIsInUseToo() =
-        wide(card).run {
-            assertTrue(inUse(CompendiumKey))
-            assertTrue(inUse(card))
-            assertTrue(cardBesideList)
-        }
-
-    @Test
-    fun aCardOpenedFromTheListTakesThePlaceOfTheOnesBesideIt() =
-        wide(card, cited).run {
-            open(CompendiumKey, other)
-            assertOver(other)
-        }
-
-    @Test
-    fun aboutOpensFromTheListOverTheCardsBesideIt() =
-        wide(card, cited).run {
-            open(CompendiumKey, AboutKey)
-            open(CompendiumKey, AboutKey)
-            assertOver(card, cited, AboutKey)
-            leave(AboutKey)
-            assertOver(card, cited)
-        }
-
-    @Test
-    fun aCiterIsNotInUseUnderItsCitedCardBesideTheList() =
-        wide(card, cited).run {
+    fun aCiterIsNotInUseUnderItsCitedCard() =
+        stack(card, cited).run {
             assertFalse(inUse(card))
             open(card, other)
             assertOver(card, cited)
         }
 
     @Test
-    fun theListIsNotInUseUnderAScreenOverBothPanes() {
-        for (over in listOf(AboutKey, ScoreKey)) {
-            wide(card, over).run {
-                assertFalse(inUse(CompendiumKey))
-                assertFalse(inUse(card))
-                assertFalse(cardBesideList)
-                open(CompendiumKey, other)
-                assertOver(card, over)
-            }
+    fun aCardUnderAnotherScreenIsNotInUse() =
+        stack(card, AboutKey).run {
+            assertFalse(inUse(CompendiumKey))
+            assertFalse(inUse(card))
+            open(CompendiumKey, other)
+            assertOver(card, AboutKey)
         }
-    }
 
     @Test
     fun aScreenLeavesOnceAndOnlyFromTheTop() =
-        phone(card, cited).run {
+        stack(card, cited).run {
             leave(card)
             assertOver(card, cited)
             leave(cited)
@@ -118,12 +87,12 @@ class BackStackTest {
 
     @Test
     fun theListNeverLeaves() {
-        phone().run {
+        stack().run {
             leave(CompendiumKey)
             back()
             assertOver()
         }
-        wide(card).run {
+        stack(card).run {
             leave(CompendiumKey)
             assertOver(card)
         }
@@ -131,14 +100,14 @@ class BackStackTest {
 
     @Test
     fun backTakesTheTopAway() =
-        wide(card, cited).run {
+        stack(card, cited).run {
             back()
             assertOver(card)
         }
 
     @Test
     fun theDockChangesTabsWhateverIsOnTop() =
-        phone().run {
+        stack().run {
             assertTrue(show(DockTab.Score))
             assertOver(ScoreKey)
             assertTrue(show(DockTab.Cards))
@@ -147,7 +116,7 @@ class BackStackTest {
 
     @Test
     fun theTabAlreadyThereStays() =
-        phone().run {
+        stack().run {
             assertFalse(show(DockTab.Cards))
             show(DockTab.Score)
             assertFalse(show(DockTab.Score))
@@ -156,11 +125,11 @@ class BackStackTest {
 
     @Test
     fun aTabTappedAsTheGameOpensOverItWins() {
-        phone(ScoreKey, GameKey).run {
+        stack(ScoreKey, GameKey).run {
             assertTrue(show(DockTab.Cards))
             assertOver()
         }
-        phone(ScoreKey, GameKey).run {
+        stack(ScoreKey, GameKey).run {
             assertTrue(show(DockTab.Score))
             assertOver(ScoreKey)
         }
@@ -169,11 +138,11 @@ class BackStackTest {
     @Test
     fun aTabTappedAsAScreenOpensOverTheListWins() {
         for (over in listOf(card, AboutKey)) {
-            phone(over).run {
+            stack(over).run {
                 assertTrue(show(DockTab.Cards))
                 assertOver()
             }
-            phone(over).run {
+            stack(over).run {
                 assertTrue(show(DockTab.Score))
                 assertOver(ScoreKey)
                 show(DockTab.Cards)
@@ -182,59 +151,12 @@ class BackStackTest {
         }
     }
 
-    @Test
-    fun aTabTappedAsAboutOpensOverBothPanesKeepsTheCardBesideTheList() {
-        wide(card, AboutKey).run {
-            assertTrue(show(DockTab.Cards))
-            assertOver(card)
-        }
-        wide(card, AboutKey).run {
-            assertTrue(show(DockTab.Score))
-            assertOver(card, ScoreKey)
-        }
-    }
-
-    @Test
-    fun aCardUnderTheScoreTabIsStillThereInAWindowOfOnePane() {
-        var sideBySide = true
-        val stack = BackStack(NavBackStack(CompendiumKey, card)) { sideBySide }
-        stack.show(DockTab.Score)
-
-        sideBySide = false
-        stack.show(DockTab.Cards)
-
-        stack.assertOver(card)
-    }
-
-    @Test
-    fun theCardBesideTheListIsThereAfterTheScoreTab() =
-        wide(card).run {
-            assertFalse(show(DockTab.Cards))
-            show(DockTab.Score)
-            assertOver(card, ScoreKey)
-            show(DockTab.Cards)
-            assertOver(card)
-        }
-
     // AboutKey stands for any screen that opens cards.
     @Test
-    fun aCardOfAnotherScreenIsNotBesideTheListUnderIt() {
-        val fromAbout = CardKey("d", fromList = false)
-        wide(card, AboutKey, fromAbout).run {
-            assertFalse(cardBesideList)
-            assertFalse(inUse(CompendiumKey))
-            open(CompendiumKey, other)
-            assertOver(card, AboutKey, fromAbout)
-            leave(fromAbout)
-            assertOver(card, AboutKey)
-        }
-    }
-
-    @Test
-    fun aTabTappedAsAnotherScreenOpensACardWinsAndKeepsTheOneBesideTheList() =
-        wide(card, AboutKey, CardKey("d", fromList = false)).run {
+    fun aTabTappedAsAnotherScreenOpensACardWins() =
+        stack(card, AboutKey, other).run {
             show(DockTab.Cards)
-            assertOver(card)
+            assertOver()
         }
 
     // With the Scanner's place taken by a screen, as a third tab will be.
@@ -242,33 +164,33 @@ class BackStackTest {
         BackStack(
             NavBackStack(CompendiumKey, *keys),
             screenOf = { if (it == DockTab.Scanner) AboutKey else it.screen },
-        ) { true }
+        )
 
     @Test
-    fun aTabTakesThePlaceOfTheOneThatWasThereOverTheListAndItsCard() =
-        withScanner(card).run {
+    fun aTabTakesThePlaceOfTheOneThatWasThereOverTheList() =
+        withScanner().run {
             show(DockTab.Score)
             assertTrue(show(DockTab.Scanner))
-            assertOver(card, AboutKey)
+            assertOver(AboutKey)
             assertEquals(DockTab.Scanner, tab)
             assertTrue(show(DockTab.Score))
-            assertOver(card, ScoreKey)
+            assertOver(ScoreKey)
             assertEquals(DockTab.Score, tab)
             back()
-            assertOver(card)
+            assertOver()
             assertEquals(DockTab.Cards, tab)
         }
 
     @Test
     fun aTabLeavesWithWhatItOpened() =
-        withScanner(card, ScoreKey, GameKey).run {
+        withScanner(ScoreKey, GameKey).run {
             assertTrue(show(DockTab.Scanner))
-            assertOver(card, AboutKey)
+            assertOver(AboutKey)
         }
 
     @Test
     fun aPlaceOfTheDockWithoutAScreenOpensNothing() =
-        wide(card).run {
+        stack(card).run {
             assertFalse(show(DockTab.Tutorial))
             assertOver(card)
         }

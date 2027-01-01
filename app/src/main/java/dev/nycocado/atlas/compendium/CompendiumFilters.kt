@@ -127,7 +127,7 @@ private fun ColorRow(
     chosen: Set<CardColor?>,
     onToggle: (CardColor?) -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = Space.s4)) {
-    // Narrower than their 64dp only when the row can't fit them, as beside a card on a foldable.
+    // Narrower than their 64dp only when the row can't fit them, as in a narrow split window.
     val width = minOf(ColorDiscWidth, maxWidth / TraitColorOptions.size)
     val labels = colorNamesThatFit(width - Space.s1, TraitColorOptions)
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {

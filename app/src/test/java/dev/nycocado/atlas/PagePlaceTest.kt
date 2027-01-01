@@ -1,10 +1,15 @@
 package dev.nycocado.atlas
 
-import android.content.res.Configuration
-import android.util.DisplayMetrics
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -19,9 +24,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeWithVelocity
-import androidx.core.graphics.Insets
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.nycocado.atlas.carddetail.ArdentGrip
@@ -73,19 +76,6 @@ class PagePlaceTest : AtlasBehaviorTest() {
         onActivity {
             val app = it.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
             app.layoutParams = FrameLayout.LayoutParams(width, height)
-        }
-        compose.waitForIdle()
-    }
-
-    private fun ActivityScenario<MainActivity>.arriveLate(below: Int) {
-        onActivity {
-            val window = it.window.decorView
-            val bars =
-                WindowInsetsCompat
-                    .Builder(checkNotNull(ViewCompat.getRootWindowInsets(window)))
-                    .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, below))
-                    .build()
-            ViewCompat.dispatchApplyWindowInsets(window, bars)
         }
         compose.waitForIdle()
     }
@@ -165,6 +155,35 @@ class PagePlaceTest : AtlasBehaviorTest() {
             assertEquals("back, opened again: $openedAgain", before, pageScroll())
             scenario.close()
         }
+    }
+
+    // The same in a page that says nothing of its texts, where only how far it scrolls tells.
+    @Test
+    @Config(qualifiers = "w411dp-h700dp-xhdpi")
+    fun aPageThatGotShorterAtItsEndStaysThereAsTheWindowGetsShorter() {
+        val isLong = mutableStateOf(true)
+        val scenario = launchPastNotice()
+        scenario.onActivity {
+            it.setContent {
+                val place = rememberPagePlace()
+                Column(with(place) { Modifier.fillMaxSize().keepsPlace() }.verticalScroll(place.scroll)) {
+                    Spacer(Modifier.height(if (isLong.value) 1_500.dp else 1_000.dp))
+                }
+            }
+        }
+        compose.waitForIdle()
+        scrollBy(100_000f)
+        val long = pageScroll()
+        isLong.value = false
+        compose.waitForIdle()
+        val before = pageScroll()
+        assertTrue(before < long)
+
+        scenario.resize(822, 1000)
+        assertEquals(before, pageScroll())
+        scenario.resize(822, 1400)
+
+        assertEquals(before, pageScroll())
     }
 
     // It stops the fling, which would have taken the header to one of its ends.
@@ -253,8 +272,8 @@ class PagePlaceTest : AtlasBehaviorTest() {
         val before = placeOf(last)
 
         scenario.goThrough(TALL)
-        scenario.arriveLate(below = 40)
-        scenario.arriveLate(below = 90)
+        scenario.barArrivesLate(below = 40)
+        scenario.barArrivesLate(below = 90)
         scenario.goThrough(SHORT)
 
         assertEquals(before, placeOf(last))
@@ -274,18 +293,7 @@ class PagePlaceTest : AtlasBehaviorTest() {
         val before = placeOf(last)
 
         for ((window, dpi) in listOf(SHORT_SMALL to 160, SHORT to 320)) {
-            // Not by the window's qualifiers, with which Robolectric makes it again at once.
-            scenario.onActivity {
-                val metrics = DisplayMetrics().apply { setTo(it.resources.displayMetrics) }
-                metrics.density = dpi / 160f
-                metrics.scaledDensity = dpi / 160f
-                metrics.densityDpi = dpi
-                val now = Configuration(it.resources.configuration).apply { densityDpi = dpi }
-                @Suppress("DEPRECATION")
-                it.resources.updateConfiguration(now, metrics)
-                it.window.decorView.dispatchConfigurationChanged(now)
-            }
-            compose.waitForIdle()
+            scenario.densityComesFirst(dpi)
             title.assertIsNotDisplayed()
             scenario.goThrough(window)
             title.assertIsNotDisplayed()

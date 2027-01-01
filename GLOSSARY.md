@@ -94,7 +94,8 @@ Each is explained by the rulesheet of its set, in [`assets/doomlings/rules`](ass
 - **Card browser**: the part of a screen where the player looks through cards, `CardBrowser` in code: the search, the grid with its card groups, the place in it and what it says when nothing is found. The compendium is one over every card. _Avoid_: card list, card grid, for the whole of it.
 - **Card language**: the language card text is shown in: the printed text or one translation. The search reads every language, and puts the cards found only in another one last ([ADR 0016](docs/adr/0016-search-in-every-translation.md)). Chosen apart from the interface language, and the device's language until the player picks one ([ADR 0008](docs/adr/0008-card-language-defaults-to-the-device.md); [ADR 0007](docs/adr/0007-card-language-apart-from-interface.md)).
 - **Language selector**: the control in the card detail that switches the card language among the languages the card has.
-- **Card detail**: the screen of one card. Opened from the compendium on a wide window, it goes **beside the list**, in the **card pane**; opened from any other screen, it has the whole window.
+- **Card detail**: the screen of one card, which always has the whole window. In a wide window its text goes beside the card, and otherwise below it.
+- **Card pane**: what opens cards over any screen and knows which are open, `CardPane` in code.
 - **Card group**: the cards of a kind that share a name, from any set; the compendium shows it as a **stack** that opens in place into a collapse cell followed by its variants. A name no other card shares stays a single card. Grouping comes after the filter, so a group holds only what the filter leaves.
 - **Variant**: a card of a card group. Variants of a name count as the same card name, a Kidney as a Kidney from any set, and may differ in color, subspecies or class, not only in art and flavor.
 - **Header**: the dark top of a screen, with the title, the sunset band and, on some, a search or the steps of a game. It **collapses** as the content scrolls, leaving only the search or the steps, and **expands** back at the top, or by itself over content that fits under it. _Avoid_: fold, for this.
@@ -102,11 +103,10 @@ Each is explained by the rulesheet of its set, in [`assets/doomlings/rules`](ass
 - **Fold**: only the hinge of a foldable device.
 - **Frame**: what holds a screen with a dark header together, `ScreenFrame` in code: the header, the content and, on the tabs, the dock, all clear of Android's bars.
 - **Dock**: the app's floating bar; in the rail layout it becomes the **rail**. _Avoid_: navigation bar, tab bar.
-- **Rail layout**: the compendium when it is 600dp wide or more, by its own width, not the window's: the header in one row, which doesn't collapse, and the dock as the rail beside the list.
+- **Rail layout**: the compendium when it is 600dp wide or more: the header in one row, which doesn't collapse, and the dock as the rail beside the list.
 - **Stacked layout**: the compendium when narrower: the header stacked, title above the search, and the dock as a bar below the list. _Avoid_: phone layout, for this.
 - **Navigation bar**: Android's system bar at the bottom of the screen, or at a side on a phone on its side with three-button navigation, never the app's.
-- **List-detail layout**: what the window and the open card decide together: list and card side by side or not, whether a card sits beside the list, and what follows (the compendium centered, who sets the status bar icons, the scene's panes and animation). Decided once; the screens read it.
-- **Wide window**: 840dp wide or more (tablets, unfolded foldables, phones on their side), where the list and a card can share the screen.
+- **Wide window**: 840dp wide or more (tablets, unfolded foldables, phones on their side), where a card has its text beside it and the scoring screens have two columns.
 - **Sticker**: the look of every control and card: thick outline, hard shadow, rounded corners ([docs/design.md](docs/design.md)).
 - **Sunset band**: the four color blocks under a header.
 - **Tilt**: the small rotation of a card on the table.

@@ -1,8 +1,10 @@
 package dev.nycocado.atlas
 
 import androidx.activity.BackEventCompat
+import androidx.activity.compose.setContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.ViewRootForTest
@@ -24,6 +26,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performFirstLinkClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -32,8 +35,10 @@ import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
+import dev.nycocado.atlas.ui.theme.AtlasTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.annotation.Config
@@ -51,18 +56,19 @@ class ClosingScreenTest : ScoreBehaviorTest() {
             .captureToImage()
             .toPixelMap()
 
-    // How much of a part of the screen has another color, from 0 to 1. Of its right half, that is of the card's pane.
+    private fun Color.farFrom(other: Color) = abs(red - other.red) + abs(green - other.green) + abs(blue - other.blue)
+
+    // How much of a part of the screen has another color, from 0 to 1.
     private fun changed(
         before: PixelMap,
         after: PixelMap,
-        from: Float = 0f,
     ): Float {
         val points =
-            ((before.width * from).toInt() until before.width step 8).flatMap { x ->
+            (0 until before.width step 8).flatMap { x ->
                 (0 until before.height step 8).map { y -> before[x, y] to after[x, y] }
             }
         val other =
-            points.count { (a, b) -> abs(a.red - b.red) + abs(a.green - b.green) + abs(a.blue - b.blue) > 0.15f }
+            points.count { (a, b) -> a.farFrom(b) > 0.15f }
         return other.toFloat() / points.size
     }
 
@@ -78,7 +84,7 @@ class ClosingScreenTest : ScoreBehaviorTest() {
                 (4 until partOfB.height.toInt() step 8).map { y ->
                     val one = a[partOfA.left.toInt() + x, partOfA.top.toInt() + y]
                     val other = b[partOfB.left.toInt() + x, partOfB.top.toInt() + y]
-                    abs(one.red - other.red) + abs(one.green - other.green) + abs(one.blue - other.blue)
+                    one.farFrom(other)
                 }
             }
         return far.average().toFloat()
@@ -237,7 +243,6 @@ class ClosingScreenTest : ScoreBehaviorTest() {
         compose.waitForIdle()
     }
 
-    // Of the card there is on every frame, in the list or beside it.
     private fun placeInTheList() =
         card("Clever").getBoundsInRoot().run {
             left.value.roundToInt() to
@@ -246,43 +251,51 @@ class ClosingScreenTest : ScoreBehaviorTest() {
 
     @Test
     @Config(qualifiers = "w900dp-h800dp-xhdpi")
-    fun aScrolledListGoesBackToItsPlaceInOneStep() {
+    fun aScrolledListIsInItsPlaceFromTheFirstFrameItShows() {
         val scenario = launchPastNotice()
         scrollList()
-        val alone = placeInTheList()
+        val before = placeInTheList()
         card("Clever").performClick()
         compose.waitForIdle()
-        val beside = placeInTheList()
         compose.mainClock.autoAdvance = false
         scenario.letGo()
 
         val places =
             List(12) {
                 compose.mainClock.advanceTimeByFrame()
-                placeInTheList()
+                if (compose.onAllNodes(cardNamed("Clever")).fetchSemanticsNodes().isEmpty()) null else placeInTheList()
             }
 
-        assertEquals(listOf(beside, alone), places.distinct())
+        assertEquals(listOf(before), places.filterNotNull().distinct())
     }
+
+    private fun awaitTheList() =
+        compose.mainClock.advanceTimeUntil {
+            compose
+                .onAllNodes(
+                    cardNamed("Clever"),
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
+        }
 
     @Test
     @Config(qualifiers = "w900dp-h800dp-xhdpi")
-    fun andToTheSamePlaceWithAnotherCardOpenedMeanwhile() {
+    fun soItIsWithAnotherCardOpenedMeanwhile() {
         val scenario = launchPastNotice()
         scrollList()
-        val alone = placeInTheList()
+        val before = placeInTheList()
         card("Clever").performClick()
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
         scenario.letGo()
-        compose.mainClock.advanceTimeByFrame()
+        awaitTheList()
 
         card("Cold Blood").performClick()
         compose.mainClock.autoAdvance = true
         detailOf("Cold Blood").assertIsDisplayed()
         pressBack(scenario)
 
-        assertEquals(alone, placeInTheList())
+        assertEquals(before, placeInTheList())
     }
 
     private fun scrollByFinger(meanwhile: () -> Unit = {}) {
@@ -301,21 +314,22 @@ class ClosingScreenTest : ScoreBehaviorTest() {
         compose.waitForIdle()
     }
 
-    // The grid crashes if it is measured at the width it had, in the columns it gets.
     @Test
     @Config(qualifiers = "w900dp-h800dp-xhdpi")
-    fun aFingerScrollsTheListAsTheCardBesideItCloses() {
+    fun aFingerScrollsTheListAsACardOverItCloses() {
         val scenario = launchPastNotice()
         scrollList()
+        val before = placeInTheList()
         card("Clever").performClick()
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
 
         scenario.letGo()
-        compose.mainClock.advanceTimeByFrame()
+        awaitTheList()
         scrollByFinger()
 
         detailOf("Clever").assertDoesNotExist()
+        assertTrue(placeInTheList().second < before.second - 100)
     }
 
     @Test
@@ -497,26 +511,6 @@ class ClosingScreenTest : ScoreBehaviorTest() {
         search.assertIsFocused()
     }
 
-    @Test
-    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun norWhatIsBelowACardBesideTheList() {
-        launchPastNotice()
-        card("Altruistic").performClick()
-        compose.waitForIdle()
-        val back = button(R.string.back).getBoundsInRoot()
-        compose.mainClock.autoAdvance = false
-        tapAt(back)
-        compose.mainClock.advanceTimeBy(100)
-        val search = compose.onNode(hasSetTextAction())
-        val field = search.getBoundsInRoot()
-        assertTrue("$back over $field", back.left + back.width / 2 in field.left..field.right)
-
-        tapAt(back)
-        compose.mainClock.autoAdvance = true
-
-        search.assertIsNotFocused()
-    }
-
     // The game slides in, and its button with it. In a window that has the button and the catastrophes without scrolling.
     private fun assertGameClosesRightAfterThePicker(goBack: ActivityScenario<MainActivity>.() -> Unit) {
         val scenario = openScore()
@@ -674,6 +668,265 @@ class ClosingScreenTest : ScoreBehaviorTest() {
         detailOf("Altruistic").assertDoesNotExist()
     }
 
+    private fun backBounds() =
+        compose
+            .onAllNodes(hasContentDescription(string(R.string.back)))
+            .onLast()
+            .fetchSemanticsNode()
+            .boundsInRoot
+
+    // Where the top left of the leaving screen went, by what became of its back button.
+    private fun cornerNow(atRest: Rect): Offset {
+        val now = backBounds()
+        return now.topLeft - atRest.topLeft * (now.width / atRest.width)
+    }
+
+    // A few pixels in from a screen's corner, which a round one cuts, and then along its top edge, which it doesn't.
+    private fun PixelMap.inCorner(of: Offset) = this[of.x.roundToInt() + 6, of.y.roundToInt() + 6]
+
+    private fun PixelMap.outside(of: Offset) = this[of.x.roundToInt() - 6, of.y.roundToInt() + 6]
+
+    private fun PixelMap.pastCorner(of: Offset) = this[of.x.roundToInt() + 150, of.y.roundToInt() + 6]
+
+    // What is below shows in the corner, as it does just outside, and not past it. The screen below may be fading in.
+    private fun assertCorner(
+        round: Boolean,
+        now: PixelMap,
+        below: PixelMap,
+        of: Offset,
+    ) {
+        assertTrue("nothing to tell them by at $of", now.pastCorner(of).farFrom(below.pastCorner(of)) > 0.1f)
+        val shown = if (round) now.outside(of) else now.pastCorner(of)
+        // A fade rounds the color of each pixel its own way.
+        assertEquals("$of", 0f, now.inCorner(of).farFrom(shown), 0.02f)
+    }
+
+    @Test
+    fun theCornersOfACardAreRoundOnlyWhileTheBackGestureHoldsIt() {
+        val scenario = launchPastNotice()
+        compose.waitForIdle()
+        val below = screen()
+        card("Adorable").performClick()
+        compose.waitForIdle()
+        val open = screen()
+        val atRest = backBounds()
+        assertCorner(round = false, open, below, Offset.Zero)
+
+        listOf(0.1f, 0.5f, 0.9f).forEach { progress ->
+            scenario.holdBack(progress)
+            assertCorner(round = true, screen(), below, cornerNow(atRest))
+
+            scenario.onActivity { it.onBackPressedDispatcher.dispatchOnBackCancelled() }
+            compose.waitForIdle()
+            assertEquals(0f, changed(open, screen()), 0f)
+            assertCorner(round = false, screen(), below, Offset.Zero)
+        }
+    }
+
+    @Test
+    fun theCornersOfAPushedScreenAreRoundToo() {
+        val scenario = openScore()
+        startGame()
+        compose.waitForIdle()
+        val open = screen()
+        val atRest = backBounds()
+        scenario.holdBack(0.5f)
+        val held = screen()
+        val corner = cornerNow(atRest)
+
+        assertEquals(held.outside(corner), held.inCorner(corner))
+        assertNotEquals(held.pastCorner(corner), held.inCorner(corner))
+
+        scenario.onActivity { it.onBackPressedDispatcher.dispatchOnBackCancelled() }
+        compose.waitForIdle()
+        assertEquals(open.pastCorner(Offset.Zero), screen().inCorner(Offset.Zero))
+    }
+
+    private fun assertClosesWithCorners(
+        round: Boolean,
+        goBack: ActivityScenario<MainActivity>.() -> Unit,
+    ) {
+        val scenario = launchPastNotice()
+        compose.waitForIdle()
+        val below = screen()
+        card("Adorable").performClick()
+        compose.waitForIdle()
+        val atRest = backBounds()
+        compose.mainClock.autoAdvance = false
+        scenario.goBack()
+
+        repeat(4) {
+            compose.mainClock.advanceTimeBy(32)
+            detailOf("Adorable").assertExists()
+            assertCorner(round, screen(), below, cornerNow(atRest))
+        }
+    }
+
+    @Test
+    fun aCardLetGoKeepsItsRoundCornersUntilItIsGone() =
+        assertClosesWithCorners(round = true) {
+            compose.mainClock.autoAdvance = true
+            holdBack(0.5f)
+            compose.mainClock.autoAdvance = false
+            letGo()
+        }
+
+    @Test
+    fun aCardClosedByItsButtonKeepsItsCorners() =
+        assertClosesWithCorners(round = false) { button(R.string.back).performClick() }
+
+    @Test
+    fun aCardClosedByItsButtonAfterACancelledGestureKeepsItsCorners() =
+        assertClosesWithCorners(round = false) {
+            compose.mainClock.autoAdvance = true
+            holdBack(0.5f)
+            onActivity { it.onBackPressedDispatcher.dispatchOnBackCancelled() }
+            compose.waitForIdle()
+            compose.mainClock.autoAdvance = false
+            button(R.string.back).performClick()
+        }
+
+    // On its way back, it is still off its place, and square corners there would be a jump.
+    @Test
+    fun aCardClosedByItsButtonAsACancelledGestureEndsKeepsItsRoundCorners() =
+        assertClosesWithCorners(round = true) {
+            compose.mainClock.autoAdvance = true
+            holdBack(0.5f)
+            compose.mainClock.autoAdvance = false
+            onActivity { it.onBackPressedDispatcher.dispatchOnBackCancelled() }
+            compose.mainClock.advanceTimeBy(64)
+            button(R.string.back).performClick()
+        }
+
+    // To the app, a gesture that never moves.
+    @Test
+    fun aCardClosedByTheSystemsButtonKeepsItsCorners() =
+        assertClosesWithCorners(round = false) {
+            compose.mainClock.autoAdvance = true
+            holdBack(0f)
+            compose.mainClock.autoAdvance = false
+            letGo()
+        }
+
+    // The Score tab over a card, which only a test opens: between the tabs the top is of one color.
+    @Test
+    fun aScreenThatOnlyFadesKeepsItsCorners() {
+        lateinit var backStack: BackStack
+        val scenario = launchPastNotice()
+        scenario.onActivity { activity ->
+            activity.setContent { AtlasTheme { AtlasApp(activity.flags) { stack, _ -> backStack = stack } } }
+        }
+        compose.waitForIdle()
+        card("Adorable").performClick()
+        compose.waitForIdle()
+        val below = screen()
+        compose.runOnIdle { backStack.open(backStack.keys.last(), ScoreKey) }
+        compose.waitForIdle()
+
+        scenario.holdBack(0.3f)
+
+        assertCorner(round = false, screen(), below, Offset.Zero)
+    }
+
+    // The top of every screen is of one color, and a cut corner would show the window's own behind it.
+    private fun assertNoCornerIsCut(
+        frames: Int = 10,
+        // Half of it goes before the move.
+        halfOf: (() -> Unit)? = null,
+        move: () -> Unit,
+    ) {
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        if (halfOf != null) {
+            halfOf()
+            compose.mainClock.advanceTimeBy(160)
+        }
+        move()
+        repeat(frames) {
+            compose.mainClock.advanceTimeByFrame()
+            val now = screen()
+            val far = now.inCorner(Offset.Zero).farFrom(now.pastCorner(Offset.Zero))
+            assertEquals("frame $it", 0f, far, 0.02f)
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun theListKeepsItsCornersAsACardOpensOverIt() {
+        launchPastNotice()
+        assertNoCornerIsCut { card("Adorable").performClick() }
+        detailOf("Adorable").assertIsDisplayed()
+    }
+
+    @Test
+    fun theCardsTabKeepsItsCornersAsTheScoreTabOpens() {
+        launchPastNotice()
+        assertNoCornerIsCut { button(R.string.dock_score).performClick() }
+        button(R.string.new_game).assertIsDisplayed()
+    }
+
+    @Test
+    fun theGameKeepsItsCornersAsTheTraitPickerOpens() {
+        openTheGame()
+        assertNoCornerIsCut { button(R.string.add_traits).performClick() }
+        text(R.string.search_trait).assertIsDisplayed()
+    }
+
+    private fun openTheGame(): ActivityScenario<MainActivity> {
+        val scenario = openScore()
+        startGame()
+        addPlayer("Ana", R.string.gene_pool_blue)
+        addPlayer("Bruno", R.string.gene_pool_pink)
+        button(R.string.step_piles).performClick()
+        button(R.string.add_traits).performScrollTo()
+        return scenario
+    }
+
+    // Under the one that was opening, and for a moment both leaving and on top.
+    @Test
+    fun aScreenThatComesBackBeforeTheOtherHasOpenedKeepsItsCorners() {
+        launchPastNotice()
+        assertNoCornerIsCut(halfOf = { card("Adorable").performClick() }) { button(R.string.back).performClick() }
+        assertNoCornerIsCut(halfOf = { button(R.string.dock_score).performClick() }) {
+            // Both screens have a dock by then.
+            compose.onAllNodes(hasContentDescription(string(R.string.dock_cards))).onLast().performClick()
+        }
+        card("Adorable").assertIsDisplayed()
+    }
+
+    @Test
+    fun theGameKeepsItsCornersAsTheTraitPickerClosesBeforeItHasOpened() {
+        val scenario = openTheGame()
+        assertNoCornerIsCut(halfOf = { button(R.string.add_traits).performClick() }) {
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        }
+        button(R.string.add_traits).assertIsDisplayed()
+    }
+
+    @Test
+    fun aScreenOpenedAgainBeforeItIsGoneKeepsItsCorners() {
+        launchPastNotice()
+        button(R.string.about).performClick()
+        assertNoCornerIsCut(halfOf = { button(R.string.back).performClick() }) { button(R.string.about).performClick() }
+        text(R.string.about).assertIsDisplayed()
+    }
+
+    // It goes back the way it came, and is never one that leaves.
+    @Test
+    fun theScreenBelowKeepsItsCornersAsAGestureIsCancelled() {
+        val scenario = launchPastNotice()
+        listOf({ card("Adorable").performClick() }, { button(R.string.dock_score).performClick() }).forEach { open ->
+            open()
+            scenario.holdBack(0.5f)
+            assertNoCornerIsCut(frames = 6) {
+                scenario.onActivity { it.onBackPressedDispatcher.dispatchOnBackCancelled() }
+            }
+            pressBack(scenario)
+            compose.waitForIdle()
+        }
+    }
+
     @Test
     fun twoBacksInARowEndOnTheListWhichTakesTaps() {
         val scenario = launchPastNotice()
@@ -695,7 +948,7 @@ class ClosingScreenTest : ScoreBehaviorTest() {
         text(R.string.search_placeholder).assertIsDisplayed()
     }
 
-    private fun closeBesideTheList(goBack: ActivityScenario<MainActivity>.() -> Unit) {
+    private fun closeOnAWideWindow(goBack: ActivityScenario<MainActivity>.() -> Unit) {
         val scenario = launchPastNotice()
         compose.waitForIdle()
         val list = screen()
@@ -706,24 +959,13 @@ class ClosingScreenTest : ScoreBehaviorTest() {
         compose.mainClock.autoAdvance = false
         scenario.goBack()
         compose.mainClock.advanceTimeBy(48)
-        assertTrue("The card is gone at once", changed(open, screen(), from = 0.5f) < 0.1f)
+        assertTrue("The card is gone at once", changed(open, screen()) < 0.1f)
         compose.mainClock.advanceTimeBy(130)
         val half = screen()
-        assertTrue("The card is gone halfway", changed(list, half, from = 0.5f) > 0.3f)
-        assertTrue("The card isn't fading", changed(open, half, from = 0.5f) > 0.3f)
-        // Nor does TalkBack have it, as the list covers it.
-        detailOf("Altruistic").assertDoesNotExist()
+        assertTrue("The card is gone halfway", changed(list, half) > 0.3f)
+        assertTrue("The card isn't fading", changed(open, half) > 0.3f)
 
-        // In a column of the list that the card is over.
-        val under = card("Appealing")
-        assertTrue(
-            under.getBoundsInRoot().left > compose
-                .onAllNodes(isRoot())
-                .onFirst()
-                .getBoundsInRoot()
-                .right / 2,
-        )
-        under.performClick()
+        card("Appealing").performClick()
         compose.mainClock.autoAdvance = true
         detailOf("Appealing").assertIsDisplayed()
         detailOf("Altruistic").assertDoesNotExist()
@@ -731,76 +973,26 @@ class ClosingScreenTest : ScoreBehaviorTest() {
 
     @Test
     @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun aCardClosedBesideTheListFadesOutOverTheListWhichTakesTaps() =
-        closeBesideTheList {
+    fun aCardClosedOnAWideWindowFadesOutOverTheListWhichTakesTaps() =
+        closeOnAWideWindow {
             button(R.string.back).performClick()
         }
 
     @Test
     @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun aCardClosedBesideTheListByTheSystemsBackFadesOutToo() = closeBesideTheList { letGo() }
+    fun aCardClosedOnAWideWindowByTheSystemsBackFadesOutToo() = closeOnAWideWindow { letGo() }
 
     @Test
     @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun aCardClosedBesideTheListByTheBackGestureFadesOutToo() =
-        closeBesideTheList {
+    fun aCardClosedOnAWideWindowByTheBackGestureFadesOutToo() =
+        closeOnAWideWindow {
             holdBack(0.5f)
             letGo()
         }
 
-    private fun assertGoesThroughNoOtherColumns() {
-        launchPastNotice()
-
-        fun width() = (card("Altruistic").getBoundsInRoot().width.value * 100).roundToInt()
-        val alone = width()
-        card("Altruistic").performClick()
-        compose.waitForIdle()
-        val beside = width()
-        compose.mainClock.autoAdvance = false
-        button(R.string.back).performClick()
-
-        val widths =
-            List(12) {
-                compose.mainClock.advanceTimeByFrame()
-                width()
-            }
-
-        assertEquals("$widths", listOf(beside, alone), widths.distinct())
-    }
-
     @Test
     @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun theListGoesThroughNoOtherColumnsAsTheCardBesideItCloses() = assertGoesThroughNoOtherColumns()
-
-    @Test
-    @Config(qualifiers = "w852dp-h883dp-xhdpi")
-    fun norDoesTheOneOfAFoldableWhichGetsARail() = assertGoesThroughNoOtherColumns()
-
-    @Test
-    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun aCardOpenedBesideTheListWhileAnotherFadesOutIsInItsPlaceAtOnce() {
-        launchPastNotice()
-        card("Appealing").performClick()
-        val place = detailOf("Appealing").getBoundsInRoot()
-        button(R.string.back).performClick()
-        card("Altruistic").performClick()
-        compose.waitForIdle()
-
-        compose.mainClock.autoAdvance = false
-        button(R.string.back).performClick()
-        compose.mainClock.advanceTimeBy(150)
-        card("Appealing").performClick()
-
-        compose.mainClock.advanceTimeBy(48)
-        repeat(20) {
-            assertEquals("Frame $it", place, detailOf("Appealing").getBoundsInRoot())
-            compose.mainClock.advanceTimeByFrame()
-        }
-    }
-
-    @Test
-    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun aCardFadesInBesideTheList() {
+    fun aCardFadesInOnAWideWindow() {
         launchPastNotice()
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
@@ -809,7 +1001,7 @@ class ClosingScreenTest : ScoreBehaviorTest() {
         val half = screen()
         compose.mainClock.advanceTimeBy(1_000)
 
-        assertTrue("The card doesn't fade in", changed(half, screen(), from = 0.5f) > 0.3f)
+        assertTrue("The card doesn't fade in", changed(half, screen()) > 0.3f)
     }
 }
 

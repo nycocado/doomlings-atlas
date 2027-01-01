@@ -197,30 +197,28 @@ class SpokenNamesTest : ScoreBehaviorTest() {
 
     @Test
     @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun aCardIsAnnouncedBesideTheListToo() = opensACardAndTheOneItCites()
+    fun aCardIsAnnouncedOnAWideWindowToo() = opensACardAndTheOneItCites()
 
     @Test
     @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun anotherCardBesideTheListIsAnnouncedAndClosingItIsNot() {
+    fun theListACardClosesOnIsAnnouncedOnAWideWindowToo() {
         val scenario = launchPastNotice()
         announced { card("Adorable").performClick() }.assertSaid("Adorable")
+        announced { pressBackNow(scenario) }.assertSaid(string(R.string.app_name))
         announced { card("Altruistic").performClick() }.assertSaid("Altruistic")
-
-        // The list was there all along.
-        announced { pressBackNow(scenario) }.assertSaid()
     }
 
     // Classic has 6 Kidneys.
     @Test
     @Config(qualifiers = "w1280dp-h800dp-xhdpi")
     fun anotherVariantWithTheSameNameIsAnnouncedToo() {
-        launchPastNotice()
+        val scenario = launchPastNotice()
         compose.onNode(hasSetTextAction()).performTextInput("Kidney")
         compose.onNode(collapsedStack("Kidney", 6)).performClick()
         val variants = compose.onAllNodes(cardNamed("Kidney") and described("6", substring = true))
 
         announced { variants[1].performClick() }.assertSaid("Kidney")
-        // Right after, while the name is still there to be said.
+        announced { pressBackNow(scenario) }.assertSaid(string(R.string.app_name))
         announced { variants[2].performClick() }.assertSaid("Kidney")
     }
 
@@ -280,7 +278,7 @@ class SpokenNamesTest : ScoreBehaviorTest() {
 
     @Test
     @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun aCardThatOpensBesideTheListStartsAtAControlAndNotAtWhatIsSaid() {
+    fun aCardThatOpensOnAWideWindowStartsAtAControlAndNotAtWhatIsSaid() {
         turnTalkBackOn()
         launchPastNotice()
         assertAControlComesFirst { card("Adorable").performClick() }

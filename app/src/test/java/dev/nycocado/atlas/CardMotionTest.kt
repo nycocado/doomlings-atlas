@@ -9,13 +9,12 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Test
 import org.robolectric.annotation.Config
 
-// An unfolded foldable: wide enough for a card beside the list, which then has room for two columns of cards and four
-// on its own. Card names come from assets/doomlings/classic/cards.json.
+// An unfolded foldable, with four columns of cards. Card names come from assets/doomlings/classic/cards.json.
 @HiltAndroidTest
 @Config(qualifiers = "w852dp-h883dp-xhdpi")
 class CardMotionTest : AtlasBehaviorTest() {
     @Test
-    fun cardsStayPutAfterScrollingOnceTheCardBesideTheListCloses() {
+    fun cardsStayPutAfterScrollingOnceACardCloses() {
         val scenario = launchPastNotice()
         card("Adorable").performClick()
         pressBack(scenario)

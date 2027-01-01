@@ -2,13 +2,16 @@ package dev.nycocado.atlas.ui.component
 
 import android.view.SoundEffectConstants
 import android.view.View
+import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -57,7 +60,7 @@ import kotlinx.coroutines.launch
 // half a window of scroll brings it into sight, and until then it scrolls, so that no line is passed without being shown and what
 // has the focus is always in sight.
 //
-// The left and right arrows go only between controls side by side, or to what is at the left of the page.
+// The left and right arrows go only between controls side by side.
 //
 // Handwritten: Compose scrolls to what takes the focus however far that is, and Modifier.scrollsWithTheKeyboard is for a text
 // without controls.
@@ -74,7 +77,6 @@ class PageReading internal constructor(
 
     // On top of the screens, and not only shown by a back gesture.
     internal var inUse = true
-    internal var atLeft: FocusRequester? = null
 
     // In sight with its ring, in pixels from the top of the window.
     internal var inSight: (viewport: Float) -> ClosedFloatingPointRange<Float> = { 0f..it }
@@ -89,11 +91,16 @@ class PageReading internal constructor(
 
     private val stops = mutableListOf<Stop>()
 
+    // Compose's own arrows don't find what scrolls from a control beside it, so they go through here also where the page fits.
+    private val moves get() = reads || (keyboard && stops.any { it.stays })
+
     // The content that scrolls, so a place on it is the same wherever the page is.
     private var page: LayoutCoordinates? = null
 
     internal inner class Stop(
-        private val isText: Boolean,
+        val isText: Boolean,
+        // Beside what scrolls, and read before all of it.
+        val stays: Boolean,
     ) {
         val requester = FocusRequester()
         var place: LayoutCoordinates? = null
@@ -107,6 +114,7 @@ class PageReading internal constructor(
         val takesFocus get() = if (hasFocus) keyboard else reads
 
         fun bounds(): Rect? {
+            if (stays) return Rect(0f, Float.NEGATIVE_INFINITY, 0f, Float.NEGATIVE_INFINITY)
             val page = page?.takeIf { it.isAttached } ?: return null
             val place = place?.takeIf { it.isAttached } ?: return null
             return part()?.translate(page.localPositionOf(place, Offset.Zero))
@@ -176,7 +184,8 @@ class PageReading internal constructor(
     ): Boolean {
         if (arrows.keepsGoing(held)) return true
         val sign = if (down) 1 else -1
-        val stops = ahead(sign)
+        // A text takes none where the page fits.
+        val stops = ahead(sign).filter { reads || !it.isText || it.stop.hasFocus }
         val now = stops.lastOrNull { it.stop.hasFocus } ?: return false
         val (start, end) = window(sign)
         val left = (if (down) scroll.maxValue - at else at).toFloat()
@@ -203,6 +212,12 @@ class PageReading internal constructor(
                 held,
             )
             sounds(if (down) View.FOCUS_DOWN else View.FOCUS_UP)
+        }
+
+        // Beside the page, wherever that is: from there to the first thing in sight, as much of it as fits.
+        if (now.stop.stays) {
+            if (down && next != null) go(next, minOf(next.far - end, next.near - start).coerceAtLeast(0f))
+            return true
         }
 
         // How far to go for it to be in sight, and for as much of it as fits.
@@ -251,9 +266,15 @@ class PageReading internal constructor(
     private fun moveAside(toLeft: Boolean): Boolean {
         val stops = ahead(1)
         val now = stops.lastOrNull { it.stop.hasFocus } ?: return false
+        // The page is at its right, or its left in a language read from there.
+        if (now.stop.stays &&
+            toLeft == (view.layoutDirection == View.LAYOUT_DIRECTION_RTL)
+        ) {
+            return move(down = true, held = false)
+        }
         val beside = stops.filter { it.isBeside(now) }
         val next = beside.getOrNull(beside.indexOf(now) + if (toLeft) -1 else 1)
-        val aside = next?.stop?.requester ?: atLeft.takeIf { toLeft } ?: return true
+        val aside = next?.stop?.requester ?: return true
         aside.requestFocus(if (toLeft) FocusDirection.Left else FocusDirection.Right)
         sounds(if (toLeft) View.FOCUS_LEFT else View.FOCUS_RIGHT)
         return true
@@ -268,7 +289,7 @@ class PageReading internal constructor(
     private fun keepsInSight(longer: Boolean) {
         if (!reads) return
         val stops = ahead(1)
-        val now = stops.lastOrNull { it.stop.hasFocus } ?: return
+        val now = stops.lastOrNull { it.stop.hasFocus }?.takeIf { !it.stop.stays } ?: return
         val (start, end) = window(1)
         val whole = now.near >= start - 1 && now.far <= end + 1
         if (whole || (now.isText && now.near < end && now.far > start)) return
@@ -301,6 +322,25 @@ class PageReading internal constructor(
         if (inUse && !places.isAwaitedBy(id) && stops.none { it.hasFocus }) places.leave()
     }
 
+    // In pixels from the top of the page, in order.
+    internal fun textBounds(): List<Rect> = stops.filter { it.isText }.mapNotNull { it.bounds() }.sortedBy { it.top }
+
+    // Through another arrangement of its texts and controls, in which the one with the focus loses it.
+    @Composable
+    internal fun KeepsTheFocusIn(arrangement: Any) {
+        val before = remember { arrayOf(arrangement) }
+        // While it is composed: once it is in place, Android has already given the focus to the first control.
+        val held = remember(arrangement) { if (before[0] == arrangement) null else places.nowIn(id) }
+        SideEffect { before[0] = arrangement }
+        if (held != null) {
+            LaunchedEffect(arrangement) {
+                withFrameNanos {}
+                places.awaits(id, held)
+                takesTheFocus()
+            }
+        }
+    }
+
     // As it opens over another card, or comes back from under one or made again.
     internal suspend fun takesTheFocus() {
         if (!inUse) return
@@ -321,22 +361,24 @@ class PageReading internal constructor(
         if (whole != null) arrows.to(at + whole.outOfSight())
     }
 
-    private fun onKey(event: KeyEvent): Boolean {
+    internal fun onKey(event: KeyEvent): Boolean {
         if (event.type != KeyEventType.KeyDown) return false
         return when (event.key) {
-            Key.DirectionDown -> reads && move(down = true, event.isRepeat)
-            Key.DirectionUp -> reads && move(down = false, event.isRepeat)
+            Key.DirectionDown -> moves && move(down = true, event.isRepeat)
+            Key.DirectionUp -> moves && move(down = false, event.isRepeat)
             Key.DirectionLeft -> moveAside(toLeft = true)
             Key.DirectionRight -> moveAside(toLeft = false)
             else -> false
         }
     }
 
-    internal fun Modifier.scrolls() =
-        onFocusChanged { if (!it.hasFocus) scope.launch { forgets() } }
-            .onKeyEvent(::onKey)
-            .verticalScroll(scroll)
-            .onPlaced { page = it }
+    internal fun focusChanged(has: Boolean) {
+        if (!has) scope.launch { forgets() }
+    }
+
+    internal fun scrolled(content: LayoutCoordinates) {
+        page = content
+    }
 }
 
 internal val LocalPageReading = compositionLocalOf<PageReading?> { null }
@@ -349,6 +391,22 @@ internal fun ReadingColumn(
     modifier: Modifier,
     page: Modifier,
     content: @Composable ColumnScope.() -> Unit,
+) = Reads(reading) {
+    Column(modifier.takesTheKeysOf(reading).scrolls(reading, rememberOverscrollEffect()).then(page), content = content)
+}
+
+// Where only a part of the page scrolls, which says so by scrolls. The rest stays, with its controls.
+@Composable
+internal fun ReadingArea(
+    reading: PageReading,
+    modifier: Modifier,
+    content: @Composable () -> Unit,
+) = Reads(reading) { Box(modifier.takesTheKeysOf(reading)) { content() } }
+
+@Composable
+private fun Reads(
+    reading: PageReading,
+    content: @Composable () -> Unit,
 ) {
     val glimpse = with(LocalDensity.current) { Sizes.touchTarget.toPx() }
     val spec = LocalBringIntoViewSpec.current
@@ -357,17 +415,21 @@ internal fun ReadingColumn(
         reading.inSight = spec::inSight
     }
     LaunchedEffect(reading) { reading.keepsWhatHasTheFocusInSight() }
-    CompositionLocalProvider(LocalPageReading provides reading) {
-        Column(with(reading) { modifier.scrolls() }.then(page), content = content)
-    }
+    CompositionLocalProvider(LocalPageReading provides reading, content)
 }
+
+private fun Modifier.takesTheKeysOf(reading: PageReading) =
+    onFocusChanged { reading.focusChanged(it.hasFocus) }.onKeyEvent(reading::onKey)
+
+internal fun Modifier.scrolls(
+    reading: PageReading,
+    overscroll: OverscrollEffect?,
+) = verticalScroll(reading.scroll, overscroll).onPlaced(reading::scrolled)
 
 @Composable
 fun rememberPageReading(
     scroll: ScrollState = rememberScrollState(),
     inUse: Boolean = true,
-    // What the left arrow goes to.
-    atLeft: FocusRequester? = null,
     places: FocusPlaces = rememberFocusPlaces(),
     id: Int = 0,
 ): PageReading {
@@ -376,19 +438,20 @@ fun rememberPageReading(
     val view = LocalView.current
     val arrows = rememberArrowScroll(scroll)
     val reading = remember(arrows, scope, input, view) { PageReading(arrows, scope, input, view, places, id) }
-    SideEffect {
-        reading.inUse = inUse
-        reading.atLeft = atLeft
-    }
+    SideEffect { reading.inUse = inUse }
     LaunchedEffect(reading, inUse) { reading.takesTheFocus() }
     return reading
 }
 
 // A control of the page, or a text's link: part is where it is in what this is on.
 @Composable
-internal fun Modifier.readInTurn(part: (() -> Rect?)? = null): Modifier {
+internal fun Modifier.readInTurn(
+    // Outside what scrolls.
+    stays: Boolean = false,
+    part: (() -> Rect?)? = null,
+): Modifier {
     val reading = LocalPageReading.current ?: return this
-    val stop = reading.rememberStop(isText = false)
+    val stop = reading.rememberStop(isText = false, stays)
     if (part != null) SideEffect { stop.part = part }
     return focusRequester(stop.requester)
         .onPlaced { stop.place = it }
@@ -412,8 +475,11 @@ internal fun Modifier.readsText(ring: FocusRing): Modifier {
 }
 
 @Composable
-private fun PageReading.rememberStop(isText: Boolean): PageReading.Stop {
-    val stop = remember(this) { Stop(isText) }
+private fun PageReading.rememberStop(
+    isText: Boolean,
+    stays: Boolean = false,
+): PageReading.Stop {
+    val stop = remember(this, stays) { Stop(isText, stays) }
     DisposableEffect(stop) {
         add(stop)
         onDispose { remove(stop) }

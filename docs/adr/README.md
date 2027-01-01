@@ -53,3 +53,4 @@ Not an ADR:
 | [0016](0016-search-in-every-translation.md)                   | Search in Every Translation                    | accepted   |
 | [0017](0017-card-recognition-by-image-with-trained-models.md) | Card Recognition by Image, with Trained Models | accepted   |
 | [0018](0018-choices-by-shape-keyed-by-the-card.md)            | Choices by Shape, Keyed by the Card That Asks  | accepted   |
+| [0019](0019-one-screen-at-a-time.md)                          | One Screen at a Time, Also on Tablets          | accepted   |

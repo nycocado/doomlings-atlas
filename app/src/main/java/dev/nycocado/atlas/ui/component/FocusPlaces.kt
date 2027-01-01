@@ -33,6 +33,18 @@ class FocusPlaces internal constructor(
     // Whether the page is about to have the focus.
     internal fun isAwaitedBy(page: Int) = !elsewhere && page in places && page != last
 
+    internal fun nowIn(page: Int): Int? = places[page].takeIf { page == last && !elsewhere }
+
+    // The page has it back at this place.
+    internal fun awaits(
+        page: Int,
+        place: Int,
+    ) {
+        places[page] = place
+        last = null
+        elsewhere = false
+    }
+
     internal fun leave() {
         elsewhere = true
     }

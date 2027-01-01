@@ -56,13 +56,11 @@ import dev.nycocado.atlas.carddetail.TreasureDetailPreview
 import dev.nycocado.atlas.carddetail.TreasureStoryExpandedDetailPreview
 import dev.nycocado.atlas.carddetail.TrinketBlocksPreview
 import dev.nycocado.atlas.carddetail.TrinketDetailPreview
-import dev.nycocado.atlas.cardpane.CardBesideListPreview
 import dev.nycocado.atlas.compendium.CardBrowserPreview
 import dev.nycocado.atlas.compendium.CardGroupCollapsedPreview
 import dev.nycocado.atlas.compendium.CardGroupLongNamePreview
 import dev.nycocado.atlas.compendium.CardGroupOpenPreview
 import dev.nycocado.atlas.compendium.CardGroupOpenWidePreview
-import dev.nycocado.atlas.compendium.CompendiumBesideCardPreview
 import dev.nycocado.atlas.compendium.CompendiumHalfCollapsedPreview
 import dev.nycocado.atlas.compendium.CompendiumLongNamePreview
 import dev.nycocado.atlas.compendium.CompendiumManyNamesPreview
@@ -758,48 +756,6 @@ fun UpdateStickerFontScale200PortugueseScreenshot() = UpdateStickerPreview()
 @Composable
 fun UpdateStickerSpanishScreenshot() = UpdateStickerPreview()
 
-// One pane of the tablet above: beside a card, the list-detail scene gives the list and the card half the screen each.
-private const val PANE = "spec:width=640dp,height=800dp,dpi=240"
-
-@Preview(name = "Light", device = PANE)
-@Preview(name = "Dark", device = PANE, uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL)
-annotation class PanePreviews
-
-@PreviewTest
-@PanePreviews
-@Composable
-fun CompendiumBesideCardScreenshot() = CompendiumBesideCardPreview()
-
-@PreviewTest
-@Preview(device = PANE, locale = "pt", fontScale = 2f)
-@Composable
-fun CompendiumBesideCardFontScale200Screenshot() = CompendiumBesideCardPreview()
-
-// The narrowest window with room for a card beside the list, 840dp, leaves the list half of it.
-private const val NARROWEST_PANE = "spec:width=420dp,height=700dp,dpi=240"
-
-@PreviewTest
-@Preview(name = "Light", device = NARROWEST_PANE)
-@Preview(name = "Dark", device = NARROWEST_PANE, uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL)
-@Preview(name = "FontScale200", device = NARROWEST_PANE, locale = "es", fontScale = 2f)
-@Composable
-fun CompendiumBesideCardNarrowestScreenshot() = CompendiumBesideCardPreview()
-
-@PreviewTest
-@PanePreviews
-@Composable
-fun CardBesideListScreenshot() = UnderStatusBar { CardBesideListPreview() }
-
-@PreviewTest
-@Preview(device = PANE, locale = "pt")
-@Composable
-fun CompendiumBesideCardPortugueseScreenshot() = CompendiumBesideCardPreview()
-
-@PreviewTest
-@Preview(device = PANE, locale = "pt")
-@Composable
-fun CardBesideListPortugueseScreenshot() = CardBesideListPreview()
-
 @PreviewTest
 @Preview(locale = "es")
 @Composable
@@ -834,16 +790,6 @@ fun UnofficialNoticeSpanishScreenshot() = UnofficialNoticePreview()
 @Preview(fontScale = 2f, locale = "es")
 @Composable
 fun CompendiumFontScale200SpanishScreenshot() = CompendiumLongNamePreview()
-
-@PreviewTest
-@Preview(device = PANE, locale = "es")
-@Composable
-fun CompendiumBesideCardSpanishScreenshot() = CompendiumBesideCardPreview()
-
-@PreviewTest
-@Preview(device = PANE, locale = "es")
-@Composable
-fun CardBesideListSpanishScreenshot() = CardBesideListPreview()
 
 @PreviewTest
 @Preview(name = "Light", locale = "es")

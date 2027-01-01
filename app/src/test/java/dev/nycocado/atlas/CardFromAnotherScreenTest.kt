@@ -30,6 +30,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @Serializable
@@ -95,13 +96,13 @@ class CardFromAnotherScreenTest : AtlasBehaviorTest() {
     @After
     fun removeOtherScreen() = (context as Application).unregisterActivityLifecycleCallbacks(withOtherScreen)
 
-    private fun openOtherScreen() = compose.runOnIdle { backStack.open(CompendiumKey, OtherScreenKey) }
+    private fun openOtherScreen() = compose.runOnIdle { backStack.open(backStack.keys.last(), OtherScreenKey) }
 
     private fun openFromOtherScreen(id: String) = compose.runOnIdle { cardPane.open(OtherScreenKey, id) }
 
     private fun assertWholeWindow() {
-        val page = compose.onNode(cardPage).getBoundsInRoot()
-        assertEquals(0.dp to 1280.dp, page.left to page.right)
+        assertEquals(16.dp, button(R.string.back).getBoundsInRoot().left)
+        assertEquals(1280.dp, compose.onNode(cardPage).getBoundsInRoot().right)
     }
 
     @Test
@@ -131,7 +132,7 @@ class CardFromAnotherScreenTest : AtlasBehaviorTest() {
         compose.onAllNodes(isRoot()).onFirst().performTouchInput {
             click(Offset(inTheList.left.toPx() + 20f, inTheList.top.toPx() + 20f))
         }
-        // Nor does it count as in use, as it does beside a card of its own.
+        // Nor by what else could ask for one in its name.
         compose.runOnIdle { cardPane.open(CompendiumKey, APPEALING) }
 
         detailOf("Adorable").assertIsDisplayed()
@@ -149,15 +150,16 @@ class CardFromAnotherScreenTest : AtlasBehaviorTest() {
             .config[SemanticsProperties.VerticalScrollAxisRange]
             .value()
 
-    // Short, for the cards to scroll. The same card in both places, which only their scroll tells apart.
+    // Short and with large text, for the cards to scroll. The same card in both places, which only their scroll tells apart.
     @Test
-    @Config(qualifiers = "w1280dp-h480dp-xhdpi")
-    fun aCardBesideTheListAndOneOfAScreenOverItEachKeepTheirScroll() {
+    @Config(qualifiers = "w900dp-h360dp-land-xhdpi")
+    fun aCardOfTheListAndOneOfAScreenOverItEachKeepTheirScroll() {
+        RuntimeEnvironment.setFontScale(2f)
         val scenario = launchPastNotice()
         card("Adorable").performClick()
         scrollCardToItsEnd()
-        val besideTheList = scrolled()
-        assertTrue("Adorable scrolls beside the list", besideTheList > 0f)
+        val fromTheList = scrolled()
+        assertTrue("Adorable scrolls", fromTheList > 0f)
         openOtherScreen()
 
         openFromOtherScreen(ADORABLE)
@@ -169,13 +171,14 @@ class CardFromAnotherScreenTest : AtlasBehaviorTest() {
         pressBack(scenario)
         shown(OTHER_SCREEN).assertIsDisplayed()
         pressBack(scenario)
-        assertEquals(besideTheList, scrolled())
+        assertEquals(fromTheList, scrolled())
+        pressBack(scenario)
         card("Adorable").assertIsDisplayed()
     }
 
     // As the dock's tab wins over a card that is opening.
     @Test
-    fun aCardOfAnotherScreenLeavesAsItselfOverTheOneBesideTheList() {
+    fun aCardOfAnotherScreenLeavesAsItselfOverTheList() {
         launchPastNotice()
         card("Adorable").performClick()
         openOtherScreen()
@@ -184,13 +187,13 @@ class CardFromAnotherScreenTest : AtlasBehaviorTest() {
 
         compose.mainClock.autoAdvance = false
         compose.runOnUiThread { backStack.show(DockTab.Cards) }
-        compose.mainClock.advanceTimeUntil { runCatching { detailOf("Adorable").assertExists() }.isSuccess }
+        compose.mainClock.advanceTimeUntil { runCatching { card("Adorable").assertExists() }.isSuccess }
 
         detailOf("Appealing").assertExists()
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
         detailOf("Appealing").assertDoesNotExist()
-        detailOf("Adorable").assertIsDisplayed()
+        card("Adorable").assertIsDisplayed()
     }
 
     @Test
@@ -225,10 +228,11 @@ class CardFromAnotherScreenTest : AtlasBehaviorTest() {
         shown(OTHER_SCREEN).assertIsDisplayed()
         pressBack { restored.dispatchKeyEvent(it) }
         detailOf("Adorable").assertIsDisplayed()
+        assertWholeWindow()
+        pressBack { restored.dispatchKeyEvent(it) }
         card("Appealing").assertIsDisplayed()
     }
 
-    // Unlike a card that closes beside it.
     @Test
     fun talkBackSaysTheListThatComesBackFromACardOfAnotherScreen() {
         launchPastNotice()

@@ -96,18 +96,6 @@ abstract class WideScoreTest : ScoreBehaviorTest() {
         return scenario
     }
 
-    // With a card open beside the compendium, whose dock is then at the bottom: the Score tab has it there too.
-    protected fun openTheTabAboveTheDock(
-        qualifiers: String,
-        players: Int? = names.size,
-        bar: NavigationBarSide = NavigationBarSide.Below,
-    ) {
-        pressBack(openTheTab(qualifiers, players, bar))
-        card("Adorable").performClick()
-        button(R.string.dock_score).performClick()
-        compose.waitForIdle()
-    }
-
     // For another window in the same test.
     protected fun startOver() {
         closeScreens()

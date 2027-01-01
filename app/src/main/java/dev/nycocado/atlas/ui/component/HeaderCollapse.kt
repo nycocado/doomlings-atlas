@@ -120,7 +120,7 @@ internal class HeaderCollapse(
 
     // The rail layout's header is a single row with nothing to collapse, so it neither collapses nor scrolls along. The
     // list scrolls without it, so on leaving that layout the header takes at once the state the stacked layout keeps:
-    // expanded only with the list at the top. followsAtOnce does the same where a card that opens takes the list down.
+    // expanded only with the list at the top.
     var rail by mutableStateOf(rail)
         private set
 
@@ -160,9 +160,6 @@ internal class HeaderCollapse(
         collapsed = 0f
         openedByItself = false
     }
-
-    // To the pixel, as its height is: the last of the way there changes nothing in sight.
-    val closed get() = given > 0 && given == titleLeaves + bandLeaves
 
     fun fraction() = if (rail) 0f else collapsed
 
@@ -258,15 +255,13 @@ internal class HeaderCollapse(
             }
         }
 
-    // For a card that opens beside the list, or closes: the header is only open with the list at its top, where the card can take it
-    // down from, and closed puts it back. Laid out again right here, not in the next frame: called once the list is laid out, and
-    // before it is drawn.
+    // For content that the app put in another place, where the header is only open at its top. Laid out again right here, not in the
+    // next frame: called once the content is laid out, and before it is drawn.
     fun followsAtOnce() {
         val closes = !content.atTop
         // One the player closed stays, and so does one held closed, until it isn't.
         if (staysOpen || (!closes && (!gaveRoom || held))) return
         gaveRoom = closes && (gaveRoom || collapsed < 1f)
-        moving?.cancel()
         moveAtOnce(if (closes) 1f else 0f)
     }
 
@@ -274,11 +269,11 @@ internal class HeaderCollapse(
     fun closesAgain() {
         if (!openedByItself || staysOpen || content.atTop) return
         openedByItself = false
-        moving?.cancel()
         moveAtOnce(1f)
     }
 
     private fun moveAtOnce(to: Float) {
+        moving?.cancel()
         collapsed = to
         // For the layout to know of it by then.
         Snapshot.sendApplyNotifications()

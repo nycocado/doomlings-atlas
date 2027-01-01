@@ -20,7 +20,6 @@ import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.requestFocus
-import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
@@ -148,38 +147,6 @@ class SearchFieldTest : ScoreBehaviorTest() {
 
     @Test
     @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun touchingTheCardBesideTheListClosesTheKeyboard() =
-        closesTheKeyboardBesideACard { detailOf("Adorable").performTouchInput { click() } }
-
-    @Test
-    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun scrollingTheCardBesideTheListClosesTheKeyboard() =
-        closesTheKeyboardBesideACard { detailOf("Adorable").performTouchInput { swipeUp() } }
-
-    @Test
-    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun scrollingTheCardBesideTheListWithAMouseClosesTheKeyboard() =
-        closesTheKeyboardBesideACard {
-            detailOf("Adorable").performMouseInput {
-                moveTo(center)
-                scroll(1f)
-            }
-        }
-
-    private fun closesTheKeyboardBesideACard(touch: () -> Unit) {
-        launchPastNotice()
-        card("Adorable").performClick()
-        field.performClick()
-        field.assertIsFocused()
-
-        touch()
-
-        field.assertIsNotFocused()
-        detailOf("Adorable").assertIsDisplayed()
-    }
-
-    @Test
-    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
     fun touchingTheCardKeepsTheFocusOfANameCitedInIt() =
         keepsTheFocusOfACitedName { detailOf("Age of Dracula").performTouchInput { click() } }
 
@@ -191,24 +158,6 @@ class SearchFieldTest : ScoreBehaviorTest() {
                 moveTo(center)
                 scroll(1f)
             }
-        }
-
-    @Test
-    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun scrollingTheCardTakesTheFocusOfTheButtonThatClearsTheSearch() =
-        withAPhysicalKeyboard {
-            launchPastNotice()
-            card("Adorable").performClick()
-            field.performTextInput("Adorable")
-            val clear = button(R.string.clear_search)
-            clear.requestFocus().assertIsFocused()
-
-            compose.onNode(pointsBadge).performMouseInput {
-                moveTo(center)
-                scroll(1f)
-            }
-
-            clear.assertIsNotFocused()
         }
 
     // Age of Dracula cites Vampirism (assets/doomlings/classic/cards.json).

@@ -3,7 +3,6 @@ package dev.nycocado.atlas.scoring
 import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.ScrollableState
@@ -49,6 +48,7 @@ import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import dev.nycocado.atlas.ui.component.HeaderCollapse
+import dev.nycocado.atlas.ui.component.scrollsFromWhatStays
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.MaxWidth
 import dev.nycocado.atlas.ui.theme.Space
@@ -179,13 +179,7 @@ private fun Modifier.scrolls(
 ): Modifier {
     if (page == null) return this
     val focus = LocalFocusManager.current
-    return scrollable(
-        remember(page) { NeverUnderWay(page) },
-        Orientation.Vertical,
-        remember(overscroll) { overscroll?.let { NeverInProgress(it) } },
-        reverseDirection = true,
-        bringIntoViewSpec = StaysPut,
-    ).onKeyEvent { event ->
+    return scrollsFromWhatStays(page, overscroll).onKeyEvent { event ->
         // They move the focus, as on any button. scrollable would take them, for pages as tall as the button.
         val way =
             when (event.key) {
@@ -197,28 +191,6 @@ private fun Modifier.scrolls(
         focus.moveFocus(way)
         true
     }
-}
-
-// A touch while a page moves only stops it. The buttons don't move with it, so a tap on them counts all the same.
-private class NeverUnderWay(
-    page: ScrollableState,
-) : ScrollableState by page {
-    override val isScrollInProgress get() = false
-}
-
-private class NeverInProgress(
-    effect: OverscrollEffect,
-) : OverscrollEffect by effect {
-    override val isInProgress get() = false
-}
-
-// They are always in sight, so the page doesn't move as one takes the focus.
-private object StaysPut : BringIntoViewSpec {
-    override fun calculateScrollDistance(
-        offset: Float,
-        size: Float,
-        containerSize: Float,
-    ) = 0f
 }
 
 // The page in two columns, with the room of the button at the end of the second.

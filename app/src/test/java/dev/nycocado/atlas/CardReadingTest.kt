@@ -2,7 +2,10 @@ package dev.nycocado.atlas
 
 import android.view.KeyEvent
 import android.view.SoundEffectConstants
+import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
+import android.widget.FrameLayout
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
@@ -340,6 +343,44 @@ class CardReadingTest : AtlasBehaviorTest() {
         }
     }
 
+    // The panel stays, with the back button in it.
+    @Test
+    fun theTextsBesideTheCardAreReadBothWays() {
+        listOf("w914dp-h411dp" to 1f, "w914dp-h411dp" to 2f, "w840dp-h240dp" to 1f).forEach { (window, size) ->
+            RuntimeEnvironment.setQualifiers("$window-land-xhdpi")
+            RuntimeEnvironment.setFontScale(size)
+            val scenario = openTheTreasure(expanded = true)
+            assertTrue("it fits", length > 0f)
+
+            val down = walk(Key.DirectionDown)
+            assertEquals(listOf(string(R.string.back), "name", "My", string(R.string.story_less), "Set", "Draw"), down)
+            assertEquals(length, scroll.value(), px(8))
+            assertEquals(down.reversed(), walk(Key.DirectionUp))
+            assertEquals(0f, scroll.value())
+            everyLineShows()
+            scenario.close()
+            process.restart()
+        }
+    }
+
+    // By a mouse's wheel, which leaves the focus on the back button. The story is longer than the window.
+    @Test
+    @Config(qualifiers = "w914dp-h411dp-land-xhdpi")
+    fun downFromTheBackButtonGoesToTheTextInSightBesideTheCardAndSkipsNothing() {
+        RuntimeEnvironment.setFontScale(2f)
+        openTheTreasure(expanded = true)
+        val story = texts.first().run { positionInRoot.y + size.height / 3 }
+        compose.onNode(cardPage).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, story) }
+        compose.waitForIdle()
+        val before = scroll.value()
+
+        press(Key.DirectionUp)
+        assertEquals(string(R.string.back) to before, focused() to scroll.value())
+        press(Key.DirectionDown)
+
+        assertEquals("My" to before, focused() to scroll.value())
+    }
+
     // Its control goes far below as the story opens over it.
     @Test
     fun aStoryThatOpensHasTheFocusWhereItsControlLeavesTheWindow() {
@@ -412,52 +453,6 @@ class CardReadingTest : AtlasBehaviorTest() {
 
         assertEquals("If", focused())
         assertEquals(before, scroll.value())
-    }
-
-    // Beside the list, with a card long enough for its window.
-    @Test
-    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
-    fun theLeftArrowGoesFromATextToTheListAndTheRightOneBackToTheCard() {
-        launchPastNotice()
-        compose.onNode(cardNamed("Adorable")).requestFocus()
-        press(Key.Enter)
-        name = "Adorable"
-        button(R.string.back).requestFocus()
-        press(Key.DirectionDown)
-        assertEquals("name", focused())
-
-        press(Key.DirectionLeft)
-        assertTrue(card("Adorable").fetchSemanticsNode().config[SemanticsProperties.Focused])
-
-        press(Key.DirectionRight)
-        repeat(3) {
-            if (compose
-                    .onAllNodes(
-                        isFocused(),
-                    ).fetchSemanticsNodes()
-                    .any { !it.isInTheCard() }
-            ) {
-                press(Key.DirectionRight)
-            }
-        }
-        assertTrue(focused() in listOf(string(R.string.back), "name", "English"))
-    }
-
-    private fun SemanticsNode.isInTheCard() = positionInRoot.x >= page.positionInRoot.x
-
-    // A language is reached from the list's side only past the texts, and the left arrow goes past them as well.
-    @Test
-    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
-    fun theLeftArrowGoesFromALanguageToTheListPastTheTexts() {
-        launchPastNotice()
-        compose.onNode(cardNamed("Adorable")).requestFocus()
-        press(Key.Enter)
-        name = "Adorable"
-        compose.onNode(isSelectable() and hasText("English")).requestFocus()
-
-        press(Key.DirectionLeft)
-
-        assertTrue(card("Adorable").fetchSemanticsNode().config[SemanticsProperties.Focused])
     }
 
     @Test
@@ -646,10 +641,68 @@ class CardReadingTest : AtlasBehaviorTest() {
         }
     }
 
+    // In a language read from the right, the text is at the button's left.
+    @Test
+    @Config(qualifiers = "ar-ldrtl-w1280dp-h800dp-land-hdpi")
+    fun theArrowThatGoesToTheTextFollowsTheLayout() {
+        val scenario = launchPastNotice()
+        scenario.onActivity { it.window.decorView.layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        text(R.string.kind_ages).performClick()
+        compose.onNode(described("Age of Dracula")).requestFocus()
+        press(Key.Enter)
+        val back = button(R.string.back).requestFocus()
+        val english = compose.onNode(isSelectable() and hasText("English"))
+        assertTrue(english.fetchSemanticsNode().boundsInRoot.right < back.fetchSemanticsNode().boundsInRoot.left)
+
+        press(Key.DirectionRight)
+        back.assertIsFocused()
+        press(Key.DirectionLeft)
+        compose.onNode(isSelectable() and hasText("Português")).assertIsFocused()
+        press(Key.DirectionRight)
+        english.assertIsFocused()
+    }
+
+    // Only its controls take the focus there, as in a card that fits a phone.
+    @Test
+    fun theArrowsGoFromTheBackButtonToTheControlsBesideACardThatFitsAndBack() {
+        listOf("w1280dp-h800dp-land-hdpi", "w914dp-h411dp-land-hdpi").forEach { window ->
+            RuntimeEnvironment.setQualifiers(window)
+            val scenario = launchPastNotice()
+            text(R.string.kind_ages).performClick()
+            compose.onNode(described("Age of Dracula")).requestFocus()
+            press(Key.Enter)
+            val back = button(R.string.back).assertIsFocused()
+            assertEquals(window, 0f, length)
+            val english = compose.onNode(isSelectable() and hasText("English"))
+            val portuguese = compose.onNode(isSelectable() and hasText("Português"))
+
+            press(Key.DirectionDown)
+            english.assertIsFocused()
+            press(Key.DirectionDown)
+            linkToVampirism.assertIsFocused()
+            press(Key.DirectionUp)
+            english.assertIsFocused()
+            press(Key.DirectionUp)
+            back.assertIsFocused()
+
+            press(Key.DirectionRight)
+            english.assertIsFocused()
+            press(Key.DirectionRight)
+            portuguese.assertIsFocused()
+            press(Key.DirectionUp)
+            back.assertIsFocused()
+            press(Key.DirectionUp)
+            press(Key.DirectionLeft)
+            back.assertIsFocused()
+            scenario.close()
+            process.restart()
+        }
+    }
+
     private val linkToVampirism
         get() = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.LinkTestMarker))
 
-    private fun openTheCitedCardBesideTheList(): ActivityScenario<MainActivity> {
+    private fun openTheCitedCard(): ActivityScenario<MainActivity> {
         val scenario = launchPastNotice()
         text(R.string.kind_ages).performClick()
         compose.onNode(described("Age of Dracula")).requestFocus()
@@ -662,8 +715,8 @@ class CardReadingTest : AtlasBehaviorTest() {
 
     @Test
     @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun aCitedCardBesideTheListHasTheFocusAndGivesItBack() {
-        val scenario = openTheCitedCardBesideTheList()
+    fun aCitedCardHasTheFocusOnAWideWindowTooAndGivesItBack() {
+        val scenario = openTheCitedCard()
         button(R.string.back).assertIsFocused()
 
         pressBack(scenario)
@@ -673,49 +726,17 @@ class CardReadingTest : AtlasBehaviorTest() {
 
     @Test
     @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun aCitedCardThatClosesTakesTheFocusFromNothingElse() {
-        val places =
-            listOf(
-                compose.onNode(hasSetTextAction()),
-                compose.onNode(described("Age of Dracula")),
-                button(R.string.dock_cards),
-            )
-        places.forEach { elsewhere ->
-            val scenario = openTheCitedCardBesideTheList()
-            elsewhere.requestFocus()
-            compose.waitForIdle()
+    fun aCardThatLoadsAgainHasItsFocusBack() {
+        val scenario = launchPastNotice()
+        text(R.string.kind_ages).performClick()
+        compose.onNode(described("Age of Dracula")).requestFocus()
+        press(Key.Enter)
+        linkToVampirism.requestFocus()
+        compose.waitForIdle()
 
-            pressBack(scenario)
+        killAndRestore(scenario)
 
-            detailOf("Vampirism").assertDoesNotExist()
-            elsewhere.assertIsFocused()
-            scenario.close()
-            process.restart()
-        }
-    }
-
-    @Test
-    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun aCardThatLoadsAgainHasItsFocusBackUnlessThePlayerWentElsewhere() {
-        listOf(false, true).forEach { elsewhere ->
-            val scenario = launchPastNotice()
-            text(R.string.kind_ages).performClick()
-            compose.onNode(described("Age of Dracula")).requestFocus()
-            press(Key.Enter)
-            linkToVampirism.requestFocus()
-            compose.waitForIdle()
-
-            killAndRestore(scenario) {
-                if (elsewhere) {
-                    button(R.string.dock_cards).requestFocus()
-                    press(Key.DirectionDown)
-                }
-            }
-
-            (if (elsewhere) button(R.string.dock_score) else linkToVampirism).assertIsFocused()
-            closeScreens()
-            process.restart()
-        }
+        linkToVampirism.assertIsFocused()
     }
 
     private val search get() = compose.onNode(hasSetTextAction())
@@ -760,7 +781,6 @@ class CardReadingTest : AtlasBehaviorTest() {
 
         theSearchStaysOutOfIt {
             killAndRestore(scenario) {
-                search.assertIsNotFocused()
                 assertFalse(onScreenKeyboard.isSoftInputVisible)
             }
         }
@@ -831,31 +851,6 @@ class CardReadingTest : AtlasBehaviorTest() {
         assertFalse(onScreenKeyboard.isSoftInputVisible)
     }
 
-    private fun visitTheList() {
-        press(Key.DirectionLeft)
-        compose.onNode(described("Age of Dracula")).assertIsFocused()
-        repeat(6) { if (!isOnBack()) press(Key.DirectionRight) }
-        button(R.string.back).assertIsFocused()
-    }
-
-    private fun isOnBack() = button(R.string.back).fetchSemanticsNode().config[SemanticsProperties.Focused]
-
-    @Test
-    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
-    fun aVisitToTheListEndsAsACardHasTheFocusAgain() {
-        listOf(false, true).forEach { turns ->
-            val scenario = openTheCitedCardBesideTheList()
-            visitTheList()
-            if (turns) scenario.recreate()
-            compose.waitForIdle()
-            button(R.string.back).assertIsFocused()
-
-            assertBackGoesToTheLink { pressBack(scenario) }
-            scenario.close()
-            process.restart()
-        }
-    }
-
     // What Android does at a touch and at a key, before the app sees either. The method is hidden.
     private fun tellTouchMode(
         scenario: ActivityScenario<MainActivity>,
@@ -875,7 +870,7 @@ class CardReadingTest : AtlasBehaviorTest() {
     @Test
     @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
     fun aFingerOnTheCitedCardLeavesTheLinkItsFocusForTheKeysAfterIt() {
-        val scenario = openTheCitedCardBesideTheList()
+        val scenario = openTheCitedCard()
         tellTouchMode(scenario, true)
         compose.onNode(cardPage).performTouchInput { click() }
         compose.waitForIdle()
@@ -891,76 +886,20 @@ class CardReadingTest : AtlasBehaviorTest() {
     @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
     fun theArrowsGoOnWhereNothingTookTheFocus() {
         listOf(Key.DirectionDown, Key.DirectionUp, Key.DirectionLeft, Key.DirectionRight).forEach { key ->
-            listOf(false, true).forEach { toScore ->
-                val scenario = launchPastNotice()
-                text(R.string.kind_ages).performClick()
-                compose.onNode(described("Age of Dracula")).performClick()
-                linkToVampirism.requestFocus()
-                compose.waitForIdle()
-                killAndRestore(scenario) {
-                    if (toScore) {
-                        button(R.string.dock_score).performClick()
-                    } else {
-                        val shown =
-                            ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(
-                                Stage.RESUMED,
-                            )
-                        pressBack { shown.single().dispatchKeyEvent(it) }
-                    }
-                    compose.waitForIdle()
-                }
-
-                press(key)
-
-                compose.onNode(isFocused()).assertExists("$key, score $toScore")
-                closeScreens()
-                process.restart()
-            }
-        }
-    }
-
-    @Test
-    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
-    fun theCardsComeBackWithTheFocusOnTheOpenedCard() {
-        listOf(false, true).forEach { byTouch ->
-            launchPastNotice()
-            text(R.string.kind_ages).performClick()
-            val card = compose.onNode(described("Age of Dracula"))
-            if (byTouch) {
-                card.performClick()
-            } else {
-                card.requestFocus()
-                press(Key.Enter)
-            }
-            linkToVampirism.requestFocus()
-            button(R.string.dock_score).requestFocus()
-            press(Key.Enter)
-            button(R.string.dock_cards).requestFocus()
-
-            theSearchStaysOutOfIt { compose.onRoot().performKeyInput { pressKey(Key.Enter) } }
-
-            card.assertIsFocused()
-            closeScreens()
-            process.restart()
-        }
-    }
-
-    @Test
-    fun theSearchKeepsTheFocusBesideACardAsTheWindowTurns() {
-        listOf("w891dp-h411dp-land-xhdpi", "w1280dp-h800dp-xhdpi").forEach { window ->
-            RuntimeEnvironment.setQualifiers(window)
             val scenario = launchPastNotice()
             text(R.string.kind_ages).performClick()
-            compose.onNode(described("Age of Dracula")).requestFocus()
-            press(Key.Enter)
-            search.requestFocus()
+            compose.onNode(described("Age of Dracula")).performClick()
+            linkToVampirism.requestFocus()
             compose.waitForIdle()
+            killAndRestore(scenario) {
+                val shown = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                pressBack { shown.single().dispatchKeyEvent(it) }
+            }
 
-            scenario.recreate()
-            compose.waitForIdle()
+            press(key)
 
-            search.assertIsFocused()
-            scenario.close()
+            compose.onNode(isFocused()).assertExists("$key")
+            closeScreens()
             process.restart()
         }
     }
@@ -1066,7 +1005,7 @@ class CardReadingTest : AtlasBehaviorTest() {
         assertSmooth(notice, repeats = 5)
     }
 
-    // With clear room between its ring and the edge of the window, or of the sheet beside the list.
+    // With clear room between its ring and the edge of the window.
     @Test
     fun aTextThatFitsComesWhole() {
         // What ringed() doesn't see of the ring, where it turns.
@@ -1102,6 +1041,7 @@ class CardReadingTest : AtlasBehaviorTest() {
     @Test
     @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
     fun aCitedNameComesBackWithTheRestOfItsTextAsThePhoneTurnsAndTurnsBack() {
+        RuntimeEnvironment.setFontScale(2f)
         val scenario = launchPastNotice()
         open("Age of Dracula")
         repeat(9) { if (focused() != "link") press(Key.DirectionDown) }
@@ -1114,6 +1054,33 @@ class CardReadingTest : AtlasBehaviorTest() {
             assertEquals("link", focused())
             val text = texts.last()
             assertTrue(window, text.positionInRoot.y + text.size.height + px(8) <= page.boundsInRoot.bottom)
+        }
+    }
+
+    // Between the card with its text beside it and the one with it below, without Android making the activity again.
+    @Test
+    @Config(qualifiers = "w914dp-h411dp-land-xhdpi")
+    fun theFocusStaysWhereItIsAsTheTextGoesFromBesideTheCardToUnderIt() {
+        RuntimeEnvironment.setFontScale(2f)
+        listOf("name", "Português", "Discard", "If", "link").forEach { at ->
+            val scenario = launchPastNotice()
+            open("Age of Dracula")
+            repeat(20) { if (focused() != at) press(if (focused() == "English") Key.Tab else Key.DirectionDown) }
+            assertEquals(at, focused())
+
+            listOf(0.75f, 1f).forEach { share ->
+                scenario.onActivity {
+                    val app = it.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+                    val whole = context.resources.displayMetrics.widthPixels
+                    val height = FrameLayout.LayoutParams.MATCH_PARENT
+                    app.layoutParams = FrameLayout.LayoutParams((whole * share).toInt(), height)
+                }
+                compose.waitForIdle()
+
+                assertEquals("$share", at, focused())
+            }
+            scenario.close()
+            process.restart()
         }
     }
 
@@ -1166,7 +1133,8 @@ class CardReadingTest : AtlasBehaviorTest() {
 
     @Test
     @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
-    fun theArrowsReachBothEndsOfACardBesideTheList() {
+    fun theArrowsReachBothEndsOfTheTextsBesideACard() {
+        RuntimeEnvironment.setFontScale(2f)
         launchPastNotice()
         text(R.string.kind_ages).performClick()
         compose.onNode(described("Age of Dracula")).requestFocus()

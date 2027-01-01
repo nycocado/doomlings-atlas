@@ -186,15 +186,18 @@ class StatusBarTest : AtlasBehaviorTest() {
         assertEquals(listOf(true, false, true), seen.filterIndexed { i, under -> i == 0 || under != seen[i - 1] })
     }
 
-    // Between the tabs nothing moves. The card was beside the list, and covers it as the window gets narrower.
+    // Between the tabs nothing moves. Over a card only here, as no tab has dark icons yet.
     @Test
-    @Config(qualifiers = WIDE)
     fun aBackGestureThatOnlyFadesHandsTheIconsOverHalfwayThrough() {
-        val scenario = open("Apex Predator")
-        button(R.string.dock_score).performClick()
+        lateinit var backStack: BackStack
+        val scenario = launchBehindTheBar()
+        scenario.onActivity { activity ->
+            activity.setContent { AtlasTheme { AtlasApp(activity.flags) { stack, _ -> backStack = stack } } }
+        }
         compose.waitForIdle()
-        RuntimeEnvironment.setQualifiers(SHORT)
-        scenario.recreate()
+        scrollListTo(cardNamed("Apex Predator"))
+        card("Apex Predator").performClick()
+        compose.runOnIdle { backStack.open(backStack.keys.last(), ScoreKey) }
         compose.waitForIdle()
         scenario.assertIcons(dark = false)
         scenario.onActivity {
@@ -291,7 +294,7 @@ class StatusBarTest : AtlasBehaviorTest() {
 
     @Test
     @Config(qualifiers = WIDE)
-    fun besideTheListTheHeadersColorGoesAcrossTheWholeWindow() {
+    fun theStripGoesAcrossTheWholeOfAWideWindow() {
         val scenario = open("Altruistic")
 
         scenario.assertIconsRead()
@@ -319,10 +322,6 @@ class StatusBarTest : AtlasBehaviorTest() {
     @Test
     fun aKeyboardGoingBackUpTheCardStopsClearOfTheStrip() = focusStopsClearOfTheStrip("Altruistic")
 
-    @Test
-    @Config(qualifiers = WIDE)
-    fun aKeyboardGoingBackUpTheCardStopsClearOfTheStripBesideTheList() = focusStopsClearOfTheStrip("Altruistic")
-
     private fun focusStopsClearOfTheStrip(name: String) {
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
         try {
@@ -345,10 +344,6 @@ class StatusBarTest : AtlasBehaviorTest() {
 
     @Test
     fun talkBackGoingBackUpTheCardStopsClearOfTheStrip() = talkBackStopsClearOfTheStrip("Parasitic")
-
-    @Test
-    @Config(qualifiers = WIDE)
-    fun talkBackGoingBackUpTheCardStopsClearOfTheStripBesideTheList() = talkBackStopsClearOfTheStrip("Altruistic")
 
     private fun talkBackStopsClearOfTheStrip(name: String) {
         val scenario = open(name)

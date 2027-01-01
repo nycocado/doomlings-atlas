@@ -44,7 +44,7 @@ internal val RailMinWidth = 600.dp
 @Preview(name = "Dark", widthDp = 840, uiMode = UI_MODE_NIGHT_YES or UI_MODE_TYPE_NORMAL)
 internal annotation class RailPreviewLightDark
 
-// From here the scoring screens have two columns and their headers one row.
+// From here the scoring screens have two columns and their headers one row, and a card has its text beside it.
 internal val WideWindow = 840.dp
 
 internal val ShortWindow = 480.dp
@@ -58,8 +58,6 @@ internal class FrameDock(
     val highlight: Float,
     val tabs: List<DockTab>,
     val onTabClick: (DockTab) -> Unit,
-    // null decides by the frame's own width. Not the window's: beside a card, a list has a phone's room.
-    val rail: Boolean? = null,
 )
 
 // What the frame decided, for the content to follow.
@@ -113,49 +111,51 @@ internal fun ScreenFrame(
     header: @Composable (width: Dp, rail: Boolean, bars: WindowInsets) -> Unit,
     collapse: HeaderCollapse,
     dock: FrameDock? = null,
-    // What Android covers of the frame.
-    bars: WindowInsets = WindowInsets.androidBars,
     content: @Composable FrameScope.() -> Unit,
-) = BoxWithConstraints(Modifier.fillMaxSize().background(AtlasTheme.colors.surface).nestedScroll(collapse)) {
-    val rail = dock != null && (dock.rail ?: (maxWidth >= RailMinWidth))
-    val sides = bars.only(WindowInsetsSides.Horizontal)
-    val sidesAndBelow = bars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-    Column(Modifier.fillMaxSize().then(collapse.frame)) {
-        header(this@BoxWithConstraints.maxWidth, rail, bars)
-        // Nothing sits below a rail, so it keeps clear of the navigation bar itself.
-        Row(Modifier.weight(1f).windowInsetsPadding(if (rail) sidesAndBelow else sides)) {
-            if (dock != null && rail) {
-                val covered = bars.asPaddingValues().run { calculateTopPadding() + calculateBottomPadding() }
-                // From the bottom up, so it doesn't move as the header closes. Unbounded, as the header's parts, each
-                // rounded to whole pixels, can leave a pixel less.
-                val room = this@BoxWithConstraints.maxHeight - covered - OneRowHeader.height
-                Box(
-                    Modifier
-                        .align(Alignment.Bottom)
-                        .wrapContentHeight(Alignment.Bottom, unbounded = true)
-                        .height(room)
-                        .padding(start = Space.s5, end = Space.s4),
-                    Alignment.Center,
-                ) { dock.Dock(room) }
-            }
-            Box(Modifier.weight(1f).fillMaxHeight(), propagateMinConstraints = true) {
-                val below = if (dock == null) bars.asPaddingValues().calculateBottomPadding() else 0.dp
-                CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(below)) {
-                    FrameScope(
-                        rail,
-                        below,
-                        wide = this@BoxWithConstraints.maxWidth >= WideWindow,
-                        short = this@BoxWithConstraints.maxHeight < ShortWindow,
-                    ).content()
+) {
+    // Read out here: in the box, the rail kept the room it had before Android's bars arrived.
+    val bars = WindowInsets.androidBars
+    BoxWithConstraints(Modifier.fillMaxSize().background(AtlasTheme.colors.surface).nestedScroll(collapse)) {
+        val rail = dock != null && maxWidth >= RailMinWidth
+        val sides = bars.only(WindowInsetsSides.Horizontal)
+        val sidesAndBelow = bars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+        Column(Modifier.fillMaxSize().then(collapse.frame)) {
+            header(this@BoxWithConstraints.maxWidth, rail, bars)
+            // Nothing sits below a rail, so it keeps clear of the navigation bar itself.
+            Row(Modifier.weight(1f).windowInsetsPadding(if (rail) sidesAndBelow else sides)) {
+                if (dock != null && rail) {
+                    val covered = bars.asPaddingValues().run { calculateTopPadding() + calculateBottomPadding() }
+                    // From the bottom up, so it doesn't move as the header closes. Unbounded, as the header's parts, each
+                    // rounded to whole pixels, can leave a pixel less.
+                    val room = this@BoxWithConstraints.maxHeight - covered - OneRowHeader.height
+                    Box(
+                        Modifier
+                            .align(Alignment.Bottom)
+                            .wrapContentHeight(Alignment.Bottom, unbounded = true)
+                            .height(room)
+                            .padding(start = Space.s5, end = Space.s4),
+                        Alignment.Center,
+                    ) { dock.Dock(room) }
+                }
+                Box(Modifier.weight(1f).fillMaxHeight(), propagateMinConstraints = true) {
+                    val below = if (dock == null) bars.asPaddingValues().calculateBottomPadding() else 0.dp
+                    CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(below)) {
+                        FrameScope(
+                            rail,
+                            below,
+                            wide = this@BoxWithConstraints.maxWidth >= WideWindow,
+                            short = this@BoxWithConstraints.maxHeight < ShortWindow,
+                        ).content()
+                    }
                 }
             }
-        }
-        if (dock != null && !rail) {
-            Box(Modifier.fillMaxWidth().windowInsetsPadding(sidesAndBelow), Alignment.Center) {
-                dock.Dock(
-                    railRoom = null,
-                    Modifier.padding(start = Space.s4, end = Space.s4, top = Space.s3, bottom = Space.s4),
-                )
+            if (dock != null && !rail) {
+                Box(Modifier.fillMaxWidth().windowInsetsPadding(sidesAndBelow), Alignment.Center) {
+                    dock.Dock(
+                        railRoom = null,
+                        Modifier.padding(start = Space.s4, end = Space.s4, top = Space.s3, bottom = Space.s4),
+                    )
+                }
             }
         }
     }

@@ -17,9 +17,6 @@ import androidx.compose.ui.unit.dp
 // Long enough for TalkBack to take what an Announcement says.
 internal const val SAYING_MILLIS = 5_000L
 
-// Between saying a thing and saying it again. Compose looks for what changed every 100 ms.
-internal const val SILENCE_MILLIS = 200L
-
 // What TalkBack reads out as it changes, with nothing to see. It has to be on every screen, always: TalkBack only hears a change
 // in a node that was there before. What was said is taken away after SAYING_MILLIS, or TalkBack would find it on every screen.
 @Composable

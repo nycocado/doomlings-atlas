@@ -1,9 +1,6 @@
 package dev.nycocado.atlas.compendium
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -11,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -20,14 +16,12 @@ import dev.nycocado.atlas.card.CardKind
 import dev.nycocado.atlas.card.CardSet
 import dev.nycocado.atlas.card.Trait
 import dev.nycocado.atlas.carddetail.LongNameTrait
-import dev.nycocado.atlas.cardpane.ListDetailLayout
 import dev.nycocado.atlas.ui.component.BlankCardImages
 import dev.nycocado.atlas.ui.component.DockTab
 import dev.nycocado.atlas.ui.component.FrameDock
 import dev.nycocado.atlas.ui.component.RailWidth
 import dev.nycocado.atlas.ui.component.ScreenFrame
 import dev.nycocado.atlas.ui.component.TabsWithScreen
-import dev.nycocado.atlas.ui.component.androidBars
 import dev.nycocado.atlas.ui.theme.AtlasTheme
 import dev.nycocado.atlas.ui.theme.MaxWidth
 import dev.nycocado.atlas.update.AppUpdate
@@ -40,7 +34,7 @@ fun CompendiumScreen(
     viewModel: CompendiumViewModel,
     onCardClick: (String) -> Unit,
     onAboutClick: () -> Unit,
-    layout: ListDetailLayout,
+    cardOpen: Boolean,
     update: AppUpdate?,
     updateState: UpdateState,
     onInstallUpdate: () -> Unit,
@@ -52,8 +46,6 @@ fun CompendiumScreen(
     inUse: () -> Boolean,
     showSets: Boolean,
     onShowSetsChange: (Boolean) -> Unit,
-    onSearchFocusChange: (Boolean) -> Unit,
-    onHeaderResize: (height: Int, closed: Boolean) -> Unit,
     dockHighlight: Float = 0f,
 ) {
     val filter by viewModel.filter.collectAsStateWithLifecycle()
@@ -67,7 +59,7 @@ fun CompendiumScreen(
         viewModel::toggleGroup,
         onCardClick,
         onAboutClick,
-        layout,
+        cardOpen = cardOpen,
         update = update,
         updateState = updateState,
         onInstallUpdate = onInstallUpdate,
@@ -80,8 +72,6 @@ fun CompendiumScreen(
         dockHighlight = dockHighlight,
         showSets = showSets,
         onShowSetsChange = onShowSetsChange,
-        onSearchFocusChange = onSearchFocusChange,
-        onHeaderResize = onHeaderResize,
     )
 }
 
@@ -94,7 +84,8 @@ fun CompendiumContent(
     onGroupToggle: (String) -> Unit,
     onCardClick: (String) -> Unit,
     onAboutClick: () -> Unit,
-    layout: ListDetailLayout = ListDetailLayout.Single,
+    // Over the list.
+    cardOpen: Boolean = false,
     collapsedAtStart: Float = 0f,
     update: AppUpdate? = null,
     updateState: UpdateState = UpdateState.Idle,
@@ -108,8 +99,6 @@ fun CompendiumContent(
     dockHighlight: Float = 0f,
     showSets: Boolean = false,
     onShowSetsChange: (Boolean) -> Unit = {},
-    onSearchFocusChange: (Boolean) -> Unit = {},
-    onHeaderResize: (height: Int, closed: Boolean) -> Unit = { _, _ -> },
 ) {
     // None to show while the cards load.
     if (showSets && sets.isNotEmpty()) {
@@ -122,7 +111,6 @@ fun CompendiumContent(
             onDismiss = { onShowSetsChange(false) },
         )
     }
-    val shown = layout.asTheListIsShown()
     CardBrowser(
         CardBrowsing(filter, results, onFilterChange, onGroupToggle),
         onCardClick = { onCardClick(it.id) },
@@ -136,11 +124,7 @@ fun CompendiumContent(
             ScreenFrame(
                 header = { _, rail, bars ->
                     SideEffect { collapse.layout(rail) }
-                    val resized = Modifier.onSizeChanged { onHeaderResize(it.height, collapse.closed) }
-                    Header(search, collapse, rail, opening(onAboutClick), resized, bars) {
-                        this@CardBrowser.onSearchFocusChange(it)
-                        onSearchFocusChange(it)
-                    }
+                    Header(search, collapse, rail, opening(onAboutClick), bars, onSearchFocusChange)
                 },
                 collapse,
                 FrameDock(
@@ -152,16 +136,9 @@ fun CompendiumContent(
                         if (!onShowTab(tab) && tab == DockTab.Cards) backToStart()
                     },
                 ),
-                // Beside a card, what Android has at that side of the window is over the card.
-                if (shown.besideCard) {
-                    WindowInsets.androidBars.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)
-                } else {
-                    WindowInsets.androidBars
-                },
             ) {
-                // With the list on its own, a margin as wide as the rail on the other side centers the content on the
-                // screen like the search. Beside a card the list needs that room.
-                Box(Modifier.padding(end = if (rail && shown.centersOnRail) RailWidth else 0.dp)) { list() }
+                // A margin as wide as the rail on the other side centers the content on the screen like the search.
+                Box(Modifier.padding(end = if (rail) RailWidth else 0.dp)) { list() }
             }
         },
         banner =
@@ -181,39 +158,32 @@ fun CompendiumContent(
                 if (inUse()) onShowSetsChange(true)
             }
         },
-        cardOpen = layout.besideCard || layout.cardCoversList,
-        besideCard = shown.besideCard,
+        cardOpen = cardOpen,
         collapsedAtStart = collapsedAtStart,
     )
 }
 
 @PreviewLightDark
 @Composable
-internal fun CompendiumPreview() = CompendiumSample(ListDetailLayout.Single)
+internal fun CompendiumPreview() = CompendiumSample()
 
 @PreviewLightDark
 @Composable
-internal fun CompendiumHalfCollapsedPreview() = CompendiumSample(ListDetailLayout.Single, collapsedAtStart = 0.5f)
+internal fun CompendiumHalfCollapsedPreview() = CompendiumSample(collapsedAtStart = 0.5f)
 
 @PreviewLightDark
 @Composable
-internal fun CompendiumBesideCardPreview() = CompendiumSample(ListDetailLayout.BesideCard)
+internal fun CompendiumUpdatePreview() = CompendiumSample(update = SampleUpdate)
 
 @PreviewLightDark
 @Composable
-internal fun CompendiumUpdatePreview() = CompendiumSample(ListDetailLayout.Single, update = SampleUpdate)
-
-@PreviewLightDark
-@Composable
-internal fun CompendiumLongNamePreview() =
-    CompendiumSample(ListDetailLayout.Single, listOf(LongNameTrait) + OneOfEachColor)
+internal fun CompendiumLongNamePreview() = CompendiumSample(listOf(LongNameTrait) + OneOfEachColor)
 
 // Printed names (assets/doomlings) of one, two and four colors.
 @PreviewLightDark
 @Composable
 internal fun CompendiumManyNamesPreview() =
     CompendiumSample(
-        ListDetailLayout.Single,
         listOf(
             sampleTrait("Hyper-Intelligence", CardColor.Red),
             sampleTrait("Hyper-Myelination", CardColor.Purple),
@@ -234,7 +204,6 @@ private fun sampleTrait(
 
 @Composable
 private fun CompendiumSample(
-    layout: ListDetailLayout,
     cards: List<Trait> = OneOfEachColor,
     collapsedAtStart: Float = 0f,
     update: AppUpdate? = null,
@@ -248,9 +217,8 @@ private fun CompendiumSample(
             {},
             {},
             {},
-            layout,
-            collapsedAtStart,
-            update,
+            collapsedAtStart = collapsedAtStart,
+            update = update,
         )
     }
 }

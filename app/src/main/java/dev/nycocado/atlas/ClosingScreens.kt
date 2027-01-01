@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -35,28 +36,28 @@ import androidx.navigation3.runtime.contains
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.scene.SceneStrategy
 import androidx.navigation3.scene.SceneStrategyScope
+import androidx.navigation3.scene.SinglePaneSceneStrategy
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import dev.nycocado.atlas.ui.component.androidBars
+import dev.nycocado.atlas.ui.theme.LgRadius
 import dev.nycocado.atlas.ui.theme.LocalHasIcons
 import dev.nycocado.atlas.ui.theme.Motion
 import kotlinx.coroutines.flow.conflate
 
-// The scenes of another strategy, in which a closed screen finishes its move over the one below, whichever way it is closed,
-// and leaves it the taps from the first moment.
+// One screen at a time. A closed one finishes its move over the one below, whichever way it is closed, and leaves it the taps
+// from the first moment.
 internal class ClosingScreens(
-    private val strategy: SceneStrategy<NavKey>,
-    // What its scenes depend on besides the back stack.
-    private val settings: Any?,
     private val backStack: BackStack,
-    // The same for all the strategies of a NavDisplay, as the screens of a gesture can be of two.
-    private val icons: IconsInGesture = IconsInGesture(),
 ) : SceneStrategy<NavKey> {
-    override fun SceneStrategyScope<NavKey>.calculateScene(entries: List<NavEntry<NavKey>>): Scene<NavKey>? =
-        with(strategy) { calculateScene(entries) }?.let {
-            // The entries are the bottom of the back stack: all of it, or what a back would leave.
-            ClosingScene(it, settings, backStack.keys.take(entries.size), backStack, icons)
-        }
+    private val strategy = SinglePaneSceneStrategy<NavKey>()
+    private val icons = IconsInGesture()
+
+    override fun SceneStrategyScope<NavKey>.calculateScene(entries: List<NavEntry<NavKey>>): Scene<NavKey> {
+        val scene = with(strategy) { calculateScene(entries) }
+        // The entries are the bottom of the back stack: all of it, or what a back would leave.
+        return ClosingScene(scene, backStack.keys.take(entries.size), backStack, icons)
+    }
 }
 
 // Equal by what it shows. NavDisplay 1.2 wraps the entries anew each time the back stack changes, so by them the screen the
@@ -64,7 +65,6 @@ internal class ClosingScreens(
 // and drops the screen that was leaving in the first.
 private class ClosingScene(
     private val scene: Scene<NavKey>,
-    private val settings: Any?,
     private val keys: List<NavKey>,
     private val backStack: BackStack,
     private val icons: IconsInGesture,
@@ -76,8 +76,8 @@ private class ClosingScene(
         val hasIcons = if (keys == backStack.keys) coming || !icons.areBelow else coming && icons.areBelow
         CompositionLocalProvider(LocalHasIcons provides hasIcons) {
             Closing(
-                // A list is still open once the card beside it was closed.
-                isOpen = keys.takeLast(scene.entries.size).any { it in backStack.keys },
+                isOpen = keys.last() in backStack.keys,
+                isOnTop = keys == backStack.keys,
                 fades = NavDisplay.PredictivePopTransitionKey !in scene.metadata,
                 onlyFades = OnlyFades in scene.metadata,
                 icons,
@@ -88,9 +88,7 @@ private class ClosingScene(
 
     override fun equals(other: Any?) =
         other is ClosingScene &&
-            scene::class == other.scene::class &&
             scene.key == other.scene.key &&
-            settings == other.settings &&
             keys == other.keys
 
     override fun hashCode() = keys.hashCode()
@@ -99,6 +97,8 @@ private class ClosingScene(
 @Composable
 private fun Closing(
     isOpen: Boolean,
+    // Of the back stack.
+    isOnTop: Boolean,
     // The library's own gesture only shrinks the screen, which has to fade from where the finger let it go.
     fades: Boolean,
     // The gesture crossfades it with the screen below, and moves neither.
@@ -110,16 +110,27 @@ private fun Closing(
     val leaving = transition.targetState != EnterExitState.Visible
     // Closed while it was still opening, it doesn't count as leaving until it is almost gone.
     val closed = !isOpen
-    val held = leaving && isOpen
     val left by transition.animateFloat({ Motion.underFinger() }) { if (it == EnterExitState.Visible) 1f else 0f }
     // Null if it was closed by a button, which has a fade of its own. It stays while a screen that comes back before it was
     // gone fades in again.
     val gesture = remember { Gesture() }
-    if (gesture.held && closed) gesture.letGoAt = left
+    // As it comes back before it was gone, it is on top and for a moment still leaving.
+    gesture.covered = leaving && (gesture.covered || !isOnTop)
+    val held = leaving && !gesture.covered
+    if (gesture.held && closed) {
+        gesture.letGoAt = left
+        // Android's back button is a gesture that never moves.
+        if (left == 1f) gesture.pulled = false
+    }
     // By its place, as one that came back is never said to have arrived.
-    if (!leaving && left == 1f) gesture.letGoAt = null
+    if (!leaving && left == 1f) {
+        gesture.letGoAt = null
+        gesture.pulled = false
+    }
     gesture.held = held
+    if (held) gesture.pulled = true
     val letGoAt = gesture.letGoAt
+    val rounds = gesture.pulled && !onlyFades
     val place = remember { arrayOf<LayoutCoordinates?>(null) }
     if (held) {
         val bars = WindowInsets.androidBars
@@ -148,6 +159,11 @@ private fun Closing(
             }.then(if (closed) Modifier.semantics(mergeDescendants = true) { hideFromAccessibility() } else Modifier)
             .graphicsLayer {
                 if (fades && letGoAt != null) alpha = if (left == 0f) 0f else (left / letGoAt).coerceAtMost(1f)
+                // A clip costs, so none at rest. What it cuts shows the screen below.
+                if (rounds && left < 1f) {
+                    clip = true
+                    shape = RoundedCornerShape(LgRadius * ((1 - left) / ROUND_AT).coerceAtMost(1f))
+                }
             }
             // Compose gives a tap to the screen drawn on top, and has no way to let it through. A layer that clips all of a
             // closed screen away leaves it no taps, so what it draws goes around that layer. It isn't moved out of the window
@@ -174,8 +190,18 @@ internal class IconsInGesture {
     var areBelow by mutableStateOf(false)
 }
 
+// How much of the back gesture it takes for a screen's corners to be as round as they get.
+private const val ROUND_AT = 0.1f
+
 private class Gesture {
     var held = false
+
+    // Under a screen that opened, or closed. Any other that leaves has the back gesture taking it.
+    var covered = false
+
+    // By the finger, until the screen is gone or back in its place: another move can take it from where the finger left it, and
+    // square corners there would be a jump.
+    var pulled = false
     var letGoAt: Float? = null
 }
 

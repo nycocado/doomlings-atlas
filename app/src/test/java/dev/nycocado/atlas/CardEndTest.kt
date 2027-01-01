@@ -16,9 +16,10 @@ class CardEndTest : AtlasBehaviorTest() {
     // Below the last text, 16dp of its bubble and the page's 20.
     private fun endsAbove(
         bar: NavigationBarSide,
-        // The window's height less the bar and, beside the list, the 16dp under the sheet.
+        // The window's height less the bar.
         room: Float,
-    ) = listOf(1f, 2f).forEach { scale ->
+        scales: List<Float> = listOf(1f, 2f),
+    ) = scales.forEach { scale ->
         RuntimeEnvironment.setFontScale(scale)
         showBars(bar)
         val scenario = launchPastNotice()
@@ -51,15 +52,21 @@ class CardEndTest : AtlasBehaviorTest() {
     @Config(qualifiers = "w800dp-h360dp-land-xhdpi")
     fun onItsSideWithTheButtonsAtTheRight() = endsAbove(NavigationBarSide.Right, 360f)
 
-    @Test
-    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
-    fun besideTheListWithTheButtonsAtTheRight() = endsAbove(NavigationBarSide.Right, 411f - 16)
+    // There all of it fits at 100%.
+    private fun besideTheCardEndsAbove(
+        bar: NavigationBarSide,
+        room: Float,
+    ) = endsAbove(bar, room, scales = listOf(2f))
 
     @Test
-    @Config(qualifiers = "w900dp-h560dp-xhdpi")
-    fun besideTheListAboveTheThreeButtons() = endsAbove(NavigationBarSide.Below, 560f - 48 - 16)
+    @Config(qualifiers = "w891dp-h360dp-land-xhdpi")
+    fun besideTheCardWithTheButtonsAtTheRight() = besideTheCardEndsAbove(NavigationBarSide.Right, 360f)
 
     @Test
-    @Config(qualifiers = "w900dp-h560dp-xhdpi")
-    fun besideTheListAboveTheLineForGestures() = endsAbove(NavigationBarSide.Gestures, 560f - 24 - 16)
+    @Config(qualifiers = "w900dp-h400dp-xhdpi")
+    fun besideTheCardAboveTheThreeButtons() = besideTheCardEndsAbove(NavigationBarSide.Below, 400f - 48)
+
+    @Test
+    @Config(qualifiers = "w900dp-h400dp-xhdpi")
+    fun besideTheCardAboveTheLineForGestures() = besideTheCardEndsAbove(NavigationBarSide.Gestures, 400f - 24)
 }

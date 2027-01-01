@@ -11,15 +11,15 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Test
 import org.robolectric.annotation.Config
 
-// A phone on its side: wide enough for a card beside the list, and too short for a whole card. Age of Dracula cites
-// Vampirism (assets/doomlings/classic/cards.json).
+// In a window too short for a whole card. Age of Dracula cites Vampirism (assets/doomlings/classic/cards.json).
 @HiltAndroidTest
-@Config(qualifiers = "w891dp-h411dp-land-xhdpi")
+@Config(qualifiers = "w360dp-h560dp-xhdpi")
 class ThirdCardTest : AtlasBehaviorTest() {
     @Test
     fun aCardOpenedInTheListAfterACitedOneStartsAtItsTop() {
-        launchPastNotice()
+        val scenario = launchPastNotice()
         followTheNameCitedDownTheCard()
+        repeat(2) { pressBack(scenario) }
 
         openInTheList("Age of Peace")
 
@@ -29,8 +29,9 @@ class ThirdCardTest : AtlasBehaviorTest() {
 
     @Test
     fun theCiterOpenedAgainInTheListStartsAtItsTop() {
-        launchPastNotice()
+        val scenario = launchPastNotice()
         followTheNameCitedDownTheCard()
+        repeat(2) { pressBack(scenario) }
 
         openInTheList("Age of Dracula")
 
@@ -40,9 +41,11 @@ class ThirdCardTest : AtlasBehaviorTest() {
 
     @Test
     fun theCiterOpenedAgainAfterAThirdCardStartsAtItsTop() {
-        launchPastNotice()
+        val scenario = launchPastNotice()
         followTheNameCitedDownTheCard()
+        repeat(2) { pressBack(scenario) }
         openInTheList("Age of Peace")
+        pressBack(scenario)
 
         openInTheList("Age of Dracula")
 
