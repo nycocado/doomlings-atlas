@@ -48,7 +48,7 @@ fun CardLongNameSidewaysScreenshot() = UnderBars(24.dp, 24.dp) { LongNameWithPoi
 @Composable
 fun CardScrolledSidewaysScreenshot() = UnderBars(24.dp, 24.dp) { CardDetailPastPanelPreview() }
 
-// The narrowest and lowest window with the text beside the card, with Android's buttons at its side.
+// The narrowest window with the text beside the card, and a low one, with Android's buttons at its side.
 @PreviewTest
 @Preview(name = "Default", device = LOW)
 @Preview(name = "FontScale200", device = LOW, fontScale = 2f)
