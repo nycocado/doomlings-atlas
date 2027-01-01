@@ -142,6 +142,7 @@ import dev.nycocado.atlas.ui.component.readsText
 import dev.nycocado.atlas.ui.component.rememberPagePlace
 import dev.nycocado.atlas.ui.component.rememberPageReading
 import dev.nycocado.atlas.ui.component.scrolls
+import dev.nycocado.atlas.ui.component.scrollsFromWhatStays
 import dev.nycocado.atlas.ui.component.shownName
 import dev.nycocado.atlas.ui.component.signed
 import dev.nycocado.atlas.ui.component.spokenName
@@ -186,21 +187,17 @@ fun CardDetailScreen(
     places: FocusPlaces,
 ) {
     // A new angle each time the card opens, kept while it stays open, rotation included. Never within 1.5° of
-    // straight, where the card stops looking like it lies on the table. The scroll starts at the top the same way. Both
-    // under a key, as rememberSaveable gives back what another opening saved whatever its inputs.
-    val (tilt, place) =
-        key(opening) {
-            val tilt =
-                rememberSaveable {
-                    if (Random.nextBoolean()) {
-                        lerp(-3f, -1.5f, Random.nextFloat())
-                    } else {
-                        lerp(1.5f, 2.5f, Random.nextFloat())
-                    }
-                }
-            tilt to rememberPagePlace()
+    // straight, where the card stops looking like it lies on the table. The scroll starts at the top the same way.
+    val tilt =
+        rememberSaveable {
+            if (Random.nextBoolean()) {
+                lerp(-3f, -1.5f, Random.nextFloat())
+            } else {
+                lerp(1.5f, 2.5f, Random.nextFloat())
+            }
         }
-    val reading = key(opening) { rememberPageReading(place.scroll, inUse, places, opening) }
+    val place = rememberPagePlace()
+    val reading = rememberPageReading(place.scroll, inUse, places, opening)
     // A card without the chosen language shows its printed text; the choice itself stays.
     val languages = (card as? NamedCard)?.let { translations.languages(it) }.orEmpty()
     val language = chosen.takeIf { it in languages } ?: CardLanguage.English
@@ -302,7 +299,12 @@ fun CardDetailContent(
             TextBesideCard(
                 reading,
                 place,
-                panel = { BesidePanel(card.image, tilt, picture, paint, onBack) },
+                panel = { BesidePanel(card.image, tilt, picture, paint) },
+                back = {
+                    Box(Modifier.windowInsetsPadding(WindowInsets.androidBars.only(WindowInsetsSides.Start))) {
+                        Back(onBack, stays = true)
+                    }
+                },
                 badge =
                     face.faceValue?.let { points ->
                         { modifier ->
@@ -399,6 +401,7 @@ private fun TextBesideCard(
     reading: PageReading,
     place: PagePlace?,
     panel: @Composable () -> Unit,
+    back: @Composable () -> Unit,
     badge: (@Composable (Modifier) -> Unit)?,
     picture: BesidePicture,
     texts: @Composable () -> Unit,
@@ -417,14 +420,18 @@ private fun TextBesideCard(
                         .weight(1f)
                         .fillMaxHeight()
                         .semantics { isTraversalGroup = true }
-                        .scrollable(
+                        .scrollsFromWhatStays(reading.scroll, overscroll),
+                ) {
+                    // A touch on the panel stops the text, as one on the text does.
+                    Box(
+                        Modifier.matchParentSize().scrollable(
                             reading.scroll,
                             Orientation.Vertical,
                             overscrollEffect = overscroll,
                             reverseDirection = true,
                         ),
-                ) {
-                    panel()
+                    ) { panel() }
+                    back()
                     badge?.invoke(Modifier.align(Alignment.TopEnd))
                 }
                 Column(
@@ -658,7 +665,6 @@ private fun BesidePanel(
     tilt: Float,
     picture: BesidePicture,
     paint: PanelPaint,
-    onBack: () -> Unit,
 ) = Box(
     Modifier
         .fillMaxSize()
@@ -673,7 +679,6 @@ private fun BesidePanel(
         Modifier.align(Alignment.TopCenter).offset { IntOffset(0, picture.top(this)) },
         Modifier.sizeOf(picture),
     )
-    Back(onBack, stays = true)
 }
 
 private fun Modifier.panel(

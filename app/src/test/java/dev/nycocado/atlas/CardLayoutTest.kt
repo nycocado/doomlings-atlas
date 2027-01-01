@@ -40,10 +40,10 @@ class CardLayoutTest : AtlasBehaviorTest() {
     private fun px(dp: Int) = with(density) { dp.dp.toPx() }
 
     // Level, for its sides to be found in the pixels.
-    private fun open(): ActivityScenario<MainActivity> {
+    private fun open(onBack: () -> Unit = {}): ActivityScenario<MainActivity> {
         val scenario = launchPastNotice()
         scenario.onActivity {
-            it.setContent { AtlasTheme { CardDetailContent(FishCollector, tilt = 0f, onBack = {}) } }
+            it.setContent { AtlasTheme { CardDetailContent(FishCollector, tilt = 0f, onBack) } }
         }
         compose.waitForIdle()
         return scenario
@@ -105,6 +105,47 @@ class CardLayoutTest : AtlasBehaviorTest() {
 
         assertTrue("the text stays at $top", nameTop < top)
         assertTrue(scroll > 0f)
+    }
+
+    // A touch on what moves only stops it. The panel stops the text too, and the button, which stays, takes the tap.
+    @Test
+    fun aTapOnTheBackButtonClosesTheCardWhileItsTextStillMoves() {
+        RuntimeEnvironment.setQualifiers("w840dp-h240dp-land-xhdpi")
+        RuntimeEnvironment.setFontScale(2f)
+        listOf(false, true).forEach { onTheButton ->
+            var closed = false
+            val scenario = open { closed = true }
+            val back = button(R.string.back).fetchSemanticsNode().boundsInRoot.center
+            val end =
+                compose
+                    .onNode(cardPage)
+                    .fetchSemanticsNode()
+                    .config[SemanticsProperties.VerticalScrollAxisRange]
+                    .maxValue()
+            compose.mainClock.autoAdvance = false
+            screen.performTouchInput {
+                down(Offset(width * 3f / 4, height * 0.8f))
+                repeat(6) { moveBy(Offset(0f, -px(12)), 8) }
+                up()
+            }
+            compose.mainClock.advanceTimeBy(100)
+            val before = scroll
+            compose.mainClock.advanceTimeBy(32)
+            assertTrue("it doesn't move", scroll > before)
+
+            screen.performTouchInput {
+                down(if (onTheButton) back else Offset(px(300), px(220)))
+                advanceEventTime(40)
+                up()
+            }
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+
+            assertEquals(onTheButton, closed)
+            // At its end, or stopped on the way.
+            assertEquals(onTheButton, scroll == end)
+            scenario.close()
+        }
     }
 
     // By the ink of its outline, from the middle of the panel.
