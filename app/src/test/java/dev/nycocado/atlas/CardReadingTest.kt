@@ -640,6 +640,43 @@ class CardReadingTest : AtlasBehaviorTest() {
         }
     }
 
+    // Only its controls take the focus there, as in a card that fits a phone.
+    @Test
+    fun theArrowsGoFromTheBackButtonToTheControlsBesideACardThatFitsAndBack() {
+        listOf("w1280dp-h800dp-land-hdpi", "w914dp-h411dp-land-hdpi").forEach { window ->
+            RuntimeEnvironment.setQualifiers(window)
+            val scenario = launchPastNotice()
+            text(R.string.kind_ages).performClick()
+            compose.onNode(described("Age of Dracula")).requestFocus()
+            press(Key.Enter)
+            val back = button(R.string.back).assertIsFocused()
+            assertEquals(window, 0f, length)
+            val english = compose.onNode(isSelectable() and hasText("English"))
+            val portuguese = compose.onNode(isSelectable() and hasText("Português"))
+
+            press(Key.DirectionDown)
+            english.assertIsFocused()
+            press(Key.DirectionDown)
+            linkToVampirism.assertIsFocused()
+            press(Key.DirectionUp)
+            english.assertIsFocused()
+            press(Key.DirectionUp)
+            back.assertIsFocused()
+
+            press(Key.DirectionRight)
+            english.assertIsFocused()
+            press(Key.DirectionRight)
+            portuguese.assertIsFocused()
+            press(Key.DirectionUp)
+            back.assertIsFocused()
+            press(Key.DirectionUp)
+            press(Key.DirectionLeft)
+            back.assertIsFocused()
+            scenario.close()
+            process.restart()
+        }
+    }
+
     private val linkToVampirism
         get() = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.LinkTestMarker))
 

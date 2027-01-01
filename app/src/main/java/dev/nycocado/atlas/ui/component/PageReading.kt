@@ -91,6 +91,9 @@ class PageReading internal constructor(
 
     private val stops = mutableListOf<Stop>()
 
+    // Compose's own arrows don't find what scrolls from a control beside it, so they go through here also where the page fits.
+    private val moves get() = reads || (keyboard && stops.any { it.stays })
+
     // The content that scrolls, so a place on it is the same wherever the page is.
     private var page: LayoutCoordinates? = null
 
@@ -181,7 +184,8 @@ class PageReading internal constructor(
     ): Boolean {
         if (arrows.keepsGoing(held)) return true
         val sign = if (down) 1 else -1
-        val stops = ahead(sign)
+        // A text takes none where the page fits.
+        val stops = ahead(sign).filter { reads || !it.isText || it.stop.hasFocus }
         val now = stops.lastOrNull { it.stop.hasFocus } ?: return false
         val (start, end) = window(sign)
         val left = (if (down) scroll.maxValue - at else at).toFloat()
@@ -262,6 +266,8 @@ class PageReading internal constructor(
     private fun moveAside(toLeft: Boolean): Boolean {
         val stops = ahead(1)
         val now = stops.lastOrNull { it.stop.hasFocus } ?: return false
+        // The page is at its right.
+        if (now.stop.stays && !toLeft) return move(down = true, held = false)
         val beside = stops.filter { it.isBeside(now) }
         val next = beside.getOrNull(beside.indexOf(now) + if (toLeft) -1 else 1)
         val aside = next?.stop?.requester ?: return true
@@ -354,8 +360,8 @@ class PageReading internal constructor(
     internal fun onKey(event: KeyEvent): Boolean {
         if (event.type != KeyEventType.KeyDown) return false
         return when (event.key) {
-            Key.DirectionDown -> reads && move(down = true, event.isRepeat)
-            Key.DirectionUp -> reads && move(down = false, event.isRepeat)
+            Key.DirectionDown -> moves && move(down = true, event.isRepeat)
+            Key.DirectionUp -> moves && move(down = false, event.isRepeat)
             Key.DirectionLeft -> moveAside(toLeft = true)
             Key.DirectionRight -> moveAside(toLeft = false)
             else -> false
