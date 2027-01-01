@@ -31,6 +31,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
@@ -799,9 +800,7 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
         }
     }
 
-    // A tap there takes the card, and opens none for the list to come back from.
-    @Test
-    fun theTraitPickerStaysWhereThePlayerWentAfterTakingACard() {
+    private fun openTheTraitPicker(): ActivityScenario<MainActivity> {
         val scenario = openScore()
         startGame()
         addPlayer("Ana", R.string.gene_pool_blue)
@@ -809,32 +808,65 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
         button(R.string.step_piles).performClick()
         button(R.string.add_traits).performScrollTo().performClick()
         keyboard()
-        card("Antlers").requestFocus()
+        return scenario
+    }
+
+    private fun take(name: String) {
+        scrollListTo(cardNamed(name))
+        card(name).requestFocus()
         press(Key.Enter)
-        repeat(12) { press(Key.DirectionDown) }
-        val before = firstInTheList()
+    }
 
-        scenario.recreate()
+    private fun search(words: String) {
+        compose.onNode(hasSetTextAction()).requestFocus()
+        compose.onNode(hasSetTextAction()).performTextReplacement(words)
         compose.waitForIdle()
+    }
 
-        assertEquals(before, firstInTheList())
+    // A tap there takes the card, and opens none for the list to come back from.
+    @Test
+    fun theTraitPickerStaysWhereThePlayerWentAfterTakingACard() {
+        listOf<() -> Unit>(
+            {
+                take("Antlers")
+                repeat(12) { press(Key.DirectionDown) }
+            },
+            {
+                take("Woody Stems")
+                search("Ant")
+                search("")
+            },
+            {
+                search("Woody")
+                take("Woody Stems")
+                search("")
+            },
+            {
+                take("Woody Stems")
+                search("Ant")
+                search("")
+                card("Altruistic").requestFocus()
+            },
+        ).forEachIndexed { i, goes ->
+            val scenario = openTheTraitPicker()
+            goes()
+            val before = firstInTheList()
+
+            scenario.recreate()
+            compose.waitForIdle()
+
+            assertEquals("$i", before, firstInTheList())
+            scenario.close()
+            process.restart()
+            gameFile.delete()
+        }
     }
 
     @Test
     fun theTraitPickerGivesTheFocusToTheCardFoundAfterItWasTaken() {
-        val scenario = openScore()
-        startGame()
-        addPlayer("Ana", R.string.gene_pool_blue)
-        addPlayer("Bruno", R.string.gene_pool_pink)
-        button(R.string.step_piles).performClick()
-        button(R.string.add_traits).performScrollTo().performClick()
-        keyboard()
-        scrollListTo(cardNamed("Antlers"))
-        card("Antlers").requestFocus()
-        press(Key.Enter)
-        compose.onNode(hasSetTextAction()).requestFocus()
-        compose.onNode(hasSetTextAction()).performTextInput("Ant")
-        compose.waitForIdle()
+        val scenario = openTheTraitPicker()
+        take("Antlers")
+        search("Ant")
 
         scenario.recreate()
         compose.waitForIdle()

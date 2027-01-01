@@ -609,8 +609,8 @@ private class OpenedCard(
         if (sameWindow && placedIn == grid.columns) {
             if (at != put) {
                 place.value = grid.place(density)
-                // The player went elsewhere after the card, which in a picker never opens. With another filter, the list did.
-                if (!cardOpen && put != null) id.value = null
+                // The player went elsewhere after the card, which in a picker never opens. Or the list did, with another filter.
+                if (!cardOpen && (put != null || !showsIt())) id.value = null
             }
             put = at
             return
@@ -635,6 +635,8 @@ private class OpenedCard(
             put = at
         }
     }
+
+    private fun showsIt() = grid.layoutInfo.visibleItemsInfo.any { isOf(cells?.getOrNull(it.index - above)?.ownCard) }
 
     // The place it had was among other cards.
     fun listsOthers() {
