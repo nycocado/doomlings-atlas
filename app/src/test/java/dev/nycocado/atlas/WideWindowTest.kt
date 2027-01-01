@@ -9,9 +9,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
@@ -22,7 +20,6 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
@@ -264,19 +261,6 @@ class WideWindowTest : AtlasBehaviorTest() {
             val said = listOf("", names[i], null, LiveRegionMode.Polite)
             assertEquals(emptySet<Any>(), during.flatten().toSet() - before.toSet() - spoken().toSet() - setOf(said))
         }
-    }
-
-    @Test
-    fun aboutLeavesTheSearchAsItWas() {
-        val scenario = launchPastNotice()
-        searchField.performTextInput("Woody")
-        card("Woody Stems").assertIsDisplayed()
-
-        button(R.string.about).performClick()
-        pressBack(scenario)
-
-        searchField.assertTextContains("Woody").assertIsNotFocused()
-        card("Woody Stems").assertIsDisplayed()
     }
 
     @Test

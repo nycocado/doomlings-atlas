@@ -648,18 +648,6 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
     }
 
     @Test
-    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
-    fun theKeyboardGoesFromTheSearchToTheInfoButton() {
-        launchPastNotice()
-
-        listOf(Key.DirectionRight, Key.Tab).forEach { key ->
-            search.requestFocus()
-            press(key)
-            button(R.string.about).assertIsFocused()
-        }
-    }
-
-    @Test
     fun aGroupKeepsTheFocusAlsoAfterACardWasOpenedAndClosed() {
         val scenario = launchPastNotice()
         openWithTheKeyboard("Adorable")

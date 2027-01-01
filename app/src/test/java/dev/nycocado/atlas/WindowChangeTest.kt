@@ -199,6 +199,15 @@ class WindowChangeTest : AtlasBehaviorTest() {
             .fetchSemanticsNodes()
             .sortedBy { it.positionInRoot.y }
 
+    private fun assertTextBesideTheCard(window: String) {
+        val startsAt =
+            compose
+                .onNode(cardPage)
+                .fetchSemanticsNode()
+                .positionInRoot.x
+        assertEquals(window, window == SIDEWAYS, startsAt > 0f)
+    }
+
     private fun SemanticsNode.words() = config[SemanticsProperties.Text].joinToString { it.text }
 
     // The first text that shows, by more than a line of it, and how much of it was scrolled past.
@@ -300,9 +309,11 @@ class WindowChangeTest : AtlasBehaviorTest() {
         for ((from, to) in listOf(SIDEWAYS to UPRIGHT, UPRIGHT to SIDEWAYS)) {
             RuntimeEnvironment.setQualifiers(from)
             val scenario = openTheTreasure()
+            assertTextBesideTheCard(from)
 
             scenario.goThrough(to)
 
+            assertTextBesideTheCard(to)
             assertEquals(from, 0f, cardPlace())
             scenario.close()
             process.restart()
@@ -323,12 +334,28 @@ class WindowChangeTest : AtlasBehaviorTest() {
         assertEquals(0f, cardPlace())
     }
 
+    // So it would under Android's bar, which the page goes on behind.
+    @Test
+    fun theNameIsClearOfAndroidsBarInAWindowWhereItWouldStartUnderIt() {
+        showBars(NavigationBarSide.Below)
+        RuntimeEnvironment.setQualifiers(SIDEWAYS)
+        val scenario = openTheTreasure()
+        assertTextBesideTheCard(SIDEWAYS)
+
+        scenario.goThrough("w600dp-h540dp-land-hdpi")
+
+        val end = title.run { positionInRoot.y + size.height } / px(1)
+        assertTrue("the name ends at $end", end <= 540 - 48)
+    }
+
     @Test
     fun aStoryIsStillOpenAsThePhoneTurns() {
         RuntimeEnvironment.setQualifiers(UPRIGHT)
         val scenario = openTheTreasure()
+        assertTextBesideTheCard(UPRIGHT)
 
         scenario.goThrough(SIDEWAYS)
+        assertTextBesideTheCard(SIDEWAYS)
         compose.onNode(hasText(string(R.string.story_less))).assertExists()
         scenario.goThrough(UPRIGHT)
 
@@ -373,6 +400,45 @@ class WindowChangeTest : AtlasBehaviorTest() {
             assertEquals("search: $search", 0f, listScroll())
             scenario.close()
         }
+    }
+
+    @Test
+    fun theListScrolledInTheWindowInBetweenComesBackToThatPlace() {
+        for (by in listOf(100f, 200f, 300f)) {
+            RuntimeEnvironment.setQualifiers(WIDE)
+            val scenario = launchPastNotice()
+            scrollListBy(90f)
+            scenario.goThrough(WIDE_SMALL)
+            val arrived = cards.places()
+            scrollListBy(by)
+            val scrolled = cards.places()
+            assertNotEquals(arrived, scrolled)
+
+            scenario.goThrough(WIDE, WIDE_SMALL)
+
+            assertEquals("$by", scrolled, cards.places())
+            scenario.close()
+        }
+    }
+
+    // Two columns, and then six, where the group is in the row that the list starts at.
+    @Test
+    @Config(qualifiers = PHONE)
+    fun aCardGroupOpenedInTheWindowInBetweenLeavesTheListAtTheSameCard() {
+        val scenario = launchPastNotice()
+        scrollListTo(cardNamed("Late"))
+        val list = list.fetchSemanticsNode().positionInRoot.y / px(1)
+        scrollListBy(px(1) * (placeOf(cardNamed("Late")) - list + 20))
+        val before = placeOf(cardNamed("Late"))
+        scenario.goThrough(WIDE)
+
+        compose.onNode(collapsedStack("Kidney", 6)).performClick()
+        compose.waitForIdle()
+        compose.onNode(openGroup("Kidney", 6)).assertIsDisplayed()
+        scenario.goThrough(PHONE)
+
+        // With another tilt, as it has another place in its row.
+        assertEquals(before, placeOf(cardNamed("Late")), 8f)
     }
 
     @Test
