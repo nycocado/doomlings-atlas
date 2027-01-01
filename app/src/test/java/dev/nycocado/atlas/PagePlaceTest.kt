@@ -2,6 +2,7 @@ package dev.nycocado.atlas
 
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.activity.compose.setContent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -15,10 +16,17 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipeWithVelocity
 import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
+import dev.nycocado.atlas.carddetail.ArdentGrip
+import dev.nycocado.atlas.carddetail.CardDetailContent
+import dev.nycocado.atlas.ui.component.rememberPagePlace
+import dev.nycocado.atlas.ui.component.rememberPageReading
+import dev.nycocado.atlas.ui.theme.AtlasTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -73,7 +81,7 @@ class PagePlaceTest : AtlasBehaviorTest() {
         return scenario
     }
 
-    private fun scoreScroll() =
+    private fun pageScroll() =
         compose.onNode(scrollingList).fetchSemanticsNode().run {
             config[SemanticsProperties.VerticalScrollAxisRange].value() / layoutInfo.density.density
         }
@@ -82,23 +90,102 @@ class PagePlaceTest : AtlasBehaviorTest() {
     fun theScoreHomeStaysInItsPlaceInAnotherDensity() {
         val scenario = openScoreHome()
         scrollBy(400f)
-        val before = scoreScroll()
+        val before = pageScroll()
         assertNotEquals(0f, before)
 
         scenario.goThrough(SHORT_LARGE)
 
-        assertEquals(before, scoreScroll(), 0.5f)
+        assertEquals(before, pageScroll(), 0.5f)
     }
 
     @Test
     fun theScoreHomeStaysInItsPlaceThroughAWindowWhereItAllFits() {
         val scenario = openScoreHome()
         scrollBy(400f)
-        val before = scoreScroll()
+        val before = pageScroll()
 
         scenario.goThrough(TALL, SHORT)
 
-        assertEquals(before, scoreScroll())
+        assertEquals(before, pageScroll())
+    }
+
+    // What the player closes can leave the page shorter than where they were, and that is their place from then on.
+    @Test
+    @Config(qualifiers = "w411dp-h700dp-xhdpi")
+    fun aCardWhoseStoryWasClosedAtItsEndStaysThereAsTheWindowGetsShorter() {
+        for (openedAgain in listOf(false, true)) {
+            val scenario = launchPastNotice()
+            scenario.onActivity {
+                it.setContent {
+                    AtlasTheme {
+                        val place = rememberPagePlace()
+                        CardDetailContent(
+                            ArdentGrip,
+                            tilt = -3f,
+                            onBack = {},
+                            initialStoryExpanded = true,
+                            reading = rememberPageReading(place.scroll),
+                            place = place,
+                        )
+                    }
+                }
+            }
+            compose.waitForIdle()
+            scrollCardToItsEnd()
+            val open = pageScroll()
+            text(R.string.story_less).performClick()
+            compose.waitForIdle()
+            assertTrue(pageScroll() < open)
+            if (openedAgain) text(R.string.story_more).performClick()
+            compose.waitForIdle()
+            val before = pageScroll()
+
+            scenario.resize(822, 1300)
+            assertEquals("shorter, opened again: $openedAgain", before, pageScroll())
+            scenario.resize(822, 1400)
+
+            assertEquals("back, opened again: $openedAgain", before, pageScroll())
+            scenario.close()
+        }
+    }
+
+    // It stops the fling, which would have taken the header to one of its ends.
+    @Test
+    fun aWindowThatChangesDuringAFlingLeavesNoHeaderHalfOpen() {
+        for (about in listOf(true, false)) {
+            val scenario = if (about) launchPastNotice() else openScoreHome()
+            if (about) button(R.string.about).performClick()
+            compose.waitForIdle()
+            val header = {
+                compose
+                    .onNode(scrollingList)
+                    .fetchSemanticsNode()
+                    .positionInRoot.y
+            }
+            val open = header()
+            compose.mainClock.autoAdvance = false
+            compose.onNode(scrollingList).performTouchInput {
+                swipeWithVelocity(center, center.copy(y = center.y - 90f), endVelocity = 1_500f, durationMillis = 100)
+            }
+            compose.mainClock.advanceTimeByFrame()
+            val during = header()
+            assertTrue("about: $about, $during of $open", during < open)
+
+            scenario.onActivity {
+                val app = it.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+                app.layoutParams = FrameLayout.LayoutParams(1200, 560)
+            }
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            val left = header()
+
+            // Where a player's own scroll, up to the top or a long way down, leaves it.
+            repeat(3) { compose.onNode(scrollingList).performTouchInput { swipeUp() } }
+            compose.waitForIdle()
+            val closed = header()
+            assertTrue("about: $about, at $left, between $closed and $open", left == open || left == closed)
+            scenario.close()
+        }
     }
 
     // Where it all fits, the header opened, in a window made again or not.
@@ -109,14 +196,14 @@ class PagePlaceTest : AtlasBehaviorTest() {
             val scenario = openScoreHome()
             repeat(3) { compose.onNode(scrollingList).performTouchInput { swipeUp() } }
             title.assertIsNotDisplayed()
-            val before = scoreScroll()
+            val before = pageScroll()
 
             if (madeAgain) scenario.goThrough(TALL) else scenario.resize(1200, 4800)
             title.assertIsDisplayed()
             if (madeAgain) scenario.goThrough(SHORT) else scenario.resize(1200, 600)
 
             title.assertIsNotDisplayed()
-            assertEquals("made again: $madeAgain", before, scoreScroll())
+            assertEquals("made again: $madeAgain", before, pageScroll())
             scenario.close()
         }
     }

@@ -99,7 +99,7 @@ sealed class KeptPlace<T>(
     // In pixels.
     protected abstract val at: Any
 
-    // All that says how far it scrolls, but for what the player opens or closes in it.
+    // What the window and the header leave it, and not its own length, which the player changes too.
     protected abstract val room: Any
 
     // How long each text is, for what the player opens or closes in one to count as scrolling does.
@@ -112,9 +112,9 @@ sealed class KeptPlace<T>(
 
     protected abstract suspend fun put(place: T)
 
-    // On what scrolls. onPutBack is for a header over it, once it is back in its place.
+    // On what scrolls, with the header over it.
     @Composable
-    internal fun Modifier.keepsPlace(onPutBack: () -> Unit = {}): Modifier {
+    internal fun Modifier.keepsPlace(header: HeaderCollapse? = null): Modifier {
         val bars = WindowInsets.androidBars
         // Another one before Android makes the activity again, for some frames.
         density = LocalDensity.current
@@ -133,8 +133,10 @@ sealed class KeptPlace<T>(
                 isPutting = true
                 scope.launch(start = CoroutineStart.UNDISPATCHED) {
                     try {
+                        // This stops a fling, at whose end the header would have gone to one of its own.
+                        if (content.isScrollInProgress) header?.settles()
                         put(place)
-                        onPutBack()
+                        header?.closesAgain()
                     } finally {
                         isPutting = false
                         isSeen()
@@ -164,7 +166,7 @@ class PagePlace internal constructor(
     val scroll = ScrollState(place.fromTop.toPixels(density))
     override val content get() = scroll
     override val at get() = scroll.value
-    override val room get() = scroll.maxValue
+    override val room get() = scroll.viewportSize
     private var texts: PageTexts? = null
     override val lengths get() = texts?.bounds?.invoke()?.map { it.height }
 
