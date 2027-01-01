@@ -77,6 +77,7 @@ private class ClosingScene(
         CompositionLocalProvider(LocalHasIcons provides hasIcons) {
             Closing(
                 isOpen = keys.last() in backStack.keys,
+                isOnTop = keys == backStack.keys,
                 fades = NavDisplay.PredictivePopTransitionKey !in scene.metadata,
                 onlyFades = OnlyFades in scene.metadata,
                 icons,
@@ -96,6 +97,8 @@ private class ClosingScene(
 @Composable
 private fun Closing(
     isOpen: Boolean,
+    // Of the back stack, so if it leaves it is the back gesture that takes it. Any other open one leaves under a new screen.
+    isOnTop: Boolean,
     // The library's own gesture only shrinks the screen, which has to fade from where the finger let it go.
     fades: Boolean,
     // The gesture crossfades it with the screen below, and moves neither.
@@ -107,7 +110,7 @@ private fun Closing(
     val leaving = transition.targetState != EnterExitState.Visible
     // Closed while it was still opening, it doesn't count as leaving until it is almost gone.
     val closed = !isOpen
-    val held = leaving && isOpen
+    val held = leaving && isOnTop
     val left by transition.animateFloat({ Motion.underFinger() }) { if (it == EnterExitState.Visible) 1f else 0f }
     // Null if it was closed by a button, which has a fade of its own. It stays while a screen that comes back before it was
     // gone fades in again.
@@ -191,7 +194,7 @@ private const val ROUND_AT = 0.1f
 private class Gesture {
     var held = false
 
-    // By the finger, until the screen is back in its place.
+    // By the finger, until the screen is gone or back in its place.
     var pulled = false
     var letGoAt: Float? = null
 }

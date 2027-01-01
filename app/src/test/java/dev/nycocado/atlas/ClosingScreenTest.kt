@@ -26,6 +26,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performFirstLinkClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -813,6 +814,65 @@ class ClosingScreenTest : ScoreBehaviorTest() {
         scenario.holdBack(0.3f)
 
         assertCorner(round = false, screen(), below, Offset.Zero)
+    }
+
+    // The top of every screen is of one color, and a cut corner would show the window's own behind it.
+    private fun assertNoCornerIsCut(
+        frames: Int = 10,
+        move: () -> Unit,
+    ) {
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        move()
+        repeat(frames) {
+            compose.mainClock.advanceTimeByFrame()
+            val now = screen()
+            val far = now.inCorner(Offset.Zero).farFrom(now.pastCorner(Offset.Zero))
+            assertEquals("frame $it", 0f, far, 0.02f)
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun theListKeepsItsCornersAsACardOpensOverIt() {
+        launchPastNotice()
+        assertNoCornerIsCut { card("Adorable").performClick() }
+        detailOf("Adorable").assertIsDisplayed()
+    }
+
+    @Test
+    fun theCardsTabKeepsItsCornersAsTheScoreTabOpens() {
+        launchPastNotice()
+        assertNoCornerIsCut { button(R.string.dock_score).performClick() }
+        button(R.string.new_game).assertIsDisplayed()
+    }
+
+    @Test
+    fun theGameKeepsItsCornersAsTheTraitPickerOpens() {
+        openScore()
+        startGame()
+        addPlayer("Ana", R.string.gene_pool_blue)
+        addPlayer("Bruno", R.string.gene_pool_pink)
+        button(R.string.step_piles).performClick()
+        button(R.string.add_traits).performScrollTo()
+        assertNoCornerIsCut { button(R.string.add_traits).performClick() }
+        text(R.string.search_trait).assertIsDisplayed()
+    }
+
+    // It goes back the way it came, and is never one that leaves.
+    @Test
+    fun theScreenBelowKeepsItsCornersAsAGestureIsCancelled() {
+        val scenario = launchPastNotice()
+        listOf({ card("Adorable").performClick() }, { button(R.string.dock_score).performClick() }).forEach { open ->
+            open()
+            scenario.holdBack(0.5f)
+            assertNoCornerIsCut(frames = 6) {
+                scenario.onActivity { it.onBackPressedDispatcher.dispatchOnBackCancelled() }
+            }
+            pressBack(scenario)
+            compose.waitForIdle()
+        }
     }
 
     @Test
