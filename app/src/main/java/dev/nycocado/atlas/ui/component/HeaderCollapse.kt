@@ -55,8 +55,9 @@ internal fun rememberHeaderCollapse(
     initial: Float = 0f,
 ): HeaderCollapse {
     val distance = with(LocalDensity.current) { CollapseDistance.toPx() }
-    val collapse =
-        rememberSaveable(distance, saver = HeaderCollapse.saver(distance)) { HeaderCollapse(distance, initial) }
+    val collapse = rememberSaveable(saver = HeaderCollapse.Saver) { HeaderCollapse(initial = initial) }
+    // Android can show the same screen in another density before it makes the activity again.
+    collapse.titleDistance = distance
     collapse.content = content
     collapse.loaded = loaded
     LaunchedEffect(collapse) {
@@ -77,7 +78,7 @@ internal fun rememberHeaderCollapse(
 @Stable
 internal class HeaderCollapse(
     // How far the content scrolls to close a header whose title leaves, in pixels.
-    private val titleDistance: Float = 1f,
+    internal var titleDistance: Float = 1f,
     initial: Float = 0f,
     rail: Boolean = false,
     // Closed for something that needs the room, and not moved by the player since.
@@ -125,17 +126,16 @@ internal class HeaderCollapse(
 
     companion object {
         // With the layout it was in, so a rotation out of the rail layout still counts as leaving it.
-        fun saver(distance: Float) =
+        val Saver =
             listSaver<HeaderCollapse, Any?>(
                 { listOf(it.onItsWayTo ?: it.collapsed, it.rail, it.gaveRoom, it.titleStays, it.openedByItself) },
                 {
                     HeaderCollapse(
-                        distance,
-                        (it[0] as Float).coerceIn(0f, 1f),
-                        it[1] as Boolean,
-                        it[2] as Boolean,
-                        it[3] as Boolean?,
-                        it[4] as Boolean,
+                        initial = (it[0] as Float).coerceIn(0f, 1f),
+                        rail = it[1] as Boolean,
+                        gaveRoom = it[2] as Boolean,
+                        titleStays = it[3] as Boolean?,
+                        openedByItself = it[4] as Boolean,
                     )
                 },
             )
