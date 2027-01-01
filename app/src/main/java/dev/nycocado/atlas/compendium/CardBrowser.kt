@@ -609,8 +609,8 @@ private class OpenedCard(
         if (sameWindow && placedIn == grid.columns) {
             if (at != put) {
                 place.value = grid.place(density)
-                // The player went elsewhere after the card, which in a picker never opens.
-                if (!cardOpen) id.value = null
+                // The player went elsewhere after the card, which in a picker never opens. With another filter, the list did.
+                if (!cardOpen && put != null) id.value = null
             }
             put = at
             return

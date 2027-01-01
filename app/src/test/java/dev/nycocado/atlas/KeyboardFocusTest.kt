@@ -821,6 +821,28 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
     }
 
     @Test
+    fun theTraitPickerGivesTheFocusToTheCardFoundAfterItWasTaken() {
+        val scenario = openScore()
+        startGame()
+        addPlayer("Ana", R.string.gene_pool_blue)
+        addPlayer("Bruno", R.string.gene_pool_pink)
+        button(R.string.step_piles).performClick()
+        button(R.string.add_traits).performScrollTo().performClick()
+        keyboard()
+        scrollListTo(cardNamed("Antlers"))
+        card("Antlers").requestFocus()
+        press(Key.Enter)
+        compose.onNode(hasSetTextAction()).requestFocus()
+        compose.onNode(hasSetTextAction()).performTextInput("Ant")
+        compose.waitForIdle()
+
+        scenario.recreate()
+        compose.waitForIdle()
+
+        card("Antlers").assertIsFocused()
+    }
+
+    @Test
     fun aKeyThatClosesACardOpenedByTouchGivesItTheFocus() {
         touch()
         val scenario = launchPastNotice()
