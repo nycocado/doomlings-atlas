@@ -62,7 +62,7 @@ sealed class KeptPlace<T>(
     // In pixels.
     protected abstract val at: Any
 
-    // All that says how far it scrolls, but for what the player opens or closes in it.
+    // What the window and the header leave it, and not its own length, which the player changes too.
     protected abstract val room: Any
 
     protected abstract fun read(): T
@@ -117,7 +117,7 @@ class PagePlace internal constructor(
     val scroll = ScrollState(place.toPixels(density))
     override val content get() = scroll
     override val at get() = scroll.value
-    override val room get() = scroll.maxValue
+    override val room get() = scroll.viewportSize
 
     override fun read() = scroll.value / density.density
 
