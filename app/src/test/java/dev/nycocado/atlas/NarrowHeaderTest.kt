@@ -24,7 +24,7 @@ import org.robolectric.RuntimeEnvironment
 
 // The compendium's header in a narrow window, such as half of a tablet's that is split.
 @HiltAndroidTest
-class HeaderBesideCardTest : AtlasBehaviorTest() {
+class NarrowHeaderTest : AtlasBehaviorTest() {
     private val named get() = compose.onNode(isHeading() and hasText(string(R.string.app_name)))
     private val logoSaysTheName get() = isHeading() and hasContentDescription(string(R.string.app_name))
     private val searchField get() = compose.onNode(hasSetTextAction())

@@ -29,7 +29,6 @@ class BackStack internal constructor(
     // The one the dock shows as open. Any but Cards sits over the list.
     val tab: DockTab get() = DockTab.entries.last { screenOf(it) in stack }
 
-    // On top.
     fun inUse(screen: NavKey): Boolean = stack.last() == screen
 
     fun open(

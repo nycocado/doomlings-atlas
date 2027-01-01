@@ -174,7 +174,6 @@ fun ScoreHomeContent(
     // The cards are loading: nothing shows until they can name the game's cards.
     loading: Boolean = false,
     confirmingAtStart: Boolean = false,
-    // null decides by the screen's own width.
     inUse: () -> Boolean = { true },
     // Over the page, clear of the dock with the modifier it gets.
     message: @Composable (covered: Boolean, short: Boolean, modifier: Modifier) -> Unit = { _, _, _ -> },
