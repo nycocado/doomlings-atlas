@@ -739,6 +739,33 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
         }
     }
 
+    // The list goes down to the card without the player, who left it at its top.
+    @Test
+    fun theHeaderIsClosedOverAListThatWentDownToItsCardInAShorterWindow() {
+        val about = button(R.string.about)
+        // The card is whole under the open header in the second.
+        listOf(560, 700).forEach { short ->
+            RuntimeEnvironment.setQualifiers("w411dp-h891dp-xhdpi")
+            val scenario = launchPastNotice()
+            val top = firstInTheList()
+            openWithTheKeyboard("Altruistic")
+
+            RuntimeEnvironment.setQualifiers("w411dp-h${short}dp-xhdpi")
+            scenario.recreate()
+            pressBack(scenario)
+            assertInSight("Altruistic")
+            about.assertIsNotDisplayed()
+
+            RuntimeEnvironment.setQualifiers("w411dp-h891dp-xhdpi")
+            scenario.recreate()
+            compose.waitForIdle()
+            about.assertIsDisplayed()
+            assertEquals("$short", top, firstInTheList())
+            scenario.close()
+            process.restart()
+        }
+    }
+
     @Test
     fun aKeyThatClosesACardOpenedByTouchGivesItTheFocus() {
         touch()

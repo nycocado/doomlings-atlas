@@ -360,7 +360,7 @@ private fun CardGrid(
     grid: LazyGridState,
     opened: OpenedCard,
     onCardClick: (Card) -> Unit,
-    // As the list is laid out at its top.
+    // As the list is laid out at its top, or goes by itself to the card that closes.
     headerFollows: () -> Unit,
     // As the list comes back to its place in another window.
     onPutBack: () -> Unit,
@@ -417,8 +417,11 @@ private fun CardGrid(
                     val window = it.findRootCoordinates().size to bars.sides(density, direction)
                     scope.launch(start = CoroutineStart.UNDISPATCHED) {
                         opened.laidOut(window) {
-                            opened.awaited()?.let { grid.goesTo(it, intoView) }
-                            if (grid.atTop) headerFollows() else onPutBack()
+                            val awaited = opened.awaited()
+                            awaited?.let { grid.goesTo(it, intoView) }
+                            if (awaited != null || grid.atTop) headerFollows() else onPutBack()
+                            // In the room that the header gave.
+                            awaited?.let { grid.goesTo(it, intoView) }
                         }
                     }
                 },
