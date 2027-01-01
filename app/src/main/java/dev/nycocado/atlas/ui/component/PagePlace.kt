@@ -101,9 +101,6 @@ sealed class KeptPlace<T>(
     // All that says how far it scrolls, but for what the player opens or closes in it.
     protected abstract val room: Any
 
-    // The way it is laid out, when it has more than one.
-    protected open val arrangement: Any? get() = null
-
     // Whether what it is read from can have changed where it is.
     protected open val readsAgain get() = false
 
@@ -124,7 +121,7 @@ sealed class KeptPlace<T>(
             if (isPutting) return@onGloballyPositioned
             val sides = bars.sides(density, direction)
             val window =
-                listOf(it.findRootCoordinates().size, it.size.width, density.density, sides, arrangement)
+                listOf(it.findRootCoordinates().size, it.size.width, density.density, sides)
             if (window != laidOutIn) {
                 laidOutIn = window
                 below = sides.last()
@@ -164,7 +161,6 @@ class PagePlace internal constructor(
     override val at get() = scroll.value
     override val room get() = scroll.maxValue
     private var texts: PageTexts? = null
-    override val arrangement get() = texts?.beside
 
     // The texts can get longer where they are.
     override val readsAgain get() =

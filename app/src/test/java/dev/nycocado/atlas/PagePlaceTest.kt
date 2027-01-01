@@ -1,7 +1,5 @@
 package dev.nycocado.atlas
 
-import android.content.res.Configuration
-import android.util.DisplayMetrics
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.compose.ui.semantics.SemanticsActions
@@ -17,9 +15,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
-import androidx.core.graphics.Insets
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
@@ -65,19 +60,6 @@ class PagePlaceTest : AtlasBehaviorTest() {
         onActivity {
             val app = it.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
             app.layoutParams = FrameLayout.LayoutParams(width, height)
-        }
-        compose.waitForIdle()
-    }
-
-    private fun ActivityScenario<MainActivity>.arriveLate(below: Int) {
-        onActivity {
-            val window = it.window.decorView
-            val bars =
-                WindowInsetsCompat
-                    .Builder(checkNotNull(ViewCompat.getRootWindowInsets(window)))
-                    .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, below))
-                    .build()
-            ViewCompat.dispatchApplyWindowInsets(window, bars)
         }
         compose.waitForIdle()
     }
@@ -166,8 +148,8 @@ class PagePlaceTest : AtlasBehaviorTest() {
         val before = placeOf(last)
 
         scenario.goThrough(TALL)
-        scenario.arriveLate(below = 40)
-        scenario.arriveLate(below = 90)
+        scenario.barArrivesLate(below = 40)
+        scenario.barArrivesLate(below = 90)
         scenario.goThrough(SHORT)
 
         assertEquals(before, placeOf(last))
@@ -187,18 +169,7 @@ class PagePlaceTest : AtlasBehaviorTest() {
         val before = placeOf(last)
 
         for ((window, dpi) in listOf(SHORT_SMALL to 160, SHORT to 320)) {
-            // Not by the window's qualifiers, with which Robolectric makes it again at once.
-            scenario.onActivity {
-                val metrics = DisplayMetrics().apply { setTo(it.resources.displayMetrics) }
-                metrics.density = dpi / 160f
-                metrics.scaledDensity = dpi / 160f
-                metrics.densityDpi = dpi
-                val now = Configuration(it.resources.configuration).apply { densityDpi = dpi }
-                @Suppress("DEPRECATION")
-                it.resources.updateConfiguration(now, metrics)
-                it.window.decorView.dispatchConfigurationChanged(now)
-            }
-            compose.waitForIdle()
+            scenario.densityComesFirst(dpi)
             title.assertIsNotDisplayed()
             scenario.goThrough(window)
             title.assertIsNotDisplayed()

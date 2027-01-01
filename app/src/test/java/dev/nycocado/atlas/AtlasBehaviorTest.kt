@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import android.os.Bundle
 import android.os.LocaleList
 import android.os.Parcel
+import android.util.DisplayMetrics
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityManager
 import androidx.annotation.StringRes
@@ -45,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
@@ -508,5 +510,35 @@ abstract class AtlasBehaviorTest {
                     controls.any { it !== node && it.root === node.root && node.boundsInRoot.center in it.boundsInRoot }
                 }
         check(lost.isEmpty()) { "TalkBack can't get to:\n" + lost.joinToString("\n") { it.config.toString() } }
+    }
+
+    // Android takes its bars to their size some frames after the window changed. In pixels.
+    protected fun ActivityScenario<MainActivity>.barArrivesLate(below: Int) {
+        onActivity {
+            val window = it.window.decorView
+            val bars =
+                WindowInsetsCompat
+                    .Builder(checkNotNull(ViewCompat.getRootWindowInsets(window)))
+                    .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, below))
+                    .build()
+            ViewCompat.dispatchApplyWindowInsets(window, bars)
+        }
+        compose.waitForIdle()
+    }
+
+    // The screen in another density for some frames, before Android makes the activity again.
+    protected fun ActivityScenario<MainActivity>.densityComesFirst(dpi: Int) {
+        // Not by the window's qualifiers, with which Robolectric makes it again at once.
+        onActivity {
+            val metrics = DisplayMetrics().apply { setTo(it.resources.displayMetrics) }
+            metrics.density = dpi / 160f
+            metrics.scaledDensity = dpi / 160f
+            metrics.densityDpi = dpi
+            val now = Configuration(it.resources.configuration).apply { densityDpi = dpi }
+            @Suppress("DEPRECATION")
+            it.resources.updateConfiguration(now, metrics)
+            it.window.decorView.dispatchConfigurationChanged(now)
+        }
+        compose.waitForIdle()
     }
 }

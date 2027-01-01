@@ -20,9 +20,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
-import androidx.core.graphics.Insets
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.After
@@ -334,18 +331,41 @@ class WindowChangeTest : AtlasBehaviorTest() {
         assertEquals(0f, cardPlace())
     }
 
-    // So it would under Android's bar, which the page goes on behind.
+    // So it would with the pills under Android's bar, which the page goes on behind.
     @Test
-    fun theNameIsClearOfAndroidsBarInAWindowWhereItWouldStartUnderIt() {
+    fun theNameAndItsPillsAreClearOfAndroidsBarInAWindowWhereTheyWouldEndUnderIt() {
         showBars(NavigationBarSide.Below)
         RuntimeEnvironment.setQualifiers(SIDEWAYS)
         val scenario = openTheTreasure()
         assertTextBesideTheCard(SIDEWAYS)
 
-        scenario.goThrough("w600dp-h540dp-land-hdpi")
+        scenario.goThrough("w600dp-h590dp-land-hdpi")
 
-        val end = title.run { positionInRoot.y + size.height } / px(1)
-        assertTrue("the name ends at $end", end <= 540 - 48)
+        // The name and the pills under it.
+        val end = texts().take(3).maxOf { it.positionInRoot.y + it.size.height } / px(1)
+        assertTrue("they end at $end", end <= 590 - 48)
+    }
+
+    @Test
+    fun theTextBeingReadNearItsEndStaysInItsPlaceAsTheDensityComesFirst() {
+        for ((from, smaller) in listOf(
+            SIDEWAYS to "w1371dp-h617dp-land-mdpi",
+            UPRIGHT to "w617dp-h1371dp-port-mdpi",
+        )) {
+            RuntimeEnvironment.setQualifiers(from)
+            val scenario = openTheTreasure()
+            scrollCardBy(scrollLength() - px(40))
+            val before = cardPlace()
+
+            for ((window, dpi) in listOf(smaller to 160, from to 240)) {
+                scenario.densityComesFirst(dpi)
+                scenario.goThrough(window)
+            }
+
+            assertEquals(from, before, cardPlace())
+            scenario.close()
+            process.restart()
+        }
     }
 
     @Test
@@ -531,31 +551,30 @@ class WindowChangeTest : AtlasBehaviorTest() {
     @Test
     @Config(qualifiers = SIDEWAYS)
     fun theCardAndTheListUnderItStayInTheirPlacesAsTheBarsArriveLate() {
-        showBars(NavigationBarSide.Gestures)
         RuntimeEnvironment.setFontScale(2f)
-        val scenario = open(listAt = 90f, card = "Age of Dracula")
-        val before = beforeOpen
-        // To its end, which a taller bar brings nearer.
-        scrollCardBy(10_000f)
-        val card = cardPlace()
-        assertNotEquals(0f, card)
+        // The bar there is, in pixels, and the one of the old density: a thicker one and a thinner one.
+        for ((bar, pixels, old) in listOf(
+            Triple(NavigationBarSide.Gestures, 36, NavigationBarSide.Below),
+            Triple(NavigationBarSide.Below, 72, NavigationBarSide.Gestures),
+        )) {
+            showBars(bar)
+            RuntimeEnvironment.setQualifiers(SIDEWAYS)
+            val scenario = open(listAt = 90f, card = "Age of Dracula")
+            val before = beforeOpen
+            // To its end, which another bar moves.
+            scrollCardBy(10_000f)
+            val card = cardPlace()
+            assertNotEquals(0f, card)
 
-        showBars(NavigationBarSide.Below)
-        scenario.goThrough(NARROW, SIDEWAYS)
-        scenario.onActivity {
-            val window = it.window.decorView
-            val bars =
-                WindowInsetsCompat
-                    .Builder(checkNotNull(ViewCompat.getRootWindowInsets(window)))
-                    // The thinner bar's 24dp.
-                    .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, 36))
-                    .build()
-            ViewCompat.dispatchApplyWindowInsets(window, bars)
+            showBars(old)
+            scenario.goThrough(NARROW, SIDEWAYS)
+            scenario.barArrivesLate(below = pixels)
+
+            assertEquals("$bar", card, cardPlace(), 0.5f)
+            pressBack(scenario)
+            assertEquals("$bar", before, placeOf(described("Age of Dracula")), 1f)
+            scenario.close()
+            process.restart()
         }
-        compose.waitForIdle()
-
-        assertEquals(card, cardPlace(), 0.5f)
-        pressBack(scenario)
-        assertEquals(before, placeOf(described("Age of Dracula")), 1f)
     }
 }
