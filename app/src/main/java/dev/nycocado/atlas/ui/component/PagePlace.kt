@@ -88,6 +88,7 @@ sealed class KeptPlace<T>(
     private var put: Any? = null
     private var isPutting = false
     private var roomThen: Any? = null
+    private var textsThen: Any? = null
 
     protected abstract val content: ScrollableState
 
@@ -100,6 +101,9 @@ sealed class KeptPlace<T>(
 
     // All that says how far it scrolls, but for what the player opens or closes in it.
     protected abstract val room: Any
+
+    // How long each text is, for what the player opens or closes in one to count as scrolling does.
+    protected open val lengths: Any? get() = null
 
     // Whether what it is read from can have changed where it is.
     protected open val readsAgain get() = false
@@ -140,7 +144,7 @@ sealed class KeptPlace<T>(
             }
             // At its end more room moves it too, as when the header closes, or a bar goes some frames after the window changed.
             val isCut = room != roomThen && !content.canScrollForward && !content.isScrollInProgress
-            if (at != put && !isCut) place = read()
+            if ((at != put && !isCut) || lengths != textsThen) place = read()
             isSeen()
         }
     }
@@ -149,6 +153,7 @@ sealed class KeptPlace<T>(
         if (readsAgain) place = read()
         put = at
         roomThen = room
+        textsThen = lengths
     }
 }
 
@@ -161,6 +166,7 @@ class PagePlace internal constructor(
     override val at get() = scroll.value
     override val room get() = scroll.maxValue
     private var texts: PageTexts? = null
+    override val lengths get() = texts?.bounds?.invoke()?.map { it.height }
 
     // The texts can get longer where they are.
     override val readsAgain get() =

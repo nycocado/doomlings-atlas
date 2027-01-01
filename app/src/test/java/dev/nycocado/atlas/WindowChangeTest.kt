@@ -225,7 +225,7 @@ class WindowChangeTest : AtlasBehaviorTest() {
     }
 
     // Of an expansion, with a long story.
-    private fun openTheTreasure(): ActivityScenario<MainActivity> {
+    private fun openTheTreasure(expanded: Boolean = true): ActivityScenario<MainActivity> {
         RuntimeEnvironment.setFontScale(2f)
         everyPackagedSet = true
         val scenario = launchPastNotice()
@@ -235,6 +235,7 @@ class WindowChangeTest : AtlasBehaviorTest() {
         scrollListTo(described("Ardent Grip"))
         compose.onNode(described("Ardent Grip")).performClick()
         compose.waitForIdle()
+        if (!expanded) return scenario
         compose.onNode(hasText(string(R.string.story_more))).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
         return scenario
@@ -380,6 +381,27 @@ class WindowChangeTest : AtlasBehaviorTest() {
         scenario.goThrough(UPRIGHT)
 
         compose.onNode(hasText(string(R.string.story_less))).assertExists()
+    }
+
+    // The player turned to another layout, and read on without scrolling: a text that opens there is longer than the one left.
+    @Test
+    fun theTextStaysInItsPlaceAfterAStoryOpenedInTheOtherLayout() {
+        for ((from, to) in listOf(SIDEWAYS to UPRIGHT, UPRIGHT to SIDEWAYS, "w411dp-h600dp-port-hdpi" to UPRIGHT)) {
+            RuntimeEnvironment.setQualifiers(from)
+            val scenario = openTheTreasure(expanded = false)
+            scrollCardBy(100_000f)
+            scenario.goThrough(to)
+            compose.onNode(hasText(string(R.string.story_more))).performSemanticsAction(SemanticsActions.OnClick)
+            compose.waitForIdle()
+            val before = cardPlace()
+
+            scenario.recreate()
+            compose.waitForIdle()
+
+            assertEquals("$from, then $to", before, cardPlace(), 0.5f)
+            scenario.close()
+            process.restart()
+        }
     }
 
     // Android makes the activity again only for some sizes: for the others its views get another size, and nothing is saved.
