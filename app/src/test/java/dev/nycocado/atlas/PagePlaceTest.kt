@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipeWithVelocity
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -162,6 +163,45 @@ class PagePlaceTest : AtlasBehaviorTest() {
             scenario.resize(822, 1400)
 
             assertEquals("back, opened again: $openedAgain", before, pageScroll())
+            scenario.close()
+        }
+    }
+
+    // It stops the fling, which would have taken the header to one of its ends.
+    @Test
+    fun aWindowThatChangesDuringAFlingLeavesNoHeaderHalfOpen() {
+        for (about in listOf(true, false)) {
+            val scenario = if (about) launchPastNotice() else openScoreHome()
+            if (about) button(R.string.about).performClick()
+            compose.waitForIdle()
+            val header = {
+                compose
+                    .onNode(scrollingList)
+                    .fetchSemanticsNode()
+                    .positionInRoot.y
+            }
+            val open = header()
+            compose.mainClock.autoAdvance = false
+            compose.onNode(scrollingList).performTouchInput {
+                swipeWithVelocity(center, center.copy(y = center.y - 90f), endVelocity = 1_500f, durationMillis = 100)
+            }
+            compose.mainClock.advanceTimeByFrame()
+            val during = header()
+            assertTrue("about: $about, $during of $open", during < open)
+
+            scenario.onActivity {
+                val app = it.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+                app.layoutParams = FrameLayout.LayoutParams(1200, 560)
+            }
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            val left = header()
+
+            // Where a player's own scroll, up to the top or a long way down, leaves it.
+            repeat(3) { compose.onNode(scrollingList).performTouchInput { swipeUp() } }
+            compose.waitForIdle()
+            val closed = header()
+            assertTrue("about: $about, at $left, between $closed and $open", left == open || left == closed)
             scenario.close()
         }
     }

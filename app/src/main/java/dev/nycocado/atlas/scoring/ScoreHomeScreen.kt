@@ -207,7 +207,7 @@ fun ScoreHomeContent(
                 // What takes the focus stops above the message, which on a wide window is only over what takes none.
                 val covered = with(LocalDensity.current) { if (wide) 0.dp else messageRoom.toDp() }
                 CompositionLocalProvider(LocalBringIntoViewSpec provides focusInView(covered)) {
-                    val keepsPlace = with(place) { Modifier.keepsPlace(collapse::closesAgain) }
+                    val keepsPlace = with(place) { Modifier.keepsPlace(collapse) }
                     if (wide) {
                         Box(
                             Modifier

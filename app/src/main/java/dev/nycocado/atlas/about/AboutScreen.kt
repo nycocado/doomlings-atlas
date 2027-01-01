@@ -140,7 +140,7 @@ fun AboutContent(
             }
         }
         LazyColumn(
-            with(place) { Modifier.fillMaxSize().keepsPlace(collapse::closesAgain) },
+            with(place) { Modifier.fillMaxSize().keepsPlace(collapse) },
             list,
             contentPadding = PaddingValues(bottom = Space.s6 + below),
             horizontalAlignment = Alignment.CenterHorizontally,
