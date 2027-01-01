@@ -263,8 +263,8 @@ internal class HeaderCollapse(
     // before it is drawn.
     fun followsAtOnce() {
         val closes = !content.atTop
-        // One the player closed stays.
-        if (staysOpen || (!closes && !gaveRoom)) return
+        // One the player closed stays, and so does one held closed, until it isn't.
+        if (staysOpen || (!closes && (!gaveRoom || held))) return
         gaveRoom = closes && (gaveRoom || collapsed < 1f)
         moving?.cancel()
         moveAtOnce(if (closes) 1f else 0f)
