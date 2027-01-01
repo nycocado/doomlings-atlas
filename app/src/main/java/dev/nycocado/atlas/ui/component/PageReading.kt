@@ -266,8 +266,12 @@ class PageReading internal constructor(
     private fun moveAside(toLeft: Boolean): Boolean {
         val stops = ahead(1)
         val now = stops.lastOrNull { it.stop.hasFocus } ?: return false
-        // The page is at its right.
-        if (now.stop.stays && !toLeft) return move(down = true, held = false)
+        // The page is at its right, or its left in a language read from there.
+        if (now.stop.stays &&
+            toLeft == (view.layoutDirection == View.LAYOUT_DIRECTION_RTL)
+        ) {
+            return move(down = true, held = false)
+        }
         val beside = stops.filter { it.isBeside(now) }
         val next = beside.getOrNull(beside.indexOf(now) + if (toLeft) -1 else 1)
         val aside = next?.stop?.requester ?: return true

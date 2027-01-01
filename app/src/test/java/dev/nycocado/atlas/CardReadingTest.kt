@@ -2,6 +2,7 @@ package dev.nycocado.atlas
 
 import android.view.KeyEvent
 import android.view.SoundEffectConstants
+import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
@@ -638,6 +639,27 @@ class CardReadingTest : AtlasBehaviorTest() {
             if (from == "English") press(Key.DirectionLeft)
             assertEquals(from, focused())
         }
+    }
+
+    // In a language read from the right, the text is at the button's left.
+    @Test
+    @Config(qualifiers = "ar-ldrtl-w1280dp-h800dp-land-hdpi")
+    fun theArrowThatGoesToTheTextFollowsTheLayout() {
+        val scenario = launchPastNotice()
+        scenario.onActivity { it.window.decorView.layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        text(R.string.kind_ages).performClick()
+        compose.onNode(described("Age of Dracula")).requestFocus()
+        press(Key.Enter)
+        val back = button(R.string.back).requestFocus()
+        val english = compose.onNode(isSelectable() and hasText("English"))
+        assertTrue(english.fetchSemanticsNode().boundsInRoot.right < back.fetchSemanticsNode().boundsInRoot.left)
+
+        press(Key.DirectionRight)
+        back.assertIsFocused()
+        press(Key.DirectionLeft)
+        compose.onNode(isSelectable() and hasText("Português")).assertIsFocused()
+        press(Key.DirectionRight)
+        english.assertIsFocused()
     }
 
     // Only its controls take the focus there, as in a card that fits a phone.
