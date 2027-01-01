@@ -648,6 +648,18 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
     }
 
     @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun theKeyboardGoesFromTheSearchToTheInfoButton() {
+        launchPastNotice()
+
+        listOf(Key.DirectionRight, Key.Tab).forEach { key ->
+            search.requestFocus()
+            press(key)
+            button(R.string.about).assertIsFocused()
+        }
+    }
+
+    @Test
     fun aGroupKeepsTheFocusAlsoAfterACardWasOpenedAndClosed() {
         val scenario = launchPastNotice()
         openWithTheKeyboard("Adorable")
@@ -731,8 +743,8 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
     @Test
     fun theHeaderIsClosedOverAListThatWentDownToItsCardInAShorterWindow() {
         val about = button(R.string.about)
-        // The card is whole under the open header in the second.
-        listOf(560, 700).forEach { short ->
+        // At the top, the card has room under the closed header only in the last two.
+        listOf(560, 700, 720, 760).forEach { short ->
             RuntimeEnvironment.setQualifiers("w411dp-h891dp-xhdpi")
             val scenario = launchPastNotice()
             val top = firstInTheList()
@@ -741,8 +753,16 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
             RuntimeEnvironment.setQualifiers("w411dp-h${short}dp-xhdpi")
             scenario.recreate()
             pressBack(scenario)
-            assertInSight("Altruistic")
-            about.assertIsNotDisplayed()
+            val went = firstInTheList()
+            // Each time it closes, the same.
+            repeat(3) {
+                assertInSight("Altruistic")
+                about.assertIsNotDisplayed()
+                assertEquals("$short, after $it", went, firstInTheList())
+                press(Key.Enter)
+                detailOf("Altruistic").assertIsDisplayed()
+                pressBack(scenario)
+            }
 
             RuntimeEnvironment.setQualifiers("w411dp-h891dp-xhdpi")
             scenario.recreate()
@@ -752,6 +772,52 @@ class KeyboardFocusTest : ScoreBehaviorTest() {
             scenario.close()
             process.restart()
         }
+    }
+
+    // Whole in the middle of what there is, where its ring has no room. Where it has none either, from its top, as a card starts.
+    @Test
+    fun aCardWithoutRoomForItsRingIsWholeAsItClosesAndATallerOneShowsItsTop() {
+        mapOf(460 to true, 360 to false).forEach { (height, fits) ->
+            RuntimeEnvironment.setQualifiers("w411dp-h${height}dp-xhdpi")
+            val scenario = launchPastNotice()
+            scrollListTo(cardNamed("Antlers"))
+            card("Antlers").requestFocus()
+            press(Key.Enter)
+            detailOf("Antlers").assertExists()
+
+            pressBack(scenario)
+
+            val list = compose.onNode(scrollingList).fetchSemanticsNode().boundsInRoot
+            val card = card("Antlers").assertIsFocused().fetchSemanticsNode()
+            // In pixels, of two for each dp.
+            val above = card.positionInRoot.y - list.top
+            val below = list.bottom - card.positionInRoot.y - card.size.height
+            assertTrue("$height: $above above it", above >= 10)
+            assertEquals("$height: $below below it", fits, below >= 10)
+            scenario.close()
+            process.restart()
+        }
+    }
+
+    // A tap there takes the card, and opens none for the list to come back from.
+    @Test
+    fun theTraitPickerStaysWhereThePlayerWentAfterTakingACard() {
+        val scenario = openScore()
+        startGame()
+        addPlayer("Ana", R.string.gene_pool_blue)
+        addPlayer("Bruno", R.string.gene_pool_pink)
+        button(R.string.step_piles).performClick()
+        button(R.string.add_traits).performScrollTo().performClick()
+        keyboard()
+        card("Antlers").requestFocus()
+        press(Key.Enter)
+        repeat(12) { press(Key.DirectionDown) }
+        val before = firstInTheList()
+
+        scenario.recreate()
+        compose.waitForIdle()
+
+        assertEquals(before, firstInTheList())
     }
 
     @Test

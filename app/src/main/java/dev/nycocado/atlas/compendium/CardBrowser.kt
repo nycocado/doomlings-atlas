@@ -418,10 +418,16 @@ private fun CardGrid(
                     scope.launch(start = CoroutineStart.UNDISPATCHED) {
                         opened.laidOut(window) {
                             val awaited = opened.awaited()
-                            awaited?.let { grid.goesTo(it, intoView) }
-                            if (awaited != null || grid.atTop) headerFollows() else onPutBack()
-                            // In the room that the header gave.
-                            awaited?.let { grid.goesTo(it, intoView) }
+                            if (awaited == null) {
+                                if (grid.atTop) headerFollows() else onPutBack()
+                            } else {
+                                // From the open header, if the list is at its top, and then in the room that a closed one gives: it
+                                // ends the same however the last return left it.
+                                headerFollows()
+                                grid.goesTo(awaited, intoView)
+                                headerFollows()
+                                grid.goesTo(awaited, intoView)
+                            }
                         }
                     }
                 },
@@ -601,7 +607,11 @@ private class OpenedCard(
         if (isMoving) return
         val sameWindow = laidOutIn == window
         if (sameWindow && placedIn == grid.columns) {
-            if (at != put) place.value = grid.place(density)
+            if (at != put) {
+                place.value = grid.place(density)
+                // The player went elsewhere after the card, which in a picker never opens.
+                if (!cardOpen) id.value = null
+            }
             put = at
             return
         }
@@ -781,7 +791,6 @@ private suspend fun LazyGridState.goesTo(
     index: Int,
     spec: BringIntoViewSpec,
 ) {
-    stopsForThis()
     // The first is with the height of another cell if the list hadn't laid out this one.
     repeat(2) { offsetToShow(index, spec)?.let { scrollToItem(index, it) } }
     val height = cell(index)?.size?.height ?: return
